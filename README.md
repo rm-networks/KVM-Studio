@@ -1,52 +1,104 @@
 # KVM Studio
 
-Virtual machine manager for Linux, built on QEMU/KVM and libvirt. A VM library,
-tabs, assistants and a virtual network editor, in a native window or in a
-browser.
+KVM Studio is a virtual machine manager for Linux desktops, built on QEMU/KVM
+and libvirt. It brings a VM library, tabs, assistants and a virtual network
+editor to administrators who build labs on their own computer: network and
+security labs, multi-NIC firewalls, Windows Server, Linux, nested hypervisors.
 
-The VMs it creates stay standard libvirt domains: they also open in
-virt-manager and `virsh`.
+KVM Studio drives libvirt and keeps no database of its own. The VMs and
+networks it creates are standard libvirt objects: they open in virt-manager
+and `virsh`, and they keep running when KVM Studio closes.
 
-The interface is in English; French is chosen on the first page of the
-first-run assistant or in Edit > Preferences > Interface.
-
-Virtual machines keep running when KVM Studio closes: libvirt and QEMU run them,
-not KVM Studio. You find them again the next time it starts (Edit > Preferences >
-Workspace can suspend or shut them down instead).
-
-## Status
-
-Version 1.1.6 is the current version: a .rpm for Fedora and a .deb for
-Debian 13 and Ubuntu 26.04 LTS, on the releases page. See the
-[roadmap](docs/ROADMAP.md).
+![Library](docs/screenshots/library.png)
 
 ## Features
 
-- VM library with folders, tabs, a New Virtual Machine assistant and an ISO
-  picker over read-only ISO libraries.
-- Console with copy and paste, full screen, a guest display that follows the
-  window (virtio display, Wayland session), and a serial console for
-  firewalls and appliances.
-- Virtual network editor (NAT, host-only, DHCP, NAT port forwarding), with
-  the host network applet kept free of KVM Studio's interfaces.
-- Snapshots (with or without the memory), clones, hard disks added, removed
-  and expanded, USB storage devices of the host connected to a running VM.
-- Web mode, and sharing on the local network with a guest account (HTTPS).
-- Installation and removal that leave the host clean.
+- VM library with folders, tabs, and a New Virtual Machine assistant with
+  profiles (Windows 11, Windows 10, Windows Server, Linux, firewall with three
+  network cards and a serial console, nested hypervisor).
+- ISO picker over read-only ISO libraries.
+- Console with full screen, copy and paste of text, and a guest display that
+  follows the window; serial console for firewalls and appliances. Several
+  people can share the console of a VM. A guest running a Wayland session does
+  not send its copies to the host yet.
+- Virtual network editor: NAT and host-only networks, DHCP, NAT port
+  forwarding. The host network applet stays free of KVM Studio's interfaces.
+- Snapshots (with or without the memory), clones, disks added, removed and
+  expanded, USB storage devices of the host connected to a running VM.
+- Guest tools CD for Windows and Linux, started by the user in the guest.
+- Interface in English and French.
 
-## Running from the sources
+| | |
+|---|---|
+| ![Console of a VM](docs/screenshots/console.png) | ![VM settings](docs/screenshots/vm-settings.png) |
+| ![Virtual network editor](docs/screenshots/network-editor.png) | ![New Virtual Machine assistant](docs/screenshots/new-vm-wizard.png) |
+| ![Preferences, Interface](docs/screenshots/preferences.png) | ![About](docs/screenshots/about.png) |
 
-See [docs/INSTALL.md](docs/INSTALL.md).
+## Installation
+
+Packages are on the [releases page](https://github.com/rm-networks/KVM-Studio/releases):
+a .rpm for Fedora and a .deb for Debian 13 and Ubuntu 26.04 LTS. Each release
+carries a `SHA256SUMS` file; download it next to the package and check the
+package first (the command prints `OK` for the downloaded file):
+
+```bash
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
+Fedora:
+
+```bash
+sudo dnf install ./kvm-studio-*.rpm
+```
+
+Debian and Ubuntu:
+
+```bash
+sudo apt install ./kvm-studio_*.deb
+```
+
+Details, removal and building from the sources: [docs/INSTALL.md](docs/INSTALL.md).
+
+## First start
+
+Start KVM Studio from the applications menu. A first-run assistant chooses the
+language, checks the host, offers to add your account to the `libvirt` group,
+then sets the VM folder, the ISO libraries, the interface mode and the first
+virtual networks.
+
+## Interface modes
+
+- **Window mode** (default): a native window.
+- **Web mode**: the same interface in a browser on the same computer, with an
+  icon in the notification area.
+- **Sharing on the local network** (web mode only): other computers reach the
+  VMs over HTTPS with a guest account protected by a password. The guest
+  manages virtual machines, not the host.
+
+The mode is chosen in Edit > Preferences > Interface.
+
+## Security
+
+The only component running as root is a small helper with a fixed list of
+operations, each authorized by polkit. The interface runs as the user and
+its server listens on 127.0.0.1 with a per-session token, plus HTTPS with a
+guest account when LAN sharing is on. See [SECURITY.md](SECURITY.md).
 
 ## Documentation
 
-- [Specifications](docs/SPECIFICATIONS.md)
 - [Installation](docs/INSTALL.md)
 - [Configuration](docs/CONFIGURATION.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Virtual networks](docs/NETWORKING.md)
 - [Interface](docs/INTERFACE.md)
-- [Roadmap](docs/ROADMAP.md)
+- [Virtual networks](docs/NETWORKING.md)
+- [Windows guests](docs/WINDOWS.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Specifications](docs/SPECIFICATIONS.md)
+
+## Roadmap
+
+See [docs/ROADMAP.md](docs/ROADMAP.md).
+
+Project board: https://trello.com/b/RODxOueV/kvm-studio
 
 ## License
 
