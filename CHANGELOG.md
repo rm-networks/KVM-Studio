@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.4 (unreleased)
+
+Fixes, no new feature.
+
+- Telling a VM what guest system it runs, in Settings > Options > General, now
+  applies that system's processor and clock configuration at its next start,
+  instead of only recording the answer. A VM whose system was not recognised
+  when it was created never received the Hyper-V enlightenments nor
+  `localtime`: Windows then kept the virtual processors busy while idle and its
+  clock was off by the time zone. The disk bus, the network card model and the
+  video model are deliberately left alone, because changing them under an
+  installed system stops it from starting.
+
 ## 1.1.3 (2026-11-27)
 
 Fixes, no new feature.

@@ -1,8 +1,9 @@
 # Windows guests
 
 Settings that matter for a responsive Windows VM, what KVM Studio sets for new
-VMs, and how to check an existing one. Nothing on this page is applied to an
-existing VM automatically.
+VMs, and how to check an existing one. Since 1.1.4, telling an existing VM what
+it runs, in Settings > Options > General, applies the enlightenments and the
+clock of that system at its next start; the rest of this page is still manual.
 
 Status: the settings below were checked with libvirt and QEMU (the VM is
 accepted and starts up to its UEFI firmware). They were not validated on a
@@ -71,27 +72,34 @@ count must match it): add it again afterwards.
 
 ## Recommended for an existing Windows VM
 
-With the VM powered off, `virsh -c qemu:///system edit <vm>`:
+1. In Settings > Options > General, set the guest system to the Windows edition
+   the VM runs. KVM Studio then writes the full list of enlightenments above,
+   `localtime` and the `hypervclock` timer, which take effect at the next start.
+   A VM created before 1.1.3, or created without its system being recognised,
+   has none of them; the symptom is a VM that keeps its processors busy while
+   the guest does nothing, and a clock off by the time zone.
 
-1. Under `<features><hyperv mode='custom'>`, add the two lines below if they
-   are missing:
+   Check what was written:
 
-   ```xml
-   <tlbflush state='on'/>
-   <ipi state='on'/>
+   ```bash
+   virsh -c qemu:///system dumpxml <vm> | grep -E "hyperv|offset=|tlbflush|ipi"
    ```
 
-   On an Intel host with Hyper-V features turned on in Windows (VBS, WSL 2),
-   `<evmcs state='on'/>` can be added too; on an AMD host, `<avic state='on'/>`.
-2. The CPU topology above, for a client edition with more sockets than it uses.
-3. After the guest tools (VM > Install Guest Tools), the virtio disk and
+   The disk bus, the network card model and the video model are left as they
+   are: changing them under an installed system stops it from starting.
+2. With the VM powered off, `virsh -c qemu:///system edit <vm>`, on an Intel
+   host with Hyper-V features turned on in Windows (VBS, WSL 2), `<evmcs
+   state='on'/>` can be added under `<hyperv>`; on an AMD host, `<avic
+   state='on'/>`. Both depend on the host CPU, so KVM Studio does not set them.
+3. The CPU topology above, for a client edition with more sockets than it uses.
+4. After the guest tools (VM > Install Guest Tools), the virtio disk and
    network drivers are installed; moving the system disk to VirtIO is a
    separate, manual step not covered here.
 
-Check that libvirt kept the lines:
+Check that libvirt kept the topology:
 
 ```bash
-virsh -c qemu:///system dumpxml <vm> | grep -E "tlbflush|ipi|topology"
+virsh -c qemu:///system dumpxml <vm> | grep -E "topology"
 ```
 
 ## What was measured

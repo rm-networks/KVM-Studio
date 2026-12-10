@@ -7,6 +7,7 @@ from pathlib import Path
 
 from lxml import etree
 
+from . import family
 from .devices import vdagent_channel, vnc_graphics
 from .profiles import DiskBus, NicModel, Profile
 
@@ -118,28 +119,19 @@ def build_domain(spec: DomainSpec) -> str:
     _sub(features, "apic")
     if spec.secure_boot:
         _sub(features, "smm", state="on")
-    if p.family == "windows":
-        hyperv = _sub(features, "hyperv", mode="custom")
-        for name in ("relaxed", "vapic", "vpindex", "runtime", "synic", "reset", "frequencies"):
-            _sub(hyperv, name, state="on")
-        _sub(hyperv, "spinlocks", state="on", retries="8191")
-        _sub(hyperv, "stimer", state="on")
-        # Paravirtual TLB flush and IPI, as virt-install sets for Windows: fewer
-        # VM exits when the vCPUs signal each other.
-        _sub(hyperv, "tlbflush", state="on")
-        _sub(hyperv, "ipi", state="on")
     _sub(features, "vmport", state="off")
 
     cpu = _sub(root, "cpu", mode="host-passthrough", check="none", migratable="on")
     if p.nested and spec.cpu_vendor in ("intel", "amd"):
         flag = "vmx" if spec.cpu_vendor == "intel" else "svm"
         _sub(cpu, "feature", policy="require", name=flag)
-    clock = _sub(root, "clock", offset="localtime" if p.family == "windows" else "utc")
+    clock = _sub(root, "clock")
     _sub(clock, "timer", name="rtc", tickpolicy="catchup")
     _sub(clock, "timer", name="pit", tickpolicy="delay")
     _sub(clock, "timer", name="hpet", present="no")
-    if p.family == "windows":
-        _sub(clock, "timer", name="hypervclock", present="yes")
+    # Enlightenments and clock of this kind of guest, the same code path the VM
+    # settings take when the guest system is changed later.
+    family.apply(root, p.family)
     _sub(root, "on_poweroff", "destroy")
     _sub(root, "on_reboot", "restart")
     _sub(root, "on_crash", "destroy")

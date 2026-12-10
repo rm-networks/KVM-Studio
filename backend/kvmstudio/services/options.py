@@ -18,6 +18,7 @@ from lxml import etree
 
 from ..errors import ApiException
 from ..libvirt_conn import LibvirtConnection
+from ..xml import family
 from ..xml.devices import SPICE_AGENT_PORT, vdagent_channel
 from ..xml.profiles import PROFILES
 from .library import metadata_values, set_metadata
@@ -247,19 +248,6 @@ def _insert_os_child(os_el: etree._Element, el: etree._Element) -> None:
         os_el.insert(0, el)
 
 
-def _features(root: etree._Element) -> etree._Element:
-    features = root.find("features")
-    if features is None:
-        features = etree.Element("features")
-        anchors = (root.find(tag) for tag in ("cpu", "clock", "devices"))
-        anchor = next((a for a in anchors if a is not None), None)
-        if anchor is not None:
-            anchor.addprevious(features)
-        else:
-            root.append(features)
-    return features
-
-
 def _forget_firmware_paths(os_el: etree._Element) -> None:
     """Let libvirt pick the firmware files again from the requested features."""
     loader = os_el.find("loader")
@@ -291,7 +279,7 @@ def _set_uefi(root: etree._Element, secure: bool, nvram: str | None) -> None:
         el = etree.Element("nvram")
         el.text = nvram
         _insert_os_child(os_el, el)
-    features = _features(root)
+    features = family.features_element(root)
     smm = features.find("smm")
     if secure and smm is None:
         etree.SubElement(features, "smm", state="on")
@@ -455,6 +443,11 @@ def update(conn: LibvirtConnection, uuid: str, change: OptionsChange) -> bool:
             )
         if change.profile is not None and change.profile not in PROFILES:
             raise ApiException(422, "options.unknown_profile", "Unknown guest system")
+        family_changed = False
+        if change.profile is not None and change.profile != now.profile:
+            # A VM that was created under the wrong guest system never received its
+            # enlightenments or its clock; saying what it runs has to fix that.
+            family_changed = family.apply(root, PROFILES[change.profile].family)
 
         if firmware_changed and firmware == "bios":
             _set_bios(root)
@@ -486,7 +479,7 @@ def update(conn: LibvirtConnection, uuid: str, change: OptionsChange) -> bool:
             values[RESET_NVRAM_KEY] = ""
         if values:
             set_metadata(defined, **values)
-        config_only = any(
+        config_only = family_changed or any(
             v is not None
             for v in (
                 change.on_reboot,

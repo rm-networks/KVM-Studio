@@ -259,3 +259,26 @@ def test_reboot_leaves_a_disk_first_or_an_empty_cd_alone(conn: Any, vm: libvirt.
         ).encode()
     )
     assert options.disk_before_cd(empty) is None
+
+
+def test_guest_system_applies_its_features(lib_client: TestClient, vm: libvirt.virDomain) -> None:
+    """Saying a VM runs Windows gives it the enlightenments and the clock (1.1.4)."""
+    r = lib_client.put(url(vm), headers=AUTH, json={"profile": "windows10"})
+    r.raise_for_status()
+    assert r.json()["restart_required"] is False  # the test VM is not running
+    root = config(vm)
+    hyperv = node(root, "features/hyperv")
+    assert hyperv.get("mode") == "custom"
+    on = {el.tag for el in hyperv if el.get("state") == "on"}
+    assert {"relaxed", "vapic", "stimer", "spinlocks", "tlbflush", "ipi"} <= on
+    assert attr(root, "features/hyperv/spinlocks", "retries") == "8191"
+    assert attr(root, "clock", "offset") == "localtime"
+    assert attr(root, "clock/timer[@name='hypervclock']", "present") == "yes"
+    assert metadata_values(vm.XMLDesc(0))["profile"] == "windows10"
+
+    # Back to a system that has no use for them: they go away.
+    lib_client.put(url(vm), headers=AUTH, json={"profile": "linux"}).raise_for_status()
+    root = config(vm)
+    assert root.find("features/hyperv") is None
+    assert root.find("clock/timer[@name='hypervclock']") is None
+    assert attr(root, "clock", "offset") == "utc"
