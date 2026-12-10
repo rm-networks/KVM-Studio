@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.5 (2026-12-11)
+
+Fixes to the memory slider of 1.1.4.
+
+- The usual sizes are 512 MiB, 1, 2, 4, 8, 16 and 32 GiB, evenly spaced on the
+  slider, each one named under it. The handle snaps onto them when it comes
+  close, and stops anywhere in between for any other size. The arrow keys go
+  from one usual size to the next, and the field below takes an exact value.
+- The slider goes up to the memory of the host as people know it: a 16 GiB
+  machine reports a little less because the firmware keeps some, and the
+  slider used to stop at 12 GiB there.
+- The names under the slider no longer run into each other.
+- Settings of a VM: saving the preferences, from this window or another one,
+  no longer throws away the changes being made in the dialog.
+
 ## 1.1.4 (2026-12-10)
 
 Fixes, and one addition to the hardware settings.

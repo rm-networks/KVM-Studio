@@ -87,6 +87,13 @@ system's processor and clock configuration; a VM imported from its disks
 gets a network card and keeps its own UEFI variables. The memory of a VM is
 chosen on a slider of common sizes, in the assistant and in the settings.
 
+## 1.1.5: done
+
+Fixes to the memory slider: the usual sizes from 512 MiB to 32 GiB, evenly
+spaced and named, the handle snapping onto them, free sizes in between, and
+the full memory of the host. The settings of a VM keep the changes in
+progress when the preferences are saved.
+
 ## V2 (public release)
 
 Easy Install, virtiofs shared folders, network diagnostics, Bridged, USB
