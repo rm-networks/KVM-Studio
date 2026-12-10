@@ -21,8 +21,8 @@ from ..config import Config
 from ..errors import ApiException
 from ..libvirt_conn import LibvirtConnection
 from ..paths import LIBRARY_DIRNAME, VMS_DIRNAME, is_strictly_within, library_root, resolve
-from ..xml.profiles import PROFILES
-from . import create, disk_format, domain_xml, qemu_img
+from ..xml.profiles import PROFILES, NicModel
+from . import create, disk_format, domain_xml, networks, qemu_img
 from .library import _SEGMENT_RE, check_folder, create_folder, set_metadata_folder
 
 MAX_DEPTH = 8
@@ -252,6 +252,19 @@ def _bring_in(item: Found, mode: Mode, config: Config) -> list[str]:
     return placed
 
 
+def _first_nic(conn: LibvirtConnection, model: NicModel) -> list[create.NicChoice]:
+    """One card on the NAT network, the choice the assistant makes for a first card.
+
+    A VM rebuilt from its disks alone used to get none at all, and nothing said so.
+    """
+    found = networks.list_networks(conn)
+    if not found:
+        return []
+    nat = next((n for n in found if n.name == "kvmnet8"), None)
+    nat = nat or next((n for n in found if n.kind == "nat"), None) or found[0]
+    return [create.NicChoice(nat.name, model)]
+
+
 def _define(conn: LibvirtConnection, config: Config, item: Found, disks: list[str]) -> None:
     if item.definition is not None:
         root = etree.parse(item.definition, _PARSER).getroot()
@@ -275,6 +288,7 @@ def _define(conn: LibvirtConnection, config: Config, item: Found, disks: list[st
             existing_disk=disks[0],
             extra_disks=disks[1:],
             disk_gib=0,
+            nics=_first_nic(conn, profile.nic_model),
             disk_bus=profile.disk_bus,
             disk_format="qcow2",
             preallocate=False,

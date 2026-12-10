@@ -7,6 +7,7 @@ from typing import Any
 
 import libvirt
 from fastapi.testclient import TestClient
+from lxml import etree
 
 from kvmstudio.libvirt_conn import LibvirtConnection
 
@@ -89,6 +90,17 @@ def test_import_keeps_copies_or_moves_after_a_plan(
         assert "Labs" in lib_client.get("/api/library", headers=AUTH).json()["folders"]
         router = conn.run(lambda c: c.lookupByName("Router"))
         assert str(target) in router.XMLDesc(libvirt.VIR_DOMAIN_XML_INACTIVE)
+        # A VM rebuilt from its disks alone gets a network card (1.1.4); one
+        # imported with its own definition keeps exactly what that definition had.
+        web = conn.run(lambda c: c.lookupByName("Web"))
+        cards = etree.fromstring(web.XMLDesc(libvirt.VIR_DOMAIN_XML_INACTIVE).encode()).findall(
+            "devices/interface"
+        )
+        assert len(cards) == 1
+        assert cards[0].find("source").get("network")  # type: ignore[union-attr]
+        assert not etree.fromstring(
+            router.XMLDesc(libvirt.VIR_DOMAIN_XML_INACTIVE).encode()
+        ).findall("devices/interface")
         # Already in libvirt now: a second import is refused.
         again = lib_client.post("/api/scan/import", headers=AUTH, json=body)
         assert again.status_code == 409

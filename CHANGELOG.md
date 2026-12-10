@@ -12,6 +12,11 @@ Fixes, no new feature.
   clock was off by the time zone. The disk bus, the network card model and the
   video model are deliberately left alone, because changing them under an
   installed system stops it from starting.
+- A virtual machine imported by Preferences > Workspace > Scan for Virtual
+  Machines from its disks alone now gets a network card on the NAT network,
+  like a VM made by the assistant. It used to be defined without any card at
+  all, and nothing said so. VMs imported with their own libvirt definition keep
+  exactly the cards that definition carries.
 
 ## 1.1.3 (2026-11-27)
 
