@@ -233,18 +233,28 @@ runs. Guest to host depends on the agent seeing the copy:
 | Guest session | Host to guest | Guest to host |
 |---|---|---|
 | Linux, X11 (Plasma X11, GNOME on Xorg, Xfce...) | Yes | Yes |
-| Linux, Wayland (Plasma, GNOME) | Yes | Only text copied from an X11 (XWayland) application |
+| Linux, Wayland (Plasma, GNOME) | Yes | No: only text copied from an X11 (XWayland) application |
 | Windows, with the guest tools | Yes | Yes |
 
-Why Wayland differs: `spice-vdagent` (0.22 in Debian 13) is an X11 client. It
-writes the X11 clipboard, which the compositor passes on to Wayland
-applications, but it never sees what Wayland applications copy, since the
-compositor does not hand the Wayland clipboard to an X11 client that has no
-focused window. QEMU then has nothing to send. Workarounds: log in to an X11
-session (on Plasma: "Plasma (X11)" at the login screen), or copy from an X11
-application (a terminal started with `QT_QPA_PLATFORM=xcb`, for example). A
+Why Wayland differs: `spice-vdagent` (0.22 in Debian 13) is an X11 client, and
+the compositor does not serve the Wayland clipboard to an X11 client with no
+focused window. Measured on Debian 13 with Plasma 6 on Wayland, a copy made by
+a Wayland application: the compositor does take ownership of the X11 selection,
+so the agent announces the copy and the host console receives the announcement
+(extended clipboard Notify); but when the host asks for the text, the X11
+selection serves no text target (`xclip -o` answers `target STRING not
+available`), so nothing arrives. After that first failure the guest stops
+announcing for the rest of the session: a second copy produces nothing at all.
+The same test in a Plasma X11 session delivers the text, accents included.
+
+What that means in use: copying in a Wayland guest looks as if nothing
+happened, and the host keeps whatever it had before. Workarounds: log in to an
+X11 session (on Plasma: "Plasma (X11)" at the login screen), or copy from an
+X11 application (a terminal started with `QT_QPA_PLATFORM=xcb`, for example). A
 script that copies the Wayland clipboard into the X11 one (`wl-paste --watch`)
-was tried and works only some of the time, so it is not provided.
+was tried and works only some of the time, so it is not provided; a Wayland
+agent of our own, delivered on the `KS_TOOLS` CD, is the real answer and is not
+part of this version.
 
 The Linux guest tools install `spice-vdagent` and `qemu-guest-agent`; the
 agent starts with the next graphical session. On Windows, the virtio-win guest
