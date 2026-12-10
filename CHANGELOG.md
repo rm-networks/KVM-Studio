@@ -17,6 +17,11 @@ Fixes, no new feature.
   like a VM made by the assistant. It used to be defined without any card at
   all, and nothing said so. VMs imported with their own libvirt definition keep
   exactly the cards that definition carries.
+- A virtual machine whose disk is used where it is now keeps its own UEFI
+  variables when the file sits next to that disk, instead of starting from an
+  empty set: its boot entries and its Secure Boot keys survive the import.
+  Inside the library the variables are written next to the disk, in the VM's
+  own folder, rather than in libvirt's directory.
 
 ## 1.1.3 (2026-11-27)
 

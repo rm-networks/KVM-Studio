@@ -61,6 +61,29 @@ class NewVm:
     confined: bool = False
 
 
+def uefi_variables(vm: NewVm, vm_dir: Path, config: Config, *, in_place: bool) -> Path | None:
+    """Where the UEFI variables of this VM belong, None to leave it to libvirt.
+
+    A VM whose disk is used where it is often brings its own variables file: it
+    carries the boot entries and the Secure Boot keys, so it is used rather than
+    started from the template. Inside the library the folder is ours, so new
+    variables go next to the disk, as for a VM the assistant made. Anywhere else
+    nothing is written beside someone else's files.
+    """
+    if not vm.uefi:
+        return None
+    if not in_place:
+        return vm_dir / f"{vm.name}_VARS.fd"
+    if vm.existing_disk is None:
+        return None
+    folder = Path(vm.existing_disk).parent
+    disk_stem = Path(vm.existing_disk).stem
+    for candidate in (folder / f"{vm.name}_VARS.fd", folder / f"{disk_stem}_VARS.fd"):
+        if candidate.is_file():
+            return candidate
+    return folder / f"{vm.name}_VARS.fd" if in_library(folder, config) else None
+
+
 def nic_target(uuid: str, index: int) -> str:
     """Host interface name of a VM card: ks-<6 hex>-<n>, at most 15 characters."""
     return f"ks-{uuid.replace('-', '')[:6]}-{index}"
@@ -218,9 +241,7 @@ def create_vm(conn: LibvirtConnection, config: Config, vm: NewVm) -> str:
             uefi=vm.uefi,
             secure_boot=vm.secure_boot,
             tpm=vm.tpm,
-            # A disk used where it is gets no folder: libvirt keeps the
-            # variables in its own place, as for a VM made in virt-manager.
-            nvram=vm_dir / f"{vm.name}_VARS.fd" if vm.uefi and not in_place else None,
+            nvram=uefi_variables(vm, vm_dir, config, in_place=in_place),
             folder=check_folder(vm.folder),
             library=noted_root(config),
             domain_type=domain_type,

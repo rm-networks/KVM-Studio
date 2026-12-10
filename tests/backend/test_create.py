@@ -380,3 +380,36 @@ def test_guest_disks_stay_in_the_library(lib_config: Config, tmp_path: Path) -> 
     assert err.value.status == 403
     inside = touch(tmp_path / "data" / "KVM-Studio" / "VM" / "x.qcow2")
     assert create_module.existing_disk(str(inside), lib_config, "move", confined=True) == inside
+
+
+@needs_qemu_img
+def test_uefi_variables_of_a_disk_used_where_it_is(
+    lib_client: TestClient, conn: Any, labs: Path, tmp_path: Path, cleanup_domains: None
+) -> None:
+    """A VM brings its own UEFI variables, or gets them inside the library (1.1.4)."""
+    # Its own file, next to the disk: used as it is, boot entries and keys kept.
+    disk = qcow2(tmp_path / "Imported" / "SRV-WS22.qcow2")
+    own = disk.with_name("SRV-WS22_VARS.fd")
+    own.write_bytes(b"\0" * 64)
+    body = existing(disk, "in_place") | {"uefi": True}
+    uuid = lib_client.post("/api/vms", headers=AUTH, json=body).json()["uuid"]
+    xml = conn.run(lambda c: c.lookupByUUIDString(uuid).XMLDesc(0))
+    assert etree.fromstring(xml.encode()).findtext("os/nvram") == str(own)
+
+    # Inside the library, with no file yet: next to the disk, in the VM's folder.
+    conn.run(lambda c: c.lookupByUUIDString(uuid).undefine())
+    inside = qcow2(labs / "SRV-WS22" / "SRV-WS22.qcow2")
+    body = existing(inside, "in_place") | {"uefi": True}
+    uuid = lib_client.post("/api/vms", headers=AUTH, json=body).json()["uuid"]
+    xml = conn.run(lambda c: c.lookupByUUIDString(uuid).XMLDesc(0))
+    assert etree.fromstring(xml.encode()).findtext("os/nvram") == str(
+        inside.with_name("SRV-WS22_VARS.fd")
+    )
+
+    # Anywhere else, with no file: nothing is written beside someone else's files.
+    conn.run(lambda c: c.lookupByUUIDString(uuid).undefine())
+    outside = qcow2(tmp_path / "Downloads" / "SRV-WS22.qcow2")
+    body = existing(outside, "in_place") | {"uefi": True}
+    uuid = lib_client.post("/api/vms", headers=AUTH, json=body).json()["uuid"]
+    xml = conn.run(lambda c: c.lookupByUUIDString(uuid).XMLDesc(0))
+    assert etree.fromstring(xml.encode()).find("os/nvram") is None
