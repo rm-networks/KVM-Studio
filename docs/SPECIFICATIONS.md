@@ -188,7 +188,7 @@ Removable Devices lists the CD/DVD drives of the VM, then the USB storage device
 
 Every dialog over the main window (settings, Preferences, network editor, snapshot manager, assistants) moves by its title bar, part of it always staying on screen, and opens centred again each time.
 
-**VM settings, Hardware tab.** Memory, Processors, Disks, CD/DVD, Network adapters, USB controller, Sound card, Display, Serial port, TPM. The Memory panel has the vertical slider from 4 MB to the host maximum, with three marks: guest OS minimum, recommended, recommended maximum.
+**VM settings, Hardware tab.** Memory, Processors, Disks, CD/DVD, Network adapters, USB controller, Sound card, Display, Serial port, TPM. The Memory panel has a slider that stops on the common sizes, from 256 MiB to the memory of the host, the sizes written under it, and a field next to it for an exact value (a multiple of 4 MiB). A VM holding more memory than the host has keeps its size as the last stop. The same picker is in the New Virtual Machine assistant, under Customize Hardware.
 
 **VM settings, Options tab.** Changes that need the VM powered off are disabled while it runs, with a note; the others apply at its next start.
 

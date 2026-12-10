@@ -21,6 +21,7 @@ import {
   type VmSummary,
 } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
+import { MemoryField } from "../../components/MemoryField";
 import { useNotifier } from "../../components/notifier";
 import { IsoPicker } from "../iso-picker/IsoPicker";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
@@ -360,18 +361,12 @@ export function VmSettings({ vm, onClose }: { vm: VmSummary; onClose: () => void
               <fieldset className="group">
                 <legend>{t("summary.memory")}</legend>
                 <p>{t("settings.memoryIntro")}</p>
-                <label className="settings-inline">
-                  {t("settings.memoryLabel")}
-                  <input
-                    type="number"
-                    min={256}
-                    step={4}
-                    max={host?.memory_mib}
-                    value={memory}
-                    onChange={(e) => setMemory(Number(e.target.value))}
-                  />
-                  {t("units.mibShort")}
-                </label>
+                <MemoryField
+                  value={memory}
+                  onChange={setMemory}
+                  hostMib={host?.memory_mib}
+                  label={t("settings.memoryLabel")}
+                />
                 {host && (
                   <p className="muted">
                     {t("settings.hostMemory", { value: Math.round(host.memory_mib / 1024) })}

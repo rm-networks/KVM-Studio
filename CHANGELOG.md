@@ -22,6 +22,11 @@ Fixes, no new feature.
   empty set: its boot entries and its Secure Boot keys survive the import.
   Inside the library the variables are written next to the disk, in the VM's
   own folder, rather than in libvirt's directory.
+- The memory of a virtual machine is chosen on a slider that stops on the usual
+  sizes, from 256 MiB to the memory of the host, with a field next to it for an
+  exact value. It replaces the lone number field in the New Virtual Machine
+  assistant and in Settings > Hardware > Memory. A VM carrying more memory than
+  this host has keeps its size on the slider.
 
 ## 1.1.3 (2026-11-27)
 

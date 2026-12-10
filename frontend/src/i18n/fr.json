@@ -787,6 +787,7 @@
     "cdrom": "CD/DVD ({{target}})",
     "nic": "Carte réseau {{index}}",
     "unplugged": "débranchée",
+    "memoryExact": "Valeur exacte",
     "memoryIntro": "Mémoire allouée à cette machine virtuelle. La valeur doit être un multiple de 4 Mio.",
     "memoryLabel": "Mémoire de la machine virtuelle",
     "memoryMultiple": "Utilisez un multiple de 4 Mio.",

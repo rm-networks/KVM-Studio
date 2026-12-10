@@ -787,6 +787,7 @@
     "cdrom": "CD/DVD ({{target}})",
     "nic": "Network adapter {{index}}",
     "unplugged": "unplugged",
+    "memoryExact": "Exact value",
     "memoryIntro": "Memory given to this virtual machine. The value must be a multiple of 4 MiB.",
     "memoryLabel": "Memory for this virtual machine",
     "memoryMultiple": "Use a multiple of 4 MiB.",

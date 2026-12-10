@@ -12,6 +12,7 @@ import {
   type VmSummary,
 } from "../../api/client";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { MemoryField } from "../../components/MemoryField";
 import { Wizard } from "../../components/Wizard";
 import { useNotifier } from "../../components/notifier";
 import { BrowseButton } from "../files/BrowseButton";
@@ -475,18 +476,12 @@ export function NewVmWizard({
                 <legend>{t("wizard.hardware")}</legend>
                 <div className="form">
                   <span>{t("summary.memory")}</span>
-                  <span className="row">
-                    <input
-                      type="number"
-                      min={256}
-                      step={256}
-                      max={host?.memory_mib}
-                      aria-label={t("summary.memory")}
-                      value={memory}
-                      onChange={(e) => setMemory(Number(e.target.value))}
-                    />
-                    {t("units.mibShort")}
-                  </span>
+                  <MemoryField
+                    value={memory}
+                    onChange={setMemory}
+                    hostMib={host?.memory_mib}
+                    label={t("summary.memory")}
+                  />
                   <span>{t("summary.processors")}</span>
                   <input
                     type="number"
