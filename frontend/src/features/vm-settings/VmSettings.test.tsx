@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { NotificationProvider } from "../../components/Notifications";
+import i18n from "../../i18n";
 import { makeVm } from "../../test/fixtures";
 import { VmSettings } from "./VmSettings";
 
@@ -112,6 +113,28 @@ describe("VmSettings", () => {
       body: { network: "LAN-1", connected: false },
     });
     expect(await screen.findByText(/prochain démarrage de la machine virtuelle/)).toBeTruthy();
+  });
+
+  it("keeps the changes in progress when the preferences are saved elsewhere", async () => {
+    mockApi();
+    render(
+      <NotificationProvider>
+        <VmSettings vm={makeVm({ uuid: "u1", name: "FW-OPN" })} onClose={() => undefined} />
+      </NotificationProvider>,
+    );
+    fireEvent.change(await screen.findByDisplayValue("2048"), { target: { value: "4096" } });
+    // Saving the preferences applies the language again, which renews the texts.
+    try {
+      await act(() => i18n.changeLanguage("en"));
+      await act(() => i18n.changeLanguage("fr"));
+      expect(screen.getByDisplayValue("4096")).toBeTruthy();
+      const loads = vi
+        .mocked(fetch)
+        .mock.calls.filter(([path]) => String(path).endsWith("/hardware"));
+      expect(loads).toHaveLength(1);
+    } finally {
+      await i18n.changeLanguage("fr");
+    }
   });
 
   it("saves the notes into the VM description", async () => {

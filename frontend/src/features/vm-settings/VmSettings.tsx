@@ -7,7 +7,7 @@ import {
   Network as NetworkIcon,
   TriangleAlert,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -22,6 +22,7 @@ import {
 } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { MemoryField } from "../../components/MemoryField";
+import { nominalHost } from "../../components/memorySizes";
 import { useNotifier } from "../../components/notifier";
 import { IsoPicker } from "../iso-picker/IsoPicker";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
@@ -92,6 +93,14 @@ export function VmSettings({ vm, onClose }: { vm: VmSummary; onClose: () => void
     [vm.uuid, vm.name, receive, receiveOptions, notifyError, t],
   );
 
+  // The texts change identity whenever the preferences are saved, from this
+  // window or another one: the first load must not run again then, it would
+  // throw away the changes being made in the dialog.
+  const loadFailed = useRef<(err: unknown) => void>(() => undefined);
+  useEffect(() => {
+    loadFailed.current = (err) => notifyError(t("settings.title", { name: vm.name }), err);
+  });
+
   useEffect(() => {
     let cancelled = false;
     Promise.all([api.hardware(vm.uuid), api.host(), api.networks(), api.options(vm.uuid)])
@@ -102,13 +111,11 @@ export function VmSettings({ vm, onClose }: { vm: VmSummary; onClose: () => void
         setHost(caps);
         setNetworks(nets);
       })
-      .catch(
-        (err: unknown) => !cancelled && notifyError(t("settings.title", { name: vm.name }), err),
-      );
+      .catch((err: unknown) => !cancelled && loadFailed.current(err));
     return () => {
       cancelled = true;
     };
-  }, [vm.uuid, vm.name, receive, receiveOptions, notifyError, t]);
+  }, [vm.uuid, receive, receiveOptions]);
 
   const nicOf = (n: HardwareNic): NicEdit =>
     nicEdits[n.mac] ?? { network: n.network, model: n.model, connected: n.connected };
@@ -369,7 +376,7 @@ export function VmSettings({ vm, onClose }: { vm: VmSummary; onClose: () => void
                 />
                 {host && (
                   <p className="muted">
-                    {t("settings.hostMemory", { value: Math.round(host.memory_mib / 1024) })}
+                    {t("settings.hostMemory", { value: nominalHost(host.memory_mib) / 1024 })}
                   </p>
                 )}
                 {memory % 4 !== 0 && <p className="field-error">{t("settings.memoryMultiple")}</p>}
