@@ -80,6 +80,13 @@ in the terminal; a shared console keeps the guest resolution; pasted text
 without a trailing NUL; tlbflush and ipi for new Windows VMs, and a Windows
 guests page.
 
+## 1.1.4: done
+
+Fixes: the guest system of a VM, set after it was created, now applies that
+system's processor and clock configuration; a VM imported from its disks
+gets a network card and keeps its own UEFI variables. The memory of a VM is
+chosen on a slider of common sizes, in the assistant and in the settings.
+
 ## V2 (public release)
 
 Easy Install, virtiofs shared folders, network diagnostics, Bridged, USB

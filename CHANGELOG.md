@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.1.4 (unreleased)
+## 1.1.4 (2026-12-10)
 
-Fixes, no new feature.
+Fixes, and one addition to the hardware settings.
 
 - Telling a VM what guest system it runs, in Settings > Options > General, now
   applies that system's processor and clock configuration at its next start,
