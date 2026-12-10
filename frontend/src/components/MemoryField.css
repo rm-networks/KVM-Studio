@@ -1,14 +1,18 @@
+/* The slider takes the whole width, so every usual size has room for its name. */
 .memory-field {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  max-width: 460px;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 480px;
+  margin-bottom: var(--space-2);
 }
 
+/* The inset leaves room for the names of the two ends, centred on their tick. */
 .memory-track {
   position: relative;
   flex: 1;
   min-width: 220px;
+  padding: 0 var(--space-4);
 }
 
 .memory-range {
@@ -79,7 +83,7 @@
 
 .memory-ticks {
   position: relative;
-  height: 22px;
+  height: 28px;
   margin: 0 7px;
 }
 
@@ -105,15 +109,6 @@
   white-space: nowrap;
 }
 
-/* The names at the ends stay inside the slider instead of hanging off it. */
-.memory-tick-label.start {
-  transform: none;
-}
-
-.memory-tick-label.end {
-  transform: translateX(-100%);
-}
-
 .memory-exact {
   display: flex;
   align-items: center;
@@ -125,6 +120,7 @@
   text-align: right;
 }
 
-.memory-exact label {
+.memory-exact label,
+.memory-exact span {
   color: var(--text-muted);
 }

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 // Nothing is applied: the dialog is closed with Cancel, so the VM is untouched.
-test("the memory slider stops on the common sizes", async ({ page }) => {
+test("the memory slider steps through the usual sizes", async ({ page }) => {
   await page.goto("/#token=e2e");
   await page.getByText("test", { exact: true }).click();
   await page.getByRole("menuitem", { name: "VM" }).click();
