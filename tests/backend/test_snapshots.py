@@ -8,7 +8,7 @@ import libvirt
 import pytest
 from fastapi.testclient import TestClient
 
-from kvmstudio.libvirt_conn import LibvirtConnection
+from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.services import clone, snapshots
 from kvmstudio.services.tasks import Cancelled, Task
 

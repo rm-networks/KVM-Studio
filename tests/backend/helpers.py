@@ -10,7 +10,7 @@ from pathlib import Path
 import libvirt
 import pytest
 
-from kvmstudio.libvirt_conn import LibvirtConnection
+from kvmstudio.backend.linux.connection import LibvirtConnection
 
 from .conftest import TOKEN
 

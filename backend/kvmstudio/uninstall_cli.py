@@ -5,10 +5,10 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from . import helper_client
+from .backend.linux.connection import LibvirtConnection
 from .config import Config
 from .errors import ApiException
 from .i18n import t
-from .libvirt_conn import LibvirtConnection
 from .services import uninstall
 
 YES = {"y", "yes", "o", "oui"}

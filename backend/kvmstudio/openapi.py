@@ -6,8 +6,8 @@ import json
 import sys
 
 from .app import create_app
+from .backend.linux.connection import LibvirtConnection
 from .config import Config
-from .libvirt_conn import LibvirtConnection
 
 
 def main() -> None:

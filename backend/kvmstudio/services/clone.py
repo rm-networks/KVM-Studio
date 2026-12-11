@@ -27,9 +27,9 @@ import libvirt
 from lxml import etree
 
 from .. import helper_client
+from ..backend.linux.connection import LibvirtConnection
 from ..config import Config
 from ..errors import ApiException
-from ..libvirt_conn import LibvirtConnection
 from ..paths import in_library, library_root, resolve
 from . import disk_format, domain_xml, qemu_img
 from .create import nic_target

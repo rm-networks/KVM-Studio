@@ -1,13 +1,25 @@
-"""Turn libvirt errors into stable codes the frontend can translate."""
+"""Errors of the HTTP API: a stable code the frontend translates, and a message."""
 
 from __future__ import annotations
 
 from typing import Any
 
-import libvirt
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+
+from .backend.errors import (
+    BackendError,
+    Conflict,
+    Denied,
+    Failed,
+    Invalid,
+    Malformed,
+    NotFound,
+    Unavailable,
+    Unsupported,
+    from_native,
+)
 
 
 class ErrorBody(BaseModel):
@@ -19,21 +31,24 @@ class ApiError(BaseModel):
     error: ErrorBody
 
 
-_LIBVIRT_CODES: dict[int, tuple[int, str]] = {
-    libvirt.VIR_ERR_NO_CONNECT: (503, "libvirt.unreachable"),
-    libvirt.VIR_ERR_SYSTEM_ERROR: (503, "libvirt.unreachable"),
-    libvirt.VIR_ERR_AUTH_FAILED: (403, "libvirt.auth_failed"),
-    libvirt.VIR_ERR_AUTH_CANCELLED: (403, "libvirt.auth_failed"),
-    libvirt.VIR_ERR_AUTH_UNAVAILABLE: (403, "libvirt.auth_failed"),
-    libvirt.VIR_ERR_OPERATION_DENIED: (403, "libvirt.denied"),
-    libvirt.VIR_ERR_ACCESS_DENIED: (403, "libvirt.denied"),
-    libvirt.VIR_ERR_NO_DOMAIN: (404, "libvirt.no_domain"),
-    libvirt.VIR_ERR_NO_NETWORK: (404, "libvirt.no_network"),
-    libvirt.VIR_ERR_OPERATION_INVALID: (409, "libvirt.invalid_state"),
-    libvirt.VIR_ERR_NO_SUPPORT: (501, "libvirt.unsupported"),
-    # "cannot acquire state change lock": another job (a snapshot) holds the VM.
-    libvirt.VIR_ERR_OPERATION_TIMEOUT: (409, "libvirt.busy"),
+# The HTTP status of each kind of failure a backend reports.
+_STATUS: dict[type[BackendError], int] = {
+    Invalid: 422,
+    NotFound: 404,
+    Conflict: 409,
+    Denied: 403,
+    Unsupported: 501,
+    Unavailable: 503,
+    Malformed: 502,
+    Failed: 500,
 }
+
+
+def status_of(error: BackendError) -> int:
+    for kind in type(error).__mro__:
+        if kind in _STATUS:
+            return _STATUS[kind]
+    return 500
 
 
 class ApiException(Exception):
@@ -44,11 +59,12 @@ class ApiException(Exception):
         self.detail = detail
 
 
-def classify(exc: libvirt.libvirtError) -> tuple[int, str]:
-    code = exc.get_error_code()
-    if code is None:
-        return 500, "libvirt.error"
-    return _LIBVIRT_CODES.get(code, (500, "libvirt.error"))
+def classify(exc: BaseException) -> tuple[int, str]:
+    """HTTP status and code of a failure reported by the backend."""
+    error = from_native(exc)
+    if error is None:
+        return 500, "internal.error"
+    return status_of(error), error.code
 
 
 def error_response(status: int, code: str, detail: str) -> JSONResponse:
@@ -56,11 +72,11 @@ def error_response(status: int, code: str, detail: str) -> JSONResponse:
     return JSONResponse(status_code=status, content=body.model_dump())
 
 
-async def libvirt_error_handler(_request: Request, exc: Exception) -> JSONResponse:
-    if not isinstance(exc, libvirt.libvirtError):
+async def backend_error_handler(_request: Request, exc: Exception) -> JSONResponse:
+    error = from_native(exc)
+    if error is None:
         raise exc
-    status, code = classify(exc)
-    return error_response(status, code, exc.get_error_message() or str(exc))
+    return error_response(status_of(error), error.code, error.detail)
 
 
 async def api_exception_handler(_request: Request, exc: Exception) -> JSONResponse:

@@ -25,8 +25,8 @@ from typing import Any
 import libvirt
 from lxml import etree
 
+from ..backend.linux.connection import LibvirtConnection
 from ..errors import ApiException
-from ..libvirt_conn import LibvirtConnection
 from .clone import linked_clones
 from .tasks import Cancelled, Task
 

@@ -17,9 +17,9 @@ from typing import Literal
 import libvirt
 from lxml import etree
 
+from ..backend.linux.connection import LibvirtConnection
 from ..config import Config
 from ..errors import ApiException
-from ..libvirt_conn import LibvirtConnection
 from ..paths import LIBRARY_DIRNAME, VMS_DIRNAME, is_strictly_within, library_root, resolve
 from ..xml.profiles import PROFILES, NicModel
 from . import create, disk_format, domain_xml, networks, qemu_img

@@ -9,8 +9,8 @@ from fastapi.testclient import TestClient
 
 from kvmstudio import i18n
 from kvmstudio.app import create_app
+from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.config import Config, IsoLibrary, LibvirtSettings, StorageSettings
-from kvmstudio.libvirt_conn import LibvirtConnection
 
 TEST_URI = "test:///default"
 TOKEN = "test-token"

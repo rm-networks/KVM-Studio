@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from lxml import etree
 
-from kvmstudio.libvirt_conn import LibvirtConnection
+from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.services import networks as net
 
 from .helpers import AUTH

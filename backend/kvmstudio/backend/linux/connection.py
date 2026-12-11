@@ -5,16 +5,14 @@ from __future__ import annotations
 import contextlib
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass
-from typing import Literal, TypeVar
+from typing import TypeVar
 
 import libvirt
 
+from ..types import DomainState, DomainSummary, HostInfo
+
 T = TypeVar("T")
 
-DomainState = Literal[
-    "running", "paused", "shutting_down", "shutoff", "crashed", "suspended", "unknown"
-]
 
 _STATES: dict[int, DomainState] = {
     libvirt.VIR_DOMAIN_NOSTATE: "unknown",
@@ -52,25 +50,6 @@ def start_event_loop() -> None:
 
         threading.Thread(target=loop, name="libvirt-events", daemon=True).start()
         _event_loop_started = True
-
-
-@dataclass(frozen=True, slots=True)
-class DomainSummary:
-    uuid: str
-    name: str
-    state: DomainState
-    vcpus: int
-    memory_mib: int
-    persistent: bool
-
-
-@dataclass(frozen=True, slots=True)
-class HostInfo:
-    uri: str
-    hostname: str
-    driver: str
-    libvirt_version: str
-    hypervisor_version: str
 
 
 def format_version(packed: int) -> str:

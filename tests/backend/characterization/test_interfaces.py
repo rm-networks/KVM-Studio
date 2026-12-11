@@ -7,9 +7,9 @@ from pathlib import Path
 
 from kvmstudio import __version__
 from kvmstudio.app import create_app
+from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.cli import build_parser
 from kvmstudio.config import Config, LibvirtSettings
-from kvmstudio.libvirt_conn import LibvirtConnection
 
 from .recorder import compare, same_environment
 

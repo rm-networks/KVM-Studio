@@ -9,7 +9,7 @@ import libvirt
 from fastapi.testclient import TestClient
 from lxml import etree
 
-from kvmstudio.libvirt_conn import LibvirtConnection
+from kvmstudio.backend.linux.connection import LibvirtConnection
 
 from .helpers import AUTH, add_domain, needs_qemu_img, qcow2
 from .helpers import domain_xml as make_xml

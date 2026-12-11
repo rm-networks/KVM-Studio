@@ -6,8 +6,8 @@ import json
 import pytest
 
 from kvmstudio.app import create_app
+from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.config import Config
-from kvmstudio.libvirt_conn import LibvirtConnection
 from kvmstudio.shell.server import BackgroundServer, PortInUseError, bind_loopback
 
 

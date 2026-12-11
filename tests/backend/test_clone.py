@@ -15,9 +15,9 @@ from fastapi.testclient import TestClient
 from lxml import etree
 
 from kvmstudio import helper_client
+from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.config import Config
 from kvmstudio.errors import ApiException
-from kvmstudio.libvirt_conn import LibvirtConnection
 from kvmstudio.services import clone, qemu_img
 from kvmstudio.services.create import NewVm, NicChoice, create_vm
 from kvmstudio.services.library import metadata_values

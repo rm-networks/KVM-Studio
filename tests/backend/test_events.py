@@ -13,9 +13,9 @@ from starlette.testclient import WebSocketTestSession
 from starlette.websockets import WebSocketDisconnect
 
 from kvmstudio.app import create_app
+from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.config import Config
 from kvmstudio.events import EventHub
-from kvmstudio.libvirt_conn import LibvirtConnection
 
 from .conftest import TOKEN
 

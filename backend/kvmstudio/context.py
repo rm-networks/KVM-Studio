@@ -9,8 +9,9 @@ from typing import TYPE_CHECKING, Annotated, Literal, cast
 from fastapi import Depends
 from starlette.requests import HTTPConnection
 
+from .backend import Backend
+from .backend.linux.connection import LibvirtConnection
 from .config import Config
-from .libvirt_conn import LibvirtConnection
 
 if TYPE_CHECKING:
     from .auth.roles import Sharing
@@ -22,6 +23,9 @@ Mode = Literal["desktop", "web"]
 @dataclass(slots=True)
 class AppContext:
     config: Config
+    # The hypervisor, through the common layer.
+    backend: Backend
+    # The libvirt connection of the Linux backend, for the code not moved behind it yet.
     conn: LibvirtConnection
     token: str
     mode: Mode

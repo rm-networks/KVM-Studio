@@ -8,8 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from kvmstudio.app import create_app
+from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.config import Config, LibvirtSettings
-from kvmstudio.libvirt_conn import LibvirtConnection
 
 from .conftest import TEST_URI, TOKEN
 from .helpers import AUTH, add_domain, domain_xml, needs_qemu_img, qcow2, touch

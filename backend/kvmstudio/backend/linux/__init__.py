@@ -1,0 +1,41 @@
+"""The Linux backend: QEMU/KVM driven through libvirt.
+
+Everything specific to this platform lives under this package: libvirt and
+its XML, qemu-img, the privileged helper and its polkit rules, the ACLs on
+ISO folders, the firewall, systemd. libvirt stays the source of truth: the
+VMs and networks are ordinary libvirt objects, usable in virt-manager and
+virsh.
+"""
+
+from __future__ import annotations
+
+from ..capabilities import Capabilities
+from . import errors as _errors  # noqa: F401 - registers how libvirt errors read
+from .connection import LibvirtConnection
+
+CAPABILITIES = Capabilities(
+    name="libvirt",
+    virtual_networks=True,
+    snapshots=True,
+    snapshots_with_memory=True,
+    linked_clones=True,
+    usb_passthrough=True,
+    serial_console=True,
+    account_setup=True,
+    iso_access_fix=True,
+    package_removal=True,
+)
+
+
+class LinuxBackend:
+    capabilities = CAPABILITIES
+
+    def __init__(self, conn: LibvirtConnection) -> None:
+        self.conn = conn
+
+    @classmethod
+    def open(cls, uri: str) -> LinuxBackend:
+        return cls(LibvirtConnection(uri))
+
+    def close(self) -> None:
+        self.conn.close()

@@ -21,8 +21,8 @@ from fastapi.testclient import TestClient
 
 from kvmstudio import __version__
 from kvmstudio.app import create_app
+from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.config import Config, IsoLibrary, LibvirtSettings, StorageSettings
-from kvmstudio.libvirt_conn import LibvirtConnection
 
 from .recorder import NODE_XML, Recorder, compare, deterministic, recording, same_environment
 

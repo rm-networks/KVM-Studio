@@ -17,8 +17,8 @@ from lxml import etree
 from websockets.sync.client import ClientConnection, connect
 
 from kvmstudio.app import create_app
+from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.config import Config, LibvirtSettings
-from kvmstudio.libvirt_conn import LibvirtConnection
 from kvmstudio.shell.server import BackgroundServer, bind_loopback
 from kvmstudio.xml.devices import vdagent_channel, vnc_graphics
 

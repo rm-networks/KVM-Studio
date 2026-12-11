@@ -27,9 +27,9 @@ from typing import Literal
 import libvirt
 from lxml import etree
 
+from ..backend.linux.connection import LibvirtConnection
 from ..config import Config
 from ..errors import ApiException
-from ..libvirt_conn import LibvirtConnection
 from ..paths import LIBRARY_DIRNAME, in_iso_library, resolve
 from ..services import hardware
 from ..services.library import metadata_values, set_metadata

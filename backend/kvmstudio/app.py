@@ -8,6 +8,7 @@ import os
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import cast
 
 import libvirt
 from fastapi import APIRouter, Depends, FastAPI
@@ -44,6 +45,10 @@ from .auth.peer import LocalUserCheck
 from .auth.roles import HostCheck, require_access
 from .auth.roles import Sharing as LanSharing
 from .auth.token import LinkCodes
+from .backend import Backend, BackendError
+from .backend.errors import native_types
+from .backend.linux.connection import LibvirtConnection
+from .backend.select import as_backend
 from .config import Config, default_config_path, load_config
 from .console.serial import SerialOpener, open_libvirt_serial, serial_console
 from .console.vnc import ConsoleOpener, open_vnc_socket, vnc_console
@@ -52,12 +57,11 @@ from .errors import (
     ApiError,
     ApiException,
     api_exception_handler,
-    libvirt_error_handler,
+    backend_error_handler,
     validation_error_handler,
 )
 from .events import EventHub, events_socket
 from .frontend import find_frontend_dir
-from .libvirt_conn import LibvirtConnection
 from .limits import BodyLimit, SocketLimit, SocketOrigin
 from .security_headers import SecurityHeaders
 from .services import host_memory, vm_view
@@ -77,7 +81,7 @@ _ERROR_RESPONSES: dict[int | str, dict[str, object]] = {
 
 def create_app(
     config: Config,
-    conn: LibvirtConnection,
+    conn: Backend | LibvirtConnection,
     token: str,
     mode: Mode,
     frontend_dir: Path | None = None,
@@ -88,6 +92,10 @@ def create_app(
     sharing: LanSharing | None = None,
     api_schema: bool = False,
 ) -> FastAPI:
+    backend = as_backend(conn)
+    # Until every route speaks to the backend, the ones not moved yet use its connection.
+    conn = cast(LibvirtConnection, getattr(backend, "conn", None))
+
     def describe(uuid: str) -> dict[str, object] | None:
         # Read the config at call time: Preferences may have replaced it.
         entry = vm_view.one_vm(conn, app.state.context.config, uuid)
@@ -141,6 +149,7 @@ def create_app(
     app.state.on_restart = on_restart
     app.state.context = AppContext(
         config=config,
+        backend=backend,
         conn=conn,
         token=token,
         mode=mode,
@@ -158,7 +167,9 @@ def create_app(
     app.add_middleware(LocalUserCheck)
     # Outermost, for every answer, refusals included.
     app.add_middleware(SecurityHeaders, window=mode == "desktop")
-    app.add_exception_handler(libvirt.libvirtError, libvirt_error_handler)
+    app.add_exception_handler(BackendError, backend_error_handler)
+    for native in native_types():
+        app.add_exception_handler(native, backend_error_handler)
     app.add_exception_handler(ApiException, api_exception_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
 

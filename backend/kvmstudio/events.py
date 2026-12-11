@@ -26,7 +26,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .auth.roles import socket_role
 from .auth.token import offered_subprotocols
-from .libvirt_conn import LibvirtConnection
+from .backend.linux.connection import LibvirtConnection
 
 EVENTS_PROTOCOL = "kvmstudio.events"
 RECONNECT_INTERVAL = 3.0

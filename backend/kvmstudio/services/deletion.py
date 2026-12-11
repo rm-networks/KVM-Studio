@@ -14,9 +14,9 @@ from typing import Literal
 
 import libvirt
 
+from ..backend.linux.connection import LibvirtConnection
 from ..config import Config
 from ..errors import ApiException
-from ..libvirt_conn import LibvirtConnection
 from ..paths import in_iso_library, in_library, library_root, resolve
 from . import domain_xml, qemu_img
 

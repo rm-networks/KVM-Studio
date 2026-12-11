@@ -11,9 +11,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from kvmstudio import helper_client
+from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.config import Config
 from kvmstudio.errors import ApiException
-from kvmstudio.libvirt_conn import LibvirtConnection
 from kvmstudio.services import networks as net
 from kvmstudio.services import uninstall
 

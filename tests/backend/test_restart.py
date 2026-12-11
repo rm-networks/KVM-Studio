@@ -10,8 +10,8 @@ from fastapi.testclient import TestClient
 
 from kvmstudio import i18n
 from kvmstudio.app import create_app
+from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.config import Config, load_config
-from kvmstudio.libvirt_conn import LibvirtConnection
 from kvmstudio.shell import tray
 from kvmstudio.shell.backend_process import BackendError, BackendProcess
 from kvmstudio.shell.restart import RESTART_EXIT, restart_argv

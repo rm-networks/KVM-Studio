@@ -16,8 +16,8 @@ from typing import Literal
 import libvirt
 from lxml import etree
 
+from ..backend.linux.connection import LibvirtConnection
 from ..errors import ApiException
-from ..libvirt_conn import LibvirtConnection
 from ..xml import family
 from ..xml.devices import SPICE_AGENT_PORT, vdagent_channel
 from ..xml.profiles import PROFILES

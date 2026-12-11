@@ -13,7 +13,7 @@ from typing import Literal
 
 import libvirt
 
-from ..libvirt_conn import LibvirtConnection
+from ..backend.linux.connection import LibvirtConnection
 from . import networks as net
 from .host_kvm import kvm_state
 

@@ -12,8 +12,8 @@ from lxml import etree
 from starlette.websockets import WebSocketDisconnect
 
 from kvmstudio.app import create_app
+from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.config import Config
-from kvmstudio.libvirt_conn import LibvirtConnection
 from kvmstudio.xml.devices import vdagent_channel, vnc_graphics
 
 from .conftest import TOKEN

@@ -1,0 +1,33 @@
+"""What a backend can do, declared rather than guessed.
+
+The core asks "does this backend handle X?", never "are we on Linux?". A
+capability that is False hides the matching feature, and an operation a
+backend does not handle raises `Unsupported`.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True, slots=True)
+class Capabilities:
+    # Short name shown in the status bar and in reports ("libvirt").
+    name: str
+    # Virtual networks the backend creates and edits (NAT, host-only, port forwarding).
+    virtual_networks: bool = False
+    # Snapshots, and snapshots that keep the memory of a running VM.
+    snapshots: bool = False
+    snapshots_with_memory: bool = False
+    # Clones sharing the disk of their source.
+    linked_clones: bool = False
+    # USB devices of the host given to a running VM.
+    usb_passthrough: bool = False
+    # Serial console of a VM.
+    serial_console: bool = False
+    # The account running KVM Studio may need to be granted access (first run).
+    account_setup: bool = False
+    # Rights on ISO folders the hypervisor's own account may need (first run, Preferences).
+    iso_access_fix: bool = False
+    # A package manager the uninstall assistant can call.
+    package_removal: bool = False

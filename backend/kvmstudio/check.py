@@ -9,9 +9,9 @@ from typing import Literal
 
 import libvirt
 
+from .backend.linux.connection import LibvirtConnection
 from .config import Config
 from .i18n import t
-from .libvirt_conn import LibvirtConnection
 from .services import host_kvm
 
 Level = Literal["ok", "warn", "fail"]

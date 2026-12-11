@@ -3,7 +3,7 @@ from __future__ import annotations
 import libvirt
 import pytest
 
-from kvmstudio.libvirt_conn import LibvirtConnection, format_version
+from kvmstudio.backend.linux.connection import LibvirtConnection, format_version
 
 
 def test_lists_test_driver_domain(conn: LibvirtConnection) -> None:

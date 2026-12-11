@@ -17,9 +17,9 @@ from lxml import etree
 from starlette.concurrency import run_in_threadpool
 
 from ..auth.roles import socket_role
+from ..backend.linux.connection import LibvirtConnection
 from ..context import get_context
 from ..errors import ApiException, classify
-from ..libvirt_conn import LibvirtConnection
 from .rfb_filter import ClientStream
 
 ACCEPTED_PROTOCOL = "binary"

@@ -17,8 +17,8 @@ from kvmstudio.app import create_app
 from kvmstudio.auth import guest
 from kvmstudio.auth.guest import GuestSessions, LoginLimiter
 from kvmstudio.auth.roles import Sharing, guest_forbidden
+from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.config import Config
-from kvmstudio.libvirt_conn import LibvirtConnection
 
 from .conftest import TOKEN
 

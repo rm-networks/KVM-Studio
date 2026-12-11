@@ -128,9 +128,9 @@ class BackendProcess:
 def _serve(config_path: Path, mode: Literal["desktop", "web"], port: int) -> int:
     # Heavy imports only here, in the child.
     from ..app import create_app
+    from ..backend.linux.connection import LibvirtConnection
     from ..config import ConfigError, load_config
     from ..frontend import find_frontend_dir
-    from ..libvirt_conn import LibvirtConnection
     from .server import BackgroundServer, PortInUseError, bind_loopback
     from .sharing import SharingError, close_leftover_port, start_sharing, stop_sharing
 

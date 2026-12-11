@@ -18,8 +18,8 @@ from pathlib import Path
 import libvirt
 from lxml import etree
 
+from ..backend.linux.connection import LibvirtConnection
 from ..errors import ApiException
-from ..libvirt_conn import LibvirtConnection
 
 MASS_STORAGE = "08"
 SYSFS = Path("/sys")

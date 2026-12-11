@@ -16,9 +16,9 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from .. import helper_client
+from ..backend.linux.connection import LibvirtConnection
 from ..config import Config, config_dir
 from ..errors import ApiException
-from ..libvirt_conn import LibvirtConnection
 from ..paths import LIBRARY_DIRNAME, in_iso_library, in_library, library_root, resolve
 from . import library
 from . import networks as net

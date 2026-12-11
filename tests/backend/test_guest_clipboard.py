@@ -22,8 +22,8 @@ import libvirt_qemu
 import pytest
 
 from kvmstudio.app import create_app
+from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.config import Config, LibvirtSettings
-from kvmstudio.libvirt_conn import LibvirtConnection
 from kvmstudio.shell.server import BackgroundServer, bind_loopback
 
 from .rfb_client import ACTION_NOTIFY, ACTION_PROVIDE, ACTION_REQUEST, RfbClient

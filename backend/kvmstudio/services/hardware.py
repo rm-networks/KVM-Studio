@@ -14,9 +14,9 @@ from dataclasses import dataclass, field
 import libvirt
 from lxml import etree
 
+from ..backend.linux.connection import LibvirtConnection
 from ..config import Config
 from ..errors import ApiException
-from ..libvirt_conn import LibvirtConnection
 from ..paths import confine, in_iso_library
 from ..xml.profiles import NicModel
 from .create import nic_target

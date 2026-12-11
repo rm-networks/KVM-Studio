@@ -15,9 +15,9 @@ from pathlib import Path
 import libvirt
 from lxml import etree
 
+from ..backend.linux.connection import LibvirtConnection
 from ..config import Config
 from ..errors import ApiException
-from ..libvirt_conn import LibvirtConnection
 from ..paths import in_library, resolve
 from . import domain_xml, qemu_img
 

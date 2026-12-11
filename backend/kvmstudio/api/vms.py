@@ -9,10 +9,10 @@ from fastapi import APIRouter, Query, Request, Response
 from pydantic import AfterValidator, BaseModel
 from starlette.concurrency import run_in_threadpool
 
+from ..backend.types import DomainState
 from ..context import Context
 from ..errors import ApiException
 from ..events import EventHub
-from ..libvirt_conn import DomainState
 from ..paths import is_strictly_within, library_root
 from ..services import clone, deletion, library, options, vm_view
 from ..services.library import Drift, Files

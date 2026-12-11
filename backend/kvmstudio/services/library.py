@@ -27,9 +27,9 @@ from typing import Literal
 import libvirt
 from lxml import etree
 
+from ..backend.linux.connection import LibvirtConnection
 from ..config import Config
 from ..errors import ApiException
-from ..libvirt_conn import LibvirtConnection
 from ..paths import in_iso_library, in_library, is_strictly_within, library_root, resolve
 from . import disk_format, domain_xml, folder_order, qemu_img
 from .deletion import KeptFile, plan_files, used_elsewhere

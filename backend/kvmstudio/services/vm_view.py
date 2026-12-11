@@ -8,8 +8,9 @@ from typing import Any
 import libvirt
 from lxml import etree
 
+from ..backend.linux.connection import LibvirtConnection, summarize
+from ..backend.types import DomainState
 from ..config import Config
-from ..libvirt_conn import DomainState, LibvirtConnection, summarize
 from .library import Drift, Files, placements
 
 _PARSER = etree.XMLParser(resolve_entities=False)
