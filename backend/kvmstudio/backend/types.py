@@ -400,3 +400,45 @@ class UpdatePlan:
     # VMs back into the bridge afterwards, so those VMs are stopped first.
     restart: bool
     running: tuple[str, ...]
+
+
+# What keeps the hypervisor from reading an ISO image.
+IsoProblem = Literal["no_search", "no_read", "no_labels", "missing"]
+
+
+@dataclass(slots=True)
+class IsoAccess:
+    """Whether the hypervisor can read an image, and what to change if not."""
+
+    path: str
+    identity: str | None
+    readable: bool
+    problems: list[tuple[IsoProblem, str]] = field(default_factory=list)
+    commands: list[str] = field(default_factory=list)
+
+
+# What happens to the files of a VM found in a folder.
+ScanMode = Literal["keep", "copy", "move"]
+
+
+@dataclass(slots=True)
+class FoundVm:
+    id: str  # the folder of a group of disks, or the path of a definition
+    name: str
+    folder: str  # library folder rebuilt from the tree
+    disks: list[str]
+    definition: str | None = None  # libvirt XML file
+    known: str | None = None  # the libvirt VM that already uses these files
+    uefi: bool = False
+
+
+@dataclass(slots=True)
+class ScanChoice:
+    id: str
+    mode: ScanMode = "keep"
+
+
+@dataclass(slots=True)
+class ScanOutcome:
+    imported: list[str] = field(default_factory=list)
+    failed: list[tuple[str, str]] = field(default_factory=list)

@@ -3,15 +3,14 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Response
-from lxml import etree
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
-from ..backend.linux import hardware, helper_client
+from .. import rules
+from ..backend.types import IsoProblem
 from ..context import Context
-from ..errors import ApiException
-from ..isolib import access, scan
-from ..paths import confine, in_iso_library
+from ..isolib import scan
+from ..paths import confine
 
 router = APIRouter(tags=["isos"])
 
@@ -36,7 +35,7 @@ class IsoListing(BaseModel):
 
 
 class AccessProblem(BaseModel):
-    kind: access.Problem
+    kind: IsoProblem
     path: str
 
 
@@ -76,16 +75,9 @@ async def list_isos(ctx: Context) -> IsoListing:
     )
 
 
-def _qemu_identity(ctx: Context) -> access.Identity | None:
-    # A session connection runs QEMU as the user: no other identity to test.
-    if ctx.config.libvirt.uri.rstrip("/").endswith("/session"):
-        return None
-    return access.qemu_identity(ctx.conn.run(lambda c: c.getCapabilities()))
-
-
 def _report(ctx: Context, path: str) -> AccessReport:
     target = confine(path, ctx.config)
-    report = access.check(str(target), _qemu_identity(ctx))
+    report = ctx.backend.isos.access(str(target))
     return AccessReport(
         path=report.path,
         identity=report.identity,
@@ -105,42 +97,18 @@ async def fix_access(ctx: Context, body: AccessFix) -> AccessReport:
     """Ask the helper to add the ACLs QEMU needs inside the ISO library."""
 
     def run() -> AccessReport:
-        if not in_iso_library(body.path, ctx.config):
-            raise ApiException(403, "path.not_allowed", f"{body.path} is not in an ISO library")
+        rules.iso_from_a_library(body.path, ctx.config, body.path)
         target = str(confine(body.path, ctx.config))
-        helper_client.call("iso_acl", {"path": target})
-        # The folders above the library that the user owns: no root needed.
-        who = _qemu_identity(ctx)
-        if who is not None:
-            access.grant_search_on_own_folders(access.check(target, who), who)
+        ctx.backend.isos.fix_access(target)
         return _report(ctx, body.path)
 
     return await run_in_threadpool(run)
 
 
-def _cdroms(xml: str) -> list[tuple[etree._Element, CdromDevice]]:
-    root = etree.fromstring(xml.encode(), parser=etree.XMLParser(resolve_entities=False))
-    found = []
-    for disk in root.iterfind("devices/disk[@device='cdrom']"):
-        target = disk.find("target")
-        source = disk.find("source")
-        found.append(
-            (
-                disk,
-                CdromDevice(
-                    target=target.get("dev", "") if target is not None else "",
-                    bus=target.get("bus", "") if target is not None else "",
-                    path=source.get("file") if source is not None else None,
-                ),
-            )
-        )
-    return found
-
-
 @router.get("/vms/{uuid}/cdroms")
 async def list_cdroms(ctx: Context, uuid: str) -> list[CdromDevice]:
-    xml = await run_in_threadpool(ctx.conn.run, lambda c: c.lookupByUUIDString(uuid).XMLDesc(0))
-    return [device for _el, device in _cdroms(xml)]
+    drives = await run_in_threadpool(ctx.backend.isos.cdroms, uuid)
+    return [CdromDevice(target=d.target, bus=d.bus, path=d.path) for d in drives]
 
 
 @router.put("/vms/{uuid}/cdroms/{target}", status_code=204)
@@ -150,10 +118,9 @@ async def change_media(ctx: Context, uuid: str, target: str, body: MediaChange) 
     def run() -> None:
         # ISO images come from the declared libraries only (rule 5).
         path = str(confine(body.path, ctx.config)) if body.path else None
-        if path is not None and not in_iso_library(path, ctx.config):
-            raise ApiException(403, "path.not_allowed", f"{path} is not in an ISO library")
-
-        hardware.set_media(ctx.conn, uuid, target, path)
+        if path is not None:
+            rules.iso_from_a_library(path, ctx.config, path)
+        ctx.backend.hardware.set_media(uuid, target, path)
 
     await run_in_threadpool(run)
     return Response(status_code=204)

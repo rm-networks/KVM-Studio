@@ -11,8 +11,8 @@ from pathlib import Path
 import libvirt
 from lxml import etree
 
+from ... import rules
 from ...config import Config
-from ...errors import ApiException
 from ...paths import confine, in_iso_library, in_library, library_root, noted_root, resolve
 from ...services.library import _SEGMENT_RE, check_folder
 from ..errors import Conflict, Denied, Failed, Invalid, NotFound
@@ -101,8 +101,7 @@ def existing_disk(path: str, config: Config, mode: ExistingMode, *, confined: bo
         raise Invalid("vm.disk_not_absolute", f"{path} is not an absolute path")
     source = resolve(path)
     in_iso = in_iso_library(source, config)
-    if confined and not (in_library(source, config) or (in_iso and mode == "copy")):
-        raise ApiException(403, "path.not_allowed", f"{path} is outside the library")
+    rules.existing_disk(source, config, mode, confined=confined, shown=path)
     if in_iso and mode != "copy":
         raise Conflict(
             "vm.disk_in_iso_library", "ISO libraries are read only: copy the disk instead"
@@ -139,8 +138,7 @@ def create_vm(conn: LibvirtConnection, config: Config, vm: NewVm) -> str:
     iso = None
     if vm.iso:
         iso = confine(vm.iso, config)
-        if not in_iso_library(iso, config):
-            raise ApiException(403, "path.not_allowed", f"{vm.iso} is not in an ISO library")
+        rules.iso_from_a_library(iso, config, vm.iso)
     existing = (
         existing_disk(vm.existing_disk, config, vm.existing_mode, confined=vm.confined)
         if vm.existing_disk

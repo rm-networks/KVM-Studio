@@ -18,13 +18,12 @@ import shlex
 import stat
 import struct
 import subprocess
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
 
 from lxml import etree
 
-Problem = Literal["no_search", "no_read", "no_labels", "missing"]
+from ..types import IsoAccess as AccessReport
 
 ACL_XATTR = "system.posix_acl_access"
 ACL_USER_OBJ, ACL_USER, ACL_GROUP_OBJ, ACL_GROUP, ACL_MASK, ACL_OTHER = 1, 2, 4, 8, 16, 32
@@ -37,15 +36,6 @@ class Identity:
     gid: int
     groups: frozenset[int]
     name: str | None
-
-
-@dataclass(slots=True)
-class AccessReport:
-    path: str
-    identity: str | None
-    readable: bool
-    problems: list[tuple[Problem, str]] = field(default_factory=list)
-    commands: list[str] = field(default_factory=list)
 
 
 def qemu_identity(capabilities_xml: str) -> Identity | None:

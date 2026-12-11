@@ -14,9 +14,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from kvmstudio.app import create_app
+from kvmstudio.backend.linux import iso_access as access
 from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.config import Config, IsoLibrary, LibvirtSettings
-from kvmstudio.isolib import access
 from kvmstudio.isolib.scan import scan
 
 from .conftest import TEST_URI, TOKEN

@@ -86,7 +86,7 @@ async def get(ctx: Context) -> Preferences:
         config=ctx.config,
         config_path=str(ctx.config_path) if ctx.config_path else None,
         library_root=str(root) if root else None,
-        iso_declared=await run_in_threadpool(iso_libraries.declared_paths),
+        iso_declared=await run_in_threadpool(iso_libraries.declared_paths, ctx.backend),
     )
 
 
@@ -103,7 +103,7 @@ async def add_iso_library(ctx: Context, body: NewIsoLibrary) -> IsoLibraryChange
 
     def run() -> IsoLibraryChange:
         change = iso_libraries.add(
-            ctx.config, ctx.config_path, body.name, Path(body.path), body.recursive
+            ctx.backend, ctx.config, ctx.config_path, body.name, Path(body.path), body.recursive
         )
         return _change(ctx, change)
 
@@ -115,7 +115,9 @@ async def remove_iso_library(ctx: Context, body: IsoLibraryRef) -> IsoLibraryCha
     """Forget a library; the helper takes back the rights it gave QEMU there."""
 
     def run() -> IsoLibraryChange:
-        return _change(ctx, iso_libraries.remove(ctx.config, ctx.config_path, Path(body.path)))
+        return _change(
+            ctx, iso_libraries.remove(ctx.backend, ctx.config, ctx.config_path, Path(body.path))
+        )
 
     return await run_in_threadpool(run)
 

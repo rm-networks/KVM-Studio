@@ -24,8 +24,8 @@ from pathlib import Path
 import libvirt
 from lxml import etree
 
+from ... import rules
 from ...config import Config
-from ...errors import ApiException
 from ...paths import in_library, library_root
 from ...services.library import placement_of
 from ..errors import Conflict, Failed, Invalid, NotFound
@@ -74,8 +74,7 @@ def size(conn: LibvirtConnection, config: Config, uuid: str, target: str) -> Dis
 
 def expand(conn: LibvirtConnection, config: Config, uuid: str, target: str, gib: int) -> DiskSize:
     path, active = _find(conn, uuid, target)
-    if not in_library(str(path), config):
-        raise ApiException(403, "path.not_allowed", f"{path} is outside the KVM-Studio folder")
+    rules.inside_library(str(path), config, f"{path} is outside the KVM-Studio folder")
     if clones := linked_clones(conn, uuid):
         raise Conflict(
             "disk.linked_clones", "Linked clones are built on this disk: " + ", ".join(clones)

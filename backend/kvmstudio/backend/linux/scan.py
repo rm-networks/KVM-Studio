@@ -10,52 +10,29 @@ from __future__ import annotations
 
 import os
 import shutil
-from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
 
 import libvirt
 from lxml import etree
 
-from ..backend import BackendError
-from ..backend.linux import create, disk_format, domain_xml, networks, qemu_img
-from ..backend.linux.connection import LibvirtConnection
-from ..backend.linux.metadata import set_metadata_folder
-from ..backend.profiles import PROFILES, NicModel
-from ..backend.types import NewVm, NicChoice
-from ..config import Config
-from ..errors import ApiException
-from ..paths import LIBRARY_DIRNAME, VMS_DIRNAME, is_strictly_within, library_root, resolve
-from .library import _SEGMENT_RE, check_folder, create_folder
+from ...config import Config
+from ...errors import ApiException
+from ...paths import LIBRARY_DIRNAME, VMS_DIRNAME, is_strictly_within, library_root, resolve
+from ...services.library import _SEGMENT_RE, check_folder, create_folder
+from .. import BackendError
+from ..profiles import PROFILES, NicModel
+from ..types import FoundVm as Found
+from ..types import NewVm, NicChoice
+from ..types import ScanChoice as Choice
+from ..types import ScanMode as Mode
+from ..types import ScanOutcome as Outcome
+from . import create, disk_format, domain_xml, networks, qemu_img
+from .connection import LibvirtConnection
+from .metadata import set_metadata_folder
 
 MAX_DEPTH = 8
 MAX_FOLDERS = 5000
 _PARSER = etree.XMLParser(resolve_entities=False, no_network=True, remove_blank_text=True)
-
-Mode = Literal["keep", "copy", "move"]
-
-
-@dataclass(slots=True)
-class Found:
-    id: str  # the folder of a group of disks, or the path of a definition
-    name: str
-    folder: str  # library folder rebuilt from the tree
-    disks: list[str]
-    definition: str | None = None  # libvirt XML file
-    known: str | None = None  # the libvirt VM that already uses these files
-    uefi: bool = False
-
-
-@dataclass(slots=True)
-class Choice:
-    id: str
-    mode: Mode = "keep"
-
-
-@dataclass(slots=True)
-class Outcome:
-    imported: list[str] = field(default_factory=list)
-    failed: list[tuple[str, str]] = field(default_factory=list)
 
 
 def _known(conn: LibvirtConnection) -> tuple[dict[Path, str], dict[str, str], set[str]]:

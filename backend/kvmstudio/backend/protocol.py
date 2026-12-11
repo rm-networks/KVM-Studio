@@ -25,9 +25,12 @@ from .types import (
     CloseAction,
     DiskSize,
     DomainSummary,
+    Drive,
+    FoundVm,
     Hardware,
     HostHardware,
     HostInfo,
+    IsoAccess,
     KvmState,
     Limits,
     NetworkInfo,
@@ -37,6 +40,8 @@ from .types import (
     Options,
     OptionsChange,
     PowerAction,
+    ScanChoice,
+    ScanOutcome,
     Snapshot,
     UpdatePlan,
     UsbStorage,
@@ -275,6 +280,37 @@ class PlatformFacet(Protocol):
         """Take back what open_lan_port opened (asks for no password)."""
 
 
+class IsosFacet(Protocol):
+    def access(self, path: str) -> IsoAccess:
+        """Whether QEMU can read the image at path, and what keeps it from it."""
+
+    def fix_access(self, path: str) -> None:
+        """Grant QEMU the rights it needs inside an ISO library (asks for the password)."""
+
+    def cdroms(self, uuid: str) -> list[Drive]:
+        """The CD drives of a VM, as it runs now."""
+
+    def declared_libraries(self) -> list[str] | None:
+        """Folders whose rights may be fixed; None when nothing keeps such a list."""
+
+    def declare_library(self, path: Path) -> Path | None:
+        """Declare a new ISO library; the folder as checked, None when not declared."""
+
+    def withdraw_library(self, path: Path) -> list[str]:
+        """Forget an ISO library; the rights taken back."""
+
+
+class ScanFacet(Protocol):
+    def found(self, top: str) -> list[FoundVm]:
+        """VMs found under a folder: groups of disks, or definitions with their disks."""
+
+    def plan(self, config: Config, top: str, choices: list[ScanChoice]) -> list[tuple[str, str]]:
+        """The files the chosen imports would copy or move: (from, to)."""
+
+    def import_found(self, config: Config, top: str, choices: list[ScanChoice]) -> ScanOutcome:
+        """Define the chosen VMs, their files kept, copied or moved into the library."""
+
+
 class Backend(Protocol):
     # Facets are read-only attributes: a backend may type them more precisely.
     @property
@@ -312,6 +348,12 @@ class Backend(Protocol):
 
     @property
     def platform(self) -> PlatformFacet: ...
+
+    @property
+    def isos(self) -> IsosFacet: ...
+
+    @property
+    def scan(self) -> ScanFacet: ...
 
     def close(self) -> None:
         """Release the connection to the hypervisor."""

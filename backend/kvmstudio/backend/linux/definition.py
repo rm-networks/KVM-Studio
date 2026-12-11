@@ -15,16 +15,19 @@ from ..types import (
     AddedDisk,
     CloneKind,
     DiskSize,
+    FoundVm,
     Hardware,
     Limits,
     NewVm,
     Nic,
     Options,
     OptionsChange,
+    ScanChoice,
+    ScanOutcome,
     Snapshot,
     UsbStorage,
 )
-from . import clone, create, disks, hardware, options, snapshots, usb
+from . import clone, create, disks, hardware, options, scan, snapshots, usb
 from .connection import LibvirtConnection
 from .errors import facet
 
@@ -201,3 +204,21 @@ class Snapshots:
 
     def delete(self, uuid: str, name: str) -> None:
         snapshots.delete(self._conn, uuid, name)
+
+
+@facet
+class Scan:
+    def __init__(self, conn: LibvirtConnection) -> None:
+        self._conn = conn
+
+    def found(self, top: str) -> list[FoundVm]:
+        """VMs found under a folder: groups of disks, or definitions with their disks."""
+        return scan.scan(self._conn, top)
+
+    def plan(self, config: Config, top: str, choices: list[ScanChoice]) -> list[tuple[str, str]]:
+        """The files the chosen imports would copy or move: (from, to)."""
+        return scan.plan(self._conn, config, top, choices)
+
+    def import_found(self, config: Config, top: str, choices: list[ScanChoice]) -> ScanOutcome:
+        """Define the chosen VMs, their files kept, copied or moved into the library."""
+        return scan.import_found(self._conn, config, top, choices)

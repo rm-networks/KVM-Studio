@@ -6,14 +6,14 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from .. import rules
 from ..auth.roles import check_guest_networks
 from ..backend.profiles import NicModel
 from ..backend.types import MAX_GIB, MAX_NOTES
 from ..backend.types import Drive as DriveInfo
 from ..backend.types import Nic as NicInfo
 from ..context import Context
-from ..errors import ApiException
-from ..paths import confine, in_iso_library
+from ..paths import confine
 
 router = APIRouter(prefix="/vms", tags=["hardware"])
 
@@ -145,8 +145,7 @@ def _add_cdrom(ctx: Context, uuid: str, iso: str | None) -> bool:
     path = None
     if iso:
         path = str(confine(iso, ctx.config))
-        if not in_iso_library(path, ctx.config):
-            raise ApiException(403, "path.not_allowed", f"{iso} is not in an ISO library")
+        rules.iso_from_a_library(path, ctx.config, iso)
     return ctx.backend.hardware.add_cdrom(uuid, path)[1]
 
 

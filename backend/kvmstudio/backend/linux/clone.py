@@ -26,9 +26,9 @@ from typing import Any
 import libvirt
 from lxml import etree
 
+from ... import rules
 from ...config import Config
-from ...errors import ApiException
-from ...paths import LIBRARY_KEY, in_library, library_root, noted_root, resolve
+from ...paths import LIBRARY_KEY, library_root, noted_root, resolve
 from ...services.library import _SEGMENT_RE, check_folder
 from ...services.tasks import Task
 from ..errors import BackendError, Conflict, Denied, Invalid, NotFound
@@ -122,8 +122,8 @@ def prepare(
         if disk.source_type != "file" or disk.path is None:
             raise Invalid("clone.unsupported_disk", f"{disk.target} is not a file")
         source = resolve(disk.path)
-        if confined and not in_library(source, config):
-            raise ApiException(403, "path.not_allowed", f"{source} is outside the library")
+        if confined:
+            rules.inside_library(source, config, f"{source} is outside the library")
         # The format the definition declares, never the one the file looks like.
         source_format = disk.format
         info = qemu_img.image_info(source, source_format)

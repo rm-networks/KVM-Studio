@@ -15,9 +15,9 @@ from pathlib import Path
 import libvirt
 from lxml import etree
 
+from ... import rules
 from ...config import Config
-from ...errors import ApiException
-from ...paths import in_library, resolve
+from ...paths import resolve
 from ..errors import Invalid
 from . import domain_xml, qemu_img
 from .connection import LibvirtConnection
@@ -60,25 +60,20 @@ def checked_chain(path: Path, fmt: str, config: Config, *, confined: bool) -> li
     The owner may use any base, the chain is only logged. For a guest, every
     file of the chain must be in the library; nothing outside it is opened.
     """
-    chain = qemu_img.backing_files(
-        path, fmt, stop=(lambda p: not in_library(p, config)) if confined else None
-    )
+    chain = qemu_img.backing_files(path, fmt, stop=rules.chain_stop(config, confined=confined))
     if chain is None:
         raise Invalid("disk.unreadable_image", f"{path} is not a readable {fmt} image")
     if chain:
         log.info("disk %s is based on %s", path, " -> ".join(chain))
-    if confined and any(not in_library(p, config) for p in chain):
-        raise ApiException(
-            403, "path.not_allowed", f"the backing files of {path} are outside the library"
-        )
+    rules.backing_chain(path, chain, config, confined=confined)
     return chain
 
 
 def not_another_vms(path: Path, known: dict[Path, KnownDisk], uuid: str | None = None) -> None:
     """For a guest: refuses the disk of a VM other than uuid."""
     disk = known.get(resolve(path))
-    if disk is not None and disk.uuids - ({uuid} if uuid else set()):
-        raise ApiException(403, "disk.in_use", f"{path} is a disk of another virtual machine")
+    if disk is not None:
+        rules.not_another_vms(path, set(disk.uuids), uuid)
 
 
 def set_backing_store(disk: etree._Element, fmt: str, chain: list[str]) -> None:
