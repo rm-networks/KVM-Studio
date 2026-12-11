@@ -2,15 +2,13 @@ from __future__ import annotations
 
 import contextlib
 import re
-from typing import Annotated, Literal
+from typing import Annotated
 
-import libvirt
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import AfterValidator, BaseModel
 from starlette.concurrency import run_in_threadpool
 
-from ..backend.linux import clone, options
-from ..backend.types import DomainState
+from ..backend.types import DomainState, PowerAction
 from ..context import Context
 from ..errors import ApiException
 from ..events import EventHub
@@ -20,7 +18,6 @@ from ..services.library import Drift, Files
 
 router = APIRouter(prefix="/vms", tags=["vms"])
 
-PowerAction = Literal["start", "shutdown", "reboot", "reset", "poweroff"]
 
 # Names end up as folder names: no slash, no control characters, no leading dot.
 _NAME_RE = re.compile(r"^(?![.\s])[^/\\\x00-\x1f\x7f]{1,64}(?<!\s)$")
@@ -88,39 +85,18 @@ def power(
     ctx: Context, uuid: str, action: PowerAction, force: Annotated[bool, Query()] = False
 ) -> Response:
     """force: start a VM even though linked clones depend on its disks."""
-    if action == "start" and not force and (clones := clone.linked_clones(ctx.conn, uuid)):
+    if action == "start" and not force and (clones := ctx.backend.vms.linked_clones(uuid)):
         raise ApiException(
             409, "vm.has_linked_clones", "Linked clones depend on it: " + ", ".join(clones)
         )
 
-    def op(c: libvirt.virConnect) -> None:
-        dom = c.lookupByUUIDString(uuid)
-        if bool(dom.isActive()) == (action == "start"):
-            state = "running" if action == "start" else "not running"
-            raise ApiException(409, "libvirt.invalid_state", f"The virtual machine is {state}")
-        if action == "start":
-            # UEFI variables rebuilt once after Secure Boot was turned on or off.
-            flags = options.start_flags(dom.XMLDesc(libvirt.VIR_DOMAIN_XML_INACTIVE))
-            dom.createWithFlags(flags)
-            if flags:
-                options.started(dom)
-        elif action == "shutdown":
-            dom.shutdownFlags(0)
-        elif action == "reboot":
-            dom.reboot(0)
-        elif action == "reset":
-            dom.reset(0)
-        else:
-            dom.destroy()
-
-    ctx.conn.run(op)
+    ctx.backend.vms.power(uuid, action)
     return Response(status_code=204)
 
 
 @router.patch("/{uuid}", status_code=204)
 def update(ctx: Context, uuid: str, body: VmUpdate) -> Response:
-    # libvirt only renames shut-off domains and reports a clear error otherwise.
-    ctx.conn.run(lambda c: c.lookupByUUIDString(uuid).rename(body.name, 0))
+    ctx.backend.vms.rename(uuid, body.name)
     return Response(status_code=204)
 
 

@@ -14,7 +14,16 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from .capabilities import Capabilities
-from .types import DomainSummary, HostHardware, HostInfo, KvmState, VmRecord
+from .errors import BackendError
+from .types import (
+    CloseAction,
+    DomainSummary,
+    HostHardware,
+    HostInfo,
+    KvmState,
+    PowerAction,
+    VmRecord,
+)
 
 
 class HostFacet(Protocol):
@@ -58,6 +67,18 @@ class VmsFacet(Protocol):
 
     def linked_clones(self, uuid: str) -> list[str]:
         """Names of the VMs whose disks are overlays of this VM's disks."""
+
+    def power(self, uuid: str, action: PowerAction) -> None:
+        """Start, shut down, reboot, reset or power off; Conflict if already in that state."""
+
+    def rename(self, uuid: str, name: str) -> None:
+        """A new name for a shut-off VM."""
+
+    def running(self) -> list[tuple[str, str]]:
+        """(uuid, name) of the running VMs, by name."""
+
+    def stop_running(self, action: CloseAction) -> list[tuple[str, BackendError | None]]:
+        """Suspend, shut down or power off every running VM; each name with its failure."""
 
 
 class StorageFacet(Protocol):

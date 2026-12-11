@@ -12,11 +12,12 @@ from lxml import etree
 
 from ...config import Config
 from ...paths import rebased
-from ..types import DomainSummary, VmRecord
+from .. import errors as e
+from ..types import CloseAction, DomainSummary, PowerAction, VmRecord
 from . import domain_xml, qemu_img
 from .connection import LibvirtConnection, summarize
 from .disk_format import set_backing_store
-from .errors import facet
+from .errors import facet, kind_of
 from .metadata import metadata_values, notes, set_metadata
 
 if TYPE_CHECKING:
@@ -78,6 +79,12 @@ def _records(doms: list[libvirt.virDomain], live: bool) -> list[VmRecord]:
             if exc.get_error_code() != libvirt.VIR_ERR_NO_DOMAIN:
                 raise
     return rows
+
+
+def _running(c: libvirt.virConnect) -> list[libvirt.virDomain]:
+    return sorted(
+        c.listAllDomains(libvirt.VIR_CONNECT_LIST_DOMAINS_ACTIVE), key=lambda d: d.name().casefold()
+    )
 
 
 def rewrite_paths(xml: str, old: Path, new: Path) -> str:
@@ -183,6 +190,61 @@ class Vms:
 
     def snapshot_count(self, uuid: str) -> int:
         return self._conn.run(lambda c: int(c.lookupByUUIDString(uuid).snapshotNum(0)))
+
+    def power(self, uuid: str, action: PowerAction) -> None:
+        def op(c: libvirt.virConnect) -> None:
+            from .options import start_flags, started
+
+            dom = c.lookupByUUIDString(uuid)
+            if bool(dom.isActive()) == (action == "start"):
+                state = "running" if action == "start" else "not running"
+                raise e.Conflict("libvirt.invalid_state", f"The virtual machine is {state}")
+            if action == "start":
+                # UEFI variables rebuilt once after Secure Boot was turned on or off.
+                flags = start_flags(dom.XMLDesc(libvirt.VIR_DOMAIN_XML_INACTIVE))
+                dom.createWithFlags(flags)
+                if flags:
+                    started(dom)
+            elif action == "shutdown":
+                dom.shutdownFlags(0)
+            elif action == "reboot":
+                dom.reboot(0)
+            elif action == "reset":
+                dom.reset(0)
+            else:
+                dom.destroy()
+
+        self._conn.run(op)
+
+    def rename(self, uuid: str, name: str) -> None:
+        # libvirt only renames shut-off domains and reports a clear error otherwise.
+        self._conn.run(lambda c: c.lookupByUUIDString(uuid).rename(name, 0))
+
+    def running(self) -> list[tuple[str, str]]:
+        """(uuid, name) of the running VMs, by name."""
+        return self._conn.run(lambda c: [(d.UUIDString(), d.name()) for d in _running(c)])
+
+    def stop_running(self, action: CloseAction) -> list[tuple[str, e.BackendError | None]]:
+        """Suspend, shut down or power off every running VM; each name with its failure."""
+
+        def op(c: libvirt.virConnect) -> list[tuple[str, e.BackendError | None]]:
+            result: list[tuple[str, e.BackendError | None]] = []
+            for dom in _running(c):
+                try:
+                    if action == "suspend":
+                        # Saved to disk; libvirt restores it at the next start.
+                        dom.managedSave(0)
+                    elif action == "shutdown":
+                        dom.shutdownFlags(0)
+                    else:
+                        dom.destroy()
+                    result.append((dom.name(), None))
+                except libvirt.libvirtError as exc:
+                    kind, code = kind_of(exc)
+                    result.append((dom.name(), kind(code, str(exc))))
+            return result
+
+        return self._conn.run(op)
 
     def linked_clones(self, uuid: str) -> list[str]:
         from .clone import linked_clones

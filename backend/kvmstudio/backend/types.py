@@ -7,6 +7,10 @@ from typing import Literal
 
 from .profiles import DiskBus, NicModel
 
+PowerAction = Literal["start", "shutdown", "reboot", "reset", "poweroff"]
+# What to do with the running VMs when KVM Studio closes.
+CloseAction = Literal["suspend", "shutdown", "poweroff"]
+
 DomainState = Literal[
     "running", "paused", "shutting_down", "shutoff", "crashed", "suspended", "unknown"
 ]
