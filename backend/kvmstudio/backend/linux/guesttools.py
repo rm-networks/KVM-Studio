@@ -27,22 +27,22 @@ from typing import Literal
 import libvirt
 from lxml import etree
 
-from ..backend import BackendError
-from ..backend.linux import hardware
-from ..backend.linux.connection import LibvirtConnection
-from ..backend.linux.metadata import metadata_values, set_metadata
-from ..config import Config
-from ..errors import ApiException
-from ..paths import LIBRARY_DIRNAME, in_iso_library, resolve
-
-Family = Literal["windows", "linux", "bsd", "other"]
-VirtioState = Literal["ok", "unset", "missing", "outside"]
+from ...config import Config
+from ...errors import ApiException
+from ...paths import LIBRARY_DIRNAME, in_iso_library, resolve
+from .. import BackendError
+from ..types import WINDOWS_INSTALLER, GuestToolsState, VirtioState
+from ..types import GuestFamily as Family
+from . import hardware
+from .connection import LibvirtConnection
+from .errors import facet
+from .metadata import metadata_values, set_metadata
 
 LIBOSINFO_NS = "http://libosinfo.org/xmlns/libvirt/domain/1.0"
 TOOLS_DIRNAME = "Tools"
 VOLUME_ID = "KS_TOOLS"
-WINDOWS_INSTALLER = "virtio-win-guest-tools.exe"
-FILES = Path(__file__).parent / "files"
+# The contents of the CDs, kept with the application (kvmstudio/guesttools/files).
+FILES = Path(__file__).resolve().parents[2] / "guesttools" / "files"
 AGENT_CHANNEL = "org.qemu.guest_agent.0"
 # Shown in the dialog with a Copy button. No root needed here: the CD is
 # found where the desktop mounted it, or mounted with udisksctl; install.sh
@@ -283,3 +283,45 @@ def eject(conn: LibvirtConnection, uuid: str) -> list[str]:
             hardware.set_media(conn, uuid, target, path or None)
     conn.run(lambda c: set_metadata(c.lookupByUUIDString(uuid), tools_media=""))
     return sorted(t for t in saved if t in present)
+
+
+@facet
+class GuestTools:
+    def __init__(self, conn: LibvirtConnection) -> None:
+        self._conn = conn
+
+    def state(self, config: Config, uuid: str) -> GuestToolsState:
+        """Its system, whether its agent answers, whether the tools CD is in."""
+
+        def op(c: libvirt.virConnect) -> GuestToolsState:
+            dom = c.lookupByUUIDString(uuid)
+            active = bool(dom.isActive())
+            xml = dom.XMLDesc(0)
+            family = metadata_values(xml).get("family") or guess_family(xml)
+            state, iso = virtio_iso(config)
+            return GuestToolsState(
+                active=active,
+                family=family if family in ("windows", "linux", "bsd", "other") else None,  # type: ignore[arg-type]
+                agent=active and agent_responds(dom),
+                inserted=inserted(xml),
+                virtio_win=str(iso) if iso else None,
+                virtio_state=state,
+                linux_command=LINUX_COMMAND,
+            )
+
+        return self._conn.run(op)
+
+    def insert(self, config: Config, uuid: str, family: Family) -> tuple[str, bool]:
+        """Put the tools CD in; the drive and whether it waits for a restart."""
+        return insert(self._conn, config, uuid, family)
+
+    def eject(self, uuid: str) -> list[str]:
+        """Take the tools CD out, putting back what was there; the drives."""
+        return eject(self._conn, uuid)
+
+    def agent_responds(self, uuid: str) -> bool:
+        def op(c: libvirt.virConnect) -> bool:
+            dom = c.lookupByUUIDString(uuid)
+            return bool(dom.isActive()) and agent_responds(dom)
+
+        return self._conn.run(op)

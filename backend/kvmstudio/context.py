@@ -4,7 +4,7 @@ import socket
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Literal, cast
+from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
 
 from fastapi import Depends
 from starlette.requests import HTTPConnection
@@ -29,7 +29,7 @@ class AppContext:
     conn: LibvirtConnection
     token: str
     mode: Mode
-    open_console: Callable[[LibvirtConnection, str], socket.socket]
+    open_console: Callable[[Any, str], socket.socket]
     open_serial: SerialOpener
     # Where Preferences are saved; None when the app runs without a file (tests).
     config_path: Path | None = None

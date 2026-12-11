@@ -18,6 +18,7 @@ from .errors import (
     Malformed,
     NotFound,
     Rejected,
+    TimedOut,
     Unavailable,
     Unsupported,
 )
@@ -34,6 +35,7 @@ __all__ = [
     "Malformed",
     "NotFound",
     "Rejected",
+    "TimedOut",
     "Unavailable",
     "Unsupported",
 ]

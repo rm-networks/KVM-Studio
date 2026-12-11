@@ -51,8 +51,8 @@ from .backend.linux import options as vm_options
 from .backend.linux.connection import LibvirtConnection
 from .backend.select import as_backend
 from .config import Config, default_config_path, load_config
-from .console.serial import SerialOpener, open_libvirt_serial, serial_console
-from .console.vnc import ConsoleOpener, open_vnc_socket, vnc_console
+from .console.serial import SerialOpener, open_serial, serial_console
+from .console.vnc import ConsoleOpener, open_console, vnc_console
 from .context import AppContext, Mode
 from .errors import (
     ApiError,
@@ -85,8 +85,8 @@ def create_app(
     token: str,
     mode: Mode,
     frontend_dir: Path | None = None,
-    open_console: ConsoleOpener = open_vnc_socket,
-    open_serial: SerialOpener = open_libvirt_serial,
+    open_console: ConsoleOpener = open_console,
+    open_serial: SerialOpener = open_serial,
     config_path: Path | None = None,
     on_restart: Callable[[], None] | None = None,
     sharing: LanSharing | None = None,

@@ -13,11 +13,11 @@ import pytest
 from fastapi.testclient import TestClient
 from lxml import etree
 
+from kvmstudio.backend.linux import guesttools as tools
 from kvmstudio.backend.linux import hardware
 from kvmstudio.backend.linux.metadata import metadata_values
 from kvmstudio.config import Config
 from kvmstudio.errors import ApiException
-from kvmstudio.guesttools import tools
 
 from .helpers import AUTH, touch
 

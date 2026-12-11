@@ -56,6 +56,10 @@ class Rejected(BackendError):
     """A component turned the request down without saying why it is invalid."""
 
 
+class TimedOut(BackendError):
+    """A component did not answer in time."""
+
+
 class Failed(BackendError):
     """It was tried and failed: a disk image that could not be written."""
 

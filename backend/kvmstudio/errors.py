@@ -17,6 +17,7 @@ from .backend.errors import (
     Malformed,
     NotFound,
     Rejected,
+    TimedOut,
     Unavailable,
     Unsupported,
     from_native,
@@ -42,6 +43,7 @@ _STATUS: dict[type[BackendError], int] = {
     Unavailable: 503,
     Malformed: 502,
     Rejected: 400,
+    TimedOut: 504,
     Failed: 500,
 }
 

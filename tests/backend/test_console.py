@@ -159,7 +159,7 @@ SPICE_VM = (
 def test_vm_without_vnc_is_explained(
     config: Config, conn: LibvirtConnection, frontend_dir: Path
 ) -> None:
-    from kvmstudio.console.vnc import open_vnc_socket
+    from kvmstudio.backend.linux.console import open_vnc_socket
 
     client = make_client(config, conn, frontend_dir, open_vnc_socket)
     uuid = conn.run(lambda c: c.lookupByName("test").UUIDString())

@@ -442,3 +442,41 @@ class ScanChoice:
 class ScanOutcome:
     imported: list[str] = field(default_factory=list)
     failed: list[tuple[str, str]] = field(default_factory=list)
+
+
+@dataclass(frozen=True, slots=True)
+class DisplayState:
+    """What a VM shows and shares: its displays, copy and paste, its serial console."""
+
+    # Display types the running VM offers right now ("vnc", "spice"), and its config.
+    live: list[str]
+    config: list[str]
+    clipboard: bool  # a copy and paste channel, now (or in the config when off)
+    clipboard_config: bool  # the same, in the config: the running VM gets it at next boot
+    clipboard_isolated: bool  # turned off on purpose in Options > Isolation
+    active: bool
+    serial: bool  # a serial console (firewalls, appliances)
+
+
+# The kind of system a guest runs, for its tools CD.
+GuestFamily = Literal["windows", "linux", "bsd", "other"]
+
+
+# The virtio-win ISO of the Preferences: set and usable, or what is wrong with it.
+VirtioState = Literal["ok", "unset", "missing", "outside"]
+
+
+@dataclass(frozen=True, slots=True)
+class GuestToolsState:
+    """The guest tools of a VM: its system, its agent, the tools CD."""
+
+    active: bool
+    family: GuestFamily | None
+    agent: bool  # the guest agent answers
+    inserted: bool  # the tools CD is in a drive
+    virtio_win: str | None  # the virtio-win ISO of the Preferences, as configured
+    virtio_state: VirtioState
+    linux_command: str  # what to run in a Linux guest to install the tools
+
+
+WINDOWS_INSTALLER = "virtio-win-guest-tools.exe"

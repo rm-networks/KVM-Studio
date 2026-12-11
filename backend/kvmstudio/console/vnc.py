@@ -10,40 +10,27 @@ import asyncio
 import contextlib
 import socket
 from collections.abc import Callable
+from typing import Any
 
-import libvirt
 from fastapi import WebSocket
-from lxml import etree
 from starlette.concurrency import run_in_threadpool
 
 from ..auth.roles import socket_role
-from ..backend import BackendError
-from ..backend.linux.connection import LibvirtConnection
+from ..backend import Backend
+from ..backend.errors import from_native
 from ..context import get_context
-from ..errors import ApiException, classify, status_of
+from ..errors import status_of
 from .rfb_filter import ClientStream
 
 ACCEPTED_PROTOCOL = "binary"
 
-ConsoleOpener = Callable[[LibvirtConnection, str], socket.socket]
+# Opens the display of a VM; it receives the app's backend (a test's opener may ignore it).
+ConsoleOpener = Callable[[Any, str], socket.socket]
 
 
-def graphics_types(xml: str) -> list[str]:
-    """Types of the <graphics> devices, in order ("vnc", "spice"...)."""
-    root = etree.fromstring(xml.encode(), parser=etree.XMLParser(resolve_entities=False))
-    return [g.get("type", "") for g in root.iterfind("devices/graphics")]
-
-
-def open_vnc_socket(conn: LibvirtConnection, uuid: str) -> socket.socket:
-    def op(c: libvirt.virConnect) -> int:
-        dom = c.lookupByUUIDString(uuid)
-        # VMs made in virt-manager often have SPICE first: pick the VNC display.
-        types = graphics_types(dom.XMLDesc(0))
-        if "vnc" not in types:
-            raise ApiException(409, "console.no_vnc", "The virtual machine has no VNC display")
-        return dom.openGraphicsFD(types.index("vnc"), libvirt.VIR_DOMAIN_OPEN_GRAPHICS_SKIPAUTH)
-
-    return socket.socket(fileno=conn.run(op))
+def open_console(backend: Backend, uuid: str) -> socket.socket:
+    """The default opener: the VNC display, through the backend."""
+    return backend.console.open_vnc(uuid)
 
 
 # Shared console (F-104): from this many people on, the guest is not resized.
@@ -91,15 +78,13 @@ async def vnc_console(websocket: WebSocket, uuid: str) -> None:
         await websocket.close(code=4401)
         return
     try:
-        sock = await run_in_threadpool(ctx.open_console, ctx.conn, uuid)
-    except libvirt.libvirtError as exc:
-        status, code = classify(exc)
+        sock = await run_in_threadpool(ctx.open_console, ctx.backend, uuid)
+    except Exception as exc:
+        error = from_native(exc)
+        if error is None:
+            raise
         await websocket.accept(subprotocol=ACCEPTED_PROTOCOL)
-        await websocket.close(code=4000 + status, reason=code)
-        return
-    except BackendError as exc:
-        await websocket.accept(subprotocol=ACCEPTED_PROTOCOL)
-        await websocket.close(code=4000 + status_of(exc), reason=exc.code)
+        await websocket.close(code=4000 + status_of(error), reason=error.code)
         return
     await websocket.accept(subprotocol=ACCEPTED_PROTOCOL)
     _viewers(websocket, uuid, +1)

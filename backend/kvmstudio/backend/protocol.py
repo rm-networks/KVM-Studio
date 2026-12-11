@@ -10,6 +10,7 @@ to the hypervisor (an XML document, a connection object) crosses this line.
 from __future__ import annotations
 
 import ipaddress
+import socket
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, Literal, Protocol
@@ -24,9 +25,12 @@ from .types import (
     CloneKind,
     CloseAction,
     DiskSize,
+    DisplayState,
     DomainSummary,
     Drive,
     FoundVm,
+    GuestFamily,
+    GuestToolsState,
     Hardware,
     HostHardware,
     HostInfo,
@@ -47,6 +51,30 @@ from .types import (
     UsbStorage,
     VmRecord,
 )
+
+
+class SerialChannel(Protocol):
+    """A serial console: bytes from the guest to on_data, bytes to the guest with send."""
+
+    def start(self, on_data: Callable[[bytes], None], on_end: Callable[[], None]) -> None: ...
+    def send(self, data: bytes) -> None: ...
+    def close(self) -> None: ...
+
+
+class ConsoleFacet(Protocol):
+    def open_vnc(self, uuid: str) -> socket.socket:
+        """A socket speaking RFB to the VNC display of the running VM."""
+
+    def open_serial(self, uuid: str) -> SerialChannel:
+        """The first serial console of the running VM."""
+
+
+class DisplayFacet(Protocol):
+    def info(self, uuid: str) -> DisplayState:
+        """The displays and the copy and paste channel of a VM, now and at next start."""
+
+    def enable_console(self, uuid: str) -> bool:
+        """A VNC display and the copy and paste channel; True when it waits for a restart."""
 
 
 class HostFacet(Protocol):
@@ -311,6 +339,19 @@ class ScanFacet(Protocol):
         """Define the chosen VMs, their files kept, copied or moved into the library."""
 
 
+class GuestToolsFacet(Protocol):
+    def state(self, config: Config, uuid: str) -> GuestToolsState:
+        """Its system, whether its agent answers, whether the tools CD is in."""
+
+    def insert(self, config: Config, uuid: str, family: GuestFamily) -> tuple[str, bool]:
+        """Put the tools CD in; the drive and whether it waits for a restart."""
+
+    def eject(self, uuid: str) -> list[str]:
+        """Take the tools CD out, putting back what was there; the drives."""
+
+    def agent_responds(self, uuid: str) -> bool: ...
+
+
 class Backend(Protocol):
     # Facets are read-only attributes: a backend may type them more precisely.
     @property
@@ -354,6 +395,15 @@ class Backend(Protocol):
 
     @property
     def scan(self) -> ScanFacet: ...
+
+    @property
+    def console(self) -> ConsoleFacet: ...
+
+    @property
+    def display(self) -> DisplayFacet: ...
+
+    @property
+    def guest_tools(self) -> GuestToolsFacet: ...
 
     def close(self) -> None:
         """Release the connection to the hypervisor."""

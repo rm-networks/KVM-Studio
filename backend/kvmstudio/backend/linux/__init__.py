@@ -12,7 +12,10 @@ from __future__ import annotations
 from ..capabilities import Capabilities
 from . import errors as _errors  # noqa: F401 - registers how libvirt errors read
 from .connection import LibvirtConnection
+from .console import Console
 from .definition import Creation, Disks, HardwareFacet, OptionsFacet, Scan, Snapshots, Usb
+from .display import Display
+from .guesttools import GuestTools
 from .host import Host
 from .isos import Isos
 from .networking import Networks, Platform
@@ -51,6 +54,9 @@ class LinuxBackend:
         self.platform = Platform()
         self.isos = Isos(conn)
         self.scan = Scan(conn)
+        self.console = Console(conn)
+        self.display = Display(conn)
+        self.guest_tools = GuestTools(conn)
 
     @classmethod
     def open(cls, uri: str) -> LinuxBackend:

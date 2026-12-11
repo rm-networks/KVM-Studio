@@ -10,8 +10,9 @@ from starlette.websockets import WebSocketDisconnect
 
 from kvmstudio.app import create_app
 from kvmstudio.backend.linux.connection import LibvirtConnection
+from kvmstudio.backend.linux.console import has_serial
+from kvmstudio.backend.protocol import SerialChannel
 from kvmstudio.config import Config
-from kvmstudio.console.serial import SerialChannel, has_serial
 from kvmstudio.errors import ApiException
 
 from .conftest import TOKEN
