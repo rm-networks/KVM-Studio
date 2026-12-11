@@ -1,0 +1,9 @@
+-h --help | dest=help | nargs=0 | choices=None | default='==SUPPRESS==' | help=show this help message and exit
+--mode | dest=mode | nargs=None | choices=['desktop', 'web'] | default=None | help=interface mode (default: [interface] mode from the configuration)
+--config | dest=config | nargs=None | choices=None | default=None | help=configuration file to use
+--check | dest=check | nargs=0 | choices=None | default=False | help=check the configuration and the host, then exit
+--reload | dest=reload | nargs=0 | choices=None | default=False | help=web mode: restart on code changes (development)
+--no-browser | dest=no_browser | nargs=0 | choices=None | default=False | help=web mode: do not open the browser
+--uninstall | dest=uninstall | nargs=0 | choices=None | default=False | help=uninstall KVM Studio (asks what to remove)
+--uninstall-wizard | dest=uninstall_wizard | nargs=0 | choices=None | default=False | help=open the uninstall assistant window
+--version | dest=version | nargs=0 | choices=None | default='==SUPPRESS==' | help=show program's version number and exit
