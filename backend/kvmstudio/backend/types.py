@@ -48,14 +48,15 @@ class DiskRef:
 
 
 @dataclass(frozen=True, slots=True)
-class VmRecord:
-    """A VM with what its definition says about its files and KVM Studio's notes.
+class VmFiles:
+    """A VM as the library sees it: its files and KVM Studio's notes about it.
 
     The library reasons on this: where the files are, which folder the VM
     belongs to, whether two VMs share a file.
     """
 
-    summary: DomainSummary
+    uuid: str
+    name: str
     # Running, paused or saving: the hypervisor holds it.
     active: bool
     disks: tuple[DiskRef, ...]
@@ -63,16 +64,15 @@ class VmRecord:
     nvram: str | None
     # KVM Studio's own fields kept with the VM (folder, profile, library...).
     metadata: dict[str, str]
+
+
+@dataclass(frozen=True, slots=True)
+class VmRecord(VmFiles):
+    """A VM with its files, its state as the list shows it and its notes."""
+
+    summary: DomainSummary
     # Free text the person wrote about the VM.
     notes: str
-
-    @property
-    def uuid(self) -> str:
-        return self.summary.uuid
-
-    @property
-    def name(self) -> str:
-        return self.summary.name
 
 
 @dataclass(frozen=True, slots=True)

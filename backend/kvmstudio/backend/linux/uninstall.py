@@ -48,7 +48,7 @@ def plan(
     root = library_root(config)
     result = UninstallPlan(str(root) if root else None)
     backend = _backend(conn)
-    domains = backend.vms.records()
+    domains = backend.vms.files()
     places = library.placements(domains, config)
     managed = {r.uuid for r, p in zip(domains, places, strict=True) if p.managed}
     others = [r for r in domains if r.uuid not in managed]

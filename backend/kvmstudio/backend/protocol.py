@@ -57,6 +57,7 @@ from .types import (
     UninstallReport,
     UpdatePlan,
     UsbStorage,
+    VmFiles,
     VmRecord,
 )
 
@@ -112,6 +113,9 @@ class HostFacet(Protocol):
 class VmsFacet(Protocol):
     def summaries(self) -> list[DomainSummary]:
         """Every VM, as the list shows it."""
+
+    def files(self, *, live: bool = False) -> list[VmFiles]:
+        """Every VM with its files: what the library needs, without reading states."""
 
     def records(self, *, live: bool = False) -> list[VmRecord]:
         """Every VM with its files and notes. live: as it runs now, not as it will start."""

@@ -135,7 +135,8 @@ class LibvirtConnection:
         return self.run(lambda c: summarize(c.lookupByUUIDString(uuid)))
 
 
-def summarize(dom: libvirt.virDomain) -> DomainSummary:
+def summarize(dom: libvirt.virDomain, persistent: bool | None = None) -> DomainSummary:
+    """The summary of a domain; persistent may be known already (one call for all)."""
     state, max_mem_kib, _mem, vcpus, _cpu_time = dom.info()
     return DomainSummary(
         uuid=dom.UUIDString(),
@@ -143,7 +144,7 @@ def summarize(dom: libvirt.virDomain) -> DomainSummary:
         state=_STATES.get(state, "unknown"),
         vcpus=vcpus,
         memory_mib=max_mem_kib // 1024,
-        persistent=dom.isPersistent() == 1,
+        persistent=dom.isPersistent() == 1 if persistent is None else persistent,
     )
 
 

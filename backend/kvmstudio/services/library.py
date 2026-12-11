@@ -19,13 +19,13 @@ import shutil
 import subprocess
 import threading
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
 from ..backend import Backend, BackendError
-from ..backend.types import KeptFile, VmDeletion, VmRecord
+from ..backend.types import KeptFile, VmDeletion, VmFiles
 from ..config import Config
 from ..errors import ApiException
 from ..paths import (
@@ -96,13 +96,13 @@ def _folder_dir(root: Path, folder: str) -> Path:
 # Placement
 
 
-def _file_disks(record: VmRecord) -> list[str]:
+def _file_disks(record: VmFiles) -> list[str]:
     return [
         d.path for d in record.disks if d.path and d.source_type == "file" and d.device == "disk"
     ]
 
 
-def _candidate(record: VmRecord, config: Config) -> Path | None:
+def _candidate(record: VmFiles, config: Config) -> Path | None:
     """Folder holding the VM's first disk, when that disk is inside the library."""
     root = library_root(config)
     if root is None:
@@ -121,7 +121,7 @@ def _own_folder(candidate: Path, root: Path, shared: bool) -> bool:
         return True  # moved away by hand: it was a VM folder, see drift
 
 
-def _noted_folder(record: VmRecord, root: Path) -> str | None:
+def _noted_folder(record: VmFiles, root: Path) -> str | None:
     """The folder note, if it was written under this library root."""
     values = record.metadata
     meta = values.get("folder")
@@ -139,7 +139,7 @@ def _rel(path: Path, root: Path) -> str:
     return "" if str(rel) == "." else rel.as_posix()
 
 
-def placements(records: list[VmRecord], config: Config) -> list[Placement]:
+def placements(records: Sequence[VmFiles], config: Config) -> list[Placement]:
     """Placement of each VM; all of them are needed to spot shared folders."""
     root = library_root(config)
     candidates = [_candidate(record, config) for record in records]
@@ -172,7 +172,7 @@ def placements(records: list[VmRecord], config: Config) -> list[Placement]:
     return result
 
 
-def placement(record: VmRecord, config: Config, others: Iterable[VmRecord] = ()) -> Placement:
+def placement(record: VmFiles, config: Config, others: Iterable[VmFiles] = ()) -> Placement:
     return placements([record, *others], config)[0]
 
 
@@ -237,9 +237,9 @@ def create_folder(config: Config, folder: str) -> str:
     return folder
 
 
-def _snapshot(backend: Backend) -> list[VmRecord]:
+def _snapshot(backend: Backend) -> list[VmFiles]:
     """Every VM, as its next start will see it."""
-    return backend.vms.records()
+    return backend.vms.files()
 
 
 def _in_subtree(folder: str, top: str) -> bool:
@@ -248,7 +248,7 @@ def _in_subtree(folder: str, top: str) -> bool:
 
 @dataclass(slots=True)
 class _Move:
-    record: VmRecord
+    record: VmFiles
     old_dir: Path
     new_dir: Path
 
@@ -256,7 +256,7 @@ class _Move:
 def _dependents(
     backend: Backend,
     target_dirs: list[Path],
-    others: list[VmRecord],
+    others: list[VmFiles],
     config: Config,
     files: Iterable[Path] = (),
 ) -> list[str]:
@@ -388,7 +388,7 @@ def move_folder(
     return target
 
 
-def _no_snapshots(backend: Backend, records: list[VmRecord]) -> None:
+def _no_snapshots(backend: Backend, records: list[VmFiles]) -> None:
     """Snapshots keep the old disk paths: such VMs do not move."""
     if names := sorted(r.name for r in records if backend.vms.snapshot_count(r.uuid) > 0):
         raise ApiException(
@@ -538,7 +538,7 @@ def remove_empty_dirs(top: Path) -> None:
 # Moving a VM
 
 
-def _find(domains: list[VmRecord], uuid: str) -> VmRecord:
+def _find(domains: list[VmFiles], uuid: str) -> VmFiles:
     found = next((r for r in domains if r.uuid == uuid), None)
     if found is None:
         raise ApiException(404, "libvirt.no_domain", "Domain not found")
@@ -604,7 +604,7 @@ class TidyPlan:
     moves: list[tuple[str, str]]
 
 
-def _tidy_plan(config: Config, record: VmRecord, name: str, place: Placement) -> TidyPlan:
+def _tidy_plan(config: Config, record: VmFiles, name: str, place: Placement) -> TidyPlan:
     if place.files != "loose":
         raise ApiException(
             409, "library.nothing_to_tidy", "The files are already in their own folder"

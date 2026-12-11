@@ -13,12 +13,12 @@ from lxml import etree
 from ...config import Config
 from ...paths import rebased
 from .. import errors as e
-from ..types import CloseAction, DomainSummary, PowerAction, VmRecord
+from ..types import CloseAction, DomainSummary, PowerAction, VmFiles, VmRecord
 from . import domain_xml, qemu_img
 from .connection import LibvirtConnection, summarize
 from .disk_format import set_backing_store
 from .errors import facet, kind_of
-from .metadata import metadata_values, notes, set_metadata
+from .metadata import metadata_of, notes_of, set_metadata
 
 if TYPE_CHECKING:
     from ...services.library import Placement
@@ -27,15 +27,42 @@ _PARSER = etree.XMLParser(resolve_entities=False)
 
 
 def record_of(summary: DomainSummary, active: bool, xml: str) -> VmRecord:
-    """The record of a domain from one of its definitions."""
+    """The record of a domain from one of its definitions (parsed once)."""
+    root = domain_xml.parse(xml)
     return VmRecord(
-        summary=summary,
+        uuid=summary.uuid,
+        name=summary.name,
         active=active,
-        disks=tuple(domain_xml.disks(xml)),
-        nvram=domain_xml.nvram_path(xml),
-        metadata=metadata_values(xml),
-        notes=notes(xml),
+        disks=tuple(domain_xml.disks_of(root)),
+        nvram=domain_xml.nvram_of(root),
+        metadata=metadata_of(root),
+        summary=summary,
+        notes=notes_of(root),
     )
+
+
+def _files(c: libvirt.virConnect, live: bool) -> list[VmFiles]:
+    rows = []
+    for dom in c.listAllDomains():
+        try:
+            root = domain_xml.parse(dom.XMLDesc(_flags(live)))
+        except libvirt.libvirtError as exc:
+            # Undefined between the listing and the lookup.
+            if exc.get_error_code() != libvirt.VIR_ERR_NO_DOMAIN:
+                raise
+            continue
+        rows.append(
+            VmFiles(
+                uuid=dom.UUIDString(),
+                name=dom.name(),
+                # The id the listing gave: -1 for a domain that is not running.
+                active=dom.ID() != -1,
+                disks=tuple(domain_xml.disks_of(root)),
+                nvram=domain_xml.nvram_of(root),
+                metadata=metadata_of(root),
+            )
+        )
+    return rows
 
 
 def definition(xml: str) -> VmRecord:
@@ -69,11 +96,18 @@ def _record(dom: libvirt.virDomain, live: bool) -> VmRecord:
     return record_of(summarize(dom), bool(dom.isActive()), dom.XMLDesc(_flags(live)))
 
 
-def _records(doms: list[libvirt.virDomain], live: bool) -> list[VmRecord]:
+def _records(c: libvirt.virConnect, live: bool) -> list[VmRecord]:
+    # Which domains are persistent, in one call rather than one per domain.
+    persistent = {
+        d.UUIDString() for d in c.listAllDomains(libvirt.VIR_CONNECT_LIST_DOMAINS_PERSISTENT)
+    }
     rows = []
-    for dom in doms:
+    for dom in c.listAllDomains():
         try:
-            rows.append(_record(dom, live))
+            summary = summarize(dom, dom.UUIDString() in persistent)
+            # The id the listing gave: -1 for a domain that is not running.
+            active = dom.ID() != -1
+            rows.append(record_of(summary, active, dom.XMLDesc(_flags(live))))
         except libvirt.libvirtError as exc:
             # Undefined between the listing and the lookup.
             if exc.get_error_code() != libvirt.VIR_ERR_NO_DOMAIN:
@@ -112,9 +146,13 @@ class Vms:
     def summaries(self) -> list[DomainSummary]:
         return self._conn.list_domains()
 
+    def files(self, *, live: bool = False) -> list[VmFiles]:
+        """Every VM with its files: what the library needs, without reading states."""
+        return self._conn.run(lambda c: _files(c, live))
+
     def records(self, *, live: bool = False) -> list[VmRecord]:
         """Every VM with its files and notes, in the order libvirt lists them."""
-        return self._conn.run(lambda c: _records(c.listAllDomains(), live))
+        return self._conn.run(lambda c: _records(c, live))
 
     def record(self, uuid: str, *, live: bool = False) -> VmRecord:
         return self._conn.run(lambda c: _record(c.lookupByUUIDString(uuid), live))

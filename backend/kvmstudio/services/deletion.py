@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..backend import Backend
-from ..backend.types import KeepReason, KeptFile, VmRecord
+from ..backend.types import KeepReason, KeptFile, VmFiles, VmRecord
 from ..config import Config
 from ..errors import ApiException
 from ..paths import in_iso_library, in_library, library_root, resolve
@@ -31,15 +31,15 @@ class DeletionReport:
     failed: list[str] = field(default_factory=list)
 
 
-def _snapshot(backend: Backend, uuid: str) -> tuple[VmRecord, list[VmRecord]]:
+def _snapshot(backend: Backend, uuid: str) -> tuple[VmRecord, list[VmFiles]]:
     """The VM and every other one, as they run now."""
     record = backend.vms.record(uuid, live=True)
-    others = [r for r in backend.vms.records(live=True) if r.uuid != uuid]
+    others = [r for r in backend.vms.files(live=True) if r.uuid != uuid]
     return record, others
 
 
 def used_elsewhere(
-    backend: Backend, others: list[VmRecord], config: Config, own: set[str]
+    backend: Backend, others: list[VmFiles], config: Config, own: set[str]
 ) -> set[str]:
     """Every file another domain needs: its disks, their backing chains, its NVRAM."""
     storage = backend.storage
@@ -79,7 +79,7 @@ def plan_deletion(backend: Backend, uuid: str, config: Config) -> DeletionPlan:
 
 
 def plan_files(
-    backend: Backend, record: VmRecord, others: list[VmRecord], config: Config
+    backend: Backend, record: VmFiles, others: list[VmFiles], config: Config
 ) -> DeletionPlan:
     plan = DeletionPlan()
     disks = record.disks

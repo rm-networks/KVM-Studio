@@ -7,12 +7,20 @@ from lxml import etree
 from ..types import DiskRef
 
 
+def parse(xml: str) -> etree._Element:
+    return _parse(xml)
+
+
 def _parse(xml: str) -> etree._Element:
     return etree.fromstring(xml.encode(), parser=etree.XMLParser(resolve_entities=False))
 
 
 def disks(xml: str) -> list[DiskRef]:
-    root = _parse(xml)
+    return disks_of(_parse(xml))
+
+
+def disks_of(root: etree._Element) -> list[DiskRef]:
+    """The disks of a definition already parsed."""
     result = []
     for disk in root.iterfind("devices/disk"):
         source = disk.find("source")
@@ -43,7 +51,12 @@ def disks(xml: str) -> list[DiskRef]:
 
 
 def nvram_path(xml: str) -> str | None:
-    node = _parse(xml).find("os/nvram")
+    return nvram_of(_parse(xml))
+
+
+def nvram_of(root: etree._Element) -> str | None:
+    """The UEFI variables file of a definition already parsed."""
+    node = root.find("os/nvram")
     if node is None:
         return None
     # Recent libvirt may describe the file with a <source file=.../> child.

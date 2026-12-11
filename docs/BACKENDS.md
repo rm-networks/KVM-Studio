@@ -14,7 +14,7 @@ read-only facets, each grouping the operations of one area:
 | Facet | Operations |
 | --- | --- |
 | `host` | `info`, `hardware`, `kvm`, `memory_used_by_vms` |
-| `vms` | `summaries`, `records`, `record`, `set_metadata`, `rebase_files`, `repoint_disks`, `adopt_copies`, `undefine`, `snapshot_count`, `linked_clones`, `power`, `rename`, `running`, `stop_running` |
+| `vms` | `summaries`, `files`, `records`, `record`, `set_metadata`, `rebase_files`, `repoint_disks`, `adopt_copies`, `undefine`, `snapshot_count`, `linked_clones`, `power`, `rename`, `running`, `stop_running` |
 | `storage` | `format_from_name`, `backing_files`, `image_info`, `rebase_unsafe`, `convert` |
 | `creation` | `create`, `prepare_clone` |
 | `hardware` | `get`, `set_cpu_memory`, `set_notes`, `add_nic`, `update_nic`, `new_mac`, `remove_nic`, `add_cdrom`, `remove_cdrom`, `set_media` |
@@ -37,10 +37,12 @@ Each operation is documented where it is declared. The rules every backend
 follows:
 
 - **Plain values.** Operations take and return the types of
-  `kvmstudio/backend/types.py`. A record of a VM (`VmRecord`) carries its
-  disks, its UEFI variables file, KVM Studio's own fields and its notes: the
-  library reasons on it. Nothing of the hypervisor (a document, a
-  connection, a handle) is handed to the core.
+  `kvmstudio/backend/types.py`. The files of a VM (`VmFiles`: its disks, its
+  UEFI variables file, KVM Studio's own fields) are what the library reasons
+  on; its record (`VmRecord`) adds its state and its notes, for the list.
+  `vms.files` must stay cheaper than `vms.records`: the library asks for it
+  on every change. Nothing of the hypervisor (a document, a connection, a
+  handle) is handed to the core.
 - **KVM Studio's fields.** A backend keeps the fields the core gives it with
   `vms.set_metadata` (folder, library, profile...) with the VM, and returns
   them in its record. The Linux backend writes them in the domain

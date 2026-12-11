@@ -82,7 +82,7 @@ def _changed(request: Request) -> None:
 @router.get("")
 async def info(ctx: Context) -> LibraryInfo:
     def run() -> LibraryInfo:
-        places = library.placements(ctx.backend.vms.records(), ctx.config)
+        places = library.placements(ctx.backend.vms.files(), ctx.config)
         root = library_root(ctx.config)
         return LibraryInfo(
             root=str(root) if root else None,

@@ -24,7 +24,11 @@ def metadata_folder(xml: str) -> str | None:
 
 def metadata_values(xml: str) -> dict[str, str]:
     """Every field KVM Studio keeps in <metadata> (folder, profile, keyboard...)."""
-    root = etree.fromstring(xml.encode(), parser=_PARSER)
+    return metadata_of(etree.fromstring(xml.encode(), parser=_PARSER))
+
+
+def metadata_of(root: etree._Element) -> dict[str, str]:
+    """The same, from a definition already parsed."""
     vm = root.find(f"metadata/{{{NAMESPACE}}}vm")
     if vm is None:
         return {}
@@ -60,5 +64,9 @@ def set_metadata_folder(dom: libvirt.virDomain, folder: str, config: Config) -> 
 
 
 def notes(xml: str) -> str:
+    return notes_of(etree.fromstring(xml.encode(), parser=_PARSER))
+
+
+def notes_of(root: etree._Element) -> str:
     # The description element, shown by virt-manager as well.
-    return etree.fromstring(xml.encode(), parser=_PARSER).findtext("description", "")
+    return root.findtext("description", "") or ""

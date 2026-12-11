@@ -66,6 +66,7 @@ from kvmstudio.backend.types import (
     UninstallReport,
     UpdatePlan,
     UsbStorage,
+    VmFiles,
     VmRecord,
     default_dhcp,
 )
@@ -111,11 +112,13 @@ class FakeVm:
 
     def record(self) -> VmRecord:
         return VmRecord(
-            summary=self.summary(),
+            uuid=self.uuid,
+            name=self.name,
             active=self.active,
             disks=tuple(self.disks),
             nvram=self.nvram,
             metadata=dict(self.metadata),
+            summary=self.summary(),
             notes=self.notes,
         )
 
@@ -189,6 +192,9 @@ class FakeVms:
 
     def summaries(self) -> list[DomainSummary]:
         return [v.summary() for v in self._state.vms.values()]
+
+    def files(self, *, live: bool = False) -> list[VmFiles]:
+        return [v.record() for v in self._state.vms.values()]
 
     def records(self, *, live: bool = False) -> list[VmRecord]:
         return [v.record() for v in self._state.vms.values()]
