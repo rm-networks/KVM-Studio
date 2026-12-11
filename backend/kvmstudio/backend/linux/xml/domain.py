@@ -7,9 +7,9 @@ from pathlib import Path
 
 from lxml import etree
 
+from ...profiles import DiskBus, NicModel, Profile
 from . import family
 from .devices import vdagent_channel, vnc_graphics
-from .profiles import DiskBus, NicModel, Profile
 
 NAMESPACE = "https://github.com/rm-networks/kvm-studio/ns/1.0"
 
@@ -66,7 +66,7 @@ class DomainSpec:
     # Host processor, for the virtualization extension a nested profile needs.
     cpu_vendor: str | None = None
     extra_cdroms: list[Path] = field(default_factory=list)
-    # Library root the folder is relative to (services.library.LIBRARY_KEY).
+    # Library root the folder is relative to (metadata.LIBRARY_KEY).
     library: str = ""
 
 

@@ -15,10 +15,10 @@ import libvirt
 from lxml import etree
 
 from ..backend.linux.connection import LibvirtConnection
+from ..backend.profiles import NicModel
 from ..config import Config
 from ..errors import ApiException
 from ..paths import confine, in_iso_library
-from ..xml.profiles import NicModel
 from .create import nic_target
 
 _PARSER = etree.XMLParser(resolve_entities=False, remove_blank_text=True)

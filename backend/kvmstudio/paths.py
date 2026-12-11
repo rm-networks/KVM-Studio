@@ -29,6 +29,18 @@ def library_root(config: Config) -> Path | None:
     return location / LIBRARY_DIRNAME / VMS_DIRNAME
 
 
+# Field of a VM's notes giving the library root its folder note was written
+# under: once the VM location changes, a note from the former tree no longer
+# says where a VM is.
+LIBRARY_KEY = "library"
+
+
+def noted_root(config: Config) -> str:
+    """The library root a VM's folder note is written under."""
+    root = library_root(config)
+    return str(resolve(root)) if root is not None else ""
+
+
 def location_of(chosen: Path) -> Path:
     """The location meant when a KVM-Studio tree is picked at its own level.
 
@@ -49,6 +61,12 @@ def iso_roots(config: Config) -> list[Path]:
 
 def resolve(path: str | Path) -> Path:
     return Path(path).expanduser().resolve()
+
+
+def rebased(path: str, old: Path, new: Path) -> str:
+    """The same place under new/ for a path under old/; any other path as it is."""
+    p = resolve(path)
+    return str(new / p.relative_to(old)) if p.is_relative_to(old) else path
 
 
 def is_within(path: str | Path, root: Path) -> bool:

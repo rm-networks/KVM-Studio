@@ -10,11 +10,12 @@ import libvirt
 import pytest
 from fastapi.testclient import TestClient
 
+from kvmstudio.backend.linux import domain_xml
 from kvmstudio.backend.linux.connection import LibvirtConnection
+from kvmstudio.backend.linux.metadata import metadata_folder, set_metadata_folder
+from kvmstudio.backend.linux.vms import placement
 from kvmstudio.config import Config
 from kvmstudio.errors import ApiException
-from kvmstudio.services import domain_xml
-from kvmstudio.services.library import metadata_folder, placement, set_metadata_folder
 
 from .helpers import AUTH, add_domain, needs_qemu_img, qcow2, touch
 from .helpers import domain_xml as make_xml

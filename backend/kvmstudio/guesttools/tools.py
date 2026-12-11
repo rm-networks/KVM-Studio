@@ -28,11 +28,11 @@ import libvirt
 from lxml import etree
 
 from ..backend.linux.connection import LibvirtConnection
+from ..backend.linux.metadata import metadata_values, set_metadata
 from ..config import Config
 from ..errors import ApiException
 from ..paths import LIBRARY_DIRNAME, in_iso_library, resolve
 from ..services import hardware
-from ..services.library import metadata_values, set_metadata
 
 Family = Literal["windows", "linux", "bsd", "other"]
 VirtioState = Literal["ok", "unset", "missing", "outside"]

@@ -6,11 +6,11 @@ from fastapi import Request
 from pydantic import BaseModel
 
 from .. import APP_NAME, __version__
+from ..backend.types import KvmProblem, KvmState
 from ..config import Hotkey
 from ..context import Context, Mode
 from ..errors import ApiException
 from ..i18n import resolve
-from ..services import host_kvm
 
 
 class Health(BaseModel):
@@ -28,7 +28,7 @@ class LibvirtInfo(BaseModel):
 class KvmInfo(BaseModel):
     """KVM on the host, checked at each start (kernel updates can break it)."""
 
-    problem: host_kvm.Problem | None
+    problem: KvmProblem | None
     kernel: str
     module: str
 
@@ -57,7 +57,7 @@ def health() -> Health:
 
 
 def info(ctx: Context, request: Request) -> AppInfo:
-    host = ctx.conn.host_info()
+    host = ctx.backend.host.info()
     return AppInfo(
         version=__version__,
         mode=ctx.mode,
@@ -74,13 +74,12 @@ def info(ctx: Context, request: Request) -> AppInfo:
             vm_tabs=ctx.config.ui.vm_tabs,
             hotkeys=ctx.config.hotkeys,
         ),
-        kvm=_kvm() if host.uri.startswith("qemu") else None,
+        kvm=_kvm(state) if (state := ctx.backend.host.kvm()) is not None else None,
         role=getattr(request.state, "role", "owner"),
     )
 
 
-def _kvm() -> KvmInfo:
-    state = host_kvm.kvm_state()
+def _kvm(state: KvmState) -> KvmInfo:
     module = state.module or ("kvm_amd" if state.vendor == "amd" else "kvm_intel")
     return KvmInfo(problem=state.problem, kernel=state.kernel, module=module)
 

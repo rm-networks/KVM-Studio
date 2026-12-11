@@ -13,8 +13,8 @@ from starlette.websockets import WebSocketDisconnect
 
 from kvmstudio.app import create_app
 from kvmstudio.backend.linux.connection import LibvirtConnection
+from kvmstudio.backend.linux.xml.devices import vdagent_channel, vnc_graphics
 from kvmstudio.config import Config
-from kvmstudio.xml.devices import vdagent_channel, vnc_graphics
 
 from .conftest import TOKEN
 

@@ -9,8 +9,8 @@ import pytest
 from fastapi.testclient import TestClient
 from lxml import etree
 
+from kvmstudio.backend.linux.metadata import metadata_values
 from kvmstudio.services import options
-from kvmstudio.services.library import metadata_values
 
 from .helpers import AUTH
 

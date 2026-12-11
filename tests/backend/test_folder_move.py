@@ -6,8 +6,9 @@ import libvirt
 import pytest
 from fastapi.testclient import TestClient
 
+from kvmstudio.backend.linux import domain_xml
 from kvmstudio.backend.linux.connection import LibvirtConnection
-from kvmstudio.services import domain_xml, folder_order
+from kvmstudio.services import folder_order
 
 from .helpers import AUTH, add_domain, needs_qemu_img, qcow2, touch
 from .helpers import domain_xml as make_xml

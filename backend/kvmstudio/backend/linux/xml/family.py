@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from lxml import etree
 
-from .profiles import Family
+from ...profiles import Family
 
 # Hyper-V enlightenments, the set virt-install gives a Windows guest. Windows
 # then uses paravirtual services for its timers, spinlocks, TLB flushes and

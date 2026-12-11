@@ -13,15 +13,16 @@ from typing import Literal
 import libvirt
 from lxml import etree
 
+from ..backend.linux import qemu_img
 from ..backend.linux.connection import LibvirtConnection
+from ..backend.linux.host_kvm import kvm_state
+from ..backend.linux.xml.domain import DiskSpec, DomainSpec, NicSpec, build_domain
+from ..backend.profiles import PROFILES, DiskBus, NicModel
 from ..config import Config
 from ..errors import ApiException
-from ..paths import confine, in_iso_library, in_library, library_root, resolve
-from ..xml.domain import DiskSpec, DomainSpec, NicSpec, build_domain
-from ..xml.profiles import PROFILES, DiskBus, NicModel
-from . import disk_format, qemu_img
-from .host_kvm import kvm_state
-from .library import _SEGMENT_RE, check_folder, noted_root
+from ..paths import confine, in_iso_library, in_library, library_root, noted_root, resolve
+from . import disk_format
+from .library import _SEGMENT_RE, check_folder
 
 MAX_NICS = 10
 

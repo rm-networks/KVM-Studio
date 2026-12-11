@@ -24,22 +24,24 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
-import libvirt
-from lxml import etree
-
-from ..backend.linux.connection import LibvirtConnection
+from ..backend import Backend, BackendError
+from ..backend.types import VmRecord
 from ..config import Config
 from ..errors import ApiException
-from ..paths import in_iso_library, in_library, is_strictly_within, library_root, resolve
-from . import disk_format, domain_xml, folder_order, qemu_img
+from ..paths import (
+    LIBRARY_KEY,
+    in_iso_library,
+    in_library,
+    is_strictly_within,
+    library_root,
+    noted_root,
+    rebased,
+    resolve,
+)
+from . import folder_order
 from .deletion import KeptFile, plan_files, used_elsewhere
 
-NAMESPACE = "https://github.com/rm-networks/kvm-studio/ns/1.0"
-PREFIX = "kvmstudio"
 MAX_DEPTH = 8
-# Library root a folder note was written under: once the VM location changes,
-# a note from the former tree no longer says where a VM is.
-LIBRARY_KEY = "library"
 
 Drift = Literal["missing_files", "folder_mismatch"]
 # Where a VM's disk files are: in its own folder of the library, loose in the
@@ -60,60 +62,6 @@ class Placement:
     vm_dir: Path | None
     drift: tuple[Drift, ...]
     files: Files = "none"
-
-
-# Metadata
-
-
-def metadata_folder(xml: str) -> str | None:
-    root = etree.fromstring(xml.encode(), parser=etree.XMLParser(resolve_entities=False))
-    node = root.find(f"metadata/{{{NAMESPACE}}}vm/{{{NAMESPACE}}}folder")
-    if node is None:
-        return None
-    return (node.text or "").strip()
-
-
-def metadata_values(xml: str) -> dict[str, str]:
-    """Every field KVM Studio keeps in <metadata> (folder, profile, keyboard...)."""
-    root = etree.fromstring(xml.encode(), parser=etree.XMLParser(resolve_entities=False))
-    vm = root.find(f"metadata/{{{NAMESPACE}}}vm")
-    if vm is None:
-        return {}
-    return {
-        etree.QName(child).localname: (child.text or "").strip()
-        for child in vm
-        if isinstance(child.tag, str)
-    }
-
-
-def set_metadata(dom: libvirt.virDomain, **values: str) -> None:
-    """Update some fields of our <metadata> element, keeping the others."""
-    current = metadata_values(dom.XMLDesc(0))
-    current.update(values)
-    vm = etree.Element("vm")
-    for key, value in current.items():
-        etree.SubElement(vm, key).text = value
-    # Transient domains have no persistent config, only the live one.
-    flags = libvirt.VIR_DOMAIN_AFFECT_CONFIG if dom.isPersistent() else 0
-    if dom.isActive():
-        flags |= libvirt.VIR_DOMAIN_AFFECT_LIVE
-    dom.setMetadata(
-        libvirt.VIR_DOMAIN_METADATA_ELEMENT,
-        etree.tostring(vm).decode(),
-        PREFIX,
-        NAMESPACE,
-        flags,
-    )
-
-
-def noted_root(config: Config) -> str:
-    """The library root a folder note is written under (LIBRARY_KEY)."""
-    root = library_root(config)
-    return str(resolve(root)) if root is not None else ""
-
-
-def set_metadata_folder(dom: libvirt.virDomain, folder: str, config: Config) -> None:
-    set_metadata(dom, folder=folder, **{LIBRARY_KEY: noted_root(config)})
 
 
 # Validation
@@ -148,20 +96,18 @@ def _folder_dir(root: Path, folder: str) -> Path:
 # Placement
 
 
-def _file_disks(xml: str) -> list[str]:
+def _file_disks(record: VmRecord) -> list[str]:
     return [
-        d.path
-        for d in domain_xml.disks(xml)
-        if d.path and d.source_type == "file" and d.device == "disk"
+        d.path for d in record.disks if d.path and d.source_type == "file" and d.device == "disk"
     ]
 
 
-def _candidate(xml: str, config: Config) -> Path | None:
+def _candidate(record: VmRecord, config: Config) -> Path | None:
     """Folder holding the VM's first disk, when that disk is inside the library."""
     root = library_root(config)
     if root is None:
         return None
-    inside = [p for p in _file_disks(xml) if in_library(p, config)]
+    inside = [p for p in _file_disks(record) if in_library(p, config)]
     return resolve(inside[0]).parent if inside else None
 
 
@@ -175,9 +121,9 @@ def _own_folder(candidate: Path, root: Path, shared: bool) -> bool:
         return True  # moved away by hand: it was a VM folder, see drift
 
 
-def _noted_folder(xml: str, root: Path) -> str | None:
+def _noted_folder(record: VmRecord, root: Path) -> str | None:
     """The folder note, if it was written under this library root."""
-    values = metadata_values(xml)
+    values = record.metadata
     meta = values.get("folder")
     if meta is None:
         return None
@@ -193,15 +139,15 @@ def _rel(path: Path, root: Path) -> str:
     return "" if str(rel) == "." else rel.as_posix()
 
 
-def placements(xmls: list[str], config: Config) -> list[Placement]:
-    """Placement of each domain; all domains are needed to spot shared folders."""
+def placements(records: list[VmRecord], config: Config) -> list[Placement]:
+    """Placement of each VM; all of them are needed to spot shared folders."""
     root = library_root(config)
-    candidates = [_candidate(xml, config) for xml in xmls]
+    candidates = [_candidate(record, config) for record in records]
     counts = Counter(c for c in candidates if c is not None)
     result = []
-    for xml, candidate in zip(xmls, candidates, strict=True):
-        meta = metadata_folder(xml)
-        disks = _file_disks(xml)
+    for record, candidate in zip(records, candidates, strict=True):
+        meta = record.metadata.get("folder")
+        disks = _file_disks(record)
         missing = any(not Path(p).exists() for p in disks)
         drift: list[Drift] = ["missing_files"] if missing else []
         outside = any(not in_library(p, config) for p in disks)
@@ -209,7 +155,7 @@ def placements(xmls: list[str], config: Config) -> list[Placement]:
             files: Files = "outside" if outside else "none"
             result.append(Placement(meta or "", False, None, tuple(drift), files))
             continue
-        meta = _noted_folder(xml, root)
+        meta = _noted_folder(record, root)
         if not _own_folder(candidate, root, counts[candidate] > 1):
             # Loose files in a library folder: shown there, never moved as a block.
             folder = meta if meta is not None else _rel(candidate, root)
@@ -226,8 +172,8 @@ def placements(xmls: list[str], config: Config) -> list[Placement]:
     return result
 
 
-def placement(xml: str, config: Config, others: Iterable[str] = ()) -> Placement:
-    return placements([xml, *others], config)[0]
+def placement(record: VmRecord, config: Config, others: Iterable[VmRecord] = ()) -> Placement:
+    return placements([record, *others], config)[0]
 
 
 # Folders
@@ -291,72 +237,42 @@ def create_folder(config: Config, folder: str) -> str:
     return folder
 
 
-def _snapshot(conn: LibvirtConnection) -> list[tuple[str, str, bool, str]]:
-    """(uuid, name, active, inactive xml) for every domain."""
-
-    def op(c: libvirt.virConnect) -> list[tuple[str, str, bool, str]]:
-        return [
-            (
-                d.UUIDString(),
-                d.name(),
-                bool(d.isActive()),
-                d.XMLDesc(libvirt.VIR_DOMAIN_XML_INACTIVE),
-            )
-            for d in c.listAllDomains()
-        ]
-
-    return conn.run(op)
+def _snapshot(backend: Backend) -> list[VmRecord]:
+    """Every VM, as its next start will see it."""
+    return backend.vms.records()
 
 
 def _in_subtree(folder: str, top: str) -> bool:
     return folder == top or folder.startswith(top + "/")
 
 
-def _rebased(path: str, old: Path, new: Path) -> str:
-    p = resolve(path)
-    return str(new / p.relative_to(old)) if p.is_relative_to(old) else path
-
-
-def _rewrite_paths(xml: str, old: Path, new: Path) -> str:
-    """Point disk sources and the NVRAM file under old/ to the same place under new/."""
-    root = etree.fromstring(xml.encode(), parser=etree.XMLParser(resolve_entities=False))
-    for source in root.iterfind("devices/disk/source"):
-        for attr in ("file", "dev"):
-            if value := source.get(attr):
-                source.set(attr, _rebased(value, old, new))
-    nvram = root.find("os/nvram")
-    if nvram is not None:
-        src = nvram.find("source")
-        if src is not None and src.get("file"):
-            src.set("file", _rebased(src.get("file") or "", old, new))
-        elif nvram.text and nvram.text.strip():
-            nvram.text = _rebased(nvram.text.strip(), old, new)
-    return etree.tostring(root).decode()
-
-
 @dataclass(slots=True)
 class _Move:
-    uuid: str
-    xml: str
+    record: VmRecord
     old_dir: Path
     new_dir: Path
 
 
 def _dependents(
-    target_dirs: list[Path], others: list[str], config: Config, files: Iterable[Path] = ()
+    backend: Backend,
+    target_dirs: list[Path],
+    others: list[VmRecord],
+    config: Config,
+    files: Iterable[Path] = (),
 ) -> list[str]:
     """Images outside the moved folders (or files) that use something in them as backing."""
     files = set(files)
+    storage = backend.storage
 
     def moved(path: Path) -> bool:
         return path in files or any(path.is_relative_to(d) for d in target_dirs)
 
     used_by: list[str] = []
-    for xml in others:
-        for disk in domain_xml.disks(xml):
+    for other in others:
+        for disk in other.disks:
             if not disk.path:
                 continue
-            chain = qemu_img.backing_files(Path(disk.path), disk.format) or list(disk.backing_paths)
+            chain = storage.backing_files(Path(disk.path), disk.format) or list(disk.backing_paths)
             if any(moved(resolve(b)) for b in chain):
                 used_by.append(disk.path)
     root = library_root(config)
@@ -364,52 +280,55 @@ def _dependents(
         for image in resolve(root).rglob("*"):
             if moved(image):
                 continue
-            if image.is_file() and qemu_img.format_from_name(image) == "qcow2":
-                chain = qemu_img.backing_files(image, "qcow2") or []
+            if image.is_file() and storage.format_from_name(image) == "qcow2":
+                chain = storage.backing_files(image, "qcow2") or []
                 if any(moved(resolve(b)) for b in chain):
                     used_by.append(str(image))
     return sorted(set(used_by))
 
 
-def _rebase_internal_chains(moves: list[_Move]) -> None:
+def _rebase_internal_chains(backend: Backend, moves: list[_Move]) -> None:
     """Overlays whose backing file moved with them get the new absolute path."""
+    storage = backend.storage
     for move in moves:
-        for disk in domain_xml.disks(move.xml):
+        for disk in move.record.disks:
             if not disk.path or disk.source_type != "file" or disk.device != "disk":
                 continue
-            overlay = Path(_rebased(disk.path, move.old_dir, move.new_dir))
+            overlay = Path(rebased(disk.path, move.old_dir, move.new_dir))
             if not overlay.exists() or disk.format != "qcow2":
                 continue
-            info = qemu_img.image_info(overlay, "qcow2")
+            info = storage.image_info(overlay, "qcow2")
             if info is None:
                 continue
             backing = info.get("backing-filename")
             # Relative backing names still work once the whole folder moved.
             if not backing or not os.path.isabs(backing):
                 continue
-            new_backing = Path(_rebased(backing, move.old_dir, move.new_dir))
+            new_backing = Path(rebased(backing, move.old_dir, move.new_dir))
             if new_backing != Path(backing):
-                qemu_img.rebase_unsafe(overlay, new_backing, info.get("backing-filename-format"))
+                storage.rebase_unsafe(overlay, new_backing, info.get("backing-filename-format"))
+
+
+def set_folder(backend: Backend, uuid: str, folder: str, config: Config) -> None:
+    """Note the VM's folder, with the library root it is relative to."""
+    backend.vms.set_metadata(uuid, folder=folder, **{LIBRARY_KEY: noted_root(config)})
 
 
 def _apply_moves(
-    conn: LibvirtConnection, config: Config, moves: list[_Move], folders: dict[str, str]
+    backend: Backend, config: Config, moves: list[_Move], folders: dict[str, str]
 ) -> None:
-    def op(c: libvirt.virConnect) -> None:
-        for move in moves:
-            c.defineXML(_rewrite_paths(move.xml, move.old_dir, move.new_dir))
-        for uuid, folder in folders.items():
-            set_metadata_folder(c.lookupByUUIDString(uuid), folder, config)
-
-    conn.run(op)
+    for move in moves:
+        backend.vms.rebase_files(move.record.uuid, move.old_dir, move.new_dir)
+    for uuid, folder in folders.items():
+        set_folder(backend, uuid, folder, config)
 
 
-def rename_folder(conn: LibvirtConnection, config: Config, folder: str, new_name: str) -> str:
+def rename_folder(backend: Backend, config: Config, folder: str, new_name: str) -> str:
     folder = check_folder(folder)
     if not folder or "/" in new_name or not _SEGMENT_RE.match(new_name):
         raise ApiException(422, "library.invalid_name", f"invalid folder name: {new_name}")
     parent = folder.rpartition("/")[0]
-    target = _relocate(conn, config, folder, f"{parent}/{new_name}" if parent else new_name)
+    target = _relocate(backend, config, folder, f"{parent}/{new_name}" if parent else new_name)
     folder_order.moved(folder, target)
     return target
 
@@ -435,53 +354,43 @@ def _move_target(config: Config, folder: str, parent: str) -> str:
     return target
 
 
-def plan_folder_move(
-    conn: LibvirtConnection, config: Config, folder: str, parent: str
-) -> FolderMovePlan:
+def plan_folder_move(backend: Backend, config: Config, folder: str, parent: str) -> FolderMovePlan:
     """What moving a folder under another one takes, for the confirmation."""
     target = _move_target(config, folder, parent)
     folder = check_folder(folder)
     root = _require_root(config)
-    domains = _snapshot(conn)
-    places = placements([x for _u, _n, _a, x in domains], config)
-    inside = [
-        (u, n, a, p)
-        for (u, n, a, _x), p in zip(domains, places, strict=True)
-        if _in_subtree(p.folder, folder)
-    ]
-    others = [x for (u, _n, _a, x) in domains if u not in {d[0] for d in inside}]
+    domains = _snapshot(backend)
+    places = placements(domains, config)
+    inside = [(r, p) for r, p in zip(domains, places, strict=True) if _in_subtree(p.folder, folder)]
+    members = {r.uuid for r, _p in inside}
+    others = [r for r in domains if r.uuid not in members]
     old_dir = _folder_dir(root, folder)
-    blockers = _dependents([resolve(old_dir)], others, config) if old_dir.is_dir() else []
+    blockers = _dependents(backend, [resolve(old_dir)], others, config) if old_dir.is_dir() else []
     return FolderMovePlan(
         folder=folder,
         target=target,
-        vms=sorted((n for _u, n, _a, _p in inside), key=str.casefold),
-        running=sorted((n for _u, n, a, _p in inside if a), key=str.casefold),
+        vms=sorted((r.name for r, _p in inside), key=str.casefold),
+        running=sorted((r.name for r, _p in inside if r.active), key=str.casefold),
         blockers=blockers,
     )
 
 
 def move_folder(
-    conn: LibvirtConnection, config: Config, folder: str, parent: str, before: str | None = None
+    backend: Backend, config: Config, folder: str, parent: str, before: str | None = None
 ) -> str:
     """Move a folder (with its VMs and subfolders) under another folder."""
     target = _move_target(config, folder, parent)
     folder = check_folder(folder)
     if target != folder:
-        _relocate(conn, config, folder, target)
+        _relocate(backend, config, folder, target)
         folder_order.moved(folder, target)
     folder_order.place(check_folder(parent), target.rpartition("/")[2], before)
     return target
 
 
-def _no_snapshots(conn: LibvirtConnection, uuids: list[str]) -> None:
-    """Snapshots keep the old disk paths in libvirt: such VMs do not move."""
-
-    def op(c: libvirt.virConnect) -> list[str]:
-        doms = [c.lookupByUUIDString(u) for u in uuids]
-        return sorted(d.name() for d in doms if d.snapshotNum(0) > 0)
-
-    if names := conn.run(op):
+def _no_snapshots(backend: Backend, records: list[VmRecord]) -> None:
+    """Snapshots keep the old disk paths: such VMs do not move."""
+    if names := sorted(r.name for r in records if backend.vms.snapshot_count(r.uuid) > 0):
         raise ApiException(
             409,
             "library.has_snapshots",
@@ -489,30 +398,31 @@ def _no_snapshots(conn: LibvirtConnection, uuids: list[str]) -> None:
         )
 
 
-def _relocate(conn: LibvirtConnection, config: Config, folder: str, target: str) -> str:
-    """Rename or move a folder on disk and in libvirt: VMs off, no linked clone outside."""
+def _relocate(backend: Backend, config: Config, folder: str, target: str) -> str:
+    """Rename or move a folder on disk and in the VMs: VMs off, no linked clone outside."""
     root = _require_root(config)
     with _lock:
-        domains = _snapshot(conn)
-        places = placements([x for _u, _n, _a, x in domains], config)
-        inside = [(u, n, a, x, p) for (u, n, a, x), p in zip(domains, places, strict=True)]
-        inside = [d for d in inside if _in_subtree(d[4].folder, folder)]
-        running = [n for _u, n, a, _x, _p in inside if a]
+        domains = _snapshot(backend)
+        places = placements(domains, config)
+        inside = [(r, p) for r, p in zip(domains, places, strict=True)]
+        inside = [d for d in inside if _in_subtree(d[1].folder, folder)]
+        running = [r.name for r, _p in inside if r.active]
         if running:
             raise ApiException(
                 409, "library.vms_running", "Power off first: " + ", ".join(sorted(running))
             )
-        _no_snapshots(conn, [u for u, _n, _a, _x, p in inside if p.managed])
+        _no_snapshots(backend, [r for r, p in inside if p.managed])
         old_dir, new_dir = _folder_dir(root, folder), _folder_dir(root, target)
         if new_dir.exists():
             raise ApiException(409, "library.exists", f"{target} already exists")
         if not new_dir.parent.is_dir() and old_dir.is_dir():
             new_dir.parent.mkdir(parents=True)
-        others = [x for u, _n, _a, x in domains if u not in {d[0] for d in inside}]
+        members = {r.uuid for r, _p in inside}
+        others = [r for r in domains if r.uuid not in members]
         old_resolved, new_resolved = resolve(old_dir), resolve(new_dir)
         renamed = False
         if old_dir.is_dir():
-            if blockers := _dependents([old_resolved], others, config):
+            if blockers := _dependents(backend, [old_resolved], others, config):
                 raise ApiException(
                     409, "library.backing_in_use", "Linked clones depend on: " + ", ".join(blockers)
                 )
@@ -520,13 +430,13 @@ def _relocate(conn: LibvirtConnection, config: Config, folder: str, target: str)
             renamed = True
         moves = []
         folders = {}
-        for uuid, _n, _a, xml, place in inside:
-            folders[uuid] = target + place.folder[len(folder) :]
+        for record, place in inside:
+            folders[record.uuid] = target + place.folder[len(folder) :]
             on_disk = place.vm_dir is not None and place.vm_dir.is_relative_to(old_resolved)
             if renamed and place.managed and on_disk:
-                moves.append(_Move(uuid, xml, old_resolved, new_resolved))
-        _rebase_internal_chains(moves)
-        _apply_moves(conn, config, moves, folders)
+                moves.append(_Move(record, old_resolved, new_resolved))
+        _rebase_internal_chains(backend, moves)
+        _apply_moves(backend, config, moves, folders)
     return target
 
 
@@ -548,32 +458,34 @@ class FolderDeletionPlan:
     running: list[str] = field(default_factory=list)
 
 
-def plan_folder_deletion(
-    conn: LibvirtConnection, config: Config, folder: str
-) -> FolderDeletionPlan:
+def plan_folder_deletion(backend: Backend, config: Config, folder: str) -> FolderDeletionPlan:
     folder = check_folder(folder)
     if not folder:
         raise ApiException(422, "library.invalid_name", "the top level cannot be deleted")
     root = _require_root(config)
-    domains = _snapshot(conn)
+    domains = _snapshot(backend)
     plan = FolderDeletionPlan(folder)
-    places = placements([x for _u, _n, _a, x in domains], config)
-    members = {d[0] for d, p in zip(domains, places, strict=True) if _in_subtree(p.folder, folder)}
-    others = [x for u, _n, _a, x in domains if u not in members]
+    places = placements(domains, config)
+    members = {
+        r.uuid for r, p in zip(domains, places, strict=True) if _in_subtree(p.folder, folder)
+    }
+    others = [r for r in domains if r.uuid not in members]
     planned: set[str] = set()
-    for uuid, name, active, xml in domains:
-        if uuid not in members:
+    for record in domains:
+        if record.uuid not in members:
             continue
-        if active:
-            plan.running.append(name)
-        vm_plan = plan_files(xml, others, config)
-        plan.vms.append(VmDeletion(uuid, name, vm_plan.delete, vm_plan.keep, vm_plan.delete_nvram))
+        if record.active:
+            plan.running.append(record.name)
+        vm_plan = plan_files(backend, record, others, config)
+        plan.vms.append(
+            VmDeletion(record.uuid, record.name, vm_plan.delete, vm_plan.keep, vm_plan.delete_nvram)
+        )
         planned.update(vm_plan.delete)
         planned.update(k.path for k in vm_plan.keep)
 
     folder_dir = _folder_dir(root, folder)
     if folder_dir.is_dir():
-        used = used_elsewhere(others, config, planned)
+        used = used_elsewhere(backend, others, config, planned)
         for path in sorted(resolve(folder_dir).rglob("*")):
             if not path.is_file() or str(path) in planned:
                 continue
@@ -589,38 +501,24 @@ def plan_folder_deletion(
     return plan
 
 
-def delete_folder(conn: LibvirtConnection, config: Config, folder: str) -> list[str]:
+def delete_folder(backend: Backend, config: Config, folder: str) -> list[str]:
     """Delete every VM and file of the folder; return the paths that could not go."""
     root = _require_root(config)
     with _lock:
-        plan = plan_folder_deletion(conn, config, folder)
+        plan = plan_folder_deletion(backend, config, folder)
         if plan.running:
             raise ApiException(
                 409, "library.vms_running", "Power off first: " + ", ".join(plan.running)
             )
-        undefine_vms(conn, plan.vms)
+        undefine_vms(backend, plan.vms)
         failed = remove_files([p for vm in plan.vms for p in vm.delete] + plan.extra_files, config)
         remove_empty_dirs(_folder_dir(root, plan.folder))
         return failed
 
 
-def undefine_vms(conn: LibvirtConnection, vms: Iterable[VmDeletion]) -> None:
-    def op(c: libvirt.virConnect) -> None:
-        for vm in vms:
-            flags = (
-                libvirt.VIR_DOMAIN_UNDEFINE_MANAGED_SAVE
-                | libvirt.VIR_DOMAIN_UNDEFINE_SNAPSHOTS_METADATA
-            )
-            dom = c.lookupByUUIDString(vm.uuid)
-            if domain_xml.nvram_path(dom.XMLDesc(0)):
-                flags |= (
-                    libvirt.VIR_DOMAIN_UNDEFINE_NVRAM
-                    if vm.delete_nvram
-                    else libvirt.VIR_DOMAIN_UNDEFINE_KEEP_NVRAM
-                )
-            dom.undefineFlags(flags)
-
-    conn.run(op)
+def undefine_vms(backend: Backend, vms: Iterable[VmDeletion]) -> None:
+    for vm in vms:
+        backend.vms.undefine(vm.uuid, delete_nvram=vm.delete_nvram)
 
 
 def remove_files(paths: Iterable[str], config: Config) -> list[str]:
@@ -649,15 +547,19 @@ def remove_empty_dirs(top: Path) -> None:
 # Moving a VM
 
 
-def move_vm(conn: LibvirtConnection, config: Config, uuid: str, folder: str) -> str:
+def _find(domains: list[VmRecord], uuid: str) -> VmRecord:
+    found = next((r for r in domains if r.uuid == uuid), None)
+    if found is None:
+        raise ApiException(404, "libvirt.no_domain", "Domain not found")
+    return found
+
+
+def move_vm(backend: Backend, config: Config, uuid: str, folder: str) -> str:
     folder = check_folder(folder)
     with _lock:
-        domains = _snapshot(conn)
-        match = [(n, a, x) for u, n, a, x in domains if u == uuid]
-        if not match:
-            raise ApiException(404, "libvirt.no_domain", "Domain not found")
-        _name, active, xml = match[0]
-        place = placement(xml, config, (x for u, _n, _a, x in domains if u != uuid))
+        domains = _snapshot(backend)
+        record = _find(domains, uuid)
+        place = placement(record, config, (r for r in domains if r.uuid != uuid))
         if place.folder == folder:
             return folder
         if folder:
@@ -667,13 +569,13 @@ def move_vm(conn: LibvirtConnection, config: Config, uuid: str, folder: str) -> 
                 raise ApiException(404, "library.gone", f"{folder} does not exist")
 
         if not place.managed or place.vm_dir is None:
-            # Not our files: only the note in <metadata> changes.
-            conn.run(lambda c: set_metadata_folder(c.lookupByUUIDString(uuid), folder, config))
+            # Not our files: only the note kept with the VM changes.
+            set_folder(backend, uuid, folder, config)
             return folder
 
-        if active:
+        if record.active:
             raise ApiException(409, "vm.not_shut_off", "Power the virtual machine off first")
-        _no_snapshots(conn, [uuid])
+        _no_snapshots(backend, [record])
         if "missing_files" in place.drift:
             raise ApiException(
                 409, "library.drift", "Files were moved by hand; fix the gap before moving"
@@ -683,8 +585,8 @@ def move_vm(conn: LibvirtConnection, config: Config, uuid: str, folder: str) -> 
         new_dir = resolve(_folder_dir(root, folder)) / old_dir.name
         if new_dir.exists():
             raise ApiException(409, "library.exists", f"{new_dir} already exists")
-        others = [x for u, _n, _a, x in domains if u != uuid]
-        if blockers := _dependents([old_dir], others, config):
+        others = [r for r in domains if r.uuid != uuid]
+        if blockers := _dependents(backend, [old_dir], others, config):
             raise ApiException(
                 409, "library.backing_in_use", "Linked clones depend on: " + ", ".join(blockers)
             )
@@ -692,10 +594,10 @@ def move_vm(conn: LibvirtConnection, config: Config, uuid: str, folder: str) -> 
             os.rename(old_dir, new_dir)
         except OSError as exc:
             raise ApiException(500, "library.move_failed", str(exc)) from exc
-        move = _Move(uuid, xml, old_dir, new_dir)
+        move = _Move(record, old_dir, new_dir)
         try:
-            _rebase_internal_chains([move])
-            _apply_moves(conn, config, [move], {uuid: folder})
+            _rebase_internal_chains(backend, [move])
+            _apply_moves(backend, config, [move], {uuid: folder})
         except Exception:
             os.rename(new_dir, old_dir)  # put things back as they were
             raise
@@ -711,7 +613,7 @@ class TidyPlan:
     moves: list[tuple[str, str]]
 
 
-def _tidy_plan(config: Config, xml: str, name: str, place: Placement) -> TidyPlan:
+def _tidy_plan(config: Config, record: VmRecord, name: str, place: Placement) -> TidyPlan:
     if place.files != "loose":
         raise ApiException(
             409, "library.nothing_to_tidy", "The files are already in their own folder"
@@ -723,7 +625,7 @@ def _tidy_plan(config: Config, xml: str, name: str, place: Placement) -> TidyPla
     if vm_dir.exists():
         raise ApiException(409, "library.exists", f"{vm_dir} already exists")
     moves: list[tuple[str, str]] = []
-    for path in _file_disks(xml):
+    for path in _file_disks(record):
         target = vm_dir / Path(path).name
         n = 2
         while str(target) in (t for _s, t in moves):
@@ -733,38 +635,32 @@ def _tidy_plan(config: Config, xml: str, name: str, place: Placement) -> TidyPla
     return TidyPlan(str(vm_dir), moves)
 
 
-def plan_tidy(conn: LibvirtConnection, config: Config, uuid: str) -> TidyPlan:
-    domains = _snapshot(conn)
-    match = [(n, x) for u, n, _a, x in domains if u == uuid]
-    if not match:
-        raise ApiException(404, "libvirt.no_domain", "Domain not found")
-    name, xml = match[0]
-    place = placement(xml, config, (x for u, _n, _a, x in domains if u != uuid))
-    return _tidy_plan(config, xml, name, place)
+def plan_tidy(backend: Backend, config: Config, uuid: str) -> TidyPlan:
+    domains = _snapshot(backend)
+    record = _find(domains, uuid)
+    place = placement(record, config, (r for r in domains if r.uuid != uuid))
+    return _tidy_plan(config, record, record.name, place)
 
 
-def tidy_vm_files(conn: LibvirtConnection, config: Config, uuid: str) -> TidyPlan:
+def tidy_vm_files(backend: Backend, config: Config, uuid: str) -> TidyPlan:
     """Move the loose disk files of a VM into <folder>/<VM name>/, inside the library."""
     with _lock:
-        domains = _snapshot(conn)
-        match = [(n, a, x) for u, n, a, x in domains if u == uuid]
-        if not match:
-            raise ApiException(404, "libvirt.no_domain", "Domain not found")
-        name, active, xml = match[0]
-        others = [x for u, _n, _a, x in domains if u != uuid]
-        place = placement(xml, config, others)
-        plan = _tidy_plan(config, xml, name, place)
-        if active:
+        domains = _snapshot(backend)
+        record = _find(domains, uuid)
+        others = [r for r in domains if r.uuid != uuid]
+        place = placement(record, config, others)
+        plan = _tidy_plan(config, record, record.name, place)
+        if record.active:
             raise ApiException(409, "vm.not_shut_off", "Power the virtual machine off first")
-        _no_snapshots(conn, [uuid])
+        _no_snapshots(backend, [record])
         if "missing_files" in place.drift:
             raise ApiException(
                 409, "library.drift", "Files were moved by hand; fix the gap before moving"
             )
-        used = {resolve(p) for x in others for p in _file_disks(x)}
+        used = {resolve(p) for other in others for p in _file_disks(other)}
         sources = [resolve(src) for src, _t in plan.moves]
         if blockers := [str(p) for p in sources if p in used] + _dependents(
-            [], others, config, sources
+            backend, [], others, config, sources
         ):
             raise ApiException(
                 409, "library.backing_in_use", "Other VMs use these files: " + ", ".join(blockers)
@@ -775,17 +671,8 @@ def tidy_vm_files(conn: LibvirtConnection, config: Config, uuid: str) -> TidyPla
             for src, target in plan.moves:
                 os.rename(src, target)
                 done.append((src, target))
-            mapping = dict(plan.moves)
-            tree = etree.fromstring(xml.encode(), parser=etree.XMLParser(resolve_entities=False))
-            for source in tree.iterfind("devices/disk/source"):
-                if (path := source.get("file")) in mapping:
-                    source.set("file", mapping[path])
-
-            def op(c: libvirt.virConnect) -> None:
-                c.defineXML(etree.tostring(tree).decode())
-                set_metadata_folder(c.lookupByUUIDString(uuid), place.folder, config)
-
-            conn.run(op)
+            backend.vms.repoint_disks(uuid, dict(plan.moves))
+            set_folder(backend, uuid, place.folder, config)
         except Exception as exc:
             for src, target in reversed(done):
                 os.rename(target, src)  # put things back as they were
@@ -806,9 +693,7 @@ class ImportResult:
     originals: list[str] = field(default_factory=list)
 
 
-def import_vm_files(
-    conn: LibvirtConnection, config: Config, uuid: str, folder: str
-) -> ImportResult:
+def import_vm_files(backend: Backend, config: Config, uuid: str, folder: str) -> ImportResult:
     """Copy an outside VM's disks into the library and point the VM at the copies.
 
     The originals are left in place (KVM Studio never deletes outside its root);
@@ -817,14 +702,12 @@ def import_vm_files(
     folder = check_folder(folder)
     root = _require_root(config)
     with _lock:
-        domains = _snapshot(conn)
-        match = [(n, a, x) for u, n, a, x in domains if u == uuid]
-        if not match:
-            raise ApiException(404, "libvirt.no_domain", "Domain not found")
-        name, active, xml = match[0]
-        if active:
+        domains = _snapshot(backend)
+        record = _find(domains, uuid)
+        name = record.name
+        if record.active:
             raise ApiException(409, "vm.not_shut_off", "Power the virtual machine off first")
-        sources = [p for p in _file_disks(xml) if not in_library(p, config)]
+        sources = [p for p in _file_disks(record) if not in_library(p, config)]
         if not sources:
             raise ApiException(
                 409, "library.already_inside", "The disks are already in the library"
@@ -842,46 +725,26 @@ def import_vm_files(
         result = ImportResult()
         mapping: dict[str, str] = {}
         try:
-            declared = {d.path: d.format for d in domain_xml.disks(xml) if d.path}
+            declared = {d.path: d.format for d in record.disks if d.path}
             for i, src in enumerate(sources):
                 src_fmt = declared.get(src, "raw")
                 fmt = "qcow2" if src_fmt == "qcow2" else "raw"
                 suffix = "" if i == 0 else f"-{i + 1}"
                 dest = vm_dir / f"{name}{suffix}.{fmt}"
-                qemu_img.convert(Path(src), src_fmt, dest, fmt)
+                backend.storage.convert(Path(src), src_fmt, dest, fmt)
                 mapping[src] = str(dest)
                 result.copied.append(str(dest))
                 result.originals.append(src)
-        except (qemu_img.QemuImgError, subprocess.SubprocessError, OSError) as exc:
+        except (BackendError, OSError) as exc:
             shutil.rmtree(vm_dir, ignore_errors=True)
             raise ApiException(500, "library.copy_failed", str(exc)) from exc
 
-        tree = etree.fromstring(xml.encode(), parser=etree.XMLParser(resolve_entities=False))
-        for disk in tree.iterfind("devices/disk"):
-            source = disk.find("source")
-            if source is None or (path := source.get("file")) not in mapping:
-                continue
-            source.set("file", mapping[path])
-            # The copy holds every block of the chain: it has no base.
-            fmt = qemu_img.format_from_name(mapping[path])
-            driver = disk.find("driver")
-            if driver is None:
-                driver = etree.Element("driver", name="qemu")
-                disk.insert(0, driver)
-            driver.set("type", fmt)
-            disk_format.set_backing_store(disk, fmt, [])
-
-        def op(c: libvirt.virConnect) -> None:
-            c.defineXML(etree.tostring(tree).decode())
-            set_metadata_folder(c.lookupByUUIDString(uuid), folder, config)
-
-        conn.run(op)
+        backend.vms.adopt_copies(uuid, mapping)
+        set_folder(backend, uuid, folder, config)
     return result
 
 
-def placement_of(conn: LibvirtConnection, config: Config, uuid: str) -> Placement:
-    domains = _snapshot(conn)
-    xml = next((x for u, _n, _a, x in domains if u == uuid), None)
-    if xml is None:
-        raise ApiException(404, "libvirt.no_domain", "Domain not found")
-    return placement(xml, config, (x for u, _n, _a, x in domains if u != uuid))
+def placement_of(backend: Backend, config: Config, uuid: str) -> Placement:
+    domains = _snapshot(backend)
+    record = _find(domains, uuid)
+    return placement(record, config, (r for r in domains if r.uuid != uuid))

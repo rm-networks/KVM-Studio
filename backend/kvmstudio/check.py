@@ -9,10 +9,10 @@ from typing import Literal
 
 import libvirt
 
+from .backend.linux import host_kvm
 from .backend.linux.connection import LibvirtConnection
 from .config import Config
 from .i18n import t
-from .services import host_kvm
 
 Level = Literal["ok", "warn", "fail"]
 _LABELS: dict[Level, str] = {"ok": " OK ", "warn": "WARN", "fail": "FAIL"}

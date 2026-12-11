@@ -98,7 +98,7 @@ def create_app(
 
     def describe(uuid: str) -> dict[str, object] | None:
         # Read the config at call time: Preferences may have replaced it.
-        entry = vm_view.one_vm(conn, app.state.context.config, uuid)
+        entry = vm_view.one_vm(backend, app.state.context.config, uuid)
         return entry.as_dict() if entry else None
 
     # A VM installed from a CD placed first comes up on its disk after the reboot.

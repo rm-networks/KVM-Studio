@@ -25,15 +25,16 @@ from pathlib import Path
 import libvirt
 from lxml import etree
 
+from ..backend.linux import LinuxBackend, qemu_img
 from ..backend.linux.connection import LibvirtConnection
+from ..backend.profiles import DiskBus
 from ..config import Config
 from ..errors import ApiException
 from ..paths import in_library, library_root
-from ..xml.profiles import DiskBus
-from . import disk_format, qemu_img
+from . import disk_format
 from .clone import linked_clones
 from .create import existing_disk
-from .library import _snapshot, placement_of
+from .library import placement_of
 
 GIB = 1024**3
 MAX_GIB = 64 * 1024
@@ -154,6 +155,23 @@ class AddedDisk:
     path: str
 
 
+def _snapshot(conn: LibvirtConnection) -> list[tuple[str, str, bool, str]]:
+    """(uuid, name, active, inactive xml) for every domain."""
+
+    def op(c: libvirt.virConnect) -> list[tuple[str, str, bool, str]]:
+        return [
+            (
+                d.UUIDString(),
+                d.name(),
+                bool(d.isActive()),
+                d.XMLDesc(libvirt.VIR_DOMAIN_XML_INACTIVE),
+            )
+            for d in c.listAllDomains()
+        ]
+
+    return conn.run(op)
+
+
 def _users(conn: LibvirtConnection, path: Path, but: str) -> list[str]:
     """Other VMs whose disks (or snapshots of them) point at path."""
     wanted = str(path)
@@ -176,7 +194,7 @@ def _deletable(conn: LibvirtConnection, config: Config, uuid: str, path: Path) -
 
 def default_dir(conn: LibvirtConnection, config: Config, uuid: str) -> Path:
     """Where a new disk goes: the VM folder in the library."""
-    place = placement_of(conn, config, uuid)
+    place = placement_of(LinuxBackend(conn), config, uuid)
     if place.vm_dir is not None:
         return place.vm_dir
     root = library_root(config)

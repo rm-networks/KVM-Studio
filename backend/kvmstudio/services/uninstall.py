@@ -16,6 +16,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from .. import helper_client
+from ..backend.linux import LinuxBackend
 from ..backend.linux.connection import LibvirtConnection
 from ..config import Config, config_dir
 from ..errors import ApiException
@@ -90,26 +91,29 @@ def plan(
 ) -> UninstallPlan:
     root = library_root(config)
     result = UninstallPlan(str(root) if root else None)
-    domains = library._snapshot(conn)
-    places = library.placements([x for _u, _n, _a, x in domains], config)
-    managed = {d[0] for d, p in zip(domains, places, strict=True) if p.managed}
-    others = [x for u, _n, _a, x in domains if u not in managed]
+    backend = LinuxBackend(conn)
+    domains = backend.vms.records()
+    places = library.placements(domains, config)
+    managed = {r.uuid for r, p in zip(domains, places, strict=True) if p.managed}
+    others = [r for r in domains if r.uuid not in managed]
     planned: set[str] = set()
-    for uuid, name, active, xml in domains:
-        if uuid not in managed:
-            result.kept_vms.append(name)
+    for record in domains:
+        if record.uuid not in managed:
+            result.kept_vms.append(record.name)
             continue
-        if active:
-            result.running.append(name)
-        files = plan_files(xml, others, config)
+        if record.active:
+            result.running.append(record.name)
+        files = plan_files(backend, record, others, config)
         result.vms.append(
-            library.VmDeletion(uuid, name, files.delete, files.keep, files.delete_nvram)
+            library.VmDeletion(
+                record.uuid, record.name, files.delete, files.keep, files.delete_nvram
+            )
         )
         planned.update(files.delete)
         planned.update(k.path for k in files.keep)
 
     if root is not None and root.is_dir():
-        used = used_elsewhere(others, config, planned)
+        used = used_elsewhere(backend, others, config, planned)
         for path in sorted(resolve(root).rglob("*")):
             p = str(path)
             if not path.is_file() or p in planned:
@@ -168,7 +172,7 @@ def execute(
             raise ApiException(
                 409, "library.vms_running", "Power off first: " + ", ".join(current.running)
             )
-        library.undefine_vms(conn, current.vms)
+        library.undefine_vms(LinuxBackend(conn), current.vms)
         report.deleted_vms = [vm.name for vm in current.vms]
         files = [p for vm in current.vms for p in vm.delete] + current.extra_files
         report.failed_files = library.remove_files(files, config)

@@ -1,0 +1,190 @@
+"""VMs as the core sees them: summaries and records, read from libvirt, and the
+changes the library makes to their definitions."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import libvirt
+from lxml import etree
+
+from ...config import Config
+from ...paths import rebased
+from ...services.disk_format import set_backing_store
+from ..types import DomainSummary, VmRecord
+from . import domain_xml, qemu_img
+from .connection import LibvirtConnection, summarize
+from .errors import facet
+from .metadata import metadata_values, notes, set_metadata
+
+if TYPE_CHECKING:
+    from ...services.library import Placement
+
+_PARSER = etree.XMLParser(resolve_entities=False)
+
+
+def record_of(summary: DomainSummary, active: bool, xml: str) -> VmRecord:
+    """The record of a domain from one of its definitions."""
+    return VmRecord(
+        summary=summary,
+        active=active,
+        disks=tuple(domain_xml.disks(xml)),
+        nvram=domain_xml.nvram_path(xml),
+        metadata=metadata_values(xml),
+        notes=notes(xml),
+    )
+
+
+def definition(xml: str) -> VmRecord:
+    """The record of a definition alone, not defined in libvirt (found in a folder)."""
+    root = etree.fromstring(xml.encode(), parser=_PARSER)
+    summary = DomainSummary(
+        uuid=root.findtext("uuid", ""),
+        name=root.findtext("name", ""),
+        state="shutoff",
+        vcpus=0,
+        memory_mib=0,
+        persistent=True,
+    )
+    return record_of(summary, False, xml)
+
+
+def placement(xml: str, config: Config, others: Iterable[str] = ()) -> Placement:
+    """Where a definition puts its VM in the library, among other definitions."""
+    from ...services.library import placement as of_records
+
+    return of_records(definition(xml), config, [definition(x) for x in others])
+
+
+def _flags(live: bool) -> int:
+    # The live definition holds what runs now (hot-plugged devices, the chain
+    # libvirt opened); the inactive one, what the next start will use.
+    return 0 if live else libvirt.VIR_DOMAIN_XML_INACTIVE
+
+
+def _record(dom: libvirt.virDomain, live: bool) -> VmRecord:
+    return record_of(summarize(dom), bool(dom.isActive()), dom.XMLDesc(_flags(live)))
+
+
+def _records(doms: list[libvirt.virDomain], live: bool) -> list[VmRecord]:
+    rows = []
+    for dom in doms:
+        try:
+            rows.append(_record(dom, live))
+        except libvirt.libvirtError as exc:
+            # Undefined between the listing and the lookup.
+            if exc.get_error_code() != libvirt.VIR_ERR_NO_DOMAIN:
+                raise
+    return rows
+
+
+def rewrite_paths(xml: str, old: Path, new: Path) -> str:
+    """Point disk sources and the NVRAM file under old/ to the same place under new/."""
+    root = etree.fromstring(xml.encode(), parser=_PARSER)
+    for source in root.iterfind("devices/disk/source"):
+        for attr in ("file", "dev"):
+            if value := source.get(attr):
+                source.set(attr, rebased(value, old, new))
+    nvram = root.find("os/nvram")
+    if nvram is not None:
+        src = nvram.find("source")
+        if src is not None and src.get("file"):
+            src.set("file", rebased(src.get("file") or "", old, new))
+        elif nvram.text and nvram.text.strip():
+            nvram.text = rebased(nvram.text.strip(), old, new)
+    return etree.tostring(root).decode()
+
+
+@facet
+class Vms:
+    def __init__(self, conn: LibvirtConnection) -> None:
+        self._conn = conn
+
+    def summaries(self) -> list[DomainSummary]:
+        return self._conn.list_domains()
+
+    def records(self, *, live: bool = False) -> list[VmRecord]:
+        """Every VM with its files and notes, in the order libvirt lists them."""
+        return self._conn.run(lambda c: _records(c.listAllDomains(), live))
+
+    def record(self, uuid: str, *, live: bool = False) -> VmRecord:
+        return self._conn.run(lambda c: _record(c.lookupByUUIDString(uuid), live))
+
+    def set_metadata(self, uuid: str, **values: str) -> None:
+        """Change some of KVM Studio's fields kept with the VM, keeping the others."""
+        self._conn.run(lambda c: set_metadata(c.lookupByUUIDString(uuid), **values))
+
+    def rebase_files(self, uuid: str, old_dir: Path, new_dir: Path) -> None:
+        """The VM's files under old_dir now live under new_dir (its folder moved)."""
+
+        def op(c: libvirt.virConnect) -> None:
+            xml = c.lookupByUUIDString(uuid).XMLDesc(libvirt.VIR_DOMAIN_XML_INACTIVE)
+            c.defineXML(rewrite_paths(xml, old_dir, new_dir))
+
+        self._conn.run(op)
+
+    def repoint_disks(self, uuid: str, moves: Mapping[str, str]) -> None:
+        """Disks moved one by one: each old path now lives at its new path."""
+
+        def op(c: libvirt.virConnect) -> None:
+            xml = c.lookupByUUIDString(uuid).XMLDesc(libvirt.VIR_DOMAIN_XML_INACTIVE)
+            tree = etree.fromstring(xml.encode(), parser=_PARSER)
+            for source in tree.iterfind("devices/disk/source"):
+                path = source.get("file")
+                if path is not None and path in moves:
+                    source.set("file", moves[path])
+            c.defineXML(etree.tostring(tree).decode())
+
+        self._conn.run(op)
+
+    def adopt_copies(self, uuid: str, copies: Mapping[str, str]) -> None:
+        """Disks replaced by full copies: each copy holds every block, it has no base."""
+
+        def op(c: libvirt.virConnect) -> None:
+            xml = c.lookupByUUIDString(uuid).XMLDesc(libvirt.VIR_DOMAIN_XML_INACTIVE)
+            tree = etree.fromstring(xml.encode(), parser=_PARSER)
+            for disk in tree.iterfind("devices/disk"):
+                source = disk.find("source")
+                path = source.get("file") if source is not None else None
+                if source is None or path is None or path not in copies:
+                    continue
+                source.set("file", copies[path])
+                fmt = qemu_img.format_from_name(copies[path])
+                driver = disk.find("driver")
+                if driver is None:
+                    driver = etree.Element("driver", name="qemu")
+                    disk.insert(0, driver)
+                driver.set("type", fmt)
+                set_backing_store(disk, fmt, [])
+            c.defineXML(etree.tostring(tree).decode())
+
+        self._conn.run(op)
+
+    def undefine(self, uuid: str, *, delete_nvram: bool) -> None:
+        """Forget the VM, with its saved state and its snapshots; its disks stay."""
+
+        def op(c: libvirt.virConnect) -> None:
+            flags = (
+                libvirt.VIR_DOMAIN_UNDEFINE_MANAGED_SAVE
+                | libvirt.VIR_DOMAIN_UNDEFINE_SNAPSHOTS_METADATA
+            )
+            dom = c.lookupByUUIDString(uuid)
+            if domain_xml.nvram_path(dom.XMLDesc(0)):
+                flags |= (
+                    libvirt.VIR_DOMAIN_UNDEFINE_NVRAM
+                    if delete_nvram
+                    else libvirt.VIR_DOMAIN_UNDEFINE_KEEP_NVRAM
+                )
+            dom.undefineFlags(flags)
+
+        self._conn.run(op)
+
+    def snapshot_count(self, uuid: str) -> int:
+        return self._conn.run(lambda c: int(c.lookupByUUIDString(uuid).snapshotNum(0)))
+
+    def linked_clones(self, uuid: str) -> list[str]:
+        from ...services.clone import linked_clones
+
+        return linked_clones(self._conn, uuid)

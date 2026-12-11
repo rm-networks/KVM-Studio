@@ -2,20 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 from lxml import etree
 
-
-@dataclass(frozen=True, slots=True)
-class DiskRef:
-    device: str  # "disk", "cdrom", "floppy", "lun"
-    source_type: str  # "file", "block", "volume", "network"...
-    path: str | None  # file or block device path, when there is one
-    target: str
-    readonly: bool
-    backing_paths: tuple[str, ...]  # chain reported by libvirt, top first
-    format: str = "raw"  # driver type of the definition; libvirt reads raw without one
+from ..types import DiskRef
 
 
 def _parse(xml: str) -> etree._Element:

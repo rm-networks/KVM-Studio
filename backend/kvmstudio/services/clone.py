@@ -27,21 +27,15 @@ import libvirt
 from lxml import etree
 
 from .. import helper_client
+from ..backend.linux import domain_xml, qemu_img
 from ..backend.linux.connection import LibvirtConnection
+from ..backend.linux.metadata import NAMESPACE, PREFIX, metadata_values
 from ..config import Config
 from ..errors import ApiException
-from ..paths import in_library, library_root, resolve
-from . import disk_format, domain_xml, qemu_img
+from ..paths import LIBRARY_KEY, in_library, library_root, noted_root, resolve
+from . import disk_format
 from .create import nic_target
-from .library import (
-    _SEGMENT_RE,
-    LIBRARY_KEY,
-    NAMESPACE,
-    PREFIX,
-    check_folder,
-    metadata_values,
-    noted_root,
-)
+from .library import _SEGMENT_RE, check_folder
 from .tasks import Task
 
 Kind = Literal["full", "linked"]

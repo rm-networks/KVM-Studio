@@ -5,9 +5,9 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
+from ..backend.linux.metadata import metadata_values
 from ..context import Context
 from ..guesttools import tools
-from ..services.library import metadata_values
 
 router = APIRouter(prefix="/vms", tags=["guest"])
 

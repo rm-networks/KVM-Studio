@@ -10,27 +10,12 @@ from __future__ import annotations
 
 import contextlib
 import os
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-Problem = Literal[
-    "no_cpu_support",  # neither vmx nor svm: disabled in the firmware, or no support
-    "reboot_needed",  # the running kernel's modules are gone (kernel update)
-    "module_not_loaded",  # kvm_intel / kvm_amd not loaded
-    "no_dev_kvm",  # module loaded, still no /dev/kvm
-    "dev_kvm_denied",  # /dev/kvm not readable and writable by this account
-]
+from ..types import KvmProblem, KvmState
 
-
-@dataclass(frozen=True, slots=True)
-class KvmState:
-    vendor: Literal["intel", "amd"] | None
-    module: str | None
-    problem: Problem | None
-    # None when unknown (no module loaded).
-    nested: bool | None
-    kernel: str
+Problem = KvmProblem
 
 
 def cpu_flags(cpuinfo: Path) -> set[str]:

@@ -18,9 +18,9 @@ from websockets.sync.client import ClientConnection, connect
 
 from kvmstudio.app import create_app
 from kvmstudio.backend.linux.connection import LibvirtConnection
+from kvmstudio.backend.linux.xml.devices import vdagent_channel, vnc_graphics
 from kvmstudio.config import Config, LibvirtSettings
 from kvmstudio.shell.server import BackgroundServer, bind_loopback
-from kvmstudio.xml.devices import vdagent_channel, vnc_graphics
 
 from .rfb_client import ACTION_CAPS, ACTION_NOTIFY, ACTION_PROVIDE, ACTION_REQUEST, RfbClient
 from .test_qemu_clipboard import SAMPLE

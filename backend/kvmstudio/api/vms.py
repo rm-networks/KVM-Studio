@@ -79,7 +79,7 @@ class DeletionResult(BaseModel):
 
 @router.get("")
 def list_vms(ctx: Context) -> list[VmSummary]:
-    return [VmSummary.model_validate(e.as_dict()) for e in vm_view.all_vms(ctx.conn, ctx.config)]
+    return [VmSummary.model_validate(e.as_dict()) for e in vm_view.all_vms(ctx.backend, ctx.config)]
 
 
 @router.post("/{uuid}/power/{action}", status_code=204)
@@ -125,7 +125,7 @@ def update(ctx: Context, uuid: str, body: VmUpdate) -> Response:
 
 @router.get("/{uuid}/deletion-plan")
 async def deletion_plan(ctx: Context, uuid: str) -> DeletionPlan:
-    plan = await run_in_threadpool(deletion.plan_deletion, ctx.conn, uuid, ctx.config)
+    plan = await run_in_threadpool(deletion.plan_deletion, ctx.backend, uuid, ctx.config)
     return DeletionPlan(
         delete=plan.delete, keep=[KeptFile(path=k.path, reason=k.reason) for k in plan.keep]
     )
@@ -141,8 +141,8 @@ async def delete(
     ctx: Context, request: Request, uuid: str, files: Annotated[bool, Query()] = False
 ) -> DeletionResult:
     def run() -> tuple[deletion.DeletionPlan, deletion.DeletionReport]:
-        place = library.placement_of(ctx.conn, ctx.config, uuid)
-        result = deletion.delete_vm(ctx.conn, uuid, ctx.config, delete_files=files)
+        place = library.placement_of(ctx.backend, ctx.config, uuid)
+        result = deletion.delete_vm(ctx.backend, uuid, ctx.config, delete_files=files)
         root = library_root(ctx.config)
         # The VM's own folder goes too once it is empty (never a library folder).
         vm_dir = place.vm_dir
@@ -162,7 +162,7 @@ async def delete(
 
 @router.post("/{uuid}/move", status_code=204)
 async def move(ctx: Context, request: Request, uuid: str, body: MoveRequest) -> Response:
-    await run_in_threadpool(library.move_vm, ctx.conn, ctx.config, uuid, body.folder)
+    await run_in_threadpool(library.move_vm, ctx.backend, ctx.config, uuid, body.folder)
     _library_changed(request)
     return Response(status_code=204)
 
@@ -174,13 +174,13 @@ class TidyPlan(BaseModel):
 
 @router.get("/{uuid}/tidy")
 async def tidy_plan(ctx: Context, uuid: str) -> TidyPlan:
-    plan = await run_in_threadpool(library.plan_tidy, ctx.conn, ctx.config, uuid)
+    plan = await run_in_threadpool(library.plan_tidy, ctx.backend, ctx.config, uuid)
     return TidyPlan(vm_dir=plan.vm_dir, moves=plan.moves)
 
 
 @router.post("/{uuid}/tidy")
 async def tidy(ctx: Context, request: Request, uuid: str) -> TidyPlan:
-    plan = await run_in_threadpool(library.tidy_vm_files, ctx.conn, ctx.config, uuid)
+    plan = await run_in_threadpool(library.tidy_vm_files, ctx.backend, ctx.config, uuid)
     _library_changed(request)
     return TidyPlan(vm_dir=plan.vm_dir, moves=plan.moves)
 
@@ -190,7 +190,7 @@ async def import_files(
     ctx: Context, request: Request, uuid: str, body: MoveRequest
 ) -> ImportResult:
     result = await run_in_threadpool(
-        library.import_vm_files, ctx.conn, ctx.config, uuid, body.folder
+        library.import_vm_files, ctx.backend, ctx.config, uuid, body.folder
     )
     _library_changed(request)
     return ImportResult(copied=result.copied, originals=result.originals)

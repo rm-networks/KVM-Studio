@@ -11,13 +11,13 @@ import pytest
 from fastapi.testclient import TestClient
 from lxml import etree
 
+from kvmstudio.backend.linux.metadata import metadata_folder
+from kvmstudio.backend.linux.xml.domain import DiskSpec, DomainSpec, NicSpec, build_domain
+from kvmstudio.backend.profiles import PROFILES, guess_profile
 from kvmstudio.config import Config
 from kvmstudio.errors import ApiException
 from kvmstudio.services import create as create_module
 from kvmstudio.services.create import nic_target
-from kvmstudio.services.library import metadata_folder
-from kvmstudio.xml.domain import DiskSpec, DomainSpec, NicSpec, build_domain
-from kvmstudio.xml.profiles import PROFILES, guess_profile
 
 from .helpers import AUTH, needs_qemu_img, qcow2, touch
 

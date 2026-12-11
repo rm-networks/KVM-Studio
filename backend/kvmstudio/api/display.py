@@ -6,10 +6,10 @@ from lxml import etree
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
+from ..backend.linux.xml.devices import use_qemu_vdagent, vnc_graphics
 from ..console.serial import has_serial
 from ..console.vnc import graphics_types
 from ..context import Context
-from ..xml.devices import use_qemu_vdagent, vnc_graphics
 
 router = APIRouter(prefix="/vms", tags=["console"])
 

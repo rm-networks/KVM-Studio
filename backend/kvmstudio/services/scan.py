@@ -17,13 +17,15 @@ from typing import Literal
 import libvirt
 from lxml import etree
 
+from ..backend.linux import domain_xml, qemu_img
 from ..backend.linux.connection import LibvirtConnection
+from ..backend.linux.metadata import set_metadata_folder
+from ..backend.profiles import PROFILES, NicModel
 from ..config import Config
 from ..errors import ApiException
 from ..paths import LIBRARY_DIRNAME, VMS_DIRNAME, is_strictly_within, library_root, resolve
-from ..xml.profiles import PROFILES, NicModel
-from . import create, disk_format, domain_xml, networks, qemu_img
-from .library import _SEGMENT_RE, check_folder, create_folder, set_metadata_folder
+from . import create, disk_format, networks
+from .library import _SEGMENT_RE, check_folder, create_folder
 
 MAX_DEPTH = 8
 MAX_FOLDERS = 5000

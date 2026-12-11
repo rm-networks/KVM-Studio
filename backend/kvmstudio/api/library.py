@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import Annotated
 
-import libvirt
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
@@ -83,10 +82,7 @@ def _changed(request: Request) -> None:
 @router.get("")
 async def info(ctx: Context) -> LibraryInfo:
     def run() -> LibraryInfo:
-        xmls = ctx.conn.run(
-            lambda c: [d.XMLDesc(libvirt.VIR_DOMAIN_XML_INACTIVE) for d in c.listAllDomains()]
-        )
-        places = library.placements(xmls, ctx.config)
+        places = library.placements(ctx.backend.vms.records(), ctx.config)
         root = library_root(ctx.config)
         return LibraryInfo(
             root=str(root) if root else None,
@@ -108,7 +104,7 @@ async def create(ctx: Context, request: Request, body: FolderCreate) -> FolderRe
 async def move_plan(
     ctx: Context, path: Annotated[str, Query()], parent: Annotated[str, Query()]
 ) -> FolderMovePlan:
-    plan = await run_in_threadpool(library.plan_folder_move, ctx.conn, ctx.config, path, parent)
+    plan = await run_in_threadpool(library.plan_folder_move, ctx.backend, ctx.config, path, parent)
     return FolderMovePlan.model_validate(plan, from_attributes=True)
 
 
@@ -122,7 +118,7 @@ async def open_folder(ctx: Context, body: FolderRef) -> Response:
 @router.post("/folders/move")
 async def move(ctx: Context, request: Request, body: FolderMove) -> FolderRef:
     path = await run_in_threadpool(
-        library.move_folder, ctx.conn, ctx.config, body.path, body.parent, body.before
+        library.move_folder, ctx.backend, ctx.config, body.path, body.parent, body.before
     )
     _changed(request)
     return FolderRef(path=path)
@@ -140,7 +136,7 @@ async def set_order(ctx: Context, request: Request, body: FolderOrder) -> Respon
 @router.post("/folders/rename")
 async def rename(ctx: Context, request: Request, body: FolderRename) -> FolderRef:
     path = await run_in_threadpool(
-        library.rename_folder, ctx.conn, ctx.config, body.path, body.name
+        library.rename_folder, ctx.backend, ctx.config, body.path, body.name
     )
     _changed(request)
     return FolderRef(path=path)
@@ -148,7 +144,7 @@ async def rename(ctx: Context, request: Request, body: FolderRename) -> FolderRe
 
 @router.get("/folders/deletion-plan")
 async def deletion_plan(ctx: Context, path: Annotated[str, Query()]) -> FolderDeletionPlan:
-    plan = await run_in_threadpool(library.plan_folder_deletion, ctx.conn, ctx.config, path)
+    plan = await run_in_threadpool(library.plan_folder_deletion, ctx.backend, ctx.config, path)
     return FolderDeletionPlan(
         folder=plan.folder,
         vms=[
@@ -170,6 +166,6 @@ async def deletion_plan(ctx: Context, path: Annotated[str, Query()]) -> FolderDe
 async def delete(
     ctx: Context, request: Request, path: Annotated[str, Query()]
 ) -> FolderDeletionResult:
-    failed = await run_in_threadpool(library.delete_folder, ctx.conn, ctx.config, path)
+    failed = await run_in_threadpool(library.delete_folder, ctx.backend, ctx.config, path)
     _changed(request)
     return FolderDeletionResult(failed=failed)

@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from kvmstudio.xml.domain import DiskSpec, DomainSpec, NicSpec, build_domain
-from kvmstudio.xml.profiles import PROFILES, DiskBus, NicModel
+from kvmstudio.backend.linux.xml.domain import DiskSpec, DomainSpec, NicSpec, build_domain
+from kvmstudio.backend.profiles import PROFILES, DiskBus, NicModel
 
 from .recorder import compare
 
