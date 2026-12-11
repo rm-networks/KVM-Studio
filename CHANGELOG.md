@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.1.6 (2026-12-11)
+
+An internal reorganisation, with no change to what KVM Studio does or shows.
+
+- Everything that talks to the hypervisor (libvirt, the domain XML, qemu-img,
+  the privileged helper) now sits behind one interface, in
+  `kvmstudio.backend`. The rest of the application only goes through it, and
+  a test keeps it that way. See docs/BACKENDS.md.
+- Errors coming from the hypervisor are translated into typed errors before
+  they reach the interface; the codes and messages shown are the same.
+- New tests freeze the behaviour of the application: the answers of the API,
+  the XML sent to libvirt and the commands run on the host. They were
+  identical before and after the reorganisation.
+- An in-memory backend, used by the tests, checks that the interface is
+  complete, and a set of contract tests runs on it and on libvirt.
+- Listing VMs and the library is slightly faster.
+
 ## 1.1.5 (2026-12-11)
 
 Fixes to the memory slider of 1.1.4.
