@@ -6,14 +6,15 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
-from ..backend.linux import options
+from ..backend import types as model
+from ..backend.types import BootKind, CrashAction, Firmware, RebootAction
 from ..context import Context
 
 router = APIRouter(prefix="/vms", tags=["options"])
 
 
 class BootDevice(BaseModel):
-    kind: options.BootKind
+    kind: BootKind
     id: str
     detail: str
     enabled: bool
@@ -27,7 +28,7 @@ class Options(BaseModel):
     autostart: bool
     on_reboot: str
     on_crash: str
-    firmware: options.Firmware
+    firmware: Firmware
     secure_boot: bool
     tpm: bool
     boot_menu: bool
@@ -38,7 +39,7 @@ class Options(BaseModel):
 
 
 class BootEntry(BaseModel):
-    kind: options.BootKind
+    kind: BootKind
     id: str
     enabled: bool
 
@@ -46,8 +47,8 @@ class BootEntry(BaseModel):
 class OptionsChange(BaseModel):
     profile: str | None = None
     autostart: bool | None = None
-    on_reboot: options.RebootAction | None = None
-    on_crash: options.CrashAction | None = None
+    on_reboot: RebootAction | None = None
+    on_crash: CrashAction | None = None
     firmware: Literal["uefi", "bios"] | None = None
     secure_boot: bool | None = None
     tpm: bool | None = None
@@ -63,7 +64,7 @@ class Changed(BaseModel):
 
 @router.get("/{uuid}/options")
 async def get_options(ctx: Context, uuid: str) -> Options:
-    found = await run_in_threadpool(options.get, ctx.conn, uuid)
+    found = await run_in_threadpool(ctx.backend.options.get, uuid)
     return Options.model_validate(
         {
             **{k: getattr(found, k) for k in Options.model_fields if k != "boot"},
@@ -74,9 +75,9 @@ async def get_options(ctx: Context, uuid: str) -> Options:
 
 @router.put("/{uuid}/options")
 async def set_options(ctx: Context, uuid: str, body: OptionsChange) -> Changed:
-    change = options.OptionsChange(
+    change = model.OptionsChange(
         **body.model_dump(exclude={"boot"}),
         boot=[(b.kind, b.id, b.enabled) for b in body.boot] if body.boot is not None else None,
     )
-    restart = await run_in_threadpool(options.update, ctx.conn, uuid, change)
+    restart = await run_in_threadpool(ctx.backend.options.update, uuid, change)
     return Changed(restart_required=restart)

@@ -17,8 +17,9 @@ from lxml import etree
 from kvmstudio import helper_client
 from kvmstudio.backend.linux import clone, qemu_img
 from kvmstudio.backend.linux.connection import LibvirtConnection
-from kvmstudio.backend.linux.create import NewVm, NicChoice, create_vm
+from kvmstudio.backend.linux.create import create_vm
 from kvmstudio.backend.linux.metadata import metadata_values
+from kvmstudio.backend.types import NewVm, NicChoice
 from kvmstudio.config import Config
 from kvmstudio.errors import ApiException
 from kvmstudio.services.tasks import Task, TaskRegistry

@@ -4,7 +4,6 @@ from fastapi import APIRouter, Response
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
-from ..backend.linux import usb
 from ..context import Context
 
 router = APIRouter(tags=["usb"])
@@ -31,17 +30,17 @@ class UsbAddress(BaseModel):
 
 @router.get("/usb")
 async def devices(ctx: Context) -> list[UsbDevice]:
-    found = await run_in_threadpool(usb.list_devices, ctx.conn)
+    found = await run_in_threadpool(ctx.backend.usb.devices)
     return [UsbDevice.model_validate(d, from_attributes=True) for d in found]
 
 
 @router.post("/vms/{uuid}/usb")
 async def connect(ctx: Context, uuid: str, body: UsbAddress) -> UsbDevice:
-    found = await run_in_threadpool(usb.connect, ctx.conn, uuid, body.bus, body.device)
+    found = await run_in_threadpool(ctx.backend.usb.connect, uuid, body.bus, body.device)
     return UsbDevice.model_validate(found, from_attributes=True)
 
 
 @router.delete("/vms/{uuid}/usb/{bus}/{device}", status_code=204)
 async def disconnect(ctx: Context, uuid: str, bus: int, device: int) -> Response:
-    await run_in_threadpool(usb.disconnect, ctx.conn, uuid, bus, device)
+    await run_in_threadpool(ctx.backend.usb.disconnect, uuid, bus, device)
     return Response(status_code=204)

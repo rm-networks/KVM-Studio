@@ -12,13 +12,13 @@ used as swap, or held by device mapper (LUKS, LVM) is refused, with the reason.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from pathlib import Path
 
 import libvirt
 from lxml import etree
 
 from ...errors import ApiException
+from ..types import UsbStorage
 from .connection import LibvirtConnection
 
 MASS_STORAGE = "08"
@@ -27,21 +27,6 @@ MOUNTINFO = Path("/proc/self/mountinfo")
 SWAPS = Path("/proc/swaps")
 
 _PARSER = etree.XMLParser(resolve_entities=False, remove_blank_text=True)
-
-
-@dataclass(slots=True)
-class UsbStorage:
-    bus: int
-    device: int
-    vendor_id: str
-    product_id: str
-    name: str
-    size: int  # bytes, all its disks
-    disks: list[str] = field(default_factory=list)  # sdc, ...
-    mountpoints: list[str] = field(default_factory=list)
-    in_use: list[str] = field(default_factory=list)  # swap, dm-0 ...
-    vm: str | None = None  # uuid of the running VM it is connected to
-    vm_name: str | None = None
 
 
 def _read(path: Path) -> str:

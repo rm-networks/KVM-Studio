@@ -7,9 +7,13 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from ..auth.roles import check_guest_networks
-from ..backend.linux import disks, hardware
 from ..backend.profiles import NicModel
+from ..backend.types import MAX_GIB, MAX_NOTES
+from ..backend.types import Drive as DriveInfo
+from ..backend.types import Nic as NicInfo
 from ..context import Context
+from ..errors import ApiException
+from ..paths import confine, in_iso_library
 
 router = APIRouter(prefix="/vms", tags=["hardware"])
 
@@ -59,24 +63,24 @@ class CdromCreate(BaseModel):
 
 
 class Notes(BaseModel):
-    notes: str = Field(max_length=hardware.MAX_NOTES)
+    notes: str = Field(max_length=MAX_NOTES)
 
 
 class Changed(BaseModel):
     restart_required: bool
 
 
-def _drive(d: hardware.Drive) -> Drive:
+def _drive(d: DriveInfo) -> Drive:
     return Drive(target=d.target, bus=d.bus, path=d.path, format=d.format)
 
 
-def _nic(n: hardware.Nic) -> Nic:
+def _nic(n: NicInfo) -> Nic:
     return Nic(mac=n.mac, network=n.network, model=n.model, target=n.target, connected=n.connected)
 
 
 @router.get("/{uuid}/hardware")
 async def get(ctx: Context, uuid: str) -> Hardware:
-    hw = await run_in_threadpool(hardware.get, ctx.conn, uuid)
+    hw = await run_in_threadpool(ctx.backend.hardware.get, uuid)
     return Hardware(
         memory_mib=hw.memory_mib,
         vcpus=hw.vcpus,
@@ -90,21 +94,21 @@ async def get(ctx: Context, uuid: str) -> Hardware:
 @router.put("/{uuid}/hardware/cpu-memory")
 async def cpu_memory(ctx: Context, uuid: str, body: CpuMemory) -> Changed:
     restart = await run_in_threadpool(
-        hardware.set_cpu_memory, ctx.conn, uuid, body.memory_mib, body.vcpus
+        ctx.backend.hardware.set_cpu_memory, uuid, body.memory_mib, body.vcpus
     )
     return Changed(restart_required=restart)
 
 
 @router.put("/{uuid}/notes", status_code=204)
 async def set_notes(ctx: Context, uuid: str, body: Notes) -> Response:
-    await run_in_threadpool(hardware.set_notes, ctx.conn, uuid, body.notes)
+    await run_in_threadpool(ctx.backend.hardware.set_notes, uuid, body.notes)
     return Response(status_code=204)
 
 
 @router.post("/{uuid}/nics", status_code=201)
 async def add_nic(ctx: Context, request: Request, uuid: str, body: NicCreate) -> Nic:
     await run_in_threadpool(check_guest_networks, request, [body.network])
-    nic = await run_in_threadpool(hardware.add_nic, ctx.conn, uuid, body.network, body.model)
+    nic = await run_in_threadpool(ctx.backend.hardware.add_nic, uuid, body.network, body.model)
     return _nic(nic)
 
 
@@ -114,8 +118,8 @@ async def change_nic(
 ) -> Changed:
     await run_in_threadpool(check_guest_networks, request, [body.network])
     restart = await run_in_threadpool(
-        lambda: hardware.update_nic(
-            ctx.conn, uuid, mac, network=body.network, model=body.model, connected=body.connected
+        lambda: ctx.backend.hardware.update_nic(
+            uuid, mac, network=body.network, model=body.model, connected=body.connected
         )
     )
     return Changed(restart_required=restart)
@@ -127,24 +131,34 @@ class NewMac(BaseModel):
 
 @router.post("/{uuid}/nics/{mac}/new-mac")
 async def new_mac(ctx: Context, uuid: str, mac: str) -> NewMac:
-    return NewMac(mac=await run_in_threadpool(hardware.new_mac, ctx.conn, uuid, mac))
+    return NewMac(mac=await run_in_threadpool(ctx.backend.hardware.new_mac, uuid, mac))
 
 
 @router.delete("/{uuid}/nics/{mac}", status_code=204)
 async def remove_nic(ctx: Context, uuid: str, mac: str) -> Response:
-    await run_in_threadpool(hardware.remove_nic, ctx.conn, uuid, mac)
+    await run_in_threadpool(ctx.backend.hardware.remove_nic, uuid, mac)
     return Response(status_code=204)
+
+
+def _add_cdrom(ctx: Context, uuid: str, iso: str | None) -> bool:
+    """A new CD drive, empty or holding an image of an ISO library."""
+    path = None
+    if iso:
+        path = str(confine(iso, ctx.config))
+        if not in_iso_library(path, ctx.config):
+            raise ApiException(403, "path.not_allowed", f"{iso} is not in an ISO library")
+    return ctx.backend.hardware.add_cdrom(uuid, path)[1]
 
 
 @router.post("/{uuid}/cdroms", status_code=201)
 async def add_cdrom(ctx: Context, uuid: str, body: CdromCreate) -> Changed:
-    restart = await run_in_threadpool(hardware.add_cdrom, ctx.conn, ctx.config, uuid, body.path)
+    restart = await run_in_threadpool(_add_cdrom, ctx, uuid, body.path)
     return Changed(restart_required=restart)
 
 
 @router.delete("/{uuid}/cdroms/{target}")
 async def remove_cdrom(ctx: Context, uuid: str, target: str) -> Changed:
-    restart = await run_in_threadpool(hardware.remove_cdrom, ctx.conn, uuid, target)
+    restart = await run_in_threadpool(ctx.backend.hardware.remove_cdrom, uuid, target)
     return Changed(restart_required=restart)
 
 
@@ -163,13 +177,13 @@ class DiskExpand(BaseModel):
 
 @router.get("/{uuid}/disks/{target}")
 async def disk_size(ctx: Context, uuid: str, target: str) -> DiskSize:
-    found = await run_in_threadpool(disks.size, ctx.conn, ctx.config, uuid, target)
+    found = await run_in_threadpool(ctx.backend.disks.size, ctx.config, uuid, target)
     return DiskSize.model_validate(found, from_attributes=True)
 
 
 @router.post("/{uuid}/disks/{target}/expand")
 async def expand_disk(ctx: Context, uuid: str, target: str, body: DiskExpand) -> DiskSize:
-    found = await run_in_threadpool(disks.expand, ctx.conn, ctx.config, uuid, target, body.gib)
+    found = await run_in_threadpool(ctx.backend.disks.expand, ctx.config, uuid, target, body.gib)
     return DiskSize.model_validate(found, from_attributes=True)
 
 
@@ -177,7 +191,7 @@ class DiskCreate(BaseModel):
     """A new disk of size_gib, or the existing file at path."""
 
     bus: Literal["virtio", "sata", "scsi"] = "virtio"
-    size_gib: int = Field(default=0, ge=0, le=disks.MAX_GIB)
+    size_gib: int = Field(default=0, ge=0, le=MAX_GIB)
     format: Literal["qcow2", "raw"] = "qcow2"
     existing: str | None = None
 
@@ -193,15 +207,14 @@ class RemovedDisk(BaseModel):
 
 @router.get("/{uuid}/disks-folder")
 async def disks_folder(ctx: Context, uuid: str) -> dict[str, str]:
-    folder = await run_in_threadpool(disks.default_dir, ctx.conn, ctx.config, uuid)
+    folder = await run_in_threadpool(ctx.backend.disks.default_dir, ctx.config, uuid)
     return {"path": str(folder)}
 
 
 @router.post("/{uuid}/disks", status_code=201)
 async def add_disk(ctx: Context, request: Request, uuid: str, body: DiskCreate) -> AddedDisk:
     added = await run_in_threadpool(
-        lambda: disks.add(
-            ctx.conn,
+        lambda: ctx.backend.disks.add(
             ctx.config,
             uuid,
             bus=body.bus,
@@ -220,6 +233,6 @@ async def remove_disk(
     ctx: Context, uuid: str, target: str, delete_file: bool = False
 ) -> RemovedDisk:
     deleted = await run_in_threadpool(
-        lambda: disks.remove(ctx.conn, ctx.config, uuid, target, delete_file=delete_file)
+        lambda: ctx.backend.disks.remove(ctx.config, uuid, target, delete_file=delete_file)
     )
     return RemovedDisk(deleted=deleted)

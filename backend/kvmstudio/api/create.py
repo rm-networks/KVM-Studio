@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from ..auth.roles import check_guest_networks
-from ..backend.linux import create
+from ..backend import types as model
 from ..backend.profiles import PROFILES, DiskBus, Family, NicModel, guess_profile
 from ..context import Context
 
@@ -55,7 +55,7 @@ class NewVmRequest(BaseModel):
     profile: str
     iso: str | None = None
     existing_disk: str | None = None
-    existing_mode: create.ExistingMode = "in_place"
+    existing_mode: model.ExistingMode = "in_place"
     disk_gib: int = Field(ge=0, le=16384)
     disk_bus: DiskBus
     disk_format: str = "qcow2"
@@ -117,7 +117,7 @@ async def host(ctx: Context) -> HostInfo:
 @router.post("/vms", status_code=201)
 async def create_vm(ctx: Context, request: Request, body: NewVmRequest) -> Created:
     await run_in_threadpool(check_guest_networks, request, [n.network for n in body.nics])
-    vm = create.NewVm(
+    vm = model.NewVm(
         name=body.name,
         folder=body.folder,
         profile=body.profile,
@@ -129,7 +129,7 @@ async def create_vm(ctx: Context, request: Request, body: NewVmRequest) -> Creat
         preallocate=body.preallocate,
         memory_mib=body.memory_mib,
         vcpus=body.vcpus,
-        nics=[create.NicChoice(n.network, n.model) for n in body.nics],
+        nics=[model.NicChoice(n.network, n.model) for n in body.nics],
         uefi=body.uefi,
         secure_boot=body.secure_boot,
         tpm=body.tpm,
@@ -137,5 +137,5 @@ async def create_vm(ctx: Context, request: Request, body: NewVmRequest) -> Creat
         existing_mode=body.existing_mode,
         confined=getattr(request.state, "role", "owner") == "guest",
     )
-    uuid = await run_in_threadpool(create.create_vm, ctx.conn, ctx.config, vm)
+    uuid = await run_in_threadpool(ctx.backend.creation.create, ctx.config, vm)
     return Created(uuid=uuid)

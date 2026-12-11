@@ -6,9 +6,7 @@ import os
 import re
 import shutil
 import uuid as uuidlib
-from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
 
 import libvirt
 from lxml import etree
@@ -17,48 +15,12 @@ from ...config import Config
 from ...errors import ApiException
 from ...paths import confine, in_iso_library, in_library, library_root, noted_root, resolve
 from ...services.library import _SEGMENT_RE, check_folder
-from ..profiles import PROFILES, DiskBus, NicModel
+from ..profiles import PROFILES
+from ..types import MAX_NICS, ExistingMode, NewVm
 from . import disk_format, qemu_img
 from .connection import LibvirtConnection
 from .host_kvm import kvm_state
 from .xml.domain import DiskSpec, DomainSpec, NicSpec, build_domain
-
-MAX_NICS = 10
-
-# What happens to an existing disk: used where it is (no folder is made for
-# the VM), copied into the VM's folder, or moved there.
-ExistingMode = Literal["in_place", "copy", "move"]
-
-
-@dataclass(slots=True)
-class NicChoice:
-    network: str
-    model: NicModel
-
-
-@dataclass(slots=True)
-class NewVm:
-    name: str
-    folder: str
-    profile: str
-    iso: str | None
-    existing_disk: str | None
-    disk_gib: int
-    disk_bus: DiskBus
-    disk_format: str
-    preallocate: bool
-    memory_mib: int
-    vcpus: int
-    nics: list[NicChoice] = field(default_factory=list)
-    uefi: bool = True
-    secure_boot: bool = False
-    tpm: bool = False
-    start: bool = False
-    existing_mode: ExistingMode = "in_place"
-    # More disks of the same VM, used where they are (folder scan).
-    extra_disks: list[str] = field(default_factory=list)
-    # A guest of LAN sharing: disks only from inside the library (F-103).
-    confined: bool = False
 
 
 def uefi_variables(vm: NewVm, vm_dir: Path, config: Config, *, in_place: bool) -> Path | None:

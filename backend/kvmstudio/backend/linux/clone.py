@@ -21,7 +21,7 @@ import shutil
 import uuid as uuidlib
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 import libvirt
 from lxml import etree
@@ -32,12 +32,13 @@ from ...errors import ApiException
 from ...paths import LIBRARY_KEY, in_library, library_root, noted_root, resolve
 from ...services.library import _SEGMENT_RE, check_folder
 from ...services.tasks import Task
+from ..types import CloneKind
 from . import disk_format, domain_xml, qemu_img
 from .connection import LibvirtConnection
 from .create import nic_target
 from .metadata import NAMESPACE, PREFIX, metadata_values
 
-Kind = Literal["full", "linked"]
+Kind = CloneKind
 # Without the helper (sources), the clone starts with fresh firmware variables
 # and a new TPM: these codes are reported, not raised.
 _WITHOUT_HELPER = {"helper.unavailable", "helper.unknown_operation", "helper.not_authorized"}

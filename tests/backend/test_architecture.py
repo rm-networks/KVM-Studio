@@ -30,19 +30,13 @@ FORBIDDEN_WORDS = ("qemu-img", "virsh", "/var/lib/libvirt", "/etc/libvirt")
 
 # Module (relative to the package) -> why it still reaches the hypervisor.
 EXCEPTIONS: dict[str, str] = {
-    "api/clone.py": "clones run as tasks of the Linux backend",
-    "api/create.py": "new VMs made by the Linux backend",
     "api/display.py": "graphics and clipboard edited in the domain XML",
     "api/guest.py": "guest agent through libvirt",
-    "api/hardware.py": "hardware edited by the Linux backend",
     "api/isos.py": "ISO access rights through the helper and the XML",
     "api/networks.py": "virtual networks and the helper",
-    "api/options.py": "options edited by the Linux backend",
     "api/setup.py": "first-run checks and default networks",
     "api/sharing.py": "host addresses read by the Linux backend",
-    "api/snapshots.py": "snapshots of the Linux backend",
     "api/uninstall.py": "uninstall through the helper",
-    "api/usb.py": "USB devices of the Linux backend",
     "app.py": "connection, reboot hook and memory watch",
     "auth/roles.py": "libvirt errors of the guest checks",
     "check.py": "host checks of --check",

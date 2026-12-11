@@ -25,6 +25,12 @@ explicit_package_bases = true
 module = ["gi", "gi.*", "qtpy", "qtpy.*"]
 ignore_missing_imports = true
 
+# The modules of the Linux backend hand their callers the common types they
+# work with (create.NewVm is kvmstudio.backend.types.NewVm).
+[[tool.mypy.overrides]]
+module = ["kvmstudio.backend.linux.*"]
+implicit_reexport = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"

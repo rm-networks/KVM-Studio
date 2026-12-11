@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 from .profiles import DiskBus, NicModel
+
+# A full copy of every disk, or overlays reading the source's disks.
+CloneKind = Literal["full", "linked"]
 
 PowerAction = Literal["start", "shutdown", "reboot", "reset", "poweroff"]
 # What to do with the running VMs when KVM Studio closes.
@@ -111,4 +114,189 @@ class HostHardware:
     nic_models: list[NicModel]
     uefi: bool
     secure_boot: bool
+    tpm: bool
+
+
+MAX_NICS = 10
+
+
+MAX_NOTES = 10000
+
+
+@dataclass(frozen=True, slots=True)
+class Nic:
+    mac: str
+    network: str | None
+    model: str
+    target: str | None
+    connected: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Drive:
+    target: str
+    bus: str
+    path: str | None
+    device: str
+    format: str | None
+
+
+@dataclass(slots=True)
+class Hardware:
+    memory_mib: int
+    vcpus: int
+    active: bool
+    disks: list[Drive] = field(default_factory=list)
+    cdroms: list[Drive] = field(default_factory=list)
+    nics: list[Nic] = field(default_factory=list)
+
+
+Firmware = Literal["uefi", "bios"]
+
+
+RebootAction = Literal["restart", "destroy"]
+
+
+CrashAction = Literal["destroy", "restart", "preserve"]
+
+
+BootKind = Literal["disk", "cdrom", "nic"]
+
+
+@dataclass(frozen=True, slots=True)
+class BootDevice:
+    kind: BootKind
+    id: str  # disk target ("vda", "sdb") or MAC address
+    detail: str  # file name or network
+    enabled: bool
+
+
+@dataclass(slots=True)
+class Options:
+    name: str
+    profile: str | None
+    active: bool
+    installed: bool
+    autostart: bool
+    on_reboot: str
+    on_crash: str
+    firmware: Firmware
+    secure_boot: bool
+    tpm: bool
+    boot_menu: bool
+    boot: list[BootDevice] = field(default_factory=list)
+    clipboard: bool = True
+    reset_nvram_pending: bool = False
+    notes: str = ""
+
+
+@dataclass(slots=True)
+class OptionsChange:
+    profile: str | None = None
+    autostart: bool | None = None
+    on_reboot: RebootAction | None = None
+    on_crash: CrashAction | None = None
+    firmware: Firmware | None = None
+    secure_boot: bool | None = None
+    tpm: bool | None = None
+    boot_menu: bool | None = None
+    # Every bootable device in order; the enabled ones get a <boot order>.
+    boot: list[tuple[BootKind, str, bool]] | None = None
+    clipboard: bool | None = None
+    # Changing the firmware or removing the TPM of an installed VM may leave it
+    # unable to start: the interface asks first and says so here.
+    confirmed: bool = False
+
+
+@dataclass(slots=True)
+class UsbStorage:
+    bus: int
+    device: int
+    vendor_id: str
+    product_id: str
+    name: str
+    size: int  # bytes, all its disks
+    disks: list[str] = field(default_factory=list)  # sdc, ...
+    mountpoints: list[str] = field(default_factory=list)
+    in_use: list[str] = field(default_factory=list)  # swap, dm-0 ...
+    vm: str | None = None  # uuid of the running VM it is connected to
+    vm_name: str | None = None
+
+
+MAX_GIB = 64 * 1024
+
+
+@dataclass(frozen=True, slots=True)
+class DiskSize:
+    target: str
+    path: str
+    capacity: int  # bytes the guest sees
+    allocation: int  # bytes used on the host
+    expandable: bool
+    # The file can go with the disk: in the library, used by no other VM.
+    deletable: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class AddedDisk:
+    target: str
+    path: str
+
+
+# What happens to an existing disk: used where it is (no folder is made for
+# the VM), copied into the VM's folder, or moved there.
+ExistingMode = Literal["in_place", "copy", "move"]
+
+
+@dataclass(slots=True)
+class NicChoice:
+    network: str
+    model: NicModel
+
+
+@dataclass(slots=True)
+class NewVm:
+    name: str
+    folder: str
+    profile: str
+    iso: str | None
+    existing_disk: str | None
+    disk_gib: int
+    disk_bus: DiskBus
+    disk_format: str
+    preallocate: bool
+    memory_mib: int
+    vcpus: int
+    nics: list[NicChoice] = field(default_factory=list)
+    uefi: bool = True
+    secure_boot: bool = False
+    tpm: bool = False
+    start: bool = False
+    existing_mode: ExistingMode = "in_place"
+    # More disks of the same VM, used where they are (folder scan).
+    extra_disks: list[str] = field(default_factory=list)
+    # A guest of LAN sharing: disks only from inside the library (F-103).
+    confined: bool = False
+
+
+MAX_DESCRIPTION = 2000
+
+
+@dataclass(frozen=True, slots=True)
+class Snapshot:
+    name: str
+    description: str
+    created: int  # seconds since the epoch
+    state: str  # state of the VM in the snapshot: running, shutoff, paused...
+    parent: str | None
+    current: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Limits:
+    running: bool
+    # Targets of the disks libvirt cannot snapshot internally (not qcow2).
+    raw_disks: list[str]
+    # UEFI variables in a raw file (VMs made before the qcow2 NVRAM).
+    raw_nvram: bool
     tpm: bool

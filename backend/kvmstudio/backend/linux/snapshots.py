@@ -19,7 +19,6 @@ from __future__ import annotations
 import contextlib
 import re
 import threading
-from dataclasses import dataclass
 from typing import Any
 
 import libvirt
@@ -27,6 +26,7 @@ from lxml import etree
 
 from ...errors import ApiException
 from ...services.tasks import Cancelled, Task
+from ..types import MAX_DESCRIPTION, Limits, Snapshot
 from .clone import linked_clones
 from .connection import LibvirtConnection
 
@@ -34,17 +34,6 @@ _PARSER = etree.XMLParser(resolve_entities=False, remove_blank_text=True)
 # What QEMU takes in the job name of a running VM's snapshot
 # ("internal-snapshot-save-<name>"), and libvirt refuses a leading dot.
 NAME_RE = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}$")
-MAX_DESCRIPTION = 2000
-
-
-@dataclass(frozen=True, slots=True)
-class Snapshot:
-    name: str
-    description: str
-    created: int  # seconds since the epoch
-    state: str  # state of the VM in the snapshot: running, shutoff, paused...
-    parent: str | None
-    current: bool
 
 
 def _describe(snap: libvirt.virDomainSnapshot, current: str | None) -> Snapshot:
@@ -78,16 +67,6 @@ def list_snapshots(conn: LibvirtConnection, uuid: str) -> list[Snapshot]:
         return sorted(snaps, key=lambda s: (s.created, s.name))
 
     return conn.run(op)
-
-
-@dataclass(frozen=True, slots=True)
-class Limits:
-    running: bool
-    # Targets of the disks libvirt cannot snapshot internally (not qcow2).
-    raw_disks: list[str]
-    # UEFI variables in a raw file (VMs made before the qcow2 NVRAM).
-    raw_nvram: bool
-    tpm: bool
 
 
 def limits(conn: LibvirtConnection, uuid: str) -> Limits:

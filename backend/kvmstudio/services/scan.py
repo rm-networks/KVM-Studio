@@ -21,6 +21,7 @@ from ..backend.linux import create, disk_format, domain_xml, networks, qemu_img
 from ..backend.linux.connection import LibvirtConnection
 from ..backend.linux.metadata import set_metadata_folder
 from ..backend.profiles import PROFILES, NicModel
+from ..backend.types import NewVm, NicChoice
 from ..config import Config
 from ..errors import ApiException
 from ..paths import LIBRARY_DIRNAME, VMS_DIRNAME, is_strictly_within, library_root, resolve
@@ -253,7 +254,7 @@ def _bring_in(item: Found, mode: Mode, config: Config) -> list[str]:
     return placed
 
 
-def _first_nic(conn: LibvirtConnection, model: NicModel) -> list[create.NicChoice]:
+def _first_nic(conn: LibvirtConnection, model: NicModel) -> list[NicChoice]:
     """One card on the NAT network, the choice the assistant makes for a first card.
 
     A VM rebuilt from its disks alone used to get none at all, and nothing said so.
@@ -263,7 +264,7 @@ def _first_nic(conn: LibvirtConnection, model: NicModel) -> list[create.NicChoic
         return []
     nat = next((n for n in found if n.name == "kvmnet8"), None)
     nat = nat or next((n for n in found if n.kind == "nat"), None) or found[0]
-    return [create.NicChoice(nat.name, model)]
+    return [NicChoice(nat.name, model)]
 
 
 def _define(conn: LibvirtConnection, config: Config, item: Found, disks: list[str]) -> None:
@@ -281,7 +282,7 @@ def _define(conn: LibvirtConnection, config: Config, item: Found, disks: list[st
     create.create_vm(
         conn,
         config,
-        create.NewVm(
+        NewVm(
             name=item.name,
             folder=item.folder,
             profile="other",

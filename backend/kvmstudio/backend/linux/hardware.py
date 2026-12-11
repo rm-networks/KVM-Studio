@@ -9,50 +9,18 @@ from __future__ import annotations
 
 import random
 import re
-from dataclasses import dataclass, field
 
 import libvirt
 from lxml import etree
 
-from ...config import Config
 from ...errors import ApiException
-from ...paths import confine, in_iso_library
 from ..profiles import NicModel
+from ..types import MAX_NICS, Drive, Hardware, Nic
 from .connection import LibvirtConnection
 from .create import nic_target
 
 _PARSER = etree.XMLParser(resolve_entities=False, remove_blank_text=True)
 MAC_RE = re.compile(r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
-MAX_NICS = 10
-MAX_NOTES = 10000
-
-
-@dataclass(frozen=True, slots=True)
-class Nic:
-    mac: str
-    network: str | None
-    model: str
-    target: str | None
-    connected: bool
-
-
-@dataclass(frozen=True, slots=True)
-class Drive:
-    target: str
-    bus: str
-    path: str | None
-    device: str
-    format: str | None
-
-
-@dataclass(slots=True)
-class Hardware:
-    memory_mib: int
-    vcpus: int
-    active: bool
-    disks: list[Drive] = field(default_factory=list)
-    cdroms: list[Drive] = field(default_factory=list)
-    nics: list[Nic] = field(default_factory=list)
 
 
 def _memory_mib(el: etree._Element | None) -> int:
@@ -326,15 +294,6 @@ def update_nic(
         return restart
 
     return conn.run(op)
-
-
-def add_cdrom(conn: LibvirtConnection, config: Config, uuid: str, iso: str | None) -> bool:
-    path = None
-    if iso:
-        path = str(confine(iso, config))
-        if not in_iso_library(path, config):
-            raise ApiException(403, "path.not_allowed", f"{iso} is not in an ISO library")
-    return add_cdrom_drive(conn, uuid, path)[1]
 
 
 def add_cdrom_drive(conn: LibvirtConnection, uuid: str, path: str | None) -> tuple[str, bool]:

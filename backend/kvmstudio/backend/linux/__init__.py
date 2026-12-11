@@ -12,6 +12,7 @@ from __future__ import annotations
 from ..capabilities import Capabilities
 from . import errors as _errors  # noqa: F401 - registers how libvirt errors read
 from .connection import LibvirtConnection
+from .definition import Creation, Disks, HardwareFacet, OptionsFacet, Snapshots, Usb
 from .host import Host
 from .storage import Storage
 from .vms import Vms
@@ -38,6 +39,12 @@ class LinuxBackend:
         self.host = Host(conn)
         self.vms = Vms(conn)
         self.storage = Storage()
+        self.creation = Creation(conn)
+        self.hardware = HardwareFacet(conn)
+        self.disks = Disks(conn)
+        self.options = OptionsFacet(conn)
+        self.usb = Usb(conn)
+        self.snapshots = Snapshots(conn)
 
     @classmethod
     def open(cls, uri: str) -> LinuxBackend:

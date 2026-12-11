@@ -9,15 +9,19 @@ from __future__ import annotations
 
 import os
 import threading
-from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
 
 import libvirt
 from lxml import etree
 
 from ...errors import ApiException
 from ..profiles import PROFILES
+from ..types import (
+    BootDevice,
+    BootKind,
+    Options,
+    OptionsChange,
+)
 from .connection import LibvirtConnection
 from .metadata import metadata_values, set_metadata
 from .xml import family
@@ -25,61 +29,12 @@ from .xml.devices import SPICE_AGENT_PORT, vdagent_channel
 
 _PARSER = etree.XMLParser(resolve_entities=False, remove_blank_text=True)
 
-Firmware = Literal["uefi", "bios"]
-RebootAction = Literal["restart", "destroy"]
-CrashAction = Literal["destroy", "restart", "preserve"]
-BootKind = Literal["disk", "cdrom", "nic"]
 
 # A disk holding more than this is taken as an installed system.
 INSTALLED_BYTES = 256 * 1024 * 1024
 # Set when the UEFI variables must be rebuilt from the right template at the
 # next start (Secure Boot turned on or off).
 RESET_NVRAM_KEY = "reset-nvram"
-
-
-@dataclass(frozen=True, slots=True)
-class BootDevice:
-    kind: BootKind
-    id: str  # disk target ("vda", "sdb") or MAC address
-    detail: str  # file name or network
-    enabled: bool
-
-
-@dataclass(slots=True)
-class Options:
-    name: str
-    profile: str | None
-    active: bool
-    installed: bool
-    autostart: bool
-    on_reboot: str
-    on_crash: str
-    firmware: Firmware
-    secure_boot: bool
-    tpm: bool
-    boot_menu: bool
-    boot: list[BootDevice] = field(default_factory=list)
-    clipboard: bool = True
-    reset_nvram_pending: bool = False
-    notes: str = ""
-
-
-@dataclass(slots=True)
-class OptionsChange:
-    profile: str | None = None
-    autostart: bool | None = None
-    on_reboot: RebootAction | None = None
-    on_crash: CrashAction | None = None
-    firmware: Firmware | None = None
-    secure_boot: bool | None = None
-    tpm: bool | None = None
-    boot_menu: bool | None = None
-    # Every bootable device in order; the enabled ones get a <boot order>.
-    boot: list[tuple[BootKind, str, bool]] | None = None
-    clipboard: bool | None = None
-    # Changing the firmware or removing the TPM of an installed VM may leave it
-    # unable to start: the interface asks first and says so here.
-    confirmed: bool = False
 
 
 def _parse(xml: str) -> etree._Element:

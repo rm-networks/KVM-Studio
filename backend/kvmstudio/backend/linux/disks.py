@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import time
 import uuid as uuidlib
-from dataclasses import dataclass
 from pathlib import Path
 
 import libvirt
@@ -30,26 +29,15 @@ from ...errors import ApiException
 from ...paths import in_library, library_root
 from ...services.library import placement_of
 from ..profiles import DiskBus
-from . import LinuxBackend, disk_format, qemu_img
+from ..types import MAX_GIB, AddedDisk, DiskSize
+from . import disk_format, qemu_img
 from .clone import linked_clones
 from .connection import LibvirtConnection
 from .create import existing_disk
 
 GIB = 1024**3
-MAX_GIB = 64 * 1024
 
 _PARSER = etree.XMLParser(resolve_entities=False)
-
-
-@dataclass(frozen=True, slots=True)
-class DiskSize:
-    target: str
-    path: str
-    capacity: int  # bytes the guest sees
-    allocation: int  # bytes used on the host
-    expandable: bool
-    # The file can go with the disk: in the library, used by no other VM.
-    deletable: bool = False
 
 
 def _find(conn: LibvirtConnection, uuid: str, target: str) -> tuple[Path, bool]:
@@ -148,12 +136,6 @@ UNPLUG_WAIT = 15.0  # seconds
 _PREFIX = {"virtio": "vd", "sata": "sd", "scsi": "sd"}
 
 
-@dataclass(frozen=True, slots=True)
-class AddedDisk:
-    target: str
-    path: str
-
-
 def _snapshot(conn: LibvirtConnection) -> list[tuple[str, str, bool, str]]:
     """(uuid, name, active, inactive xml) for every domain."""
 
@@ -193,6 +175,8 @@ def _deletable(conn: LibvirtConnection, config: Config, uuid: str, path: Path) -
 
 def default_dir(conn: LibvirtConnection, config: Config, uuid: str) -> Path:
     """Where a new disk goes: the VM folder in the library."""
+    from . import LinuxBackend  # the package imports this module
+
     place = placement_of(LinuxBackend(conn), config, uuid)
     if place.vm_dir is not None:
         return place.vm_dir

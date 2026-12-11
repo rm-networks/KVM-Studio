@@ -7,7 +7,6 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
-from ..backend.linux import clone
 from ..context import Context
 from ..events import EventHub
 from ..services.tasks import Task, TaskRegistry
@@ -57,10 +56,9 @@ def task_info(task: Task) -> TaskInfo:
 @router.post("/vms/{uuid}/clone", status_code=202)
 async def start_clone(ctx: Context, request: Request, uuid: str, body: CloneRequest) -> TaskInfo:
     """Checks the request, then copies in the background: follow /tasks/{id}."""
-    plan = await run_in_threadpool(
+    job = await run_in_threadpool(
         partial(
-            clone.prepare,
-            ctx.conn,
+            ctx.backend.creation.prepare_clone,
             ctx.config,
             uuid,
             body.kind,
@@ -73,7 +71,7 @@ async def start_clone(ctx: Context, request: Request, uuid: str, body: CloneRequ
 
     def work(task: Task) -> dict[str, Any]:
         try:
-            return clone.run(ctx.conn, plan, task)
+            return job(task)
         finally:
             hub.broadcast({"type": "library.changed"})
 
@@ -82,7 +80,7 @@ async def start_clone(ctx: Context, request: Request, uuid: str, body: CloneRequ
 
 @router.get("/vms/{uuid}/linked-clones")
 async def linked_clones(ctx: Context, uuid: str) -> LinkedClones:
-    return LinkedClones(names=await run_in_threadpool(clone.linked_clones, ctx.conn, uuid))
+    return LinkedClones(names=await run_in_threadpool(ctx.backend.vms.linked_clones, uuid))
 
 
 @router.get("/tasks/{task_id}")
