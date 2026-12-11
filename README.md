@@ -92,6 +92,7 @@ guest account when LAN sharing is on. See [SECURITY.md](SECURITY.md).
 - [Virtual networks](docs/NETWORKING.md)
 - [Windows guests](docs/WINDOWS.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Backends](docs/BACKENDS.md)
 - [Specifications](docs/SPECIFICATIONS.md)
 
 ## Roadmap
