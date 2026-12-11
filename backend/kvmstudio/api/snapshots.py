@@ -6,9 +6,9 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
+from ..backend.linux import snapshots
 from ..context import Context
 from ..events import EventHub
-from ..services import snapshots
 from ..services.tasks import Task, TaskRegistry
 from .clone import TaskInfo, task_info
 

@@ -17,12 +17,12 @@ from pathlib import Path
 
 from .. import helper_client
 from ..backend.linux import LinuxBackend
+from ..backend.linux import networks as net
 from ..backend.linux.connection import LibvirtConnection
 from ..config import Config, config_dir
 from ..errors import ApiException
 from ..paths import LIBRARY_DIRNAME, in_iso_library, in_library, library_root, resolve
 from . import library
-from . import networks as net
 from .deletion import KeptFile, plan_files, used_elsewhere
 
 # Where the package installs the application.

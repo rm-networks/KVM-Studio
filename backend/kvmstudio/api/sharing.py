@@ -7,9 +7,9 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from ..auth import guest
+from ..backend.linux import networks as net
 from ..context import Context
 from ..errors import ApiException
-from ..services import networks as net
 
 router = APIRouter(prefix="/sharing", tags=["sharing"])
 

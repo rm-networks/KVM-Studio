@@ -16,10 +16,10 @@ from .. import helper_client
 from ..auth import guest
 from ..auth.guest import GuestSessions, LoginLimiter
 from ..auth.roles import Sharing
+from ..backend.linux.networks import host_addresses
 from ..config import Config
 from ..errors import ApiException
 from ..i18n import t
-from ..services.networks import host_addresses
 from ..tls import TlsError, ensure_certificate, fingerprint
 from .server import LanListener, PortInUseError, bind_lan
 

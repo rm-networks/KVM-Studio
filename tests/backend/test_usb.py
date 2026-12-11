@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from lxml import etree
 
-from kvmstudio.services import usb
+from kvmstudio.backend.linux import usb
 
 from .helpers import AUTH
 

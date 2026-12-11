@@ -25,10 +25,10 @@ from typing import Any
 import libvirt
 from lxml import etree
 
-from ..backend.linux.connection import LibvirtConnection
-from ..errors import ApiException
+from ...errors import ApiException
+from ...services.tasks import Cancelled, Task
 from .clone import linked_clones
-from .tasks import Cancelled, Task
+from .connection import LibvirtConnection
 
 _PARSER = etree.XMLParser(resolve_entities=False, remove_blank_text=True)
 # What QEMU takes in the job name of a running VM's snapshot

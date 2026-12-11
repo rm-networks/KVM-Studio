@@ -6,8 +6,8 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
+from ..backend.linux import options
 from ..context import Context
-from ..services import options
 
 router = APIRouter(prefix="/vms", tags=["options"])
 

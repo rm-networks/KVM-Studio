@@ -16,12 +16,12 @@ from typing import Literal
 import libvirt
 from lxml import etree
 
-from ..backend.linux.connection import LibvirtConnection
-from ..backend.linux.metadata import metadata_values, set_metadata
-from ..backend.linux.xml import family
-from ..backend.linux.xml.devices import SPICE_AGENT_PORT, vdagent_channel
-from ..backend.profiles import PROFILES
-from ..errors import ApiException
+from ...errors import ApiException
+from ..profiles import PROFILES
+from .connection import LibvirtConnection
+from .metadata import metadata_values, set_metadata
+from .xml import family
+from .xml.devices import SPICE_AGENT_PORT, vdagent_channel
 
 _PARSER = etree.XMLParser(resolve_entities=False, remove_blank_text=True)
 

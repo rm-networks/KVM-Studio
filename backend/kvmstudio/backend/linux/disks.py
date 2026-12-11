@@ -25,16 +25,15 @@ from pathlib import Path
 import libvirt
 from lxml import etree
 
-from ..backend.linux import LinuxBackend, qemu_img
-from ..backend.linux.connection import LibvirtConnection
-from ..backend.profiles import DiskBus
-from ..config import Config
-from ..errors import ApiException
-from ..paths import in_library, library_root
-from . import disk_format
+from ...config import Config
+from ...errors import ApiException
+from ...paths import in_library, library_root
+from ...services.library import placement_of
+from ..profiles import DiskBus
+from . import LinuxBackend, disk_format, qemu_img
 from .clone import linked_clones
+from .connection import LibvirtConnection
 from .create import existing_disk
-from .library import placement_of
 
 GIB = 1024**3
 MAX_GIB = 64 * 1024

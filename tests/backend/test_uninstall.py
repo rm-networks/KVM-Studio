@@ -11,10 +11,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from kvmstudio import helper_client
+from kvmstudio.backend.linux import networks as net
 from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.config import Config
 from kvmstudio.errors import ApiException
-from kvmstudio.services import networks as net
 from kvmstudio.services import uninstall
 
 from .helpers import AUTH, add_domain, touch

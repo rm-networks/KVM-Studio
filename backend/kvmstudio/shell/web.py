@@ -12,10 +12,10 @@ import uvicorn
 
 from ..auth import guest
 from ..auth.token import LINK_COPY_S, new_token
+from ..backend.linux.networks import host_addresses
 from ..config import Config, default_config_path, load_config, save_config
 from ..frontend import find_frontend_dir
 from ..i18n import t
-from ..services.networks import host_addresses
 from .backend_process import BackendError, BackendProcess
 from .restart import exec_restart
 from .server import WS_PROTOCOL

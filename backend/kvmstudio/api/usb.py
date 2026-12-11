@@ -4,8 +4,8 @@ from fastapi import APIRouter, Response
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
+from ..backend.linux import usb
 from ..context import Context
-from ..services import usb
 
 router = APIRouter(tags=["usb"])
 

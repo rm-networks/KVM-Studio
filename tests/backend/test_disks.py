@@ -7,9 +7,8 @@ import libvirt
 import pytest
 from fastapi.testclient import TestClient
 
-from kvmstudio.backend.linux import qemu_img
+from kvmstudio.backend.linux import disks, qemu_img
 from kvmstudio.backend.linux.connection import LibvirtConnection
-from kvmstudio.services import disks
 
 from .helpers import AUTH, add_domain, needs_qemu_img
 from .helpers import domain_xml as make_xml
@@ -78,7 +77,7 @@ def test_not_under_linked_clones(
 ) -> None:
     disk = qcow2(library / "BASE" / "BASE.qcow2", 1)
     dom = add_domain(conn, define, make_xml("BASE", [("disk", str(disk))]))
-    monkeypatch.setattr("kvmstudio.services.disks.linked_clones", lambda c, u: ["CLONE"])
+    monkeypatch.setattr("kvmstudio.backend.linux.disks.linked_clones", lambda c, u: ["CLONE"])
     r = lib_client.post(
         f"/api/vms/{dom.UUIDString()}/disks/vda/expand", headers=AUTH, json={"gib": 4}
     )

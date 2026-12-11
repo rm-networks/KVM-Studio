@@ -8,11 +8,11 @@ from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 from .. import helper_client
+from ..backend.linux import hardware
 from ..context import Context
 from ..errors import ApiException
 from ..isolib import access, scan
 from ..paths import confine, in_iso_library
-from ..services import hardware
 
 router = APIRouter(tags=["isos"])
 

@@ -8,8 +8,8 @@ import libvirt
 import pytest
 from fastapi.testclient import TestClient
 
+from kvmstudio.backend.linux import clone, snapshots
 from kvmstudio.backend.linux.connection import LibvirtConnection
-from kvmstudio.services import clone, snapshots
 from kvmstudio.services.tasks import Cancelled, Task
 
 from .helpers import AUTH, add_domain, touch
@@ -76,7 +76,7 @@ def test_linked_clones_block_snapshots(
 ) -> None:
     disk = touch(library / "BASE" / "BASE.qcow2")
     dom = add_domain(conn, define, make_xml("BASE", [("disk", str(disk))]))
-    monkeypatch.setattr("kvmstudio.services.snapshots.linked_clones", lambda c, u: ["CLONE-1"])
+    monkeypatch.setattr("kvmstudio.backend.linux.snapshots.linked_clones", lambda c, u: ["CLONE-1"])
     assert clone.linked_clones is not None
     r = lib_client.post(url(dom), headers=AUTH, json={"name": "x"})
     assert r.status_code == 409

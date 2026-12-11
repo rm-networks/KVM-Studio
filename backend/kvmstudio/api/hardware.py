@@ -7,9 +7,9 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from ..auth.roles import check_guest_networks
+from ..backend.linux import disks, hardware
 from ..backend.profiles import NicModel
 from ..context import Context
-from ..services import disks, hardware
 
 router = APIRouter(prefix="/vms", tags=["hardware"])
 

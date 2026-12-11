@@ -7,9 +7,9 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
+from ..backend.linux import clone
 from ..context import Context
 from ..events import EventHub
-from ..services import clone
 from ..services.tasks import Task, TaskRegistry
 
 router = APIRouter(tags=["clone"])

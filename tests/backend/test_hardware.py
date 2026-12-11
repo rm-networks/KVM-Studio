@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from lxml import etree
 
-from kvmstudio.services.create import nic_target
+from kvmstudio.backend.linux.create import nic_target
 
 from .helpers import AUTH, touch
 
@@ -149,7 +149,7 @@ def test_new_mac_address(lib_client: TestClient, vm: libvirt.virDomain, conn: An
 
 
 def test_new_mac_skips_addresses_in_use(monkeypatch: pytest.MonkeyPatch) -> None:
-    from kvmstudio.services import hardware
+    from kvmstudio.backend.linux import hardware
 
     draws = iter([0xAA, 0xBB, 0xCC, 0x01, 0x02, 0x03])
     monkeypatch.setattr("random.randint", lambda _a, _b: next(draws))

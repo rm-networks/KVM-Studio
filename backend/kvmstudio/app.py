@@ -47,6 +47,7 @@ from .auth.roles import Sharing as LanSharing
 from .auth.token import LinkCodes
 from .backend import Backend, BackendError
 from .backend.errors import native_types
+from .backend.linux import options as vm_options
 from .backend.linux.connection import LibvirtConnection
 from .backend.select import as_backend
 from .config import Config, default_config_path, load_config
@@ -65,7 +66,6 @@ from .frontend import find_frontend_dir
 from .limits import BodyLimit, SocketLimit, SocketOrigin
 from .security_headers import SecurityHeaders
 from .services import host_memory, vm_view
-from .services import options as vm_options
 from .services.tasks import TaskRegistry
 
 # Only loopback names are accepted, which defeats DNS rebinding.

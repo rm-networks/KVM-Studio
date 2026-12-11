@@ -21,8 +21,8 @@ from typing import Literal
 import libvirt
 from lxml import etree
 
-from ..backend.linux.connection import LibvirtConnection
-from ..errors import ApiException
+from ...errors import ApiException
+from .connection import LibvirtConnection
 
 Kind = Literal["host_only", "nat", "other"]
 EditableKind = Literal["host_only", "nat"]

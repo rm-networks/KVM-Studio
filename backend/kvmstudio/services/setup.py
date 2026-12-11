@@ -13,9 +13,9 @@ from typing import Literal
 
 import libvirt
 
+from ..backend.linux import networks as net
 from ..backend.linux.connection import LibvirtConnection
 from ..backend.linux.host_kvm import kvm_state
-from . import networks as net
 
 Level = Literal["ok", "warn", "fail"]
 CheckId = Literal["cpu", "kvm", "nested", "libvirt"]

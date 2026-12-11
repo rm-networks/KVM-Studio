@@ -15,11 +15,11 @@ from pathlib import Path
 import libvirt
 from lxml import etree
 
-from ..backend.linux import domain_xml, qemu_img
-from ..backend.linux.connection import LibvirtConnection
-from ..config import Config
-from ..errors import ApiException
-from ..paths import in_library, resolve
+from ...config import Config
+from ...errors import ApiException
+from ...paths import in_library, resolve
+from . import domain_xml, qemu_img
+from .connection import LibvirtConnection
 
 log = logging.getLogger(__name__)
 

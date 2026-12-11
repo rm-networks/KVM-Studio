@@ -26,17 +26,16 @@ from typing import Any, Literal
 import libvirt
 from lxml import etree
 
-from .. import helper_client
-from ..backend.linux import domain_xml, qemu_img
-from ..backend.linux.connection import LibvirtConnection
-from ..backend.linux.metadata import NAMESPACE, PREFIX, metadata_values
-from ..config import Config
-from ..errors import ApiException
-from ..paths import LIBRARY_KEY, in_library, library_root, noted_root, resolve
-from . import disk_format
+from ... import helper_client
+from ...config import Config
+from ...errors import ApiException
+from ...paths import LIBRARY_KEY, in_library, library_root, noted_root, resolve
+from ...services.library import _SEGMENT_RE, check_folder
+from ...services.tasks import Task
+from . import disk_format, domain_xml, qemu_img
+from .connection import LibvirtConnection
 from .create import nic_target
-from .library import _SEGMENT_RE, check_folder
-from .tasks import Task
+from .metadata import NAMESPACE, PREFIX, metadata_values
 
 Kind = Literal["full", "linked"]
 # Without the helper (sources), the clone starts with fresh firmware variables

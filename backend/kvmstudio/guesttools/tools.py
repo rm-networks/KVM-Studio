@@ -27,12 +27,12 @@ from typing import Literal
 import libvirt
 from lxml import etree
 
+from ..backend.linux import hardware
 from ..backend.linux.connection import LibvirtConnection
 from ..backend.linux.metadata import metadata_values, set_metadata
 from ..config import Config
 from ..errors import ApiException
 from ..paths import LIBRARY_DIRNAME, in_iso_library, resolve
-from ..services import hardware
 
 Family = Literal["windows", "linux", "bsd", "other"]
 VirtioState = Literal["ok", "unset", "missing", "outside"]

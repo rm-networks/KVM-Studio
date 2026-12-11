@@ -12,10 +12,10 @@ from lxml import etree
 
 from ...config import Config
 from ...paths import rebased
-from ...services.disk_format import set_backing_store
 from ..types import DomainSummary, VmRecord
 from . import domain_xml, qemu_img
 from .connection import LibvirtConnection, summarize
+from .disk_format import set_backing_store
 from .errors import facet
 from .metadata import metadata_values, notes, set_metadata
 
@@ -185,6 +185,6 @@ class Vms:
         return self._conn.run(lambda c: int(c.lookupByUUIDString(uuid).snapshotNum(0)))
 
     def linked_clones(self, uuid: str) -> list[str]:
-        from ...services.clone import linked_clones
+        from .clone import linked_clones
 
         return linked_clones(self._conn, uuid)
