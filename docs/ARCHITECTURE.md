@@ -20,7 +20,8 @@ browser, and is installed from a .rpm or .deb package.
   library.
 - **Path confinement.** Every path received from the client is resolved and
   must then be under the VM folder or under a declared ISO library, otherwise
-  the request is refused (403). The backend does the check. Two exceptions
+  the request is refused (403). The server does the check, with the rules of
+  `kvmstudio/rules.py` and `kvmstudio/paths.py`. Two exceptions
   for the owner only, as a file dialog would allow: the existing disk a new
   VM starts from (used where it is, copied or moved in) and the folders the
   Browse buttons list in a web browser (`/api/files`). A guest stays
@@ -30,6 +31,78 @@ browser, and is installed from a .rpm or .deb package.
   `semanage`, `setfacl`) are called with a list of arguments, never through a
   command built as text.
 
+## Backends
+
+The core of KVM Studio (the HTTP API, the library and its rules, the console
+relay, the live events) never speaks to the hypervisor itself. It speaks to a
+backend, through a common interface:
+
+```
+Core            kvmstudio/api, services, auth, console, events, rules.py
+  |             (business logic and the HTTP API)
+  v
+Common layer    kvmstudio/backend: protocol.py, types.py, errors.py,
+  |             capabilities.py, events.py, profiles.py, select.py
+  v
+Linux backend   kvmstudio/backend/linux: libvirt, QEMU/KVM, qemu-img,
+                the root helper, polkit, ACLs, firewall, systemd
+```
+
+Only the Linux backend exists. It keeps every rule of this document: libvirt
+stays the source of truth, the VMs stay usable in virt-manager and virsh, and
+the helper stays the only component running as root.
+
+Dependency rules:
+
+- The core imports the common layer only. No module of the core imports
+  libvirt or lxml, builds or reads a libvirt XML, runs qemu-img or virsh,
+  calls the helper or names libvirt's folders. `tests/backend/test_architecture.py`
+  checks it on every module and fails when a new one does.
+- The common layer depends on nothing of the core but the configuration.
+  `select.py` is the one place that names the Linux backend, to open it.
+- The Linux backend may use the shared parts of the core (configuration,
+  paths, translations, the library and its rules); the core never imports it.
+- Nothing that belongs to the hypervisor crosses the line: operations take
+  and return plain values (`types.py`), never an XML document or a libvirt
+  object.
+
+What a backend provides, as facets of `Backend` (`protocol.py`):
+
+| Facet | What it does |
+| --- | --- |
+| `host` | the hypervisor connected to, the hardware offered to a new VM, KVM, memory used |
+| `vms` | list, records (disks, UEFI variables, KVM Studio's fields, notes), power, rename, undefine, files moved |
+| `creation` | new VMs, clones (checked first, then copied by a job the core runs as a task) |
+| `hardware`, `disks`, `options`, `usb` | the definition of a VM: processors, memory, cards, drives, disks, firmware, boot |
+| `snapshots` | list, take, revert, delete |
+| `storage` | disk images: format, backing chain, copies |
+| `networks` | NAT and host-only networks, port forwarding |
+| `isos`, `scan` | access of the hypervisor to ISO images, VMs found in a folder |
+| `console`, `display`, `guest_tools` | VNC and serial access points, displays, guest agent and tools CD |
+| `events` | VM events (changed, removed, rebooted) and the link to the hypervisor |
+| `setup`, `uninstall`, `platform` | installation and environment checks, privileges, firewall, host addresses |
+
+A backend declares what it can do in its `Capabilities`; the core asks
+"does this backend handle X?", never "is this Linux?". It fails with the typed
+errors of `errors.py` (NotFound, Conflict, Invalid, Denied, Unsupported,
+Unavailable, Malformed, TimedOut, Failed). The core turns each kind into its
+HTTP status; the stable codes (`libvirt.no_domain`, `vm.bad_name`...) are part
+of the HTTP API and do not change with the backend.
+
+The authorization rules stay in the core and apply through the backend: the
+owner and the LAN guest, the confinement to the library, the refusal of
+another VM's disk and of a backing chain leaving the library. The rules live
+in `kvmstudio/rules.py`; the backend calls them at the moment it is about to
+open a file, so that nothing outside the library is even opened for a guest.
+
+What is specific to the Linux backend: libvirt and its XML, the root helper
+and its polkit rules, the ACLs on ISO folders, the firewall (LAN sharing and
+port forwarding), the systemd units, `/dev/kvm` and the `libvirt` group. The
+web server's check of the local account of a loopback client reads
+`/proc/net/tcp`; elsewhere it falls back on the session token.
+
+See [BACKENDS.md](BACKENDS.md) to write a backend and validate it.
+
 ## Processes
 
 The main process only holds the window (pywebview, Qt WebEngine) or the tray
@@ -37,7 +110,8 @@ icon. The backend (Uvicorn, FastAPI, libvirt connection, event loop) runs in a
 child process (`shell/backend_process.py`). libvirt is never loaded in the Qt
 process: both share the GLib `GMainContext`, which leads to crashes.
 
-libvirt events reach the frontend through the `/ws/events` WebSocket.
+The events of the backend reach the frontend through the `/ws/events`
+WebSocket.
 
 ## Root helper
 
@@ -319,28 +393,24 @@ so the helper is not involved.
 
 ## Source tree
 
-Some parts (answer files) arrive in later phases of the
-[roadmap](ROADMAP.md).
-
 ```
 kvm-studio/
 ├── backend/kvmstudio/
-│   ├── __main__.py          # CLI: run, --check, --mode
+│   ├── __main__.py, cli.py  # command line: run, --check, --mode, --uninstall
 │   ├── config.py
 │   ├── i18n.py, locale/     # messages of the command line and tray icon
 │   ├── app.py               # FastAPI and static frontend
 │   ├── shell/               # window (pywebview), web mode (TLS, guest)
 │   ├── auth/                # owner/guest roles, sessions, rate limiting
-│   ├── libvirt_conn.py
 │   ├── api/                 # vms, isos, disks, networks, snapshots, console, prefs, tasks
-│   ├── services/
-│   ├── xml/                 # domain and network builders, OS profiles
-│   ├── unattended/          # answer file templates, ISO generation
-│   ├── guesttools/          # guest tools CD (scripts, build, insertion)
-│   ├── isolib/              # ISO scan, cache, access check
-│   ├── paths.py             # path confinement
-│   ├── console/             # VNC and serial WebSocket proxy
-│   └── helper_client.py
+│   ├── services/            # library and its folders, deletion plans, tasks, VM view
+│   ├── rules.py, paths.py   # path confinement and the rules of the LAN guest
+│   ├── console/             # VNC and serial WebSocket relays
+│   ├── events.py            # live events to /ws/events
+│   ├── isolib/              # ISO scan of the libraries
+│   ├── guesttools/files/    # contents of the guest tools CDs
+│   └── backend/             # the common layer (see Backends)
+│       └── linux/           # libvirt, XML builders, qemu-img, helper client
 ├── helper/kvmstudio_helper/
 │   ├── server.py            # Unix socket, named operations
 │   ├── paths.py             # resolution, confinement, race-free opening
@@ -355,7 +425,7 @@ kvm-studio/
 │   └── i18n/
 ├── frontend/e2e/            # interface tests (Playwright, test:///default)
 ├── packaging/               # nfpm, scripts, systemd, polkit, NetworkManager, firewalld, .desktop
-└── tests/                   # backend, helper
+└── tests/                   # backend (characterization, contract), helper
 ```
 
 ## Stack
@@ -376,6 +446,9 @@ kvm-studio/
 
 The automated tests run on the libvirt `test:///default` driver: neither KVM
 nor root is needed in the CI. The helper is tested with simulated commands.
+The core also runs on an in-memory backend (`tests/backend/fake_backend.py`),
+and the characterization tests (`tests/backend/characterization`) freeze the
+HTTP answers and every change sent to libvirt, with its XML.
 
 ## Installation
 

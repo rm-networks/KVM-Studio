@@ -94,6 +94,12 @@ spaced and named, the handle snapping onto them, free sizes in between, and
 the full memory of the host. The settings of a VM keep the changes in
 progress when the preferences are saved.
 
+## 1.1.6: done
+
+Backend abstraction layer: the core speaks to the hypervisor through a common
+interface, and libvirt is its only implementation. No visible change.
+Other platforms: exploration, without commitment.
+
 ## V2 (public release)
 
 Easy Install, virtiofs shared folders, network diagnostics, Bridged, USB
