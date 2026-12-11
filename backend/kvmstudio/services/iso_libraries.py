@@ -12,7 +12,8 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .. import helper_client
+from ..backend import BackendError
+from ..backend.linux import helper_client
 from ..config import Config, IsoLibrary, save_config
 from ..errors import ApiException
 
@@ -38,7 +39,7 @@ def declared_paths() -> list[str] | None:
     """Folders the helper may fix (helper.toml and the user's), None without helper."""
     try:
         result = helper_client.call("list_iso_libraries", {})
-    except ApiException as exc:
+    except BackendError as exc:
         if exc.code in WITHOUT_HELPER:
             return None
         raise
@@ -56,7 +57,7 @@ def add(config: Config, config_path: Path | None, name: str, path: Path, recursi
     declared = True
     try:
         folder = Path(helper_client.call("add_iso_library", {"path": str(path)})["path"])
-    except ApiException as exc:
+    except BackendError as exc:
         if exc.code not in WITHOUT_HELPER:
             raise
         declared = False
@@ -78,7 +79,7 @@ def remove(config: Config, config_path: Path | None, path: Path) -> Change:
     removed: list[str] = []
     try:
         removed = list(helper_client.call("remove_iso_library", {"path": str(path)})["removed"])
-    except ApiException as exc:
+    except BackendError as exc:
         if exc.code not in NOT_THE_HELPERS:
             raise
     libraries = [lib for lib in config.iso_libraries if not _same(lib.path, path)]

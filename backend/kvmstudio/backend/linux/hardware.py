@@ -13,7 +13,7 @@ import re
 import libvirt
 from lxml import etree
 
-from ...errors import ApiException
+from ..errors import Conflict, Invalid, NotFound
 from ..profiles import NicModel
 from ..types import MAX_NICS, Drive, Hardware, Nic
 from .connection import LibvirtConnection
@@ -170,14 +170,14 @@ def _all_macs(c: libvirt.virConnect) -> set[str]:
 def add_nic(conn: LibvirtConnection, uuid: str, network: str, model: NicModel) -> Nic:
     def op(c: libvirt.virConnect) -> Nic:
         if network not in {n.name() for n in c.listAllNetworks()}:
-            raise ApiException(404, "libvirt.no_network", f"network {network} not found")
+            raise NotFound("libvirt.no_network", f"network {network} not found")
         dom, root = _domain(c, uuid)
         devices = root.find("devices")
         if devices is None:
             devices = etree.SubElement(root, "devices")
         interfaces = devices.findall("interface")
         if len(interfaces) >= MAX_NICS:
-            raise ApiException(422, "vm.too_many_nics", f"at most {MAX_NICS} network cards")
+            raise Invalid("vm.too_many_nics", f"at most {MAX_NICS} network cards")
         used = {t.get("dev") for t in devices.iterfind("interface/target")}
         index = next(i for i in range(64) if nic_target(uuid, i) not in used)
         mac = _new_mac(_all_macs(c))
@@ -205,7 +205,7 @@ def _find_nic(root: etree._Element, mac: str) -> etree._Element:
         m = iface.find("mac")
         if m is not None and m.get("address", "").lower() == mac.lower():
             return iface
-    raise ApiException(404, "vm.no_nic", f"No network card {mac}")
+    raise NotFound("vm.no_nic", f"No network card {mac}")
 
 
 def remove_nic(conn: LibvirtConnection, uuid: str, mac: str) -> None:
@@ -230,7 +230,7 @@ def new_mac(conn: LibvirtConnection, uuid: str, mac: str) -> str:
         dom, root = _domain(c, uuid)
         if dom.isActive():
             # The card would keep its old address until a cold restart.
-            raise ApiException(409, "vm.not_shut_off", "Power the virtual machine off first")
+            raise Conflict("vm.not_shut_off", "Power the virtual machine off first")
         el = _find_nic(root, mac).find("mac")
         address = _new_mac(_all_macs(c))
         el.set("address", address)  # type: ignore[union-attr]
@@ -278,7 +278,7 @@ def update_nic(
 
     def op(c: libvirt.virConnect) -> bool:
         if network is not None and network not in {n.name() for n in c.listAllNetworks()}:
-            raise ApiException(404, "libvirt.no_network", f"network {network} not found")
+            raise NotFound("libvirt.no_network", f"network {network} not found")
         dom, root = _domain(c, uuid)
         _edit_nic(_find_nic(root, mac), network, model, connected)
         restart = False
@@ -356,7 +356,7 @@ def set_media(conn: LibvirtConnection, uuid: str, target: str, path: str | None)
                 disk.insert(list(disk).index(driver) + 1 if driver is not None else 0, source)
             dom.updateDeviceFlags(etree.tostring(disk).decode(), flag)
         if live is None and config is None:
-            raise ApiException(404, "vm.no_cdrom", f"No CD/DVD drive {target}")
+            raise NotFound("vm.no_cdrom", f"No CD/DVD drive {target}")
 
     conn.run(op)
 
@@ -370,6 +370,6 @@ def remove_cdrom(conn: LibvirtConnection, uuid: str, target: str) -> bool:
                 disk.getparent().remove(disk)  # type: ignore[union-attr]
                 c.defineXML(etree.tostring(root).decode())
                 return bool(dom.isActive())
-        raise ApiException(404, "vm.no_cdrom", f"No CD/DVD drive {target}")
+        raise NotFound("vm.no_cdrom", f"No CD/DVD drive {target}")
 
     return conn.run(op)

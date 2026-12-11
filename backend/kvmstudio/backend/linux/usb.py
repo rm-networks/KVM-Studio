@@ -17,7 +17,7 @@ from pathlib import Path
 import libvirt
 from lxml import etree
 
-from ...errors import ApiException
+from ..errors import Conflict, NotFound
 from ..types import UsbStorage
 from .connection import LibvirtConnection
 
@@ -141,7 +141,7 @@ def _find(devices: list[UsbStorage], bus: int, device: int) -> UsbStorage:
     for usb in devices:
         if (usb.bus, usb.device) == (bus, device):
             return usb
-    raise ApiException(404, "usb.not_found", f"no USB storage device {bus}:{device}")
+    raise NotFound("usb.not_found", f"no USB storage device {bus}:{device}")
 
 
 def _hostdev(usb: UsbStorage) -> etree._Element:
@@ -174,8 +174,7 @@ def _ensure_controller(c: libvirt.virConnect, dom: libvirt.virDomain) -> None:
     try:
         dom.attachDeviceFlags(etree.tostring(controller).decode(), libvirt.VIR_DOMAIN_AFFECT_LIVE)
     except libvirt.libvirtError as exc:
-        raise ApiException(
-            409,
+        raise Conflict(
             "usb.no_controller",
             "The VM had no USB controller: one was added, ready at the next start. "
             + (exc.get_error_message() or ""),
@@ -187,16 +186,16 @@ def connect(conn: LibvirtConnection, uuid: str, bus: int, device: int) -> UsbSto
     if usb.vm == uuid:
         return usb
     if usb.vm is not None:
-        raise ApiException(409, "usb.in_vm", f"Connected to {usb.vm_name}")
+        raise Conflict("usb.in_vm", f"Connected to {usb.vm_name}")
     if usb.mountpoints:
-        raise ApiException(409, "usb.mounted", "Mounted on the host: " + ", ".join(usb.mountpoints))
+        raise Conflict("usb.mounted", "Mounted on the host: " + ", ".join(usb.mountpoints))
     if usb.in_use:
-        raise ApiException(409, "usb.in_use", "Used by the host: " + ", ".join(usb.in_use))
+        raise Conflict("usb.in_use", "Used by the host: " + ", ".join(usb.in_use))
 
     def op(c: libvirt.virConnect) -> None:
         dom = c.lookupByUUIDString(uuid)
         if not dom.isActive():
-            raise ApiException(409, "usb.vm_off", "Start the virtual machine first")
+            raise Conflict("usb.vm_off", "Start the virtual machine first")
         _ensure_controller(c, dom)
         # Live only: the device goes back to the host when the VM stops.
         dom.attachDeviceFlags(
@@ -206,7 +205,7 @@ def connect(conn: LibvirtConnection, uuid: str, bus: int, device: int) -> UsbSto
     try:
         conn.run(op)
     except libvirt.libvirtError as exc:
-        raise ApiException(409, "usb.attach_failed", exc.get_error_message() or "") from exc
+        raise Conflict("usb.attach_failed", exc.get_error_message() or "") from exc
     usb.vm = uuid
     return usb
 
@@ -223,9 +222,9 @@ def disconnect(conn: LibvirtConnection, uuid: str, bus: int, device: int) -> Non
                     etree.tostring(hostdev).decode(), libvirt.VIR_DOMAIN_AFFECT_LIVE
                 )
                 return
-        raise ApiException(404, "usb.not_connected", "Not connected to this virtual machine")
+        raise NotFound("usb.not_connected", "Not connected to this virtual machine")
 
     try:
         conn.run(op)
     except libvirt.libvirtError as exc:
-        raise ApiException(409, "usb.detach_failed", exc.get_error_message() or "") from exc
+        raise Conflict("usb.detach_failed", exc.get_error_message() or "") from exc

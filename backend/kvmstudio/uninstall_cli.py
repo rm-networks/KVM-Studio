@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from . import helper_client
+from .backend import BackendError
+from .backend.linux import helper_client
 from .backend.linux.connection import LibvirtConnection
 from .config import Config
-from .errors import ApiException
 from .i18n import t
 from .services import uninstall
 
@@ -34,7 +34,7 @@ def run(
     except (EOFError, KeyboardInterrupt):
         out("\n" + t("cli.cancelled"))
         return 1
-    except ApiException as exc:
+    except BackendError as exc:
         out(t("cli.error", error=exc))
         return 1
     finally:
@@ -129,7 +129,7 @@ def _run(
     if packaged:
         try:
             helper_client.call("remove_package", {})
-        except ApiException as exc:
+        except BackendError as exc:
             out(t("uninstall.package_failed", error=exc))
             return 1
         out(t("uninstall.package_removing"))

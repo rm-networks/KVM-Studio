@@ -14,7 +14,7 @@ from pathlib import Path
 import libvirt
 from lxml import etree
 
-from ...errors import ApiException
+from ..errors import Conflict, Invalid
 from ..profiles import PROFILES
 from ..types import (
     BootDevice,
@@ -185,7 +185,7 @@ def _set_text(root: etree._Element, tag: str, value: str, before: str) -> None:
 def _os(root: etree._Element) -> etree._Element:
     os_el = root.find("os")
     if os_el is None:
-        raise ApiException(409, "options.no_os", "The definition has no <os> element")
+        raise Conflict("options.no_os", "The definition has no <os> element")
     return os_el
 
 
@@ -264,7 +264,7 @@ def _set_boot(root: etree._Element, order: list[tuple[BootKind, str, bool]]) -> 
     os_el = _os(root)
     by_id = {(kind, name): el for el, (kind, name, _) in _bootable(root)}
     if sorted(by_id) != sorted((k, i) for k, i, _ in order):
-        raise ApiException(409, "options.boot_devices_changed", "The devices changed meanwhile")
+        raise Conflict("options.boot_devices_changed", "The devices changed meanwhile")
     # Per-device boot order cannot be mixed with <os><boot dev=.../>.
     for el in os_el.findall("boot"):
         os_el.remove(el)
@@ -388,16 +388,14 @@ def update(conn: LibvirtConnection, uuid: str, change: OptionsChange) -> bool:
         secure_changed = secure != now.secure_boot
         tpm_changed = change.tpm is not None and change.tpm != now.tpm
         if (firmware_changed or secure_changed or tpm_changed) and active:
-            raise ApiException(
-                409, "options.must_be_off", "Power off the virtual machine to change this"
-            )
+            raise Conflict("options.must_be_off", "Power off the virtual machine to change this")
         risky = firmware_changed or (tpm_changed and not change.tpm)
         if risky and now.installed and not change.confirmed:
-            raise ApiException(
-                409, "options.confirm", "This change may stop the installed system from starting"
+            raise Conflict(
+                "options.confirm", "This change may stop the installed system from starting"
             )
         if change.profile is not None and change.profile not in PROFILES:
-            raise ApiException(422, "options.unknown_profile", "Unknown guest system")
+            raise Invalid("options.unknown_profile", "Unknown guest system")
         family_changed = False
         if change.profile is not None and change.profile != now.profile:
             # A VM that was created under the wrong guest system never received its

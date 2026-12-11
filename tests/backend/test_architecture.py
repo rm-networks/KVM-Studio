@@ -24,7 +24,7 @@ FORBIDDEN_IMPORTS = (
     "libvirt_qemu",
     "lxml",
     "kvmstudio.backend.linux",
-    "kvmstudio.helper_client",
+    "kvmstudio.backend.linux.helper_client",
 )
 FORBIDDEN_WORDS = ("qemu-img", "virsh", "/var/lib/libvirt", "/etc/libvirt")
 

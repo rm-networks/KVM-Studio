@@ -6,9 +6,9 @@ from typing import Any
 
 import pytest
 
-from kvmstudio import helper_client
 from kvmstudio.auth.guest import GuestSessions, LoginLimiter
 from kvmstudio.auth.roles import Sharing
+from kvmstudio.backend.linux import helper_client
 from kvmstudio.errors import ApiException
 from kvmstudio.shell import sharing
 

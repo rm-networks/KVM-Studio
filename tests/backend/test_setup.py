@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from kvmstudio import helper_client
+from kvmstudio.backend.linux import helper_client
 from kvmstudio.backend.linux import networks as net
 from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.services import setup

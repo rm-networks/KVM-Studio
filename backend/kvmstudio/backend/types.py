@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -300,3 +301,102 @@ class Limits:
     # UEFI variables in a raw file (VMs made before the qcow2 NVRAM).
     raw_nvram: bool
     tpm: bool
+
+
+NetworkKind = Literal["host_only", "nat", "other"]
+
+
+EditableKind = Literal["host_only", "nat"]
+
+
+# What DHCP announces as gateway. libvirt announces the host on a NAT network
+# and nothing on a host-only one; there the host itself or another address
+# (a firewall VM routing the segment) can be announced instead.
+GatewayMode = Literal["host", "custom", "none"]
+
+
+def default_gateway(kind: str) -> GatewayMode:
+    return "host" if kind == "nat" else "none"
+
+
+BRIDGE_PREFIX = "kvmnet"
+
+
+MAX_NUMBER = 99
+
+
+# Defaults created at first run, like VMnet1 and VMnet8.
+DEFAULTS: dict[str, tuple[EditableKind, int]] = {"kvmnet1": ("host_only", 1), "kvmnet8": ("nat", 8)}
+
+
+DEFAULT_SUBNET_STARTS = {"kvmnet1": 101, "kvmnet8": 108}
+
+
+@dataclass(frozen=True, slots=True)
+class DhcpRange:
+    start: str
+    end: str
+
+
+@dataclass(frozen=True, slots=True)
+class NetworkSpec:
+    """What the editor lets the user choose for host-only and NAT networks."""
+
+    kind: EditableKind
+    subnet: ipaddress.IPv4Network | None
+    host_adapter: bool
+    dhcp: DhcpRange | None
+    # The host's address on the network (first one when None). With libvirt it
+    # is also the gateway and DNS server of a NAT network.
+    host_ip: str | None = None
+    # None: libvirt's default for the kind (see default_gateway).
+    gateway: GatewayMode | None = None
+    gateway_ip: str | None = None
+
+    @property
+    def gateway_mode(self) -> GatewayMode:
+        return self.gateway or default_gateway(self.kind)
+
+    def host_address(self) -> ipaddress.IPv4Address | None:
+        if self.subnet is None:
+            return None
+        if self.host_ip:
+            return ipaddress.IPv4Address(self.host_ip)
+        return next(self.subnet.hosts())
+
+
+@dataclass(frozen=True, slots=True)
+class NetworkInfo:
+    name: str
+    uuid: str
+    kind: NetworkKind
+    forward_mode: str | None
+    bridge: str | None
+    active: bool
+    autostart: bool
+    persistent: bool
+    subnet: str | None
+    host_ip: str | None
+    dhcp: DhcpRange | None
+    used_by: tuple[str, ...] = field(default=())
+    gateway: GatewayMode = "host"
+    gateway_ip: str | None = None
+
+    @property
+    def managed(self) -> bool:
+        return bool(self.bridge and self.bridge.startswith(BRIDGE_PREFIX))
+
+
+def default_dhcp(subnet: ipaddress.IPv4Network) -> DhcpRange:
+    """Upper half of the subnet, as VMware does (.128 to .254 on a /24)."""
+    hosts = list(subnet.hosts())
+    half = hosts[len(hosts) // 2 :]
+    return DhcpRange(str(half[0]), str(half[-1]))
+
+
+@dataclass(frozen=True, slots=True)
+class UpdatePlan:
+    # The network must restart: libvirt 12 does not plug the cards of running
+    # VMs back into the bridge afterwards, so those VMs are stopped first.
+    restart: bool
+    running: tuple[str, ...]

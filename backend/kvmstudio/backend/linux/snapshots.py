@@ -24,8 +24,8 @@ from typing import Any
 import libvirt
 from lxml import etree
 
-from ...errors import ApiException
 from ...services.tasks import Cancelled, Task
+from ..errors import Conflict, Invalid
 from ..types import MAX_DESCRIPTION, Limits, Snapshot
 from .clone import linked_clones
 from .connection import LibvirtConnection
@@ -89,8 +89,7 @@ def limits(conn: LibvirtConnection, uuid: str) -> Limits:
 
 def _no_linked_clones(conn: LibvirtConnection, uuid: str) -> None:
     if clones := linked_clones(conn, uuid):
-        raise ApiException(
-            409,
+        raise Conflict(
             "snapshot.linked_clones",
             "Linked clones use this VM's disks, which must not change: " + ", ".join(clones),
         )
@@ -100,18 +99,17 @@ def check_new(conn: LibvirtConnection, uuid: str, name: str, description: str, m
     """Refuses at once what libvirt would refuse later; returns the name to use."""
     name = name.strip()
     if not NAME_RE.match(name):
-        raise ApiException(422, "snapshot.bad_name", f"invalid snapshot name: {name!r}")
+        raise Invalid("snapshot.bad_name", f"invalid snapshot name: {name!r}")
     if len(description) > MAX_DESCRIPTION:
-        raise ApiException(422, "snapshot.bad_description", "The description is too long")
+        raise Invalid("snapshot.bad_description", "The description is too long")
     _no_linked_clones(conn, uuid)
     if limits(conn, uuid).running and not memory:
-        raise ApiException(
-            409,
+        raise Conflict(
             "snapshot.memory_required",
             "libvirt only takes an internal snapshot of a running VM with its memory",
         )
     if name in conn.run(lambda c: c.lookupByUUIDString(uuid).snapshotListNames(0)):
-        raise ApiException(409, "snapshot.exists", f"{name} already exists")
+        raise Conflict("snapshot.exists", f"{name} already exists")
     return name
 
 

@@ -15,8 +15,8 @@ import shutil
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from .. import helper_client
-from ..backend.linux import LinuxBackend
+from ..backend import BackendError
+from ..backend.linux import LinuxBackend, helper_client
 from ..backend.linux import networks as net
 from ..backend.linux.connection import LibvirtConnection
 from ..config import Config, config_dir
@@ -148,7 +148,7 @@ def plan(
 def _helper_libraries() -> tuple[list[str], int]:
     try:
         known = helper_client.call("list_iso_libraries", {})
-    except ApiException:
+    except BackendError:
         return [], 0
     paths = [str(lib["path"]) for lib in known["libraries"] if lib["source"] == "user"]
     return paths, int(known["acl_entries"])
@@ -192,7 +192,7 @@ def execute(
             try:
                 net.delete_network(conn, removal.name)
                 report.deleted_networks.append(removal.name)
-            except ApiException:
+            except BackendError:
                 report.kept_networks.append(removal.name)
 
     if current.iso_libraries or current.iso_acl_entries:
@@ -201,7 +201,7 @@ def execute(
                 "clear_iso_libraries", {"remove_acls": choices.remove_iso_acls}
             )
             report.removed_acls = list(done["removed"])
-        except ApiException:
+        except BackendError:
             report.iso_failed = True
 
     # Only the KVM Studio settings folder itself, never a link to elsewhere.

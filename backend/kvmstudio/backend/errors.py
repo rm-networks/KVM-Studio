@@ -52,6 +52,10 @@ class Malformed(BackendError):
     """A component answered something unusable."""
 
 
+class Rejected(BackendError):
+    """A component turned the request down without saying why it is invalid."""
+
+
 class Failed(BackendError):
     """It was tried and failed: a disk image that could not be written."""
 

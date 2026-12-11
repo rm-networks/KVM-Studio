@@ -15,96 +15,37 @@ import socket
 import struct
 import time
 from collections.abc import Iterable
-from dataclasses import dataclass, field
 from typing import Literal
 
 import libvirt
 from lxml import etree
 
-from ...errors import ApiException
+from ..errors import Conflict, Invalid
+from ..types import (
+    BRIDGE_PREFIX,
+    DEFAULT_SUBNET_STARTS,
+    DEFAULTS,
+    MAX_NUMBER,
+    DhcpRange,
+    GatewayMode,
+    NetworkInfo,
+    NetworkSpec,
+    UpdatePlan,
+    default_dhcp,
+    default_gateway,
+)
+from ..types import NetworkKind as Kind
 from .connection import LibvirtConnection
-
-Kind = Literal["host_only", "nat", "other"]
-EditableKind = Literal["host_only", "nat"]
-# What DHCP announces as gateway. libvirt announces the host on a NAT network
-# and nothing on a host-only one; there the host itself or another address
-# (a firewall VM routing the segment) can be announced instead.
-GatewayMode = Literal["host", "custom", "none"]
-
-
-def default_gateway(kind: str) -> GatewayMode:
-    return "host" if kind == "nat" else "none"
-
 
 DNSMASQ_NS = "http://libvirt.org/schemas/network/dnsmasq/1.0"
 # Clean shutdown of the VMs of a network about to restart.
 SHUTDOWN_WAIT_S = 60
 
-BRIDGE_PREFIX = "kvmnet"
 RESERVED_NUMBERS = {0}  # kvmnet0 is kept for bridged networking (V2)
-MAX_NUMBER = 99
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,49}$")
 
-# Defaults created at first run, like VMnet1 and VMnet8.
-DEFAULTS: dict[str, tuple[EditableKind, int]] = {"kvmnet1": ("host_only", 1), "kvmnet8": ("nat", 8)}
-DEFAULT_SUBNET_STARTS = {"kvmnet1": 101, "kvmnet8": 108}
 
 _PARSER = etree.XMLParser(resolve_entities=False, remove_blank_text=True)
-
-
-@dataclass(frozen=True, slots=True)
-class DhcpRange:
-    start: str
-    end: str
-
-
-@dataclass(frozen=True, slots=True)
-class NetworkSpec:
-    """What the editor lets the user choose for host-only and NAT networks."""
-
-    kind: EditableKind
-    subnet: ipaddress.IPv4Network | None
-    host_adapter: bool
-    dhcp: DhcpRange | None
-    # The host's address on the network (first one when None). With libvirt it
-    # is also the gateway and DNS server of a NAT network.
-    host_ip: str | None = None
-    # None: libvirt's default for the kind (see default_gateway).
-    gateway: GatewayMode | None = None
-    gateway_ip: str | None = None
-
-    @property
-    def gateway_mode(self) -> GatewayMode:
-        return self.gateway or default_gateway(self.kind)
-
-    def host_address(self) -> ipaddress.IPv4Address | None:
-        if self.subnet is None:
-            return None
-        if self.host_ip:
-            return ipaddress.IPv4Address(self.host_ip)
-        return next(self.subnet.hosts())
-
-
-@dataclass(frozen=True, slots=True)
-class NetworkInfo:
-    name: str
-    uuid: str
-    kind: Kind
-    forward_mode: str | None
-    bridge: str | None
-    active: bool
-    autostart: bool
-    persistent: bool
-    subnet: str | None
-    host_ip: str | None
-    dhcp: DhcpRange | None
-    used_by: tuple[str, ...] = field(default=())
-    gateway: GatewayMode = "host"
-    gateway_ip: str | None = None
-
-    @property
-    def managed(self) -> bool:
-        return bool(self.bridge and self.bridge.startswith(BRIDGE_PREFIX))
 
 
 # XML
@@ -246,13 +187,6 @@ def apply_spec(xml: str | None, name: str, bridge: str, spec: NetworkSpec) -> st
 # Validation
 
 
-def default_dhcp(subnet: ipaddress.IPv4Network) -> DhcpRange:
-    """Upper half of the subnet, as VMware does (.128 to .254 on a /24)."""
-    hosts = list(subnet.hosts())
-    half = hosts[len(hosts) // 2 :]
-    return DhcpRange(str(half[0]), str(half[-1]))
-
-
 def fit_range(spec: NetworkSpec) -> NetworkSpec:
     """Move the DHCP range off the host address when it falls inside it."""
     if spec.dhcp is None or spec.subnet is None or not spec.host_adapter:
@@ -280,8 +214,8 @@ def fit_range(spec: NetworkSpec) -> NetworkSpec:
 
 
 def check_spec(spec: NetworkSpec) -> None:
-    def bad(code: str, detail: str) -> ApiException:
-        return ApiException(422, f"net.{code}", detail)
+    def bad(code: str, detail: str) -> Invalid:
+        return Invalid(f"net.{code}", detail)
 
     def usable(value: str, what: str) -> ipaddress.IPv4Address:
         try:
@@ -476,10 +410,10 @@ def _check_overlap(
     bridges = {n.bridge for n in networks}
     for net in networks:
         if net.name != ignore and net.subnet and subnet.overlaps(ipaddress.IPv4Network(net.subnet)):
-            raise ApiException(409, "net.overlap", f"{subnet} overlaps {net.name} ({net.subnet})")
+            raise Conflict("net.overlap", f"{subnet} overlaps {net.name} ({net.subnet})")
     for iface, network in host:
         if iface not in bridges and subnet.overlaps(network):
-            raise ApiException(409, "net.overlap", f"{subnet} overlaps {iface} ({network})")
+            raise Conflict("net.overlap", f"{subnet} overlaps {iface} ({network})")
 
 
 def free_subnet(
@@ -495,7 +429,7 @@ def free_subnet(
         candidate = ipaddress.IPv4Network(f"192.168.{third}.0/24")
         if not any(candidate.overlaps(t) for t in taken):
             return candidate
-    raise ApiException(409, "net.no_free_subnet", "No free 192.168.x.0/24 subnet")
+    raise Conflict("net.no_free_subnet", "No free 192.168.x.0/24 subnet")
 
 
 def free_number(conn: LibvirtConnection) -> int:
@@ -503,7 +437,7 @@ def free_number(conn: LibvirtConnection) -> int:
     for number in range(1, MAX_NUMBER + 1):
         if number not in RESERVED_NUMBERS and f"{BRIDGE_PREFIX}{number}" not in used:
             return number
-    raise ApiException(409, "net.no_free_number", "Every kvmnet number is taken")
+    raise Conflict("net.no_free_number", "Every kvmnet number is taken")
 
 
 def create_network(
@@ -516,17 +450,17 @@ def create_network(
     host: Iterable[tuple[str, ipaddress.IPv4Network]] | None = None,
 ) -> str:
     if not NAME_RE.match(name):
-        raise ApiException(422, "net.bad_name", f"invalid network name: {name}")
+        raise Invalid("net.bad_name", f"invalid network name: {name}")
     if number in RESERVED_NUMBERS or not (0 < number <= MAX_NUMBER):
-        raise ApiException(422, "net.bad_number", f"kvmnet{number} cannot be used")
+        raise Invalid("net.bad_number", f"kvmnet{number} cannot be used")
     spec = fit_range(spec)
     check_spec(spec)
     bridge = f"{BRIDGE_PREFIX}{number}"
     networks = list_networks(conn)
     if any(n.name == name for n in networks):
-        raise ApiException(409, "net.exists", f"{name} already exists")
+        raise Conflict("net.exists", f"{name} already exists")
     if any(n.bridge == bridge for n in networks) or bridge in interface_names():
-        raise ApiException(409, "net.bridge_taken", f"{bridge} is already used")
+        raise Conflict("net.bridge_taken", f"{bridge} is already used")
     _check_overlap(conn, spec.subnet, None, host_subnets() if host is None else host)
 
     xml = apply_spec(None, name, bridge, spec)
@@ -538,14 +472,6 @@ def create_network(
 
     conn.run(op)
     return name
-
-
-@dataclass(frozen=True, slots=True)
-class UpdatePlan:
-    # The network must restart: libvirt 12 does not plug the cards of running
-    # VMs back into the bridge afterwards, so those VMs are stopped first.
-    restart: bool
-    running: tuple[str, ...]
 
 
 def _needs_restart(xml: str, spec: NetworkSpec) -> bool:
@@ -583,7 +509,7 @@ def _prepare(
     xml, active = conn.run(current)
     _uuid, kind, _mode, bridge, _iface, _dhcp = parse(xml)
     if kind == "other":
-        raise ApiException(409, "net.not_editable", f"{name} is not a host-only or NAT network")
+        raise Conflict("net.not_editable", f"{name} is not a host-only or NAT network")
     _check_overlap(conn, spec.subnet, name, host_subnets() if host is None else host)
     return spec, xml, apply_spec(xml, name, bridge or name, spec), active, _needs_restart(xml, spec)
 
@@ -619,9 +545,7 @@ def _stop(conn: LibvirtConnection, names: list[str], how: str) -> None:
         if not still:
             return
         time.sleep(1)
-    raise ApiException(
-        409, "net.vms_still_running", "Still running after shutdown: " + ", ".join(still)
-    )
+    raise Conflict("net.vms_still_running", "Still running after shutdown: " + ", ".join(still))
 
 
 def update_network(
@@ -638,9 +562,7 @@ def update_network(
     _uuid, _kind, _mode, _bridge, _iface, dhcp = parse(xml)
     running = conn.run(lambda c: _running_users(c, name)) if active and restart else []
     if running and stop_vms is None:
-        raise ApiException(
-            409, "net.in_use", "Power off the VMs using it first: " + ", ".join(running)
-        )
+        raise Conflict("net.in_use", "Power off the VMs using it first: " + ", ".join(running))
     if running:
         _stop(conn, running, stop_vms or "shutdown")
 
@@ -685,13 +607,13 @@ def update_network(
 
 def rename_network(conn: LibvirtConnection, name: str, new_name: str) -> None:
     if not NAME_RE.match(new_name):
-        raise ApiException(422, "net.bad_name", f"invalid network name: {new_name}")
+        raise Invalid("net.bad_name", f"invalid network name: {new_name}")
 
     def op(c: libvirt.virConnect) -> None:
         if new_name in {n.name() for n in c.listAllNetworks()}:
-            raise ApiException(409, "net.exists", f"{new_name} already exists")
+            raise Conflict("net.exists", f"{new_name} already exists")
         if running := _running_users(c, name):
-            raise ApiException(409, "net.in_use", "Running VMs use it: " + ", ".join(running))
+            raise Conflict("net.in_use", "Running VMs use it: " + ", ".join(running))
         net = c.networkLookupByName(name)
         active, autostart = bool(net.isActive()), bool(net.autostart())
         root = etree.fromstring(_config_xml(net).encode(), parser=_PARSER)
@@ -724,7 +646,7 @@ def rename_network(conn: LibvirtConnection, name: str, new_name: str) -> None:
 def delete_network(conn: LibvirtConnection, name: str) -> None:
     def op(c: libvirt.virConnect) -> None:
         if users := sorted(_domain_usage(c).get(name, ())):
-            raise ApiException(409, "net.in_use", "Used by: " + ", ".join(users))
+            raise Conflict("net.in_use", "Used by: " + ", ".join(users))
         net = c.networkLookupByName(name)
         if net.isActive():
             net.destroy()

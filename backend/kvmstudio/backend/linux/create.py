@@ -15,6 +15,7 @@ from ...config import Config
 from ...errors import ApiException
 from ...paths import confine, in_iso_library, in_library, library_root, noted_root, resolve
 from ...services.library import _SEGMENT_RE, check_folder
+from ..errors import Conflict, Denied, Failed, Invalid, NotFound
 from ..profiles import PROFILES
 from ..types import MAX_NICS, ExistingMode, NewVm
 from . import disk_format, qemu_img
@@ -53,22 +54,22 @@ def nic_target(uuid: str, index: int) -> str:
 
 def _check(conn: LibvirtConnection, config: Config, vm: NewVm) -> tuple[Path, str]:
     if not _SEGMENT_RE.match(vm.name):
-        raise ApiException(422, "vm.bad_name", f"invalid virtual machine name: {vm.name}")
+        raise Invalid("vm.bad_name", f"invalid virtual machine name: {vm.name}")
     if vm.profile not in PROFILES:
-        raise ApiException(422, "vm.bad_profile", f"unknown profile {vm.profile}")
+        raise Invalid("vm.bad_profile", f"unknown profile {vm.profile}")
     if len(vm.nics) > MAX_NICS:
-        raise ApiException(422, "vm.too_many_nics", f"at most {MAX_NICS} network cards")
+        raise Invalid("vm.too_many_nics", f"at most {MAX_NICS} network cards")
     if vm.disk_format not in ("qcow2", "raw"):
-        raise ApiException(422, "vm.bad_format", "disk format must be qcow2 or raw")
+        raise Invalid("vm.bad_format", "disk format must be qcow2 or raw")
     if vm.secure_boot and not vm.uefi:
-        raise ApiException(422, "vm.secure_boot_needs_uefi", "Secure Boot needs UEFI")
+        raise Invalid("vm.secure_boot_needs_uefi", "Secure Boot needs UEFI")
     folder = check_folder(vm.folder)
     root = library_root(config)
     if root is None:
-        raise ApiException(409, "library.no_location", "No VM location is configured")
+        raise Conflict("library.no_location", "No VM location is configured")
     parent = root / folder if folder else root
     if not parent.is_dir():
-        raise ApiException(404, "library.no_folder", f"{folder or root} does not exist")
+        raise NotFound("library.no_folder", f"{folder or root} does not exist")
 
     def names(c: libvirt.virConnect) -> tuple[set[str], set[str], str]:
         return (
@@ -79,14 +80,14 @@ def _check(conn: LibvirtConnection, config: Config, vm: NewVm) -> tuple[Path, st
 
     existing, networks, driver = conn.run(names)
     if vm.name in existing:
-        raise ApiException(409, "vm.exists", f"{vm.name} already exists")
+        raise Conflict("vm.exists", f"{vm.name} already exists")
     for nic in vm.nics:
         if nic.network not in networks:
-            raise ApiException(404, "libvirt.no_network", f"network {nic.network} not found")
+            raise NotFound("libvirt.no_network", f"network {nic.network} not found")
     vm_dir = parent / vm.name
     in_place = vm.existing_disk is not None and vm.existing_mode == "in_place"
     if not in_place and vm_dir.exists():
-        raise ApiException(409, "library.exists", f"{vm_dir} already exists")
+        raise Conflict("library.exists", f"{vm_dir} already exists")
     return vm_dir, "test" if driver.upper() == "TEST" else "kvm"
 
 
@@ -97,19 +98,19 @@ def existing_disk(path: str, config: Config, mode: ExistingMode, *, confined: bo
     library is read only: a disk there can be copied, never used or moved.
     """
     if not os.path.isabs(path):
-        raise ApiException(422, "vm.disk_not_absolute", f"{path} is not an absolute path")
+        raise Invalid("vm.disk_not_absolute", f"{path} is not an absolute path")
     source = resolve(path)
     in_iso = in_iso_library(source, config)
     if confined and not (in_library(source, config) or (in_iso and mode == "copy")):
         raise ApiException(403, "path.not_allowed", f"{path} is outside the library")
     if in_iso and mode != "copy":
-        raise ApiException(
-            409, "vm.disk_in_iso_library", "ISO libraries are read only: copy the disk instead"
+        raise Conflict(
+            "vm.disk_in_iso_library", "ISO libraries are read only: copy the disk instead"
         )
     if not source.is_file():
-        raise ApiException(404, "vm.no_disk", f"{path} is not a file")
+        raise NotFound("vm.no_disk", f"{path} is not a file")
     if not os.access(source, os.R_OK):
-        raise ApiException(403, "library.unreadable", f"{path} is not readable")
+        raise Denied("library.unreadable", f"{path} is not readable")
     return source
 
 
@@ -172,7 +173,7 @@ def create_vm(conn: LibvirtConnection, config: Config, vm: NewVm) -> str:
                     else:
                         qemu_img.convert(existing, src_fmt, path, fmt)
                 except (qemu_img.QemuImgError, OSError) as exc:
-                    raise ApiException(500, "library.copy_failed", str(exc)) from exc
+                    raise Failed("library.copy_failed", str(exc)) from exc
             disks.append(DiskSpec(path, fmt, vm.disk_bus, tuple(chain)))
             for extra in vm.extra_disks:
                 more = existing_disk(extra, config, "in_place", confined=vm.confined)
@@ -186,7 +187,7 @@ def create_vm(conn: LibvirtConnection, config: Config, vm: NewVm) -> str:
             try:
                 qemu_img.create(path, vm.disk_format, vm.disk_gib, preallocate=vm.preallocate)
             except qemu_img.QemuImgError as exc:
-                raise ApiException(500, "vm.disk_failed", str(exc)) from exc
+                raise Failed("vm.disk_failed", str(exc)) from exc
             disks.append(DiskSpec(path, vm.disk_format, vm.disk_bus))
         spec = DomainSpec(
             name=vm.name,

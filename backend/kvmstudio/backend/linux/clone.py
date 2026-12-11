@@ -26,14 +26,14 @@ from typing import Any
 import libvirt
 from lxml import etree
 
-from ... import helper_client
 from ...config import Config
 from ...errors import ApiException
 from ...paths import LIBRARY_KEY, in_library, library_root, noted_root, resolve
 from ...services.library import _SEGMENT_RE, check_folder
 from ...services.tasks import Task
+from ..errors import BackendError, Conflict, Denied, Invalid, NotFound
 from ..types import CloneKind
-from . import disk_format, domain_xml, qemu_img
+from . import disk_format, domain_xml, helper_client, qemu_img
 from .connection import LibvirtConnection
 from .create import nic_target
 from .metadata import NAMESPACE, PREFIX, metadata_values
@@ -87,14 +87,14 @@ def prepare(
 ) -> ClonePlan:
     """Check everything that can be checked before copying anything."""
     if not _SEGMENT_RE.match(name):
-        raise ApiException(422, "vm.bad_name", f"invalid virtual machine name: {name}")
+        raise Invalid("vm.bad_name", f"invalid virtual machine name: {name}")
     folder = check_folder(folder)
     root = library_root(config)
     if root is None:
-        raise ApiException(409, "library.no_location", "No VM location is configured")
+        raise Conflict("library.no_location", "No VM location is configured")
     parent = root / folder if folder else root
     if not parent.is_dir():
-        raise ApiException(404, "library.no_folder", f"{folder or root} does not exist")
+        raise NotFound("library.no_folder", f"{folder or root} does not exist")
 
     def snapshot(c: libvirt.virConnect) -> tuple[str, str, bool, bool, set[str]]:
         dom = c.lookupByUUIDString(uuid)
@@ -108,19 +108,19 @@ def prepare(
 
     source_name, xml, active, persistent, names = conn.run(snapshot)
     if active or not persistent:
-        raise ApiException(409, "vm.not_shut_off", "Power the virtual machine off first")
+        raise Conflict("vm.not_shut_off", "Power the virtual machine off first")
     if name in names:
-        raise ApiException(409, "vm.exists", f"{name} already exists")
+        raise Conflict("vm.exists", f"{name} already exists")
     vm_dir = parent / name
     if vm_dir.exists():
-        raise ApiException(409, "library.exists", f"{vm_dir} already exists")
+        raise Conflict("library.exists", f"{vm_dir} already exists")
 
     plan = ClonePlan(uuid, source_name, kind, name, folder, vm_dir, str(uuidlib.uuid4()), xml)
     plan.library = noted_root(config)
     files = [d for d in domain_xml.disks(xml) if d.device == "disk" and d.path]
     for index, disk in enumerate(files):
         if disk.source_type != "file" or disk.path is None:
-            raise ApiException(422, "clone.unsupported_disk", f"{disk.target} is not a file")
+            raise Invalid("clone.unsupported_disk", f"{disk.target} is not a file")
         source = resolve(disk.path)
         if confined and not in_library(source, config):
             raise ApiException(403, "path.not_allowed", f"{source} is outside the library")
@@ -128,7 +128,7 @@ def prepare(
         source_format = disk.format
         info = qemu_img.image_info(source, source_format)
         if info is None or not os.access(source, os.R_OK):
-            raise ApiException(403, "clone.unreadable_disk", f"Cannot read {source}")
+            raise Denied("clone.unreadable_disk", f"Cannot read {source}")
         disk_format.checked_chain(source, source_format, config, confined=confined)
         dest_format = "qcow2" if kind == "linked" else source_format
         if dest_format not in ("qcow2", "raw"):
@@ -269,7 +269,7 @@ def _copy_state(conn: LibvirtConnection, plan: ClonePlan, created: list[Path]) -
     params = {"source_uuid": plan.source_uuid, "target_uuid": plan.uuid}
     try:
         result = helper_client.call("clone_vm_state", params)
-    except ApiException as exc:
+    except BackendError as exc:
         if exc.code in _WITHOUT_HELPER:
             return ["state_not_copied"]
         raise

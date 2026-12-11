@@ -12,24 +12,24 @@ import os
 import socket
 from typing import Any
 
-from .errors import ApiException
+from .. import errors as e
 
 DEFAULT_SOCKET = "/run/kvmstudio-helper.sock"
 # A little more than the helper gives polkit (300 s).
 TIMEOUT = 330
 
-_STATUS = {
-    "not_authorized": 403,
-    "path_not_allowed": 403,
-    "not_allowed": 403,
-    "not_owner": 403,
-    "system_folder": 403,
-    "not_a_folder": 422,
-    "not_found": 404,
-    "not_declared": 404,
-    "admin_library": 409,
-    "path_changed": 409,
-    "failed": 500,
+_KINDS: dict[str, type[e.BackendError]] = {
+    "not_authorized": e.Denied,
+    "path_not_allowed": e.Denied,
+    "not_allowed": e.Denied,
+    "not_owner": e.Denied,
+    "system_folder": e.Denied,
+    "not_a_folder": e.Invalid,
+    "not_found": e.NotFound,
+    "not_declared": e.NotFound,
+    "admin_library": e.Conflict,
+    "path_changed": e.Conflict,
+    "failed": e.Failed,
 }
 
 
@@ -46,15 +46,16 @@ def call(op: str, params: dict[str, Any]) -> dict[str, Any]:
             sock.sendall(json.dumps({"op": op, "params": params}).encode() + b"\n")
             line = sock.makefile("rb").readline()
     except (FileNotFoundError, ConnectionRefusedError):
-        raise ApiException(503, "helper.unavailable", f"no helper listening on {path}") from None
+        raise e.Unavailable("helper.unavailable", f"no helper listening on {path}") from None
     except OSError as exc:
-        raise ApiException(503, "helper.unavailable", str(exc)) from None
+        raise e.Unavailable("helper.unavailable", str(exc)) from None
     try:
         answer = json.loads(line)
     except ValueError:
-        raise ApiException(502, "helper.bad_answer", "the helper sent an invalid answer") from None
+        raise e.Malformed("helper.bad_answer", "the helper sent an invalid answer") from None
     if not answer.get("ok"):
         error = str(answer.get("error", "failed"))
-        raise ApiException(_STATUS.get(error, 400), f"helper.{error}", str(answer.get("message")))
+        kind = _KINDS.get(error, e.Rejected)
+        raise kind(f"helper.{error}", str(answer.get("message")))
     result: dict[str, Any] = answer.get("result", {})
     return result

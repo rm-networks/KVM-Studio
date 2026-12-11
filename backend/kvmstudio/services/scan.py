@@ -17,6 +17,7 @@ from typing import Literal
 import libvirt
 from lxml import etree
 
+from ..backend import BackendError
 from ..backend.linux import create, disk_format, domain_xml, networks, qemu_img
 from ..backend.linux.connection import LibvirtConnection
 from ..backend.linux.metadata import set_metadata_folder
@@ -317,7 +318,7 @@ def import_found(
                     create_folder(config, item.folder)
             disks = _bring_in(item, mode, config)
             _define(conn, config, item, disks)
-        except (ApiException, libvirt.libvirtError) as exc:
+        except (BackendError, libvirt.libvirtError) as exc:
             detail = exc.detail if isinstance(exc, ApiException) else str(exc)
             outcome.failed.append((item.name, detail))
             continue

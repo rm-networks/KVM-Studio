@@ -20,9 +20,10 @@ from lxml import etree
 from starlette.concurrency import run_in_threadpool
 
 from ..auth.roles import socket_role
+from ..backend import BackendError
 from ..backend.linux.connection import LibvirtConnection
 from ..context import get_context
-from ..errors import ApiException, classify
+from ..errors import ApiException, classify, status_of
 
 ACCEPTED_PROTOCOL = "binary"
 CHUNK = 65536
@@ -120,9 +121,9 @@ async def serial_console(websocket: WebSocket, uuid: str) -> None:
         await websocket.accept(subprotocol=ACCEPTED_PROTOCOL)
         await websocket.close(code=4000 + status, reason=code)
         return
-    except ApiException as exc:
+    except BackendError as exc:
         await websocket.accept(subprotocol=ACCEPTED_PROTOCOL)
-        await websocket.close(code=4000 + exc.status, reason=exc.code)
+        await websocket.close(code=4000 + status_of(exc), reason=exc.code)
         return
     await websocket.accept(subprotocol=ACCEPTED_PROTOCOL)
 

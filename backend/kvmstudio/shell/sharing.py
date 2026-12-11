@@ -12,10 +12,11 @@ from __future__ import annotations
 import contextlib
 import sys
 
-from .. import helper_client
 from ..auth import guest
 from ..auth.guest import GuestSessions, LoginLimiter
 from ..auth.roles import Sharing
+from ..backend import BackendError
+from ..backend.linux import helper_client
 from ..backend.linux.networks import host_addresses
 from ..config import Config
 from ..errors import ApiException
@@ -49,7 +50,7 @@ def start_sharing(config: Config) -> tuple[LanListener, Sharing]:
     try:
         opened = helper_client.call("lan_port", {"open": True, "port": port})
         sharing.firewall = opened.get("firewall")
-    except ApiException as exc:
+    except BackendError as exc:
         print(t("cli.share_port_not_opened", error=exc.detail), file=sys.stderr)
     return LanListener(sock, cert, key), sharing
 
@@ -60,7 +61,7 @@ def stop_sharing(sharing: Sharing) -> None:
     try:
         # Closing asks for no password: it only takes back what was opened.
         helper_client.call("close_lan_port", {})
-    except ApiException as exc:
+    except BackendError as exc:
         print(t("cli.share_port_not_closed", error=exc.detail), file=sys.stderr)
 
 

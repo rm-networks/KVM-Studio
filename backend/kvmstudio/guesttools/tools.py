@@ -27,6 +27,7 @@ from typing import Literal
 import libvirt
 from lxml import etree
 
+from ..backend import BackendError
 from ..backend.linux import hardware
 from ..backend.linux.connection import LibvirtConnection
 from ..backend.linux.metadata import metadata_values, set_metadata
@@ -145,7 +146,7 @@ def extract_installer(virtio: Path, dest: Path) -> None:
     try:
         _xorriso(["-osirrox", "on", "-indev", str(virtio), "-extract", f"/{WINDOWS_INSTALLER}",
                   str(dest)])  # fmt: skip
-    except ApiException as exc:
+    except BackendError as exc:
         if exc.code != "guest.iso_failed":
             raise
         raise ApiException(
@@ -170,7 +171,7 @@ def build_iso(family: Literal["windows", "linux"], dest: Path, virtio: Path | No
         try:
             _xorriso(["-as", "mkisofs", "-quiet", "-V", VOLUME_ID, "-J", "-r",
                       "-o", str(partial), str(content)])  # fmt: skip
-        except ApiException:
+        except BackendError:
             partial.unlink(missing_ok=True)
             raise
         partial.chmod(0o644)

@@ -8,8 +8,8 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
-from .. import helper_client
-from ..backend.linux import networks as net
+from ..backend.linux import helper_client
+from ..backend.types import EditableKind
 from ..context import Context
 from ..errors import ApiException
 from ..services import setup
@@ -25,7 +25,7 @@ class HostCheck(BaseModel):
 
 class DefaultNetwork(BaseModel):
     name: str
-    kind: net.EditableKind
+    kind: EditableKind
     subnet: str | None
     exists: bool
 

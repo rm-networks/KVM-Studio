@@ -16,6 +16,7 @@ from .backend.errors import (
     Invalid,
     Malformed,
     NotFound,
+    Rejected,
     Unavailable,
     Unsupported,
     from_native,
@@ -40,23 +41,30 @@ _STATUS: dict[type[BackendError], int] = {
     Unsupported: 501,
     Unavailable: 503,
     Malformed: 502,
+    Rejected: 400,
     Failed: 500,
 }
 
 
+class ApiException(BackendError):
+    """An error of the core, with its HTTP status given.
+
+    It is a BackendError, so a backend may let one through unchanged, and code
+    catching the failures of a backend catches it too.
+    """
+
+    def __init__(self, status: int, code: str, detail: str) -> None:
+        super().__init__(code, detail)
+        self.status = status
+
+
 def status_of(error: BackendError) -> int:
+    if isinstance(error, ApiException):
+        return error.status
     for kind in type(error).__mro__:
         if kind in _STATUS:
             return _STATUS[kind]
     return 500
-
-
-class ApiException(Exception):
-    def __init__(self, status: int, code: str, detail: str) -> None:
-        super().__init__(detail)
-        self.status = status
-        self.code = code
-        self.detail = detail
 
 
 def classify(exc: BaseException) -> tuple[int, str]:

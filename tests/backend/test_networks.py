@@ -391,7 +391,7 @@ def test_static_hosts_set_with_virsh_are_kept() -> None:
 def test_port_forwards_go_through_the_helper(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from kvmstudio import helper_client
+    from kvmstudio.backend.linux import helper_client
 
     stored: dict[str, list[dict[str, Any]]] = {}
     calls: list[tuple[str, dict[str, Any]]] = []

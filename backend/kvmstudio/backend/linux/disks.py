@@ -28,6 +28,7 @@ from ...config import Config
 from ...errors import ApiException
 from ...paths import in_library, library_root
 from ...services.library import placement_of
+from ..errors import Conflict, Failed, Invalid, NotFound
 from ..profiles import DiskBus
 from ..types import MAX_GIB, AddedDisk, DiskSize
 from . import disk_format, qemu_img
@@ -53,7 +54,7 @@ def _find(conn: LibvirtConnection, uuid: str, target: str) -> tuple[Path, bool]:
 
     path, active = conn.run(op)
     if not path:
-        raise ApiException(404, "disk.not_found", f"no disk {target} backed by a file")
+        raise NotFound("disk.not_found", f"no disk {target} backed by a file")
     return Path(path), active
 
 
@@ -76,14 +77,14 @@ def expand(conn: LibvirtConnection, config: Config, uuid: str, target: str, gib:
     if not in_library(str(path), config):
         raise ApiException(403, "path.not_allowed", f"{path} is outside the KVM-Studio folder")
     if clones := linked_clones(conn, uuid):
-        raise ApiException(
-            409, "disk.linked_clones", "Linked clones are built on this disk: " + ", ".join(clones)
+        raise Conflict(
+            "disk.linked_clones", "Linked clones are built on this disk: " + ", ".join(clones)
         )
     current = size(conn, config, uuid, target).capacity
     wanted = gib * GIB
     if not 0 < gib <= MAX_GIB or wanted <= current:
-        raise ApiException(
-            422, "disk.not_larger", f"the new size must be larger than {current / GIB:.1f} GiB"
+        raise Invalid(
+            "disk.not_larger", f"the new size must be larger than {current / GIB:.1f} GiB"
         )
     if active:
         conn.run(
@@ -96,7 +97,7 @@ def expand(conn: LibvirtConnection, config: Config, uuid: str, target: str, gib:
             fmt = disk_format.format_of(path, disk_format.known_disks(conn))
             conn.run(lambda c: _resize_volume(c, path, wanted, fmt))
         except libvirt.libvirtError as exc:
-            raise ApiException(409, "disk.resize_failed", exc.get_error_message() or "") from exc
+            raise Conflict("disk.resize_failed", exc.get_error_message() or "") from exc
     return size(conn, config, uuid, target)
 
 
@@ -105,9 +106,7 @@ def _resize_checked(vol: libvirt.virStorageVol, wanted: int, fmt: str) -> None:
     found = etree.fromstring(vol.XMLDesc(0).encode(), parser=_PARSER).find("target/format")
     seen = found.get("type") if found is not None else None
     if seen is not None and seen != fmt:
-        raise ApiException(
-            409, "disk.resize_failed", f"the file does not hold a {fmt} image ({seen} found)"
-        )
+        raise Conflict("disk.resize_failed", f"the file does not hold a {fmt} image ({seen} found)")
     vol.resize(wanted, 0)
 
 
@@ -182,7 +181,7 @@ def default_dir(conn: LibvirtConnection, config: Config, uuid: str) -> Path:
         return place.vm_dir
     root = library_root(config)
     if root is None:
-        raise ApiException(409, "library.no_location", "No folder for virtual machines is set")
+        raise Conflict("library.no_location", "No folder for virtual machines is set")
     name = conn.run(lambda c: c.lookupByUUIDString(uuid).name())
     return root / place.folder / name if place.folder else root / name
 
@@ -192,7 +191,7 @@ def _new_path(folder: Path, name: str, fmt: str) -> Path:
         path = folder / f"{name}-{i}.{fmt}"
         if not path.exists():
             return path
-    raise ApiException(409, "library.exists", f"{folder} already holds 99 extra disks")
+    raise Conflict("library.exists", f"{folder} already holds 99 extra disks")
 
 
 def _target(bus: str, *roots: etree._Element) -> str:
@@ -202,7 +201,7 @@ def _target(bus: str, *roots: etree._Element) -> str:
         name = prefix + chr(97 + i)
         if name not in used:
             return name
-    raise ApiException(422, "vm.too_many_disks", f"no free {bus} slot")
+    raise Invalid("vm.too_many_disks", f"no free {bus} slot")
 
 
 def _disk_element(
@@ -230,7 +229,7 @@ def add(
 ) -> AddedDisk:
     """A new or existing disk; live as well when the VM runs and QEMU accepts it."""
     if bus not in ADD_BUSES:
-        raise ApiException(422, "vm.bad_bus", f"{bus} disks cannot be added")
+        raise Invalid("vm.bad_bus", f"{bus} disks cannot be added")
     created: Path | None = None
     chain: list[str] | None = None
     if existing is not None:
@@ -242,7 +241,7 @@ def add(
         chain = disk_format.checked_chain(path, fmt, config, confined=confined)
     else:
         if not 0 < size_gib <= MAX_GIB:
-            raise ApiException(422, "disk.bad_size", f"size between 1 and {MAX_GIB} GiB")
+            raise Invalid("disk.bad_size", f"size between 1 and {MAX_GIB} GiB")
         folder = default_dir(conn, config, uuid)
         name = conn.run(lambda c: c.lookupByUUIDString(uuid).name())
         path = _new_path(folder, name, fmt)
@@ -250,7 +249,7 @@ def add(
             folder.mkdir(parents=True, exist_ok=True)
             qemu_img.create(path, fmt, size_gib, preallocate=False)
         except (qemu_img.QemuImgError, OSError) as exc:
-            raise ApiException(500, "vm.disk_failed", str(exc)) from exc
+            raise Failed("vm.disk_failed", str(exc)) from exc
         created = path
 
     def op(c: libvirt.virConnect) -> str:
@@ -289,8 +288,8 @@ def add(
     except libvirt.libvirtError as exc:
         if created is not None:
             created.unlink(missing_ok=True)
-        raise ApiException(
-            409, "disk.hotplug_refused", exc.get_error_message() or "hotplug refused"
+        raise Conflict(
+            "disk.hotplug_refused", exc.get_error_message() or "hotplug refused"
         ) from exc
     except BaseException:
         if created is not None:
@@ -318,7 +317,7 @@ def remove(
     """
     path, active = _find_config(conn, uuid, target)
     if delete_file and (path is None or not _deletable(conn, config, uuid, path)):
-        raise ApiException(409, "disk.not_deletable", f"the file of {target} cannot be deleted")
+        raise Conflict("disk.not_deletable", f"the file of {target} cannot be deleted")
 
     if active:
 
@@ -331,14 +330,14 @@ def remove(
         try:
             conn.run(unplug)
         except libvirt.libvirtError as exc:
-            raise ApiException(
-                409, "disk.unplug_refused", exc.get_error_message() or "unplug refused"
+            raise Conflict(
+                "disk.unplug_refused", exc.get_error_message() or "unplug refused"
             ) from exc
         # The guest acknowledges the unplug on its own time.
         deadline = time.monotonic() + UNPLUG_WAIT
         while conn.run(lambda c: _live_disk(c.lookupByUUIDString(uuid), target)) is not None:
             if time.monotonic() > deadline:
-                raise ApiException(409, "disk.unplug_refused", "the guest did not release the disk")
+                raise Conflict("disk.unplug_refused", "the guest did not release the disk")
             time.sleep(0.5)
 
     def drop(c: libvirt.virConnect) -> None:
@@ -361,7 +360,7 @@ def remove(
     except FileNotFoundError:
         return []
     except OSError as exc:
-        raise ApiException(500, "disk.delete_failed", str(exc)) from exc
+        raise Failed("disk.delete_failed", str(exc)) from exc
     return [str(path)]
 
 
@@ -377,6 +376,6 @@ def _find_config(conn: LibvirtConnection, uuid: str, target: str) -> tuple[Path 
             if dev is not None and dev.get("dev") == target:
                 file = source.get("file") if source is not None else None
                 return (Path(file) if file else None), bool(dom.isActive())
-        raise ApiException(404, "disk.not_found", f"no disk {target}")
+        raise NotFound("disk.not_found", f"no disk {target}")
 
     return conn.run(op)

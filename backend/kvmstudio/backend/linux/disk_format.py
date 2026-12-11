@@ -18,6 +18,7 @@ from lxml import etree
 from ...config import Config
 from ...errors import ApiException
 from ...paths import in_library, resolve
+from ..errors import Invalid
 from . import domain_xml, qemu_img
 from .connection import LibvirtConnection
 
@@ -63,7 +64,7 @@ def checked_chain(path: Path, fmt: str, config: Config, *, confined: bool) -> li
         path, fmt, stop=(lambda p: not in_library(p, config)) if confined else None
     )
     if chain is None:
-        raise ApiException(422, "disk.unreadable_image", f"{path} is not a readable {fmt} image")
+        raise Invalid("disk.unreadable_image", f"{path} is not a readable {fmt} image")
     if chain:
         log.info("disk %s is based on %s", path, " -> ".join(chain))
     if confined and any(not in_library(p, config) for p in chain):

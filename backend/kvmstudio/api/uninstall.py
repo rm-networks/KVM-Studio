@@ -4,7 +4,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
-from .. import helper_client
+from ..backend.linux import helper_client
 from ..context import Context
 from ..errors import ApiException
 from ..services import uninstall

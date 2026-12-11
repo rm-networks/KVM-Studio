@@ -7,8 +7,7 @@ from lxml import etree
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
-from .. import helper_client
-from ..backend.linux import hardware
+from ..backend.linux import hardware, helper_client
 from ..context import Context
 from ..errors import ApiException
 from ..isolib import access, scan

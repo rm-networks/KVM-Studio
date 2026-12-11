@@ -7,8 +7,10 @@ from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from .. import helper_client
+from ..backend import BackendError
+from ..backend.linux import helper_client
 from ..backend.linux import networks as net
+from ..backend.types import EditableKind
 from ..context import Context
 from ..errors import ApiException
 
@@ -37,7 +39,7 @@ class Network(BaseModel):
 
 
 class NetworkSettings(BaseModel):
-    kind: net.EditableKind
+    kind: EditableKind
     subnet: str | None = None
     host_adapter: bool = True
     dhcp: Dhcp | None = None
@@ -216,7 +218,7 @@ async def delete(ctx: Context, name: str) -> Response:
             await run_in_threadpool(
                 helper_client.call, "set_port_forwards", {"network": name, "rules": []}
             )
-    except ApiException:
+    except BackendError:
         pass  # no helper: nothing was forwarded through it
     return Response(status_code=204)
 
@@ -287,7 +289,7 @@ async def import_networks(ctx: Context, body: NetworkExport) -> ImportReport:
                 continue
             try:
                 net.create_network(ctx.conn, name, number, item.to_spec(), autostart=item.autostart)
-            except ApiException:
+            except BackendError:
                 report.skipped.append(name)
             else:
                 report.created.append(name)

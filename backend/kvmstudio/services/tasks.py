@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from ..backend import BackendError
 from ..errors import ApiException
 
 State = Literal["running", "done", "failed", "cancelled"]
@@ -63,7 +64,7 @@ class TaskRegistry:
                 task.state = "done"
             except Cancelled:
                 task.state = "cancelled"
-            except ApiException as exc:
+            except BackendError as exc:
                 task.error_code, task.error_detail = exc.code, exc.detail
                 task.state = "failed"
             except Exception as exc:  # reported to the client as is
