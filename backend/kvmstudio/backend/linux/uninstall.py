@@ -9,75 +9,31 @@ use. The package itself is removed by the helper, after all this.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import shutil
-from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from ..backend import BackendError
-from ..backend.linux import LinuxBackend, helper_client
-from ..backend.linux import networks as net
-from ..backend.linux.connection import LibvirtConnection
-from ..config import Config, config_dir
-from ..errors import ApiException
-from ..paths import LIBRARY_DIRNAME, in_iso_library, in_library, library_root, resolve
-from . import library
-from .deletion import KeptFile, plan_files, used_elsewhere
+from ...config import Config, config_dir
+from ...errors import ApiException
+from ...paths import LIBRARY_DIRNAME, in_iso_library, in_library, library_root, resolve
+from ...services import library
+from ...services.deletion import plan_files, used_elsewhere
+from ..errors import BackendError
+from ..protocol import Backend
+from ..types import KeptFile, NetworkRemoval, UninstallPlan, UninstallReport, VmDeletion
+from ..types import UninstallChoices as Choices
+from . import helper_client
+from . import networks as net
+from .connection import LibvirtConnection
+from .errors import facet
 
 # Where the package installs the application.
 PACKAGE_ROOT = Path("/opt/kvm-studio")
 
 
-@dataclass(frozen=True, slots=True)
-class NetworkRemoval:
-    name: str
-    bridge: str
-    # VMs using it that stay in any case (created outside KVM Studio).
-    used_by_kept: list[str]
-    # VMs using it among those KVM Studio would delete.
-    used_by_deleted: list[str]
+def _backend(conn: LibvirtConnection) -> Backend:
+    from . import LinuxBackend  # the package imports this module
 
-
-@dataclass(slots=True)
-class UninstallPlan:
-    library_root: str | None
-    vms: list[library.VmDeletion] = field(default_factory=list)
-    running: list[str] = field(default_factory=list)
-    kept_vms: list[str] = field(default_factory=list)
-    extra_files: list[str] = field(default_factory=list)
-    keep: list[KeptFile] = field(default_factory=list)
-    networks: list[NetworkRemoval] = field(default_factory=list)
-    # ISO libraries declared through the helper, and the ACL entries it added.
-    iso_libraries: list[str] = field(default_factory=list)
-    iso_acl_entries: int = 0
-    settings: list[str] = field(default_factory=list)
-
-    @property
-    def plan_id(self) -> str:
-        """Fingerprint of what the user was shown: execution refuses any other plan."""
-        data = json.dumps(asdict(self), sort_keys=True, default=str).encode()
-        return hashlib.sha256(data).hexdigest()[:16]
-
-
-@dataclass(frozen=True, slots=True)
-class Choices:
-    delete_vms: bool
-    delete_networks: bool
-    delete_settings: bool
-    remove_iso_acls: bool = False
-
-
-@dataclass(slots=True)
-class UninstallReport:
-    deleted_vms: list[str] = field(default_factory=list)
-    failed_files: list[str] = field(default_factory=list)
-    deleted_networks: list[str] = field(default_factory=list)
-    kept_networks: list[str] = field(default_factory=list)
-    removed_acls: list[str] = field(default_factory=list)
-    # The helper could not forget the libraries or take its rights back.
-    iso_failed: bool = False
-    deleted_settings: bool = False
+    return LinuxBackend(conn)
 
 
 def _settings_files(directory: Path) -> list[str]:
@@ -91,7 +47,7 @@ def plan(
 ) -> UninstallPlan:
     root = library_root(config)
     result = UninstallPlan(str(root) if root else None)
-    backend = LinuxBackend(conn)
+    backend = _backend(conn)
     domains = backend.vms.records()
     places = library.placements(domains, config)
     managed = {r.uuid for r, p in zip(domains, places, strict=True) if p.managed}
@@ -105,9 +61,7 @@ def plan(
             result.running.append(record.name)
         files = plan_files(backend, record, others, config)
         result.vms.append(
-            library.VmDeletion(
-                record.uuid, record.name, files.delete, files.keep, files.delete_nvram
-            )
+            VmDeletion(record.uuid, record.name, files.delete, files.keep, files.delete_nvram)
         )
         planned.update(files.delete)
         planned.update(k.path for k in files.keep)
@@ -172,7 +126,7 @@ def execute(
             raise ApiException(
                 409, "library.vms_running", "Power off first: " + ", ".join(current.running)
             )
-        library.undefine_vms(LinuxBackend(conn), current.vms)
+        library.undefine_vms(_backend(conn), current.vms)
         report.deleted_vms = [vm.name for vm in current.vms]
         files = [p for vm in current.vms for p in vm.delete] + current.extra_files
         report.failed_files = library.remove_files(files, config)
@@ -218,3 +172,30 @@ def installed_from_package() -> bool:
 def package_present() -> bool:
     """False once the package removal took the application files away."""
     return (PACKAGE_ROOT / "lib" / "kvmstudio" / "__init__.py").exists()
+
+
+@facet
+class Uninstall:
+    def __init__(self, conn: LibvirtConnection) -> None:
+        self._conn = conn
+
+    def plan(self, config: Config, settings_dir: Path | None = None) -> UninstallPlan:
+        """What removing KVM Studio would delete and keep."""
+        return plan(self._conn, config, settings_dir)
+
+    def execute(
+        self, config: Config, choices: Choices, plan_id: str, settings_dir: Path | None = None
+    ) -> UninstallReport:
+        """Delete what the plan said, if nothing changed since."""
+        return execute(self._conn, config, choices, plan_id, settings_dir)
+
+    def installed_from_package(self) -> bool:
+        return installed_from_package()
+
+    def package_present(self) -> bool:
+        """False once the package removal took the application files away."""
+        return package_present()
+
+    def remove_package(self) -> None:
+        """Remove the package itself (asks for the password)."""
+        helper_client.call("remove_package", {})

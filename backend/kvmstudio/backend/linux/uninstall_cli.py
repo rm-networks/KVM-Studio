@@ -4,12 +4,11 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from .backend import BackendError
-from .backend.linux import helper_client
-from .backend.linux.connection import LibvirtConnection
-from .config import Config
-from .i18n import t
-from .services import uninstall
+from ...config import Config
+from ...i18n import t
+from ..errors import BackendError
+from . import helper_client, uninstall
+from .connection import LibvirtConnection
 
 YES = {"y", "yes", "o", "oui"}
 

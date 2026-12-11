@@ -7,36 +7,18 @@ import ipaddress
 import os
 import pwd
 from collections.abc import Iterable
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
 
 import libvirt
 
-from ..backend.linux import networks as net
-from ..backend.linux.connection import LibvirtConnection
-from ..backend.linux.host_kvm import kvm_state
-from ..backend.types import EditableKind
+from ..types import Check, DefaultNetwork, GroupState
+from . import helper_client
+from . import networks as net
+from .connection import LibvirtConnection
+from .errors import facet
+from .host_kvm import kvm_state
 
-Level = Literal["ok", "warn", "fail"]
-CheckId = Literal["cpu", "kvm", "nested", "libvirt"]
-GroupState = Literal["member", "relogin", "not_member", "no_group", "not_needed"]
 LIBVIRT_GROUP = "libvirt"
-
-
-@dataclass(frozen=True, slots=True)
-class Check:
-    id: CheckId
-    level: Level
-    detail: str
-
-
-@dataclass(frozen=True, slots=True)
-class DefaultNetwork:
-    name: str
-    kind: EditableKind
-    subnet: str | None
-    exists: bool
 
 
 def host_checks(conn: LibvirtConnection, root: Path = Path("/")) -> list[Check]:
@@ -107,3 +89,36 @@ def create_default_networks(
         net.create_network(conn, name, number, spec, host=host)
         created.append(name)
     return created
+
+
+@facet
+class Setup:
+    def __init__(self, conn: LibvirtConnection) -> None:
+        self._conn = conn
+
+    def account(self) -> str:
+        """The name of the account running KVM Studio."""
+        return pwd.getpwuid(os.getuid()).pw_name
+
+    def host_checks(self) -> list[Check]:
+        """Processor, KVM, nested virtualization, libvirt: what the first run checks."""
+        return host_checks(self._conn)
+
+    def account_access(self) -> GroupState:
+        """Whether this account may use the hypervisor (the libvirt group)."""
+        return libvirt_group_state(self._conn.uri)
+
+    def grant_account_access(self) -> GroupState:
+        """Ask for this account to be granted access (password asked by polkit)."""
+        if libvirt_group_state(self._conn.uri) in ("member", "not_needed"):
+            return "member"
+        helper_client.call("join_libvirt", {})
+        return "relogin"
+
+    def default_networks(self) -> list[DefaultNetwork]:
+        """kvmnet1 and kvmnet8: present, or the subnet they would get."""
+        return default_networks(self._conn)
+
+    def create_default_networks(self) -> list[str]:
+        """Create the missing default networks; their names."""
+        return create_default_networks(self._conn)

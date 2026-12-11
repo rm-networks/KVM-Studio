@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from kvmstudio import check
+from kvmstudio.backend.linux import check
 from kvmstudio.backend.linux.host_kvm import kvm_state
 
 

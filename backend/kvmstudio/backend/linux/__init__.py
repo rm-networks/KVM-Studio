@@ -15,11 +15,14 @@ from .connection import LibvirtConnection
 from .console import Console
 from .definition import Creation, Disks, HardwareFacet, OptionsFacet, Scan, Snapshots, Usb
 from .display import Display
+from .events import Events
 from .guesttools import GuestTools
 from .host import Host
 from .isos import Isos
 from .networking import Networks, Platform
+from .setup import Setup
 from .storage import Storage
+from .uninstall import Uninstall
 from .vms import Vms
 
 CAPABILITIES = Capabilities(
@@ -57,6 +60,9 @@ class LinuxBackend:
         self.console = Console(conn)
         self.display = Display(conn)
         self.guest_tools = GuestTools(conn)
+        self.events = Events(conn)
+        self.setup = Setup(conn)
+        self.uninstall = Uninstall(conn)
 
     @classmethod
     def open(cls, uri: str) -> LinuxBackend:

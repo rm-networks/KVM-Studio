@@ -19,16 +19,21 @@ from ..config import Config
 from ..services.tasks import Task
 from .capabilities import Capabilities
 from .errors import BackendError
+from .events import EventSink
 from .profiles import DiskBus, NicModel
 from .types import (
     AddedDisk,
+    Check,
     CloneKind,
     CloseAction,
+    DefaultNetwork,
     DiskSize,
     DisplayState,
     DomainSummary,
     Drive,
+    EnvironmentCheck,
     FoundVm,
+    GroupState,
     GuestFamily,
     GuestToolsState,
     Hardware,
@@ -47,6 +52,9 @@ from .types import (
     ScanChoice,
     ScanOutcome,
     Snapshot,
+    UninstallChoices,
+    UninstallPlan,
+    UninstallReport,
     UpdatePlan,
     UsbStorage,
     VmRecord,
@@ -77,6 +85,16 @@ class DisplayFacet(Protocol):
         """A VNC display and the copy and paste channel; True when it waits for a restart."""
 
 
+class EventsFacet(Protocol):
+    def subscribe(self, sink: EventSink) -> None:
+        """Report every VM event to sink, from the backend's own thread."""
+
+    def unsubscribe(self, sink: EventSink) -> None: ...
+
+    def ping(self) -> None:
+        """Reach the hypervisor (reconnecting if needed); fails if it is away."""
+
+
 class HostFacet(Protocol):
     def info(self) -> HostInfo:
         """The hypervisor connected to."""
@@ -86,6 +104,9 @@ class HostFacet(Protocol):
 
     def kvm(self) -> KvmState | None:
         """Hardware acceleration of the host; None when the hypervisor does not use it."""
+
+    def memory_used_by_vms(self) -> int:
+        """Bytes of host memory the running VMs hold."""
 
 
 class VmsFacet(Protocol):
@@ -304,6 +325,12 @@ class PlatformFacet(Protocol):
     def open_lan_port(self, port: int) -> str | None:
         """Let the local network reach port; the firewall that was opened, if any."""
 
+    def environment_checks(self, config: Config, config_path: Path) -> list[EnvironmentCheck]:
+        """The configuration and the host, as `kvm-studio --check` reports them."""
+
+    def uninstall_in_terminal(self, config: Config) -> int:
+        """`kvm-studio --uninstall`: the uninstall assistant's questions, in a terminal."""
+
     def close_lan_port(self) -> None:
         """Take back what open_lan_port opened (asks for no password)."""
 
@@ -350,6 +377,48 @@ class GuestToolsFacet(Protocol):
         """Take the tools CD out, putting back what was there; the drives."""
 
     def agent_responds(self, uuid: str) -> bool: ...
+
+
+class SetupFacet(Protocol):
+    def account(self) -> str:
+        """The name of the account running KVM Studio."""
+
+    def host_checks(self) -> list[Check]:
+        """Processor, KVM, nested virtualization, libvirt: what the first run checks."""
+
+    def account_access(self) -> GroupState:
+        """Whether this account may use the hypervisor (the libvirt group)."""
+
+    def grant_account_access(self) -> GroupState:
+        """Ask for this account to be granted access (password asked by polkit)."""
+
+    def default_networks(self) -> list[DefaultNetwork]:
+        """kvmnet1 and kvmnet8: present, or the subnet they would get."""
+
+    def create_default_networks(self) -> list[str]:
+        """Create the missing default networks; their names."""
+
+
+class UninstallFacet(Protocol):
+    def plan(self, config: Config, settings_dir: Path | None = None) -> UninstallPlan:
+        """What removing KVM Studio would delete and keep."""
+
+    def execute(
+        self,
+        config: Config,
+        choices: UninstallChoices,
+        plan_id: str,
+        settings_dir: Path | None = None,
+    ) -> UninstallReport:
+        """Delete what the plan said, if nothing changed since."""
+
+    def installed_from_package(self) -> bool: ...
+
+    def package_present(self) -> bool:
+        """False once the package removal took the application files away."""
+
+    def remove_package(self) -> None:
+        """Remove the package itself (asks for the password)."""
 
 
 class Backend(Protocol):
@@ -404,6 +473,15 @@ class Backend(Protocol):
 
     @property
     def guest_tools(self) -> GuestToolsFacet: ...
+
+    @property
+    def events(self) -> EventsFacet: ...
+
+    @property
+    def setup(self) -> SetupFacet: ...
+
+    @property
+    def uninstall(self) -> UninstallFacet: ...
 
     def close(self) -> None:
         """Release the connection to the hypervisor."""

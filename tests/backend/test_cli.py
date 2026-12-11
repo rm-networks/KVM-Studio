@@ -74,7 +74,7 @@ def test_reload_requires_web_mode(tmp_path: Path, capsys: pytest.CaptureFixture[
 
 
 def test_networkmanager_rule_is_checked(tmp_path: Path) -> None:
-    from kvmstudio.check import NM_CONF_NAME, _check_networkmanager
+    from kvmstudio.backend.linux.check import NM_CONF_NAME, _check_networkmanager
 
     conf_dir = tmp_path / "NetworkManager" / "conf.d"
     conf_dir.mkdir(parents=True)

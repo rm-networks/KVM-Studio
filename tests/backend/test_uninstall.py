@@ -10,12 +10,11 @@ import libvirt
 import pytest
 from fastapi.testclient import TestClient
 
-from kvmstudio.backend.linux import helper_client
+from kvmstudio.backend.linux import helper_client, uninstall
 from kvmstudio.backend.linux import networks as net
 from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.config import Config
 from kvmstudio.errors import ApiException
-from kvmstudio.services import uninstall
 
 from .helpers import AUTH, add_domain, touch
 from .helpers import domain_xml as make_xml
@@ -246,7 +245,7 @@ def run_cli(
     config: Config,
     answers: list[str],
 ) -> tuple[int, str]:
-    from kvmstudio import uninstall_cli
+    from kvmstudio.backend.linux import uninstall_cli
 
     monkeypatch.setattr(uninstall_cli, "LibvirtConnection", lambda uri: _Shared(conn))
     lines: list[str] = []

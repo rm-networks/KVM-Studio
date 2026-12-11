@@ -1,7 +1,7 @@
-"""Live updates: libvirt domain events pushed to every open /ws/events socket.
+"""Live updates: the backend's VM events pushed to every open /ws/events socket.
 
-libvirt calls us from its event-loop thread; we hop to the asyncio loop, fetch
-the new state of the domain and broadcast a small JSON message:
+The backend calls us from its own thread; we hop to the asyncio loop, fetch
+the new state of the VM and broadcast a small JSON message:
 
     {"type": "vm.changed", "vm": {...VmSummary...}}
     {"type": "vm.removed", "uuid": "..."}
@@ -20,13 +20,15 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-import libvirt
 from fastapi import WebSocket, WebSocketDisconnect
 from starlette.concurrency import run_in_threadpool
 
 from .auth.roles import socket_role
 from .auth.token import offered_subprotocols
-from .backend.linux.connection import LibvirtConnection
+from .backend import NotFound
+from .backend.errors import from_native
+from .backend.events import VmEvent
+from .backend.select import as_backend
 
 EVENTS_PROTOCOL = "kvmstudio.events"
 RECONNECT_INTERVAL = 3.0
@@ -40,10 +42,11 @@ log = logging.getLogger(__name__)
 
 
 class EventHub:
-    def __init__(
-        self, conn: LibvirtConnection, describe: Describe, on_reboot: OnReboot | None = None
-    ) -> None:
-        self._conn = conn
+    """Takes the backend's events to the open /ws/events sockets."""
+
+    def __init__(self, backend: Any, describe: Describe, on_reboot: OnReboot | None = None) -> None:
+        # backend: the app's backend, or anything as_backend turns into one.
+        self._events = as_backend(backend).events
         self._describe = describe
         self._on_reboot_hook = on_reboot
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -52,43 +55,22 @@ class EventHub:
         self._was_connected = False
         self._watchdog: asyncio.Task[None] | None = None
         self._pending: set[asyncio.Task[None]] = set()
-        self._registrations: list[tuple[libvirt.virConnect, int]] = []
-        conn.add_connect_hook(self._register)
+        self._events.subscribe(self)
 
-    # Runs in whichever thread opens the connection.
-    def _register(self, conn: libvirt.virConnect) -> None:
-        callback_id = conn.domainEventRegisterAny(
-            None, libvirt.VIR_DOMAIN_EVENT_ID_LIFECYCLE, self._on_lifecycle, None
-        )
-        self._registrations.append((conn, callback_id))
-        if self._on_reboot_hook is not None:
-            callback_id = conn.domainEventRegisterAny(
-                None, libvirt.VIR_DOMAIN_EVENT_ID_REBOOT, self._on_reboot, None
-            )
-            self._registrations.append((conn, callback_id))
-        with contextlib.suppress(libvirt.libvirtError):
-            conn.registerCloseCallback(self._on_close, None)
-
-    # Run in the libvirt event-loop thread.
-    def _on_lifecycle(
-        self, _conn: libvirt.virConnect, dom: libvirt.virDomain, event: int, detail: int, _o: Any
-    ) -> None:
-        # A rename is "undefined" under the old name, then "defined" under the new
-        # one: the VM never goes away, the second event carries its new name.
-        if event == libvirt.VIR_DOMAIN_EVENT_UNDEFINED and (
-            detail == libvirt.VIR_DOMAIN_EVENT_UNDEFINED_RENAMED
-        ):
+    # Called by the backend, from any thread.
+    def vm_event(self, event: VmEvent) -> None:
+        if event.kind == "rebooted":
+            if self._on_reboot_hook is not None:
+                self._call_soon(self._spawn_reboot, event.uuid)
             return
-        self._post(dom.UUIDString(), event)
+        self._call_soon(self._spawn, event.uuid, event.kind == "removed")
 
-    def _on_reboot(self, _conn: libvirt.virConnect, dom: libvirt.virDomain, _o: Any) -> None:
-        self._call_soon(self._spawn_reboot, dom.UUIDString())
-
-    def _on_close(self, _conn: libvirt.virConnect, _reason: int, _opaque: Any) -> None:
+    def connection_lost(self) -> None:
         self._call_soon(self._lost)
 
-    def _post(self, uuid: str, event: int) -> None:
-        self._call_soon(self._spawn, uuid, event)
+    def _on_reboot(self, _conn: object, dom: Any, _opaque: object) -> None:
+        """A guest rebooted itself, told with the hypervisor's domain object."""
+        self.vm_event(VmEvent(str(dom.UUIDString()), "rebooted"))
 
     def _call_soon(self, fn: Any, *args: Any) -> None:
         loop = self._loop
@@ -97,8 +79,8 @@ class EventHub:
                 loop.call_soon_threadsafe(fn, *args)
 
     # Asyncio side.
-    def _spawn(self, uuid: str, event: int) -> None:
-        task = asyncio.ensure_future(self._domain_event(uuid, event))
+    def _spawn(self, uuid: str, removed: bool) -> None:
+        task = asyncio.ensure_future(self._domain_event(uuid, removed))
         self._pending.add(task)
         task.add_done_callback(self._pending.discard)
 
@@ -113,20 +95,26 @@ class EventHub:
             return
         try:
             await run_in_threadpool(hook, uuid)
-        except libvirt.libvirtError as exc:
-            log.warning("after the reboot of %s: %s", uuid, exc.get_error_message())
+        except Exception as exc:
+            error = from_native(exc)
+            if error is None:
+                raise
+            log.warning("after the reboot of %s: %s", uuid, error.detail)
 
-    async def _domain_event(self, uuid: str, event: int) -> None:
-        if event == libvirt.VIR_DOMAIN_EVENT_UNDEFINED:
+    async def _domain_event(self, uuid: str, removed: bool) -> None:
+        if removed:
             self.broadcast({"type": "vm.removed", "uuid": uuid})
             return
         try:
             vm = await run_in_threadpool(self._describe, uuid)
-        except libvirt.libvirtError as exc:
-            if exc.get_error_code() == libvirt.VIR_ERR_NO_DOMAIN:
+        except Exception as exc:
+            error = from_native(exc)
+            if error is None:
+                raise
+            if isinstance(error, NotFound):
                 self.broadcast({"type": "vm.removed", "uuid": uuid})
             else:
-                # Could not read it now (domain being defined elsewhere): resync.
+                # Could not read it now (VM being defined elsewhere): resync.
                 self.broadcast({"type": "library.changed"})
             return
         if vm is None:
@@ -145,9 +133,10 @@ class EventHub:
         while True:
             if not self._connected:
                 try:
-                    await run_in_threadpool(self._conn.run, lambda c: c.getLibVersion())
-                except libvirt.libvirtError:
-                    pass
+                    await run_in_threadpool(self._events.ping)
+                except Exception as exc:
+                    if from_native(exc) is None:
+                        raise
                 else:
                     self._connected = True
                     if self._was_connected:
@@ -167,10 +156,7 @@ class EventHub:
         for task in list(self._pending):
             task.cancel()
         self._loop = None
-        for conn, callback_id in self._registrations:
-            with contextlib.suppress(libvirt.libvirtError):
-                conn.domainEventDeregisterAny(callback_id)
-        self._registrations.clear()
+        self._events.unsubscribe(self)
 
     def subscribe(self) -> asyncio.Queue[Message]:
         queue: asyncio.Queue[Message] = asyncio.Queue(QUEUE_SIZE)

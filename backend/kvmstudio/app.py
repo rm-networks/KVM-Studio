@@ -8,9 +8,7 @@ import os
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import cast
 
-import libvirt
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import PlainTextResponse
@@ -47,9 +45,7 @@ from .auth.roles import Sharing as LanSharing
 from .auth.token import LinkCodes
 from .backend import Backend, BackendError
 from .backend.errors import native_types
-from .backend.linux import options as vm_options
-from .backend.linux.connection import LibvirtConnection
-from .backend.select import as_backend
+from .backend.select import as_backend, open_backend
 from .config import Config, default_config_path, load_config
 from .console.serial import SerialOpener, open_serial, serial_console
 from .console.vnc import ConsoleOpener, open_console, vnc_console
@@ -65,7 +61,7 @@ from .events import EventHub, events_socket
 from .frontend import find_frontend_dir
 from .limits import BodyLimit, SocketLimit, SocketOrigin
 from .security_headers import SecurityHeaders
-from .services import host_memory, vm_view
+from .services import memory_watch, vm_view
 from .services.tasks import TaskRegistry
 
 # Only loopback names are accepted, which defeats DNS rebinding.
@@ -81,7 +77,8 @@ _ERROR_RESPONSES: dict[int | str, dict[str, object]] = {
 
 def create_app(
     config: Config,
-    conn: Backend | LibvirtConnection,
+    # The backend; anything select.as_backend takes (a libvirt connection, in tests).
+    conn: Backend | object,
     token: str,
     mode: Mode,
     frontend_dir: Path | None = None,
@@ -93,8 +90,6 @@ def create_app(
     api_schema: bool = False,
 ) -> FastAPI:
     backend = as_backend(conn)
-    # Until every route speaks to the backend, the ones not moved yet use its connection.
-    conn = cast(LibvirtConnection, getattr(backend, "conn", None))
 
     def describe(uuid: str) -> dict[str, object] | None:
         # Read the config at call time: Preferences may have replaced it.
@@ -102,22 +97,20 @@ def create_app(
         return entry.as_dict() if entry else None
 
     # A VM installed from a CD placed first comes up on its disk after the reboot.
-    hub = EventHub(
-        conn, describe, on_reboot=lambda uuid: vm_options.after_install_reboot(conn, uuid)
-    )
+    hub = EventHub(backend, describe, on_reboot=backend.options.after_reboot)
 
     async def watch_memory() -> None:
-        watch = host_memory.MemoryWatch()
+        watch = memory_watch.MemoryWatch()
         while True:
-            await asyncio.sleep(host_memory.CHECK_INTERVAL)
+            await asyncio.sleep(memory_watch.CHECK_INTERVAL)
             gb = app.state.context.config.memory.limit_gb
-            limit = host_memory.gib_to_bytes(gb) if gb else None
+            limit = memory_watch.gib_to_bytes(gb) if gb else None
             if limit is None:
                 watch.check(0, None)
                 continue
             try:
-                used = await run_in_threadpool(conn.run, host_memory.used_by_vms)
-            except libvirt.libvirtError:
+                used = await run_in_threadpool(backend.host.memory_used_by_vms)
+            except BackendError:
                 continue
             if watch.check(used, limit):
                 hub.broadcast({"type": "memory.over", "used": used, "limit": limit})
@@ -150,7 +143,6 @@ def create_app(
     app.state.context = AppContext(
         config=config,
         backend=backend,
-        conn=conn,
         token=token,
         mode=mode,
         open_console=open_console,
@@ -230,7 +222,7 @@ def create_app_from_env() -> FastAPI:
     config = load_config(Path(config_path) if config_path else None)
     return create_app(
         config,
-        LibvirtConnection(config.libvirt.uri),
+        open_backend(config),
         token=os.environ["KVMSTUDIO_TOKEN"],
         mode="web",
         frontend_dir=find_frontend_dir(),

@@ -10,7 +10,6 @@ from fastapi import Depends
 from starlette.requests import HTTPConnection
 
 from .backend import Backend
-from .backend.linux.connection import LibvirtConnection
 from .config import Config
 
 if TYPE_CHECKING:
@@ -25,8 +24,6 @@ class AppContext:
     config: Config
     # The hypervisor, through the common layer.
     backend: Backend
-    # The libvirt connection of the Linux backend, for the code not moved behind it yet.
-    conn: LibvirtConnection
     token: str
     mode: Mode
     open_console: Callable[[Any, str], socket.socket]

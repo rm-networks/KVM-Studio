@@ -10,17 +10,12 @@ counts for nothing.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from pathlib import Path
 
 import libvirt
 from lxml import etree
 
-KIB = 1024
-# Seconds between two measures: one libvirt call for all the domains.
-CHECK_INTERVAL = 15
-# Once warned, the total has to go this far below the limit to warn again.
-REARM_RATIO = 0.95
+from ...services.memory_watch import KIB
 
 
 def _hugepages(dom: libvirt.virDomain) -> bool:
@@ -65,28 +60,3 @@ def used_by_vms(conn: libvirt.virConnect) -> int:
             # Stopped between the two calls.
             continue
     return total
-
-
-@dataclass
-class MemoryWatch:
-    """Says when to warn: once over the limit, then again only after going back under it."""
-
-    armed: bool = True
-    limit: int | None = None
-
-    def check(self, used: int, limit: int | None) -> bool:
-        if limit != self.limit:
-            self.limit = limit
-            self.armed = True
-        if limit is None:
-            return False
-        if self.armed and used > limit:
-            self.armed = False
-            return True
-        if not self.armed and used < limit * REARM_RATIO:
-            self.armed = True
-        return False
-
-
-def gib_to_bytes(gib: float) -> int:
-    return int(gib * KIB**3)

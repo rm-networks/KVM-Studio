@@ -58,6 +58,12 @@ class Host:
 
         return self._conn.run(op)
 
+    def memory_used_by_vms(self) -> int:
+        """Bytes of host memory the running VMs hold."""
+        from .host_memory import used_by_vms
+
+        return self._conn.run(used_by_vms)
+
     def kvm(self) -> KvmState | None:
         """KVM on this host; None for a connection that does not use it (test driver)."""
         if not self._conn.uri.startswith("qemu"):

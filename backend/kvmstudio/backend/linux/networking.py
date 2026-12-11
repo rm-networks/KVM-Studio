@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import contextlib
 import ipaddress
+from pathlib import Path
 from typing import Any, Literal
 
 import libvirt
 
-from ..types import NetworkInfo, NetworkSpec, UpdatePlan
+from ...config import Config
+from ..types import EnvironmentCheck, NetworkInfo, NetworkSpec, UpdatePlan
 from . import helper_client
 from . import networks as net
 from .connection import LibvirtConnection
@@ -95,6 +97,18 @@ class Platform:
         opened = helper_client.call("lan_port", {"open": True, "port": port})
         firewall = opened.get("firewall")
         return str(firewall) if firewall is not None else None
+
+    def environment_checks(self, config: Config, config_path: Path) -> list[EnvironmentCheck]:
+        """The configuration and the host, as `kvm-studio --check` reports them."""
+        from .check import run_checks
+
+        return run_checks(config, config_path)
+
+    def uninstall_in_terminal(self, config: Config) -> int:
+        """`kvm-studio --uninstall`: the uninstall assistant's questions, in a terminal."""
+        from .uninstall_cli import run
+
+        return run(config)
 
     def close_lan_port(self) -> None:
         """Take back what open_lan_port opened (asks for no password)."""

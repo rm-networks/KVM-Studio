@@ -6,8 +6,9 @@ from typing import Any
 import libvirt
 import pytest
 
-from kvmstudio.services import host_memory
-from kvmstudio.services.host_memory import MemoryWatch, _proc_rss, used_by_vms
+from kvmstudio.backend.linux import host_memory
+from kvmstudio.backend.linux.host_memory import _proc_rss, used_by_vms
+from kvmstudio.services.memory_watch import MemoryWatch
 
 GIB = 1024**3
 

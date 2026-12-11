@@ -10,21 +10,12 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
 
 from ..backend import Backend
-from ..backend.types import VmRecord
+from ..backend.types import KeepReason, KeptFile, VmRecord
 from ..config import Config
 from ..errors import ApiException
 from ..paths import in_iso_library, in_library, library_root, resolve
-
-KeepReason = Literal["no_library", "outside_library", "iso", "shared", "backing", "not_a_file"]
-
-
-@dataclass(frozen=True, slots=True)
-class KeptFile:
-    path: str
-    reason: KeepReason
 
 
 @dataclass(slots=True)

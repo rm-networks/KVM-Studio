@@ -4,10 +4,9 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
-from ..backend.linux import helper_client
+from ..backend import types as model
 from ..context import Context
 from ..errors import ApiException
-from ..services import uninstall
 from .library import VmDeletion
 from .vms import KeptFile
 
@@ -60,7 +59,7 @@ class PackageState(BaseModel):
     present: bool
 
 
-def _model(p: uninstall.UninstallPlan) -> UninstallPlan:
+def _model(ctx: Context, p: model.UninstallPlan) -> UninstallPlan:
     return UninstallPlan(
         plan_id=p.plan_id,
         library_root=p.library_root,
@@ -89,22 +88,24 @@ def _model(p: uninstall.UninstallPlan) -> UninstallPlan:
         iso_libraries=p.iso_libraries,
         iso_acl_entries=p.iso_acl_entries,
         settings=p.settings,
-        packaged=uninstall.installed_from_package(),
+        packaged=ctx.backend.uninstall.installed_from_package(),
     )
 
 
 @router.get("/plan")
 async def get_plan(ctx: Context) -> UninstallPlan:
-    return _model(await run_in_threadpool(uninstall.plan, ctx.conn, ctx.config))
+    return _model(ctx, await run_in_threadpool(ctx.backend.uninstall.plan, ctx.config))
 
 
 @router.post("")
 async def run(ctx: Context, body: UninstallRequest) -> UninstallReport:
     """Delete what the user chose, provided the plan is still the one shown."""
-    choices = uninstall.Choices(
+    choices = model.UninstallChoices(
         body.delete_vms, body.delete_networks, body.delete_settings, body.remove_iso_acls
     )
-    report = await run_in_threadpool(uninstall.execute, ctx.conn, ctx.config, choices, body.plan_id)
+    report = await run_in_threadpool(
+        ctx.backend.uninstall.execute, ctx.config, choices, body.plan_id
+    )
     return UninstallReport(
         deleted_vms=report.deleted_vms,
         failed_files=report.failed_files,
@@ -117,16 +118,17 @@ async def run(ctx: Context, body: UninstallRequest) -> UninstallReport:
 
 
 @router.post("/package", status_code=202)
-async def remove_package() -> PackageState:
+async def remove_package(ctx: Context) -> PackageState:
     """Ask the helper to remove the package (administrator password asked by polkit)."""
-    if not uninstall.installed_from_package():
+    if not ctx.backend.uninstall.installed_from_package():
         raise ApiException(409, "uninstall.not_packaged", "Not installed from the package")
-    await run_in_threadpool(helper_client.call, "remove_package", {})
-    return PackageState(packaged=True, present=uninstall.package_present())
+    await run_in_threadpool(ctx.backend.uninstall.remove_package)
+    return PackageState(packaged=True, present=ctx.backend.uninstall.package_present())
 
 
 @router.get("/package")
-def package_state() -> PackageState:
+def package_state(ctx: Context) -> PackageState:
     return PackageState(
-        packaged=uninstall.installed_from_package(), present=uninstall.package_present()
+        packaged=ctx.backend.uninstall.installed_from_package(),
+        present=ctx.backend.uninstall.package_present(),
     )

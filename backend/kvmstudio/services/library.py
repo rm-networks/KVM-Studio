@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Literal
 
 from ..backend import Backend, BackendError
-from ..backend.types import VmRecord
+from ..backend.types import KeptFile, VmDeletion, VmRecord
 from ..config import Config
 from ..errors import ApiException
 from ..paths import (
@@ -39,7 +39,7 @@ from ..paths import (
     resolve,
 )
 from . import folder_order
-from .deletion import KeptFile, plan_files, used_elsewhere
+from .deletion import plan_files, used_elsewhere
 
 MAX_DEPTH = 8
 
@@ -438,15 +438,6 @@ def _relocate(backend: Backend, config: Config, folder: str, target: str) -> str
         _rebase_internal_chains(backend, moves)
         _apply_moves(backend, config, moves, folders)
     return target
-
-
-@dataclass(slots=True)
-class VmDeletion:
-    uuid: str
-    name: str
-    delete: list[str]
-    keep: list[KeptFile]
-    delete_nvram: bool
 
 
 @dataclass(slots=True)

@@ -29,20 +29,7 @@ FORBIDDEN_IMPORTS = (
 FORBIDDEN_WORDS = ("qemu-img", "virsh", "/var/lib/libvirt", "/etc/libvirt")
 
 # Module (relative to the package) -> why it still reaches the hypervisor.
-EXCEPTIONS: dict[str, str] = {
-    "api/setup.py": "first-run checks and default networks",
-    "api/uninstall.py": "uninstall through the helper",
-    "app.py": "connection, reboot hook and memory watch",
-    "check.py": "host checks of --check",
-    "context.py": "libvirt connection for the routes not moved",
-    "events.py": "domain events of libvirt",
-    "openapi.py": "schema built on a libvirt connection",
-    "services/host_memory.py": "memory used by the VMs, from libvirt",
-    "services/setup.py": "libvirt group and default networks",
-    "services/uninstall.py": "uninstall of libvirt objects and helper",
-    "shell/backend_process.py": "libvirt connection of the window mode",
-    "uninstall_cli.py": "command line uninstall",
-}
+EXCEPTIONS: dict[str, str] = {}
 
 
 def _module_name(path: Path) -> str:

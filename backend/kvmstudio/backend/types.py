@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import ipaddress
-from dataclasses import dataclass, field
+import json
+from dataclasses import asdict, dataclass, field
 from typing import Literal
 
 from .profiles import DiskBus, NicModel
@@ -480,3 +482,108 @@ class GuestToolsState:
 
 
 WINDOWS_INSTALLER = "virtio-win-guest-tools.exe"
+
+
+# How a check of the host went.
+CheckLevel = Literal["ok", "warn", "fail"]
+
+
+# What the first-run assistant checks on the host.
+CheckId = Literal["cpu", "kvm", "nested", "libvirt"]
+
+
+# Whether the account may use the hypervisor: now, after a new login, or not yet.
+GroupState = Literal["member", "relogin", "not_member", "no_group", "not_needed"]
+
+
+@dataclass(frozen=True, slots=True)
+class Check:
+    id: CheckId
+    level: CheckLevel
+    detail: str
+
+
+@dataclass(frozen=True, slots=True)
+class DefaultNetwork:
+    name: str
+    kind: EditableKind
+    subnet: str | None
+    exists: bool
+
+
+@dataclass(frozen=True, slots=True)
+class NetworkRemoval:
+    name: str
+    bridge: str
+    # VMs using it that stay in any case (created outside KVM Studio).
+    used_by_kept: list[str]
+    # VMs using it among those KVM Studio would delete.
+    used_by_deleted: list[str]
+
+
+@dataclass(slots=True)
+class UninstallPlan:
+    library_root: str | None
+    vms: list[VmDeletion] = field(default_factory=list)
+    running: list[str] = field(default_factory=list)
+    kept_vms: list[str] = field(default_factory=list)
+    extra_files: list[str] = field(default_factory=list)
+    keep: list[KeptFile] = field(default_factory=list)
+    networks: list[NetworkRemoval] = field(default_factory=list)
+    # ISO libraries declared through the helper, and the ACL entries it added.
+    iso_libraries: list[str] = field(default_factory=list)
+    iso_acl_entries: int = 0
+    settings: list[str] = field(default_factory=list)
+
+    @property
+    def plan_id(self) -> str:
+        """Fingerprint of what the user was shown: execution refuses any other plan."""
+        data = json.dumps(asdict(self), sort_keys=True, default=str).encode()
+        return hashlib.sha256(data).hexdigest()[:16]
+
+
+@dataclass(frozen=True, slots=True)
+class UninstallChoices:
+    delete_vms: bool
+    delete_networks: bool
+    delete_settings: bool
+    remove_iso_acls: bool = False
+
+
+@dataclass(slots=True)
+class UninstallReport:
+    deleted_vms: list[str] = field(default_factory=list)
+    failed_files: list[str] = field(default_factory=list)
+    deleted_networks: list[str] = field(default_factory=list)
+    kept_networks: list[str] = field(default_factory=list)
+    removed_acls: list[str] = field(default_factory=list)
+    # The helper could not forget the libraries or take its rights back.
+    iso_failed: bool = False
+    deleted_settings: bool = False
+
+
+KeepReason = Literal["no_library", "outside_library", "iso", "shared", "backing", "not_a_file"]
+
+
+@dataclass(frozen=True, slots=True)
+class KeptFile:
+    path: str
+    reason: KeepReason
+
+
+@dataclass(slots=True)
+class VmDeletion:
+    uuid: str
+    name: str
+    delete: list[str]
+    keep: list[KeptFile]
+    delete_nvram: bool
+
+
+@dataclass(frozen=True, slots=True)
+class EnvironmentCheck:
+    """One line of `kvm-studio --check`."""
+
+    level: CheckLevel
+    item: str
+    message: str

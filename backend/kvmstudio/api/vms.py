@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query, Request, Response
 from pydantic import AfterValidator, BaseModel
 from starlette.concurrency import run_in_threadpool
 
-from ..backend.types import DomainState, PowerAction
+from ..backend.types import DomainState, KeepReason, PowerAction
 from ..context import Context
 from ..errors import ApiException
 from ..events import EventHub
@@ -61,7 +61,7 @@ class VmUpdate(BaseModel):
 
 class KeptFile(BaseModel):
     path: str
-    reason: deletion.KeepReason
+    reason: KeepReason
 
 
 class DeletionPlan(BaseModel):

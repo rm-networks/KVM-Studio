@@ -1,25 +1,19 @@
 from __future__ import annotations
 
-import os
-import pwd
-
-import libvirt
 from fastapi import APIRouter
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
-from ..backend.linux import helper_client
-from ..backend.types import EditableKind
+from ..backend import BackendError
+from ..backend.types import CheckId, CheckLevel, EditableKind, GroupState
 from ..context import Context
-from ..errors import ApiException
-from ..services import setup
 
 router = APIRouter(prefix="/setup", tags=["setup"])
 
 
 class HostCheck(BaseModel):
-    id: setup.CheckId
-    level: setup.Level
+    id: CheckId
+    level: CheckLevel
     detail: str
 
 
@@ -35,29 +29,30 @@ class SetupStatus(BaseModel):
     needed: bool
     user: str
     checks: list[HostCheck]
-    libvirt_group: setup.GroupState
+    libvirt_group: GroupState
     networks: list[DefaultNetwork]
 
 
 class GroupResult(BaseModel):
-    libvirt_group: setup.GroupState
+    libvirt_group: GroupState
 
 
 def _status(ctx: Context) -> SetupStatus:
     try:
         plan = [
             DefaultNetwork(name=n.name, kind=n.kind, subnet=n.subnet, exists=n.exists)
-            for n in setup.default_networks(ctx.conn)
+            for n in ctx.backend.setup.default_networks()
         ]
-    except (libvirt.libvirtError, ApiException):  # shown by the libvirt check
+    except BackendError:  # shown by the libvirt check
         plan = []
     return SetupStatus(
         needed=ctx.config.storage.vm_default_location is None,
-        user=pwd.getpwuid(os.getuid()).pw_name,
+        user=ctx.backend.setup.account(),
         checks=[
-            HostCheck(id=c.id, level=c.level, detail=c.detail) for c in setup.host_checks(ctx.conn)
+            HostCheck(id=c.id, level=c.level, detail=c.detail)
+            for c in ctx.backend.setup.host_checks()
         ],
-        libvirt_group=setup.libvirt_group_state(ctx.config.libvirt.uri),
+        libvirt_group=ctx.backend.setup.account_access(),
         networks=plan,
     )
 
@@ -72,14 +67,11 @@ async def join_libvirt_group(ctx: Context) -> GroupResult:
     """Ask the helper to add this account to the libvirt group (password asked by polkit)."""
 
     def run() -> GroupResult:
-        if setup.libvirt_group_state(ctx.config.libvirt.uri) in ("member", "not_needed"):
-            return GroupResult(libvirt_group="member")
-        helper_client.call("join_libvirt", {})
-        return GroupResult(libvirt_group="relogin")
+        return GroupResult(libvirt_group=ctx.backend.setup.grant_account_access())
 
     return await run_in_threadpool(run)
 
 
 @router.post("/networks")
 async def create_networks(ctx: Context) -> list[str]:
-    return await run_in_threadpool(setup.create_default_networks, ctx.conn)
+    return await run_in_threadpool(ctx.backend.setup.create_default_networks)

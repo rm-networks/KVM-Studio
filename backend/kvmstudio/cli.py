@@ -46,9 +46,9 @@ def main(argv: list[str] | None = None) -> int:
         return check.run(config, config_path)
 
     if args.uninstall:
-        from . import uninstall_cli
+        from .backend.select import open_platform
 
-        return uninstall_cli.run(config)
+        return open_platform().uninstall_in_terminal(config)
 
     if args.uninstall_wizard:
         from .shell import desktop

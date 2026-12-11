@@ -128,7 +128,7 @@ class BackendProcess:
 def _serve(config_path: Path, mode: Literal["desktop", "web"], port: int) -> int:
     # Heavy imports only here, in the child.
     from ..app import create_app
-    from ..backend.linux.connection import LibvirtConnection
+    from ..backend.select import open_backend
     from ..config import ConfigError, load_config
     from ..frontend import find_frontend_dir
     from .server import BackgroundServer, PortInUseError, bind_loopback
@@ -159,7 +159,7 @@ def _serve(config_path: Path, mode: Literal["desktop", "web"], port: int) -> int
             return 2
     else:
         threading.Thread(target=close_leftover_port, daemon=True).start()
-    conn = LibvirtConnection(config.libvirt.uri)
+    backend = open_backend(config)
 
     def request_restart() -> None:
         # Let the HTTP answer leave first; the parent sees the status and restarts.
@@ -167,7 +167,7 @@ def _serve(config_path: Path, mode: Literal["desktop", "web"], port: int) -> int
 
     app = create_app(
         config,
-        conn,
+        backend,
         token,
         mode=mode,
         frontend_dir=find_frontend_dir(),
@@ -197,7 +197,7 @@ def _serve(config_path: Path, mode: Literal["desktop", "web"], port: int) -> int
         pass
     finally:
         server.stop()
-        conn.close()
+        backend.close()
         if sharing is not None:
             stop_sharing(sharing)
     return 0
