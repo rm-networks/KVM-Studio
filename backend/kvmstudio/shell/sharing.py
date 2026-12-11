@@ -16,10 +16,8 @@ from ..auth import guest
 from ..auth.guest import GuestSessions, LoginLimiter
 from ..auth.roles import Sharing
 from ..backend import BackendError
-from ..backend.linux import helper_client
-from ..backend.linux.networks import host_addresses
+from ..backend.select import open_platform
 from ..config import Config
-from ..errors import ApiException
 from ..i18n import t
 from ..tls import TlsError, ensure_certificate, fingerprint
 from .server import LanListener, PortInUseError, bind_lan
@@ -33,7 +31,7 @@ def start_sharing(config: Config) -> tuple[LanListener, Sharing]:
     if not config.web.guest_enabled or not guest.has_password():
         raise SharingError(t("cli.share_needs_password"))
     try:
-        cert, key = ensure_certificate(host_addresses())
+        cert, key = ensure_certificate(open_platform().host_addresses())
     except TlsError as exc:
         raise SharingError(t("cli.share_no_certificate", error=exc)) from exc
     port = config.web.https_port
@@ -48,8 +46,7 @@ def start_sharing(config: Config) -> tuple[LanListener, Sharing]:
         fingerprint=fingerprint(cert),
     )
     try:
-        opened = helper_client.call("lan_port", {"open": True, "port": port})
-        sharing.firewall = opened.get("firewall")
+        sharing.firewall = open_platform().open_lan_port(port)
     except BackendError as exc:
         print(t("cli.share_port_not_opened", error=exc.detail), file=sys.stderr)
     return LanListener(sock, cert, key), sharing
@@ -60,12 +57,12 @@ def stop_sharing(sharing: Sharing) -> None:
         return
     try:
         # Closing asks for no password: it only takes back what was opened.
-        helper_client.call("close_lan_port", {})
+        open_platform().close_lan_port()
     except BackendError as exc:
         print(t("cli.share_port_not_closed", error=exc.detail), file=sys.stderr)
 
 
 def close_leftover_port() -> None:
     """Without sharing, a port a crashed backend left open is closed (no password)."""
-    with contextlib.suppress(ApiException):
-        helper_client.call("close_lan_port", {})
+    with contextlib.suppress(BackendError):
+        open_platform().close_lan_port()

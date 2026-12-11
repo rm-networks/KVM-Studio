@@ -12,7 +12,7 @@ import uvicorn
 
 from ..auth import guest
 from ..auth.token import LINK_COPY_S, new_token
-from ..backend.linux.networks import host_addresses
+from ..backend.select import open_platform
 from ..config import Config, default_config_path, load_config, save_config
 from ..frontend import find_frontend_dir
 from ..i18n import t
@@ -64,7 +64,7 @@ def run(config: Config, config_path: Path | None, *, open_browser: bool, reload:
     link = SessionClient(url).link("copy")
     print(t("cli.web_link", url=link, minutes=int(LINK_COPY_S // 60)), flush=True)
     if config.web.share_on_lan:
-        for address in host_addresses():
+        for address in open_platform().host_addresses():
             print(
                 t("cli.share_link", url=f"https://{address}:{config.web.https_port}/"), flush=True
             )

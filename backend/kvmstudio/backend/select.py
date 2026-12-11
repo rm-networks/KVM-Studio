@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from .protocol import Backend
+from .protocol import Backend, PlatformFacet
 
 if TYPE_CHECKING:
     from ..config import Config
@@ -28,3 +28,10 @@ def as_backend(given: object) -> Backend:
     if isinstance(given, LibvirtConnection):
         return LinuxBackend(given)
     return given  # type: ignore[return-value]
+
+
+def open_platform() -> PlatformFacet:
+    """What the host offers without a hypervisor connection (addresses, firewall)."""
+    from .linux.networking import Platform
+
+    return Platform()

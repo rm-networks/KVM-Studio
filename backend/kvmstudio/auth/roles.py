@@ -9,19 +9,18 @@ host: the routes below answer 403 to a guest, whatever the interface shows
 
 from __future__ import annotations
 
-import contextlib
 import ipaddress
 import re
 import secrets
 from dataclasses import dataclass
 from typing import Literal
 
-import libvirt
 from fastapi import Request
 from starlette.requests import HTTPConnection
 from starlette.responses import PlainTextResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from ..backend.types import BRIDGE_PREFIX
 from ..context import get_context
 from ..errors import ApiException
 from .guest import COOKIE, GuestSessions, LoginLimiter
@@ -157,18 +156,9 @@ def check_guest_networks(request: Request, names: list[str | None]) -> None:
     """A guest plugs VM cards into KVM Studio's own kvmnet networks only."""
     if getattr(request.state, "role", None) != "guest":
         return
-    conn = get_context(request).conn
-
-    def bridges(c: libvirt.virConnect) -> dict[str, str]:
-        found = {}
-        for net in c.listAllNetworks():
-            with contextlib.suppress(libvirt.libvirtError):
-                found[net.name()] = net.bridgeName()
-        return found
-
-    known = conn.run(bridges)
+    known = get_context(request).backend.networks.bridges()
     for name in names:
-        if name is not None and not known.get(name, "").startswith("kvmnet"):
+        if name is not None and not known.get(name, "").startswith(BRIDGE_PREFIX):
             raise ApiException(
                 403, "auth.guest_network", f"The guest account only uses kvmnet networks: {name}"
             )

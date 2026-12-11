@@ -1,0 +1,101 @@
+"""Virtual networks (NAT, host-only, port forwarding) and what the host shows
+of its own network: libvirt networks, the helper for root operations."""
+
+from __future__ import annotations
+
+import contextlib
+import ipaddress
+from typing import Any, Literal
+
+import libvirt
+
+from ..types import NetworkInfo, NetworkSpec, UpdatePlan
+from . import helper_client
+from . import networks as net
+from .connection import LibvirtConnection
+from .errors import facet
+
+
+@facet
+class Networks:
+    def __init__(self, conn: LibvirtConnection) -> None:
+        self._conn = conn
+
+    def all(self) -> list[NetworkInfo]:
+        return net.list_networks(self._conn)
+
+    def bridges(self) -> dict[str, str]:
+        """Name -> bridge of every network; a network whose bridge cannot be read is left out."""
+
+        def op(c: libvirt.virConnect) -> dict[str, str]:
+            found = {}
+            for network in c.listAllNetworks():
+                with contextlib.suppress(libvirt.libvirtError):
+                    found[network.name()] = network.bridgeName()
+            return found
+
+        return self._conn.run(op)
+
+    def free_number(self) -> int:
+        return net.free_number(self._conn)
+
+    def free_subnet(self, start: int) -> ipaddress.IPv4Network:
+        """A /24 that neither the host nor another network uses, from 192.168.<start>.0."""
+        return net.free_subnet(self._conn, net.host_subnets(), start)
+
+    def create(self, name: str, number: int, spec: NetworkSpec, *, autostart: bool = True) -> str:
+        return net.create_network(self._conn, name, number, spec, autostart=autostart)
+
+    def plan_update(self, name: str, spec: NetworkSpec) -> UpdatePlan:
+        return net.plan_update(self._conn, name, spec)
+
+    def update(
+        self,
+        name: str,
+        spec: NetworkSpec,
+        *,
+        stop_vms: Literal["shutdown", "poweroff"] | None = None,
+    ) -> None:
+        net.update_network(self._conn, name, spec, stop_vms=stop_vms)
+
+    def rename(self, name: str, new_name: str) -> None:
+        net.rename_network(self._conn, name, new_name)
+
+    def set_state(self, name: str, *, active: bool | None, autostart: bool | None) -> None:
+        net.set_state(self._conn, name, active=active, autostart=autostart)
+
+    def delete(self, name: str) -> None:
+        net.delete_network(self._conn, name)
+
+    def restore_defaults(self) -> list[str]:
+        """The default networks made again where they are missing; their names."""
+        return net.restore_defaults(self._conn)
+
+    def port_forwards(self) -> dict[str, list[dict[str, Any]]]:
+        """Forwarding rules of every network, as the helper keeps them."""
+        found = helper_client.call("list_port_forwards", {}).get("networks", {})
+        return {str(k): list(v) for k, v in found.items()}
+
+    def set_port_forwards(self, name: str, rules: list[dict[str, Any]]) -> None:
+        """Root operation: the helper checks every rule and asks for the password."""
+        helper_client.call("set_port_forwards", {"network": name, "rules": rules})
+
+
+class Platform:
+    """What the host offers without a hypervisor: its addresses, its ports, its firewall."""
+
+    def host_addresses(self) -> list[str]:
+        return net.host_addresses()
+
+    def listening_ports(self) -> dict[str, list[int]]:
+        return net.listening_ports()
+
+    def open_lan_port(self, port: int) -> str | None:
+        """Let the local network reach port; the firewall that was opened, if any."""
+        opened = helper_client.call("lan_port", {"open": True, "port": port})
+        firewall = opened.get("firewall")
+        return str(firewall) if firewall is not None else None
+
+    def close_lan_port(self) -> None:
+        """Take back what open_lan_port opened (asks for no password)."""
+        helper_client.call("close_lan_port", {})

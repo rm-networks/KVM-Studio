@@ -9,9 +9,10 @@ to the hypervisor (an XML document, a connection object) crosses this line.
 
 from __future__ import annotations
 
+import ipaddress
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 from ..config import Config
 from ..services.tasks import Task
@@ -29,12 +30,15 @@ from .types import (
     HostInfo,
     KvmState,
     Limits,
+    NetworkInfo,
+    NetworkSpec,
     NewVm,
     Nic,
     Options,
     OptionsChange,
     PowerAction,
     Snapshot,
+    UpdatePlan,
     UsbStorage,
     VmRecord,
 )
@@ -216,6 +220,61 @@ class SnapshotsFacet(Protocol):
     def delete(self, uuid: str, name: str) -> None: ...
 
 
+class NetworksFacet(Protocol):
+    def all(self) -> list[NetworkInfo]: ...
+
+    def bridges(self) -> dict[str, str]:
+        """Name -> bridge of every network; a network whose bridge cannot be read is left out."""
+
+    def free_number(self) -> int: ...
+
+    def free_subnet(self, start: int) -> ipaddress.IPv4Network:
+        """A /24 that neither the host nor another network uses, from 192.168.<start>.0."""
+
+    def create(
+        self, name: str, number: int, spec: NetworkSpec, *, autostart: bool = True
+    ) -> str: ...
+
+    def plan_update(self, name: str, spec: NetworkSpec) -> UpdatePlan: ...
+
+    def update(
+        self,
+        name: str,
+        spec: NetworkSpec,
+        *,
+        stop_vms: Literal["shutdown", "poweroff"] | None = None,
+    ) -> None: ...
+
+    def rename(self, name: str, new_name: str) -> None: ...
+
+    def set_state(self, name: str, *, active: bool | None, autostart: bool | None) -> None: ...
+
+    def delete(self, name: str) -> None: ...
+
+    def restore_defaults(self) -> list[str]:
+        """The default networks made again where they are missing; their names."""
+
+    def port_forwards(self) -> dict[str, list[dict[str, Any]]]:
+        """Forwarding rules of every network, as the helper keeps them."""
+
+    def set_port_forwards(self, name: str, rules: list[dict[str, Any]]) -> None:
+        """Root operation: the helper checks every rule and asks for the password."""
+
+
+class PlatformFacet(Protocol):
+    """What the host offers without a hypervisor: its addresses, its ports, its firewall."""
+
+    def host_addresses(self) -> list[str]: ...
+
+    def listening_ports(self) -> dict[str, list[int]]: ...
+
+    def open_lan_port(self, port: int) -> str | None:
+        """Let the local network reach port; the firewall that was opened, if any."""
+
+    def close_lan_port(self) -> None:
+        """Take back what open_lan_port opened (asks for no password)."""
+
+
 class Backend(Protocol):
     # Facets are read-only attributes: a backend may type them more precisely.
     @property
@@ -247,6 +306,12 @@ class Backend(Protocol):
 
     @property
     def snapshots(self) -> SnapshotsFacet: ...
+
+    @property
+    def networks(self) -> NetworksFacet: ...
+
+    @property
+    def platform(self) -> PlatformFacet: ...
 
     def close(self) -> None:
         """Release the connection to the hypervisor."""

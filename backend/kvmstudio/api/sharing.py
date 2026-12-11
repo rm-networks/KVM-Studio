@@ -7,7 +7,6 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from ..auth import guest
-from ..backend.linux import networks as net
 from ..context import Context
 from ..errors import ApiException
 
@@ -40,7 +39,7 @@ async def state(ctx: Context) -> SharingState:
         active=sharing is not None,
         https_port=ctx.config.web.https_port,
         has_password=await run_in_threadpool(guest.has_password),
-        addresses=await run_in_threadpool(net.host_addresses),
+        addresses=await run_in_threadpool(ctx.backend.platform.host_addresses),
         fingerprint=sharing.fingerprint if sharing else "",
         guests=sharing.sessions.count() if sharing else 0,
         firewall=sharing.firewall if sharing else None,

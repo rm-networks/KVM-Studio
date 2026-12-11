@@ -33,12 +33,9 @@ EXCEPTIONS: dict[str, str] = {
     "api/display.py": "graphics and clipboard edited in the domain XML",
     "api/guest.py": "guest agent through libvirt",
     "api/isos.py": "ISO access rights through the helper and the XML",
-    "api/networks.py": "virtual networks and the helper",
     "api/setup.py": "first-run checks and default networks",
-    "api/sharing.py": "host addresses read by the Linux backend",
     "api/uninstall.py": "uninstall through the helper",
     "app.py": "connection, reboot hook and memory watch",
-    "auth/roles.py": "libvirt errors of the guest checks",
     "check.py": "host checks of --check",
     "console/serial.py": "serial console opened through libvirt",
     "console/vnc.py": "VNC console opened through libvirt",
@@ -53,8 +50,6 @@ EXCEPTIONS: dict[str, str] = {
     "services/setup.py": "libvirt group and default networks",
     "services/uninstall.py": "uninstall of libvirt objects and helper",
     "shell/backend_process.py": "libvirt connection of the window mode",
-    "shell/sharing.py": "firewall port through the helper",
-    "shell/web.py": "host addresses read by the Linux backend",
     "uninstall_cli.py": "command line uninstall",
 }
 

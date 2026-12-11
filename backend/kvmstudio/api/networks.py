@@ -8,9 +8,17 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from ..backend import BackendError
-from ..backend.linux import helper_client
-from ..backend.linux import networks as net
-from ..backend.types import EditableKind
+from ..backend.types import (
+    BRIDGE_PREFIX,
+    MAX_NUMBER,
+    DhcpRange,
+    EditableKind,
+    GatewayMode,
+    NetworkInfo,
+    NetworkKind,
+    NetworkSpec,
+    default_dhcp,
+)
 from ..context import Context
 from ..errors import ApiException
 
@@ -24,7 +32,7 @@ class Dhcp(BaseModel):
 
 class Network(BaseModel):
     name: str
-    kind: net.Kind
+    kind: NetworkKind
     forward_mode: str | None
     bridge: str | None
     managed: bool
@@ -34,7 +42,7 @@ class Network(BaseModel):
     subnet: str | None
     host_ip: str | None
     dhcp: Dhcp | None
-    gateway: net.GatewayMode = "host"
+    gateway: GatewayMode = "host"
     gateway_ip: str | None = None
 
 
@@ -45,16 +53,16 @@ class NetworkSettings(BaseModel):
     dhcp: Dhcp | None = None
     host_ip: str | None = None
     # None: libvirt's default (the host on NAT, no gateway on host-only).
-    gateway: net.GatewayMode | None = None
+    gateway: GatewayMode | None = None
     gateway_ip: str | None = None
 
-    def to_spec(self) -> net.NetworkSpec:
+    def to_spec(self) -> NetworkSpec:
         try:
             subnet = ipaddress.IPv4Network(self.subnet) if self.subnet else None
         except ValueError as exc:
             raise ApiException(422, "net.bad_subnet", str(exc)) from exc
-        dhcp = net.DhcpRange(self.dhcp.start, self.dhcp.end) if self.dhcp else None
-        return net.NetworkSpec(
+        dhcp = DhcpRange(self.dhcp.start, self.dhcp.end) if self.dhcp else None
+        return NetworkSpec(
             self.kind,
             subnet,
             self.host_adapter,
@@ -97,7 +105,7 @@ class UpdatePlan(BaseModel):
 
 class NetworkCreate(NetworkSettings):
     name: str | None = None
-    number: int | None = Field(default=None, ge=1, le=net.MAX_NUMBER)
+    number: int | None = Field(default=None, ge=1, le=MAX_NUMBER)
     autostart: bool = True
 
 
@@ -128,7 +136,7 @@ class ImportReport(BaseModel):
     skipped: list[str]
 
 
-def _model(info: net.NetworkInfo) -> Network:
+def _model(info: NetworkInfo) -> Network:
     return Network(
         name=info.name,
         kind=info.kind,
@@ -148,7 +156,7 @@ def _model(info: net.NetworkInfo) -> Network:
 
 @router.get("")
 async def list_all(ctx: Context) -> list[Network]:
-    return [_model(n) for n in await run_in_threadpool(net.list_networks, ctx.conn)]
+    return [_model(n) for n in await run_in_threadpool(ctx.backend.networks.all)]
 
 
 @router.get("/suggestion")
@@ -156,11 +164,11 @@ async def suggestion(ctx: Context) -> Suggestion:
     """Free kvmnet number and subnet for the "Add network" button."""
 
     def run() -> Suggestion:
-        number = net.free_number(ctx.conn)
-        subnet = net.free_subnet(ctx.conn, net.host_subnets(), 100 + number)
-        dhcp = net.default_dhcp(subnet)
+        number = ctx.backend.networks.free_number()
+        subnet = ctx.backend.networks.free_subnet(100 + number)
+        dhcp = default_dhcp(subnet)
         return Suggestion(
-            name=f"{net.BRIDGE_PREFIX}{number}",
+            name=f"{BRIDGE_PREFIX}{number}",
             number=number,
             subnet=str(subnet),
             dhcp=Dhcp(start=dhcp.start, end=dhcp.end),
@@ -172,10 +180,10 @@ async def suggestion(ctx: Context) -> Suggestion:
 @router.post("", status_code=201)
 async def create(ctx: Context, body: NetworkCreate) -> Network:
     def run() -> Network:
-        number = body.number or net.free_number(ctx.conn)
-        name = body.name or f"{net.BRIDGE_PREFIX}{number}"
-        net.create_network(ctx.conn, name, number, body.to_spec(), autostart=body.autostart)
-        return next(_model(n) for n in net.list_networks(ctx.conn) if n.name == name)
+        number = body.number or ctx.backend.networks.free_number()
+        name = body.name or f"{BRIDGE_PREFIX}{number}"
+        ctx.backend.networks.create(name, number, body.to_spec(), autostart=body.autostart)
+        return next(_model(n) for n in ctx.backend.networks.all() if n.name == name)
 
     return await run_in_threadpool(run)
 
@@ -183,79 +191,76 @@ async def create(ctx: Context, body: NetworkCreate) -> Network:
 @router.post("/{name}/plan")
 async def plan(ctx: Context, name: str, body: NetworkSettings) -> UpdatePlan:
     """Whether these settings restart the network, and which running VMs use it."""
-    found = await run_in_threadpool(net.plan_update, ctx.conn, name, body.to_spec())
+    found = await run_in_threadpool(ctx.backend.networks.plan_update, name, body.to_spec())
     return UpdatePlan(restart=found.restart, running=list(found.running))
 
 
 @router.put("/{name}", status_code=204)
 async def update(ctx: Context, name: str, body: NetworkUpdate) -> Response:
     await run_in_threadpool(
-        lambda: net.update_network(ctx.conn, name, body.to_spec(), stop_vms=body.stop_vms)
+        lambda: ctx.backend.networks.update(name, body.to_spec(), stop_vms=body.stop_vms)
     )
     return Response(status_code=204)
 
 
 @router.post("/{name}/rename", status_code=204)
 async def rename(ctx: Context, name: str, body: NetworkRename) -> Response:
-    await run_in_threadpool(net.rename_network, ctx.conn, name, body.name)
+    await run_in_threadpool(ctx.backend.networks.rename, name, body.name)
     return Response(status_code=204)
 
 
 @router.patch("/{name}", status_code=204)
 async def set_state(ctx: Context, name: str, body: NetworkState) -> Response:
     await run_in_threadpool(
-        lambda: net.set_state(ctx.conn, name, active=body.active, autostart=body.autostart)
+        lambda: ctx.backend.networks.set_state(name, active=body.active, autostart=body.autostart)
     )
     return Response(status_code=204)
 
 
 @router.delete("/{name}", status_code=204)
 async def delete(ctx: Context, name: str) -> Response:
-    await run_in_threadpool(net.delete_network, ctx.conn, name)
+    await run_in_threadpool(ctx.backend.networks.delete, name)
     # Its port forwarding rules go with it (the helper asks for the password).
     try:
-        if await run_in_threadpool(_forwards, name):
-            await run_in_threadpool(
-                helper_client.call, "set_port_forwards", {"network": name, "rules": []}
-            )
+        if await run_in_threadpool(_forwards, ctx, name):
+            await run_in_threadpool(ctx.backend.networks.set_port_forwards, name, [])
     except BackendError:
         pass  # no helper: nothing was forwarded through it
     return Response(status_code=204)
 
 
-def _forwards(name: str) -> list[dict[str, object]]:
-    networks = helper_client.call("list_port_forwards", {}).get("networks", {})
-    return list(networks.get(name, []))
+def _forwards(ctx: Context, name: str) -> list[dict[str, object]]:
+    return list(ctx.backend.networks.port_forwards().get(name, []))
 
 
 @router.get("/{name}/forwards")
-async def forwards(name: str) -> PortForwards:
-    rules = await run_in_threadpool(_forwards, name)
+async def forwards(ctx: Context, name: str) -> PortForwards:
+    rules = await run_in_threadpool(_forwards, ctx, name)
     return PortForwards(rules=[PortForward.model_validate(r) for r in rules])
 
 
 @router.put("/{name}/forwards")
-async def set_forwards(name: str, body: PortForwards) -> PortForwards:
+async def set_forwards(ctx: Context, name: str, body: PortForwards) -> PortForwards:
     """Root operation: the helper checks every rule and asks for the password."""
-    params = {"network": name, "rules": [r.model_dump() for r in body.rules]}
-    await run_in_threadpool(helper_client.call, "set_port_forwards", params)
-    return await forwards(name)
+    rules = [r.model_dump() for r in body.rules]
+    await run_in_threadpool(ctx.backend.networks.set_port_forwards, name, rules)
+    return await forwards(ctx, name)
 
 
 @router.get("/host/ports-in-use")
-async def ports_in_use() -> PortsInUse:
+async def ports_in_use(ctx: Context) -> PortsInUse:
     """Ports something on the host already listens on (shown as information only)."""
-    return PortsInUse(**await run_in_threadpool(net.listening_ports))
+    return PortsInUse(**await run_in_threadpool(ctx.backend.platform.listening_ports))
 
 
 @router.post("/defaults")
 async def defaults(ctx: Context) -> list[str]:
-    return await run_in_threadpool(net.restore_defaults, ctx.conn)
+    return await run_in_threadpool(ctx.backend.networks.restore_defaults)
 
 
 @router.get("/export")
 async def export(ctx: Context) -> NetworkExport:
-    networks = await run_in_threadpool(net.list_networks, ctx.conn)
+    networks = await run_in_threadpool(ctx.backend.networks.all)
     exported = []
     for n in networks:
         if n.kind == "other" or not n.managed or n.bridge is None:
@@ -263,7 +268,7 @@ async def export(ctx: Context) -> NetworkExport:
         exported.append(
             NetworkCreate(
                 name=n.name,
-                number=int(n.bridge.removeprefix(net.BRIDGE_PREFIX)),
+                number=int(n.bridge.removeprefix(BRIDGE_PREFIX)),
                 kind=n.kind,
                 subnet=n.subnet,
                 host_adapter=n.host_ip is not None,
@@ -281,14 +286,14 @@ async def import_networks(ctx: Context, body: NetworkExport) -> ImportReport:
     def run() -> ImportReport:
         report = ImportReport(created=[], skipped=[])
         for item in body.networks:
-            existing = {n.name for n in net.list_networks(ctx.conn)}
-            number = item.number or net.free_number(ctx.conn)
-            name = item.name or f"{net.BRIDGE_PREFIX}{number}"
+            existing = {n.name for n in ctx.backend.networks.all()}
+            number = item.number or ctx.backend.networks.free_number()
+            name = item.name or f"{BRIDGE_PREFIX}{number}"
             if name in existing:
                 report.skipped.append(name)
                 continue
             try:
-                net.create_network(ctx.conn, name, number, item.to_spec(), autostart=item.autostart)
+                ctx.backend.networks.create(name, number, item.to_spec(), autostart=item.autostart)
             except BackendError:
                 report.skipped.append(name)
             else:

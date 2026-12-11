@@ -14,6 +14,7 @@ from . import errors as _errors  # noqa: F401 - registers how libvirt errors rea
 from .connection import LibvirtConnection
 from .definition import Creation, Disks, HardwareFacet, OptionsFacet, Snapshots, Usb
 from .host import Host
+from .networking import Networks, Platform
 from .storage import Storage
 from .vms import Vms
 
@@ -45,6 +46,8 @@ class LinuxBackend:
         self.options = OptionsFacet(conn)
         self.usb = Usb(conn)
         self.snapshots = Snapshots(conn)
+        self.networks = Networks(conn)
+        self.platform = Platform()
 
     @classmethod
     def open(cls, uri: str) -> LinuxBackend:
