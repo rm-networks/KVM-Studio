@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request
@@ -10,6 +11,7 @@ from ..auth.roles import check_guest_networks
 from ..backend import types as model
 from ..backend.profiles import PROFILES, DiskBus, Family, NicModel, guess_profile
 from ..context import Context
+from ..paths import library_root
 
 router = APIRouter(tags=["create"])
 
@@ -112,6 +114,23 @@ async def host(ctx: Context) -> HostInfo:
         secure_boot=hw.secure_boot,
         tpm=hw.tpm,
     )
+
+
+class HostUsage(BaseModel):
+    cpu_percent: float
+    memory_used: int
+    memory_total: int
+    disk_used: int
+    disk_total: int
+
+
+@router.get("/host/usage")
+async def host_usage(ctx: Context) -> HostUsage:
+    """What the host uses now; the disk is the one the VMs are created on."""
+    root = library_root(ctx.config)
+    folder = root if root is not None and root.is_dir() else Path.home()
+    found = await run_in_threadpool(ctx.backend.platform.usage, folder)
+    return HostUsage.model_validate(found, from_attributes=True)
 
 
 @router.post("/vms", status_code=201)

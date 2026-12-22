@@ -21,6 +21,7 @@ from fastapi.testclient import TestClient
 
 from kvmstudio import __version__
 from kvmstudio.app import create_app
+from kvmstudio.backend.linux import networks
 from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.config import Config, IsoLibrary, LibvirtSettings, StorageSettings
 
@@ -121,6 +122,8 @@ class Scenario:
 def scenario(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     same_environment()
     deterministic(monkeypatch)
+    # The computer's own address has no place in the references.
+    monkeypatch.setattr(networks, "host_addresses", lambda: ["192.0.2.10"])
     data = tmp_path / "data"
     iso = tmp_path / "iso"
     iso.mkdir()

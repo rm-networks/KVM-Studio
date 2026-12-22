@@ -48,6 +48,7 @@ from kvmstudio.backend.types import (
     Hardware,
     HostHardware,
     HostInfo,
+    HostUsage,
     IsoAccess,
     KvmState,
     Limits,
@@ -246,6 +247,14 @@ class FakeVms:
     def snapshot_count(self, uuid: str) -> int:
         return len(self._state.vm(uuid).snapshots)
 
+    def set_template(self, uuid: str, template: bool) -> None:
+        vm = self._state.vm(uuid)
+        if vm.active:
+            raise Conflict("vm.not_shut_off", "Power the virtual machine off first")
+        if template and vm.snapshots:
+            raise Conflict("template.has_snapshots", "The virtual machine has snapshots")
+        vm.metadata["template"] = "yes" if template else "no"
+
     def linked_clones(self, uuid: str) -> list[str]:
         self._state.vm(uuid)
         return sorted(
@@ -332,6 +341,16 @@ class FakeCreation:
         if vm.start:
             created.state = "running"
         return created.uuid
+
+    def prepare_export(self, uuid: str, dest: Path) -> Callable[[Task], dict[str, Any]]:
+        if self._state.vm(uuid).active:
+            raise Conflict("vm.not_shut_off", "Power the virtual machine off first")
+
+        def job(_task: Task) -> dict[str, Any]:
+            dest.write_bytes(b"ova")
+            return {"path": str(dest)}
+
+        return job
 
     def prepare_clone(
         self,
@@ -708,6 +727,9 @@ class FakeNetworks:
 
 
 class FakePlatform:
+    def usage(self, folder: Path) -> HostUsage:
+        return HostUsage(12.5, 4 * GIB, 16 * GIB, 100 * GIB, 400 * GIB)
+
     def host_addresses(self) -> list[str]:
         return ["192.0.2.10"]
 

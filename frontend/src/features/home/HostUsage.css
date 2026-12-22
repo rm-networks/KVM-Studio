@@ -1,0 +1,65 @@
+.usage {
+  width: min(520px, 100%);
+  margin-top: 40px;
+}
+
+.usage-title {
+  margin: 0 0 var(--space-2);
+  padding-bottom: var(--space-1);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--font-size);
+  font-weight: 600;
+}
+
+.usage-row {
+  display: grid;
+  grid-template-columns: 120px 1fr 44px 130px;
+  align-items: center;
+  gap: var(--space-2);
+  height: 26px;
+}
+
+.usage-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.usage-label svg {
+  width: var(--icon);
+  height: var(--icon);
+  color: var(--text-muted);
+}
+
+.usage-bar {
+  height: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+  overflow: hidden;
+}
+
+.usage-bar span {
+  display: block;
+  height: 100%;
+  background: var(--state-running);
+}
+
+.usage-warn span {
+  background: var(--state-paused);
+}
+
+.usage-high span {
+  background: var(--state-crashed);
+}
+
+.usage-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-detail {
+  color: var(--text-muted);
+  font-size: var(--font-size-small);
+  font-variant-numeric: tabular-nums;
+}

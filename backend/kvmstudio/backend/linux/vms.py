@@ -3,6 +3,7 @@ changes the library makes to their definitions."""
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -11,7 +12,7 @@ import libvirt
 from lxml import etree
 
 from ...config import Config
-from ...paths import rebased
+from ...paths import rebased, resolve
 from .. import errors as e
 from ..types import CloseAction, DomainSummary, PowerAction, VmFiles, VmRecord
 from . import domain_xml, qemu_img
@@ -283,6 +284,31 @@ class Vms:
             return result
 
         return self._conn.run(op)
+
+    def set_template(self, uuid: str, template: bool) -> None:
+        def op(c: libvirt.virConnect) -> list[Path]:
+            dom = c.lookupByUUIDString(uuid)
+            if dom.isActive() or not dom.isPersistent():
+                raise e.Conflict("vm.not_shut_off", "Power the virtual machine off first")
+            if template and dom.hasManagedSaveImage(0):
+                raise e.Conflict("template.suspended", "The virtual machine has a saved state")
+            if template and dom.snapshotNum(0):
+                raise e.Conflict("template.has_snapshots", "The virtual machine has snapshots")
+            if template and dom.autostart():
+                dom.setAutostart(0)
+            set_metadata(dom, template="yes" if template else "no")
+            return [
+                resolve(d.path)
+                for d in domain_xml.disks(dom.XMLDesc(libvirt.VIR_DOMAIN_XML_INACTIVE))
+                if d.device == "disk" and d.source_type == "file" and d.path
+            ]
+
+        for path in self._conn.run(op):
+            # A file of another account keeps its mode: KVM Studio still refuses to
+            # start the template, only other programs could.
+            with contextlib.suppress(OSError):
+                mode = path.stat().st_mode
+                path.chmod(mode & ~0o222 if template else mode | 0o200)
 
     def linked_clones(self, uuid: str) -> list[str]:
         from .clone import linked_clones

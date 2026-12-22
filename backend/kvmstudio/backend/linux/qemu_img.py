@@ -116,14 +116,23 @@ def create(path: Path, fmt: str, size_gib: int, *, preallocate: bool) -> None:
 
 
 def convert_progress(
-    src: Path, src_fmt: str, dest: Path, fmt: str, on_progress: Callable[[float], None]
+    src: Path,
+    src_fmt: str,
+    dest: Path,
+    fmt: str,
+    on_progress: Callable[[float], None],
+    *,
+    options: str | None = None,
 ) -> None:
     """convert(), telling on_progress how far it went (0 to 1).
 
     on_progress may raise to stop the copy: qemu-img is then ended and the
     exception goes on; the partial file is the caller's to remove.
     """
-    args = [_qemu_img(), "convert", "-p", "-f", src_fmt, "-O", fmt, str(src), str(dest)]
+    args = [_qemu_img(), "convert", "-p", "-f", src_fmt, "-O", fmt]
+    if options:
+        args += ["-o", options]
+    args += [str(src), str(dest)]
     proc = subprocess.Popen(  # noqa: S603
         args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0
     )

@@ -27,7 +27,7 @@ from ..types import (
     Snapshot,
     UsbStorage,
 )
-from . import clone, create, disks, hardware, options, scan, snapshots, usb
+from . import clone, create, disks, hardware, options, ova, scan, snapshots, usb
 from .connection import LibvirtConnection
 from .errors import facet
 
@@ -54,6 +54,10 @@ class Creation:
         """Check a clone now; the returned job copies the files, as a task."""
         plan = clone.prepare(self._conn, config, uuid, kind, name, folder, confined=confined)
         return lambda task: clone.run(self._conn, plan, task)
+
+    def prepare_export(self, uuid: str, dest: Path) -> Callable[[Task], dict[str, Any]]:
+        """Check an export to the OVA file dest now; the returned job writes it."""
+        return ova.prepare(self._conn, uuid, dest)
 
 
 @facet

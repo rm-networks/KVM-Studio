@@ -834,6 +834,24 @@
     "title": "ErrorBody",
     "type": "object"
    },
+   "ExportRequest": {
+    "properties": {
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "folder",
+     "name"
+    ],
+    "title": "ExportRequest",
+    "type": "object"
+   },
    "Failure": {
     "properties": {
      "code": {
@@ -1472,6 +1490,39 @@
      "tpm"
     ],
     "title": "HostInfo",
+    "type": "object"
+   },
+   "HostUsage": {
+    "properties": {
+     "cpu_percent": {
+      "title": "Cpu Percent",
+      "type": "number"
+     },
+     "disk_total": {
+      "title": "Disk Total",
+      "type": "integer"
+     },
+     "disk_used": {
+      "title": "Disk Used",
+      "type": "integer"
+     },
+     "memory_total": {
+      "title": "Memory Total",
+      "type": "integer"
+     },
+     "memory_used": {
+      "title": "Memory Used",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "cpu_percent",
+     "memory_used",
+     "memory_total",
+     "disk_used",
+     "disk_total"
+    ],
+    "title": "HostUsage",
     "type": "object"
    },
    "Hotkey": {
@@ -3894,6 +3945,19 @@
     "title": "TaskInfo",
     "type": "object"
    },
+   "TemplateState": {
+    "properties": {
+     "template": {
+      "title": "Template",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "template"
+    ],
+    "title": "TemplateState",
+    "type": "object"
+   },
    "TidyPlan": {
     "properties": {
      "moves": {
@@ -4465,6 +4529,10 @@
       "title": "State",
       "type": "string"
      },
+     "template": {
+      "title": "Template",
+      "type": "boolean"
+     },
      "uuid": {
       "title": "Uuid",
       "type": "string"
@@ -4485,7 +4553,8 @@
      "managed",
      "drift",
      "files",
-     "notes"
+     "notes",
+     "template"
     ],
     "title": "VmSummary",
     "type": "object"
@@ -4951,6 +5020,88 @@
      }
     },
     "summary": "Host",
+    "tags": [
+     "create"
+    ]
+   }
+  },
+  "/api/host/usage": {
+   "get": {
+    "description": "What the host uses now; the disk is the one the VMs are created on.",
+    "operationId": "host_usage_api_host_usage_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HostUsage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Host Usage",
     "tags": [
      "create"
     ]
@@ -11799,6 +11950,119 @@
     ]
    }
   },
+  "/api/vms/{uuid}/export": {
+   "post": {
+    "description": "Checks the request, then writes the file in the background: follow /tasks/{id}.",
+    "operationId": "export_api_vms__uuid__export_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "uuid",
+      "required": true,
+      "schema": {
+       "title": "Uuid",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExportRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Export",
+    "tags": [
+     "export"
+    ]
+   }
+  },
   "/api/vms/{uuid}/guest-tools": {
    "get": {
     "operationId": "info_api_vms__uuid__guest_tools_get",
@@ -14055,6 +14319,112 @@
     "summary": "Revert",
     "tags": [
      "snapshots"
+    ]
+   }
+  },
+  "/api/vms/{uuid}/template": {
+   "put": {
+    "description": "Make a powered off VM a template, or a template a VM again.",
+    "operationId": "set_template_api_vms__uuid__template_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "uuid",
+      "required": true,
+      "schema": {
+       "title": "Uuid",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TemplateState"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Set Template",
+    "tags": [
+     "vms"
     ]
    }
   },

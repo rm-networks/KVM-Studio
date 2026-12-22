@@ -2,13 +2,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 from ..context import Context
 from ..events import EventHub
 from ..services.tasks import Task, TaskRegistry
+from ..services.templates import not_a_template
 from .clone import TaskInfo, task_info
 
 router = APIRouter(prefix="/vms", tags=["snapshots"])
@@ -49,7 +50,7 @@ async def limits(ctx: Context, uuid: str) -> SnapshotLimits:
     return SnapshotLimits.model_validate(found, from_attributes=True)
 
 
-@router.post("/{uuid}/snapshots", status_code=202)
+@router.post("/{uuid}/snapshots", status_code=202, dependencies=[Depends(not_a_template)])
 async def take(ctx: Context, request: Request, uuid: str, body: SnapshotCreate) -> TaskInfo:
     """Checks the request, then snapshots in the background: follow /tasks/{id}."""
     name = await run_in_threadpool(

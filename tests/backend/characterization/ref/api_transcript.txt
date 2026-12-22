@@ -186,6 +186,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "running",
+  "template": false,
   "uuid": "6695eb01-f6a4-8304-79aa-97f2502e193f",
   "vcpus": 2
  }
@@ -341,7 +342,7 @@ status: 200
 answer: {
  "active": false,
  "addresses": [
-  "10.0.0.39"
+  "192.0.2.10"
  ],
  "enabled": false,
  "fingerprint": "",
@@ -1368,6 +1369,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "36f675cc-81e7-4ef5-a8e2-5d940ed90475",
   "vcpus": 2
  },
@@ -1381,6 +1383,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "6513270e-269e-4d37-b2a7-4de452e6b438",
   "vcpus": 2
  },
@@ -1396,6 +1399,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "running",
+  "template": false,
   "uuid": "6695eb01-f6a4-8304-79aa-97f2502e193f",
   "vcpus": 2
  },
@@ -1409,6 +1413,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "6b0d549b-6f03-475a-9600-a35a099950d8",
   "vcpus": 2
  },
@@ -1422,6 +1427,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "8d116ece-1738-47d9-bd9c-172411e20b8f",
   "vcpus": 4
  },
@@ -1435,6 +1441,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "90c192cf-d3ac-44af-8f21-ddb66cad4a26",
   "vcpus": 2
  },
@@ -1448,6 +1455,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "9531985d-5d9d-49f8-9818-e811892f902b",
   "vcpus": 2
  },
@@ -1461,6 +1469,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "d23f0824-128b-4f33-8c5c-7fd0a6a3a450",
   "vcpus": 2
  }
@@ -3173,6 +3182,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "36f675cc-81e7-4ef5-a8e2-5d940ed90475",
   "vcpus": 2
  },
@@ -3186,6 +3196,7 @@ answer: [
   "notes": "lab router, WAN on default",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "6513270e-269e-4d37-b2a7-4de452e6b438",
   "vcpus": 2
  },
@@ -3201,6 +3212,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "running",
+  "template": false,
   "uuid": "6695eb01-f6a4-8304-79aa-97f2502e193f",
   "vcpus": 2
  },
@@ -3214,6 +3226,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "6b0d549b-6f03-475a-9600-a35a099950d8",
   "vcpus": 2
  },
@@ -3227,6 +3240,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "8d116ece-1738-47d9-bd9c-172411e20b8f",
   "vcpus": 4
  },
@@ -3240,6 +3254,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "90c192cf-d3ac-44af-8f21-ddb66cad4a26",
   "vcpus": 2
  },
@@ -3253,6 +3268,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "9531985d-5d9d-49f8-9818-e811892f902b",
   "vcpus": 2
  },
@@ -3266,6 +3282,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "d23f0824-128b-4f33-8c5c-7fd0a6a3a450",
   "vcpus": 2
  }
@@ -3525,6 +3542,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "36f675cc-81e7-4ef5-a8e2-5d940ed90475",
   "vcpus": 2
  },
@@ -3538,6 +3556,7 @@ answer: [
   "notes": "lab router, WAN on default",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "6513270e-269e-4d37-b2a7-4de452e6b438",
   "vcpus": 2
  },
@@ -3553,6 +3572,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "running",
+  "template": false,
   "uuid": "6695eb01-f6a4-8304-79aa-97f2502e193f",
   "vcpus": 2
  },
@@ -3566,6 +3586,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "6b0d549b-6f03-475a-9600-a35a099950d8",
   "vcpus": 2
  },
@@ -3579,6 +3600,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "8d116ece-1738-47d9-bd9c-172411e20b8f",
   "vcpus": 4
  },
@@ -3592,6 +3614,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "90c192cf-d3ac-44af-8f21-ddb66cad4a26",
   "vcpus": 2
  },
@@ -3605,6 +3628,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "9531985d-5d9d-49f8-9818-e811892f902b",
   "vcpus": 2
  },
@@ -3618,6 +3642,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "d23f0824-128b-4f33-8c5c-7fd0a6a3a450",
   "vcpus": 2
  }
@@ -4335,6 +4360,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "18f135d2-5f55-4203-b018-50c5a38fd547",
   "vcpus": 2
  },
@@ -4348,6 +4374,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "36f675cc-81e7-4ef5-a8e2-5d940ed90475",
   "vcpus": 2
  },
@@ -4361,6 +4388,7 @@ answer: [
   "notes": "lab router, WAN on default",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "6513270e-269e-4d37-b2a7-4de452e6b438",
   "vcpus": 2
  },
@@ -4376,6 +4404,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "running",
+  "template": false,
   "uuid": "6695eb01-f6a4-8304-79aa-97f2502e193f",
   "vcpus": 2
  },
@@ -4389,6 +4418,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "6b0d549b-6f03-475a-9600-a35a099950d8",
   "vcpus": 2
  },
@@ -4402,6 +4432,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "8d116ece-1738-47d9-bd9c-172411e20b8f",
   "vcpus": 4
  },
@@ -4415,6 +4446,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "907a70c3-1012-4037-b64c-e4228c38fb29",
   "vcpus": 2
  },
@@ -4428,6 +4460,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "90c192cf-d3ac-44af-8f21-ddb66cad4a26",
   "vcpus": 2
  },
@@ -4441,6 +4474,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "9531985d-5d9d-49f8-9818-e811892f902b",
   "vcpus": 2
  },
@@ -4454,6 +4488,7 @@ answer: [
   "notes": "",
   "persistent": true,
   "state": "shutoff",
+  "template": false,
   "uuid": "d23f0824-128b-4f33-8c5c-7fd0a6a3a450",
   "vcpus": 2
  }

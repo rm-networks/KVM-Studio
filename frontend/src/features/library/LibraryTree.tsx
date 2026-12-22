@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Folder,
   FolderOpen,
+  LayoutTemplate,
   Monitor,
   MonitorSmartphone,
   TriangleAlert,
@@ -344,7 +345,7 @@ export function LibraryTree({
               <div
                 className={isSelected ? "tree-row selected" : "tree-row"}
                 style={{ paddingLeft: 22 + row.depth * 16 }}
-                title={`${vm.name} (${t(`state.${vm.state}`)})${drift ? `\n${drift}` : ""}`}
+                title={`${vm.name} (${t(vm.template ? "template.label" : `state.${vm.state}`)})${drift ? `\n${drift}` : ""}`}
                 draggable={actions.available}
                 onDragStart={(e) => {
                   e.dataTransfer.setData(DRAG_TYPE, vm.uuid);
@@ -358,8 +359,14 @@ export function LibraryTree({
                 onContextMenu={() => onSelect(vmId(vm.uuid))}
               >
                 <span className="tree-icon tree-vm-icon">
-                  <Monitor />
-                  <StateDot state={vm.state} />
+                  {vm.template ? (
+                    <LayoutTemplate />
+                  ) : (
+                    <>
+                      <Monitor />
+                      <StateDot state={vm.state} />
+                    </>
+                  )}
                 </span>
                 <span className="tree-label">{vm.name}</span>
                 {vm.drift.length > 0 && (

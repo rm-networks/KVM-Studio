@@ -49,6 +49,10 @@ GUEST_FORBIDDEN: list[tuple[frozenset[str] | None, re.Pattern[str]]] = [
     # Host USB devices: the owner connects them, a guest uses what is connected.
     (None, re.compile(r"^/api/usb$")),
     (None, re.compile(r"^/api/vms/[^/]+/usb(/.*)?$")),
+    # An export writes anywhere on the host.
+    (None, re.compile(r"^/api/vms/[^/]+/export$")),
+    # How busy the host is.
+    (None, re.compile(r"^/api/host/usage$")),
     # The host's file manager, on the host's screen.
     (None, re.compile(r"^/api/library/folders/open$")),
 ]

@@ -39,6 +39,7 @@ from .types import (
     Hardware,
     HostHardware,
     HostInfo,
+    HostUsage,
     IsoAccess,
     KvmState,
     Limits,
@@ -144,6 +145,9 @@ class VmsFacet(Protocol):
     def linked_clones(self, uuid: str) -> list[str]:
         """Names of the VMs whose disks are overlays of this VM's disks."""
 
+    def set_template(self, uuid: str, template: bool) -> None:
+        """Make a shut-off VM without snapshots a template, its disks read only, or back."""
+
     def power(self, uuid: str, action: PowerAction) -> None:
         """Start, shut down, reboot, reset or power off; Conflict if already in that state."""
 
@@ -184,6 +188,9 @@ class CreationFacet(Protocol):
         self, config: Config, uuid: str, kind: CloneKind, name: str, folder: str, *, confined: bool
     ) -> Callable[[Task], dict[str, Any]]:
         """Check a clone now; the returned job copies the files, as a task."""
+
+    def prepare_export(self, uuid: str, dest: Path) -> Callable[[Task], dict[str, Any]]:
+        """Check an export to the OVA file dest now; the returned job writes it."""
 
 
 class HardwareFacet(Protocol):
@@ -323,6 +330,9 @@ class PlatformFacet(Protocol):
     """What the host offers without a hypervisor: its addresses, its ports, its firewall."""
 
     def host_addresses(self) -> list[str]: ...
+
+    def usage(self, folder: Path) -> HostUsage:
+        """Processors, memory, and the file system holding folder."""
 
     def listening_ports(self) -> dict[str, list[int]]: ...
 

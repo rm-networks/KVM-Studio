@@ -6,6 +6,7 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { NotificationProvider } from "../components/Notifications";
 import { useNotifier } from "../components/notifier";
 import { TaskTrackerProvider } from "../components/TaskTracker";
+import { ExportDialog } from "../features/export/ExportDialog";
 import { HomeTab } from "../features/home/HomeTab";
 import { LibraryActionsProvider } from "../features/library/LibraryActions";
 import { LibraryPanel } from "../features/library/LibraryPanel";
@@ -88,6 +89,7 @@ function MainWindow() {
   const [wizardDisk, setWizardDisk] = useState<string | undefined>(undefined);
   const [pickingDisk, setPickingDisk] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
+  const [exportFor, setExportFor] = useState<string | null>(null);
   const [settingsFor, setSettingsFor] = useState<string | null>(null);
   const [guestToolsFor, setGuestToolsFor] = useState<string | null>(null);
   const [openVms, setOpenVms] = useState<string[]>([]);
@@ -316,6 +318,7 @@ function MainWindow() {
     changeMedia: (vm, target) => setMediaTarget({ vm, target }),
     eject: (vm, target) => setMedia(vm, target, null),
     usb: toggleUsb,
+    exportVm: guest ? undefined : (vm) => setExportFor(vm.uuid),
   };
 
   if (error?.code === "auth.invalid_token") {
@@ -387,7 +390,9 @@ function MainWindow() {
                 vmConsole={vmConsole}
                 onFullscreen={consoleFullscreenFor ? toggleConsoleFullscreen : undefined}
                 onSnapshot={
-                  currentVm ? (kind) => setSnapshotFor({ uuid: currentVm.uuid, kind }) : undefined
+                  currentVm && !currentVm.template
+                    ? (kind) => setSnapshotFor({ uuid: currentVm.uuid, kind })
+                    : undefined
                 }
               />
             )}
@@ -419,7 +424,10 @@ function MainWindow() {
                   />
                 )}
                 <div className="workspace-content" hidden={activeTab !== HOME_TAB}>
-                  <HomeTab onNewVm={() => setWizardOpen(true)} />
+                  <HomeTab
+                    onNewVm={() => setWizardOpen(true)}
+                    showUsage={info != null && !guest && activeTab === HOME_TAB}
+                  />
                 </div>
                 {/* VM tabs stay mounted so their console keeps its connection. */}
                 {openVms.map((uuid) => (
@@ -458,6 +466,13 @@ function MainWindow() {
               <VmSettings
                 vm={vmByUuid.get(settingsFor) as VmSummary}
                 onClose={() => setSettingsFor(null)}
+              />
+            )}
+            {exportFor && vmByUuid.get(exportFor) && (
+              <ExportDialog
+                vm={vmByUuid.get(exportFor) as VmSummary}
+                start={library?.root ?? null}
+                onClose={() => setExportFor(null)}
               />
             )}
             {guestToolsFor && vmByUuid.get(guestToolsFor) && (

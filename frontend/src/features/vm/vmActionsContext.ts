@@ -7,6 +7,8 @@ export interface VmActions {
   rename: (vm: VmSummary) => void;
   remove: (vm: VmSummary, deleteFiles: boolean) => void;
   clone: (vm: VmSummary) => void;
+  /** Into a template, or back to a VM; asks first. */
+  convert: (vm: VmSummary) => void;
 }
 
 export const VmActionsContext = createContext<VmActions | null>(null);

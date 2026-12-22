@@ -1,0 +1,87 @@
+"""Export to OVA: what the archive holds, and what is refused."""
+
+from __future__ import annotations
+
+import hashlib
+import tarfile
+from pathlib import Path
+from typing import Any
+
+from fastapi.testclient import TestClient
+from lxml import etree
+
+from kvmstudio.backend.linux import qemu_img
+from kvmstudio.backend.linux.ova import file_stem
+
+from .helpers import AUTH
+from .test_clone import pytestmark, source, wait  # noqa: F401
+
+NS = {
+    "ovf": "http://schemas.dmtf.org/ovf/envelope/1",
+    "rasd": "http://schemas.dmtf.org/wbem/wscim/1/cim-schema/2/CIM_ResourceAllocationSettingData",
+}
+
+
+def export(client: TestClient, uuid: str, folder: Path, name: str = "web 1") -> Any:
+    return client.post(
+        f"/api/vms/{uuid}/export", headers=AUTH, json={"folder": str(folder), "name": name}
+    )
+
+
+def test_the_archive_is_complete(
+    lib_client: TestClient,
+    source: str,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    response = export(lib_client, source, out)
+    assert response.status_code == 202, response.json()
+    done = wait(lib_client, response.json())
+    assert done["state"] == "done", done
+    # Nothing but the archive is left.
+    assert [p.name for p in out.iterdir()] == ["web 1.ova"]
+
+    files = tmp_path / "files"
+    with tarfile.open(out / "web 1.ova") as tar:
+        assert tar.getnames() == ["src-vm.ovf", "src-vm.mf", "src-vm-disk1.vmdk"]
+        tar.extractall(files, filter="data")
+    for line in (files / "src-vm.mf").read_text().splitlines():
+        name, digest = line.removeprefix("SHA256(").split(")= ")
+        assert hashlib.sha256((files / name).read_bytes()).hexdigest() == digest
+
+    info = qemu_img.image_info(files / "src-vm-disk1.vmdk", "vmdk")
+    assert info is not None
+    assert info["virtual-size"] == 1024**3
+    assert info["format-specific"]["data"]["create-type"] == "streamOptimized"
+
+    root = etree.fromstring((files / "src-vm.ovf").read_bytes())
+    file = root.find("ovf:References/ovf:File", NS)
+    assert file is not None
+    assert file.get(f"{{{NS['ovf']}}}size") == str((files / "src-vm-disk1.vmdk").stat().st_size)
+    kinds = [e.text for e in root.iterfind(".//rasd:ResourceType", NS)]
+    # Processors, memory, SATA controller, disk, two network cards.
+    assert kinds == ["3", "4", "20", "17", "10", "10"]
+    amounts = [e.text for e in root.iterfind(".//rasd:VirtualQuantity", NS)]
+    assert amounts == ["1", "512"]
+
+
+def test_what_is_refused(
+    lib_client: TestClient,
+    source: str,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "web 1.ova").write_bytes(b"mine")
+    assert export(lib_client, source, tmp_path).json()["error"]["code"] == "export.exists"
+    assert (tmp_path / "web 1.ova").read_bytes() == b"mine"
+    assert export(lib_client, source, tmp_path, "../x").status_code == 422
+    assert export(lib_client, source, tmp_path / "none").status_code == 404
+    iso = export(lib_client, source, tmp_path / "iso")
+    assert iso.json()["error"]["code"] == "export.iso_library"
+    lib_client.post(f"/api/vms/{source}/power/start", headers=AUTH)
+    assert export(lib_client, source, tmp_path, "b").json()["error"]["code"] == "vm.not_shut_off"
+
+
+def test_file_names_every_system_accepts() -> None:
+    assert file_stem("Firewall - BSD") == "Firewall-BSD"
+    assert file_stem("éàü") == "vm"

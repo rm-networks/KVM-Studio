@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { VmSummary } from "../../api/client";
-import { POWER_ACTIONS, powerAllowed } from "../vm/power";
+import { POWER_ACTIONS, vmAllows } from "../vm/power";
 import { useVmActions } from "../vm/vmActionsContext";
 import type { ConsoleHandle } from "./consoleRegistry";
 import { SendKeyItems } from "./SendKeyItems";
@@ -80,7 +80,7 @@ export function FullscreenBar({ vm, vmConsole, onExit }: Props) {
               <DropdownMenu.Item
                 key={action}
                 className="menu-item"
-                disabled={!powerAllowed(vm.state, action)}
+                disabled={!vmAllows(vm, action)}
                 onSelect={() => actions.power(vm, action)}
               >
                 <span className="menu-indicator" />

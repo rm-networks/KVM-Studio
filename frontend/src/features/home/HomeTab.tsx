@@ -2,9 +2,16 @@ import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { APP_NAME } from "../../brand";
+import { HostUsage } from "./HostUsage";
 import "./HomeTab.css";
 
-export function HomeTab({ onNewVm }: { onNewVm: () => void }) {
+interface Props {
+  onNewVm: () => void;
+  /** Home is in sight and its reader manages the host: its resources are read. */
+  showUsage: boolean;
+}
+
+export function HomeTab({ onNewVm, showUsage }: Props) {
   const { t } = useTranslation();
   return (
     <div className="home">
@@ -14,6 +21,7 @@ export function HomeTab({ onNewVm }: { onNewVm: () => void }) {
         <Plus aria-hidden />
         {t("home.create")}
       </button>
+      {showUsage && <HostUsage />}
     </div>
   );
 }

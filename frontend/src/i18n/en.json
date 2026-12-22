@@ -50,7 +50,10 @@
     "logout": "Log Out",
     "documentation": "Documentation",
     "sendKey": "Send Key",
-    "autofitShared": "Off while the console is shared"
+    "autofitShared": "Off while the console is shared",
+    "toTemplate": "Convert to Template…",
+    "toVm": "Convert to Virtual Machine…",
+    "export": "Export to OVA…"
   },
   "toolbar": {
     "start": "Start",
@@ -136,7 +139,13 @@
   },
   "home": {
     "tab": "Home",
-    "create": "Create a Virtual Machine"
+    "create": "Create a Virtual Machine",
+    "host": "This computer",
+    "cpu": "Processors",
+    "memory": "Memory",
+    "disk": "Disk",
+    "percent": "{{value}}%",
+    "usedOf": "{{used}} of {{total}} GiB"
   },
   "status": {
     "connected": "Connected to {{uri}}",
@@ -341,6 +350,17 @@
     "scan": {
       "gone": "This virtual machine is no longer in the folder: scan again.",
       "known": "This virtual machine is already in libvirt."
+    },
+    "template": {
+      "read_only": "A template cannot start and its disks cannot change: clone it, or convert it back to a virtual machine.",
+      "has_snapshots": "The virtual machine has snapshots: delete them before making it a template.",
+      "suspended": "The virtual machine is suspended: start it and shut it down before making it a template."
+    },
+    "export": {
+      "exists": "A file with this name already exists in the folder.",
+      "iso_library": "This folder is an ISO library, which is read only.",
+      "unwritable": "This folder cannot be written.",
+      "failed": "The export failed; nothing was left behind."
     }
   },
   "about": {
@@ -1245,5 +1265,30 @@
   "memory": {
     "overTitle": "Virtual machines use a lot of memory",
     "overText": "The running virtual machines hold {{used}} of host memory, above the limit of {{limit}}. The limit is set in Edit, Preferences, Memory."
+  },
+  "template": {
+    "label": "Template",
+    "newVm": "Create a virtual machine from this template",
+    "confirm": "Convert",
+    "linkedHint": "New disks that only hold the changes and read the rest from the template. Ready at once and small; the template cannot be deleted while such clones exist.",
+    "toTemplate": {
+      "title": "Convert to Template",
+      "text": "\"{{name}}\" becomes a template: it no longer starts, its disks become read only, and new virtual machines are cloned from it."
+    },
+    "toVm": {
+      "title": "Convert to Virtual Machine",
+      "text": "\"{{name}}\" becomes a virtual machine again: it can start and its disks can be written. This is refused while linked clones depend on it."
+    }
+  },
+  "export": {
+    "title": "Export {{name}}",
+    "intro": "Writes the virtual machine to a single .ova file, that VMware, VirtualBox and Proxmox VE can import.",
+    "name": "File name (without .ova)",
+    "folder": "Folder",
+    "browse": "Browse…",
+    "confirm": "Export",
+    "hint": "Snapshots, firmware variables and TPM state are not part of the file. The disks are compressed: it can take several minutes.",
+    "task": "Export of {{name}}",
+    "done": "Exported to {{path}}"
   }
 }

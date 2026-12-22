@@ -38,6 +38,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/auth/link": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * New Link
+     * @description A single-use code for a link to this page (the owner only).
+     */
+    post: operations["new_link_api_auth_link_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/auth/redeem": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Redeem
+     * @description The token, for a code of a link opened on this computer, once.
+     */
+    post: operations["redeem_api_auth_redeem_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/auth/login": {
     parameters: {
       query?: never;
@@ -152,6 +192,26 @@ export interface paths {
     };
     /** Host */
     get: operations["host_api_host_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/host/usage": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Host Usage
+     * @description What the host uses now; the disk is the one the VMs are created on.
+     */
+    get: operations["host_usage_api_host_usage_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -287,6 +347,26 @@ export interface paths {
     patch: operations["update_api_vms__uuid__patch"];
     trace?: never;
   };
+  "/api/vms/{uuid}/template": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Set Template
+     * @description Make a powered off VM a template, or a template a VM again.
+     */
+    put: operations["set_template_api_vms__uuid__template_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/vms/{uuid}/deletion-plan": {
     parameters: {
       query?: never;
@@ -350,6 +430,26 @@ export interface paths {
     put?: never;
     /** Import Files */
     post: operations["import_files_api_vms__uuid__import_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/vms/{uuid}/export": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Export
+     * @description Checks the request, then writes the file in the background: follow /tasks/{id}.
+     */
+    post: operations["export_api_vms__uuid__export_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1828,6 +1928,13 @@ export interface components {
       /** Detail */
       detail: string;
     };
+    /** ExportRequest */
+    ExportRequest: {
+      /** Folder */
+      folder: string;
+      /** Name */
+      name: string;
+    };
     /** Failure */
     Failure: {
       /** Name */
@@ -2041,6 +2148,19 @@ export interface components {
       /** Tpm */
       tpm: boolean;
     };
+    /** HostUsage */
+    HostUsage: {
+      /** Cpu Percent */
+      cpu_percent: number;
+      /** Memory Used */
+      memory_used: number;
+      /** Memory Total */
+      memory_total: number;
+      /** Disk Used */
+      disk_used: number;
+      /** Disk Total */
+      disk_total: number;
+    };
     /**
      * Hotkey
      * @description A key combination sent to the guest (Send Key). An empty name shows the keys.
@@ -2218,6 +2338,20 @@ export interface components {
        */
       uri: string;
     };
+    /** LinkCode */
+    LinkCode: {
+      /** Code */
+      code: string;
+    };
+    /** LinkRequest */
+    LinkRequest: {
+      /**
+       * Purpose
+       * @default open
+       * @enum {string}
+       */
+      purpose: "open" | "copy";
+    };
     /** LinkedClones */
     LinkedClones: {
       /** Names */
@@ -2317,24 +2451,7 @@ export interface components {
       autostart: boolean;
     };
     /** NetworkExport */
-    "NetworkExport-Input": {
-      /**
-       * Format
-       * @default kvm-studio-networks
-       * @constant
-       */
-      format: "kvm-studio-networks";
-      /**
-       * Version
-       * @default 1
-       * @constant
-       */
-      version: 1;
-      /** Networks */
-      networks: components["schemas"]["NetworkCreate"][];
-    };
-    /** NetworkExport */
-    "NetworkExport-Output": {
+    NetworkExport: {
       /**
        * Format
        * @default kvm-studio-networks
@@ -2717,6 +2834,11 @@ export interface components {
       /** Nested */
       nested: boolean;
     };
+    /** Redeem */
+    Redeem: {
+      /** Code */
+      code: string;
+    };
     /** RemovedDisk */
     RemovedDisk: {
       /** Deleted */
@@ -2897,12 +3019,22 @@ export interface components {
       /** Error Detail */
       error_detail: string | null;
     };
+    /** TemplateState */
+    TemplateState: {
+      /** Template */
+      template: boolean;
+    };
     /** TidyPlan */
     TidyPlan: {
       /** Vm Dir */
       vm_dir: string;
       /** Moves */
       moves: [string, string][];
+    };
+    /** Token */
+    Token: {
+      /** Token */
+      token: string;
     };
     /** UiPreferences */
     UiPreferences: {
@@ -3095,6 +3227,8 @@ export interface components {
       files: "own" | "loose" | "outside" | "none";
       /** Notes */
       notes: string;
+      /** Template */
+      template: boolean;
     };
     /** VmUpdate */
     VmUpdate: {
@@ -3194,6 +3328,72 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Me"];
+        };
+      };
+    };
+  };
+  new_link_api_auth_link_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["LinkRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LinkCode"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  redeem_api_auth_redeem_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Redeem"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Token"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -3570,6 +3770,80 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HostInfo"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  host_usage_api_host_usage_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HostUsage"];
         };
       };
       /** @description Unauthorized */
@@ -4393,6 +4667,93 @@ export interface operations {
       };
     };
   };
+  set_template_api_vms__uuid__template_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        uuid: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TemplateState"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
   deletion_plan_api_vms__uuid__deletion_plan_get: {
     parameters: {
       query?: never;
@@ -4757,6 +5118,95 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ImportResult"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  export_api_vms__uuid__export_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        uuid: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ExportRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TaskInfo"];
         };
       };
       /** @description Unauthorized */
@@ -6590,7 +7040,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["NetworkExport-Output"];
+          "application/json": components["schemas"]["NetworkExport"];
         };
       };
       /** @description Unauthorized */
@@ -6658,7 +7108,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["NetworkExport-Input"];
+        "application/json": components["schemas"]["NetworkExport"];
       };
     };
     responses: {

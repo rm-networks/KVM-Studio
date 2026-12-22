@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -14,6 +14,7 @@ from ..backend.types import Drive as DriveInfo
 from ..backend.types import Nic as NicInfo
 from ..context import Context
 from ..paths import confine
+from ..services.templates import not_a_template
 
 router = APIRouter(prefix="/vms", tags=["hardware"])
 
@@ -180,7 +181,7 @@ async def disk_size(ctx: Context, uuid: str, target: str) -> DiskSize:
     return DiskSize.model_validate(found, from_attributes=True)
 
 
-@router.post("/{uuid}/disks/{target}/expand")
+@router.post("/{uuid}/disks/{target}/expand", dependencies=[Depends(not_a_template)])
 async def expand_disk(ctx: Context, uuid: str, target: str, body: DiskExpand) -> DiskSize:
     found = await run_in_threadpool(ctx.backend.disks.expand, ctx.config, uuid, target, body.gib)
     return DiskSize.model_validate(found, from_attributes=True)
@@ -210,7 +211,7 @@ async def disks_folder(ctx: Context, uuid: str) -> dict[str, str]:
     return {"path": str(folder)}
 
 
-@router.post("/{uuid}/disks", status_code=201)
+@router.post("/{uuid}/disks", status_code=201, dependencies=[Depends(not_a_template)])
 async def add_disk(ctx: Context, request: Request, uuid: str, body: DiskCreate) -> AddedDisk:
     added = await run_in_threadpool(
         lambda: ctx.backend.disks.add(
@@ -227,7 +228,7 @@ async def add_disk(ctx: Context, request: Request, uuid: str, body: DiskCreate) 
     return AddedDisk(target=added.target, path=added.path)
 
 
-@router.delete("/{uuid}/disks/{target}")
+@router.delete("/{uuid}/disks/{target}", dependencies=[Depends(not_a_template)])
 async def remove_disk(
     ctx: Context, uuid: str, target: str, delete_file: bool = False
 ) -> RemovedDisk:

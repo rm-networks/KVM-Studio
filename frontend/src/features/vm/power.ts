@@ -1,4 +1,4 @@
-import type { PowerAction, VmState } from "../../api/client";
+import type { PowerAction, VmState, VmSummary } from "../../api/client";
 
 export const POWER_ACTIONS: PowerAction[] = ["start", "shutdown", "reboot", "poweroff", "reset"];
 
@@ -16,4 +16,9 @@ export function powerAllowed(state: VmState, action: PowerAction): boolean {
     case "poweroff":
       return active;
   }
+}
+
+/** The same for a VM: a template never starts. */
+export function vmAllows(vm: VmSummary, action: PowerAction): boolean {
+  return !vm.template && powerAllowed(vm.state, action);
 }

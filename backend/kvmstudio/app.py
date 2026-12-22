@@ -21,6 +21,7 @@ from .api import (
     clone,
     create,
     display,
+    export,
     files,
     guest,
     hardware,
@@ -179,6 +180,7 @@ def create_app(
     private.include_router(create.router)
     private.include_router(clone.router)
     private.include_router(vms.router)
+    private.include_router(export.router)
     private.include_router(library.router)
     private.include_router(networks.router)
     private.include_router(preferences.router)

@@ -11,8 +11,8 @@ from typing import Any, Literal
 import libvirt
 
 from ...config import Config
-from ..types import EnvironmentCheck, NetworkInfo, NetworkSpec, UpdatePlan
-from . import helper_client
+from ..types import EnvironmentCheck, HostUsage, NetworkInfo, NetworkSpec, UpdatePlan
+from . import helper_client, usage
 from . import networks as net
 from .connection import LibvirtConnection
 from .errors import facet
@@ -86,8 +86,14 @@ class Networks:
 class Platform:
     """What the host offers without a hypervisor: its addresses, its ports, its firewall."""
 
+    def __init__(self) -> None:
+        self._meter = usage.UsageMeter()
+
     def host_addresses(self) -> list[str]:
         return net.host_addresses()
+
+    def usage(self, folder: Path) -> HostUsage:
+        return self._meter.usage(folder)
 
     def listening_ports(self) -> dict[str, list[int]]:
         return net.listening_ports()

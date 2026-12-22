@@ -6,6 +6,7 @@ import { useNotifier } from "../../components/notifier";
 import { CloneWizard } from "../clone/CloneWizard";
 import { cancelStart, noteStart } from "../console/bootSplash";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { ConvertDialog } from "./ConvertDialog";
 import { DeleteDialog } from "./DeleteDialog";
 import { RenameDialog } from "./RenameDialog";
 import { type VmActions, VmActionsContext } from "./vmActionsContext";
@@ -20,6 +21,7 @@ type Pending =
   | { kind: "rename"; vm: VmSummary }
   | { kind: "delete"; vm: VmSummary; deleteFiles: boolean }
   | { kind: "clone"; vm: VmSummary }
+  | { kind: "convert"; vm: VmSummary }
   // Starting a VM whose disks are the base of linked clones.
   | { kind: "linked"; vm: VmSummary; clones: string }
   | null;
@@ -83,6 +85,7 @@ export function VmActionsProvider({ children }: { children: ReactNode }) {
       rename: (vm) => setPending({ kind: "rename", vm }),
       remove: (vm, deleteFiles) => setPending({ kind: "delete", vm, deleteFiles }),
       clone: (vm) => setPending({ kind: "clone", vm }),
+      convert: (vm) => setPending({ kind: "convert", vm }),
     }),
     [runPower],
   );
@@ -118,6 +121,7 @@ export function VmActionsProvider({ children }: { children: ReactNode }) {
           onCancel={close}
         />
       )}
+      {pending?.kind === "convert" && <ConvertDialog vm={pending.vm} onClose={close} />}
       {pending?.kind === "clone" && <CloneWizard source={pending.vm} onClose={close} />}
       {pending?.kind === "rename" && <RenameDialog vm={pending.vm} onClose={close} />}
       {pending?.kind === "delete" && (

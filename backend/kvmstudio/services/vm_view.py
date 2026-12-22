@@ -9,6 +9,7 @@ from ..backend import Backend, NotFound
 from ..backend.types import DomainState
 from ..config import Config
 from .library import Drift, Files, placements
+from .templates import is_template
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,6 +25,7 @@ class VmEntry:
     drift: tuple[Drift, ...]
     files: Files
     notes: str = ""
+    template: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         data = asdict(self)
@@ -47,6 +49,7 @@ def all_vms(backend: Backend, config: Config) -> list[VmEntry]:
             drift=p.drift,
             files=p.files,
             notes=r.notes,
+            template=is_template(r.metadata),
         )
         for r, p in zip(records, places, strict=True)
     ]

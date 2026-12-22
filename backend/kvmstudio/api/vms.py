@@ -13,7 +13,7 @@ from ..context import Context
 from ..errors import ApiException
 from ..events import EventHub
 from ..paths import is_strictly_within, library_root
-from ..services import deletion, library, vm_view
+from ..services import deletion, library, templates, vm_view
 from ..services.library import Drift, Files
 
 router = APIRouter(prefix="/vms", tags=["vms"])
@@ -44,6 +44,7 @@ class VmSummary(BaseModel):
     drift: list[Drift]
     files: Files
     notes: str
+    template: bool
 
 
 class MoveRequest(BaseModel):
@@ -53,6 +54,10 @@ class MoveRequest(BaseModel):
 class ImportResult(BaseModel):
     copied: list[str]
     originals: list[str]
+
+
+class TemplateState(BaseModel):
+    template: bool
 
 
 class VmUpdate(BaseModel):
@@ -85,6 +90,8 @@ def power(
     ctx: Context, uuid: str, action: PowerAction, force: Annotated[bool, Query()] = False
 ) -> Response:
     """force: start a VM even though linked clones depend on its disks."""
+    if action == "start":
+        templates.refuse_template(ctx.backend, uuid)
     if action == "start" and not force and (clones := ctx.backend.vms.linked_clones(uuid)):
         raise ApiException(
             409, "vm.has_linked_clones", "Linked clones depend on it: " + ", ".join(clones)
@@ -97,6 +104,14 @@ def power(
 @router.patch("/{uuid}", status_code=204)
 def update(ctx: Context, uuid: str, body: VmUpdate) -> Response:
     ctx.backend.vms.rename(uuid, body.name)
+    return Response(status_code=204)
+
+
+@router.put("/{uuid}/template", status_code=204)
+async def set_template(ctx: Context, request: Request, uuid: str, body: TemplateState) -> Response:
+    """Make a powered off VM a template, or a template a VM again."""
+    await run_in_threadpool(templates.convert, ctx.backend, uuid, body.template)
+    _library_changed(request)
     return Response(status_code=204)
 
 

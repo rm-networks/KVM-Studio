@@ -15,7 +15,7 @@ import { useTranslation } from "react-i18next";
 import type { VmSummary } from "../api/client";
 import type { ConsoleHandle } from "../features/console/consoleRegistry";
 import { SendKeyItems } from "../features/console/SendKeyItems";
-import { POWER_ACTIONS, powerAllowed } from "../features/vm/power";
+import { POWER_ACTIONS, vmAllows } from "../features/vm/power";
 import type { SnapshotKind } from "../features/snapshots/SnapshotRequest";
 import { useVmActions } from "../features/vm/vmActionsContext";
 
@@ -65,7 +65,7 @@ export function Toolbar({
   const { t } = useTranslation();
   const actions = useVmActions();
   const l = (key: string) => t(`toolbar.${key}`);
-  const canStart = vm !== null && powerAllowed(vm.state, "start");
+  const canStart = vm !== null && vmAllows(vm, "start");
 
   return (
     <div className="toolbar" role="toolbar">
@@ -89,7 +89,7 @@ export function Toolbar({
               <DropdownMenu.Item
                 key={action}
                 className="menu-item"
-                disabled={!vm || !powerAllowed(vm.state, action)}
+                disabled={!vm || !vmAllows(vm, action)}
                 onSelect={() => vm && actions.power(vm, action)}
               >
                 <span className="menu-indicator" />

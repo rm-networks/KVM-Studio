@@ -35,6 +35,17 @@ class DomainSummary:
 
 
 @dataclass(frozen=True, slots=True)
+class HostUsage:
+    """What the host uses now; sizes in bytes."""
+
+    cpu_percent: float
+    memory_used: int
+    memory_total: int
+    disk_used: int
+    disk_total: int
+
+
+@dataclass(frozen=True, slots=True)
 class DiskRef:
     """A storage device of a VM, as its definition gives it."""
 

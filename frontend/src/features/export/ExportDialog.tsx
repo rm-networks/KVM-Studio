@@ -1,0 +1,111 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { api, type VmSummary } from "../../api/client";
+import { Dialog } from "../../components/Dialog";
+import { useNotifier } from "../../components/notifier";
+import { useTasks } from "../../components/taskTracker";
+import { folderPicker } from "../../platform/folders";
+import { PathPicker } from "../files/PathPicker";
+import { isValidName } from "../library/names";
+
+interface Props {
+  vm: VmSummary;
+  /** Folder offered first. */
+  start: string | null;
+  onClose: () => void;
+}
+
+/** VM > Manage > Export to OVA: where to write the file; the status bar follows the rest. */
+export function ExportDialog({ vm, start, onClose }: Props) {
+  const { t } = useTranslation();
+  const { notifyError } = useNotifier();
+  const { track } = useTasks();
+  const [folder, setFolder] = useState(start ?? "");
+  const [name, setName] = useState(vm.name);
+  const [picking, setPicking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const off = vm.state === "shutoff";
+  const ready = off && isValidName(name) && folder.startsWith("/") && !busy;
+
+  const browse = () => {
+    const native = folderPicker();
+    if (native) void native(folder || null).then((path) => path && setFolder(path));
+    else setPicking(true);
+  };
+  const submit = () => {
+    setBusy(true);
+    api.exportVm(vm.uuid, folder, name).then(
+      (task) => {
+        track(
+          task,
+          t("export.task", { name: vm.name }),
+          t("export.done", { path: `${folder.replace(/\/$/, "")}/${name}.ova` }),
+        );
+        onClose();
+      },
+      (err: unknown) => {
+        setBusy(false);
+        notifyError(t("export.title", { name: vm.name }), err);
+      },
+    );
+  };
+
+  return (
+    <Dialog
+      open
+      width={560}
+      onOpenChange={(open) => !open && onClose()}
+      title={t("export.title", { name: vm.name })}
+      buttons={
+        <>
+          <button
+            type="button"
+            className="button button-primary"
+            disabled={!ready}
+            onClick={submit}
+          >
+            {t("export.confirm")}
+          </button>
+          <button type="button" className="button" onClick={onClose}>
+            {t("common.cancel")}
+          </button>
+        </>
+      }
+    >
+      <p>{t("export.intro")}</p>
+      {!off && <p className="field-error">{t("errors.vm.not_shut_off")}</p>}
+      <label className="field">
+        <span>{t("export.name")}</span>
+        <input type="text" value={name} maxLength={64} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <div className="field">
+        <label htmlFor="export-folder">{t("export.folder")}</label>
+        <div className="field-with-button">
+          <input
+            id="export-folder"
+            type="text"
+            value={folder}
+            onChange={(e) => setFolder(e.target.value)}
+          />
+          <button type="button" className="button" onClick={browse}>
+            {t("export.browse")}
+          </button>
+        </div>
+      </div>
+      <p className="muted">{t("export.hint")}</p>
+      {picking && (
+        <PathPicker
+          kind="folder"
+          title={t("export.folder")}
+          start={folder || null}
+          onChoose={(path) => {
+            setFolder(path);
+            setPicking(false);
+          }}
+          onClose={() => setPicking(false)}
+        />
+      )}
+    </Dialog>
+  );
+}

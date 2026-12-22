@@ -7,7 +7,7 @@ import { useConsole } from "../console/consoleRegistry";
 import { hotkeyKeys, hotkeyLabel, useHotkeys } from "../console/hotkeys";
 import { formatSize } from "../iso-picker/isoTree";
 import { useLibraryActions } from "../library/libraryActionsContext";
-import { POWER_ACTIONS, powerAllowed } from "./power";
+import { POWER_ACTIONS, vmAllows } from "./power";
 import { useVmActions } from "./vmActionsContext";
 
 /** What the VM menu does that lives in the main window (dialogs, tabs). */
@@ -19,6 +19,8 @@ export interface VmCommands {
   changeMedia: (vm: VmSummary, target: string) => void;
   eject: (vm: VmSummary, target: string) => void;
   usb: (vm: VmSummary, device: UsbDevice, connect: boolean) => void;
+  /** Writes on the host: absent for a guest of LAN sharing. */
+  exportVm?: (vm: VmSummary) => void;
 }
 
 export const VmCommandsContext = createContext<VmCommands | null>(null);
@@ -46,7 +48,7 @@ export function useVmMenu(
     item(
       t(`power.${action}`),
       undefined,
-      vm && powerAllowed(vm.state, action) ? () => actions.power(vm, action) : undefined,
+      vm && vmAllows(vm, action) ? () => actions.power(vm, action) : undefined,
     ),
   );
 
@@ -92,6 +94,14 @@ export function useVmMenu(
 
   const manage: MenuEntry[] = [
     item(m("clone"), undefined, on(actions.clone)),
+    item(
+      m(vm?.template ? "toVm" : "toTemplate"),
+      undefined,
+      vm?.state === "shutoff" ? on(actions.convert) : undefined,
+    ),
+    ...(commands?.exportVm
+      ? [item(m("export"), undefined, vm?.state === "shutoff" ? on(commands.exportVm) : undefined)]
+      : []),
     item(m("rename"), undefined, on(actions.rename)),
     item(
       t("library.moveTo"),
@@ -145,7 +155,7 @@ export function useVmMenu(
     item(
       m("snapshotManager"),
       undefined,
-      on((v) => commands?.snapshots(v)),
+      vm?.template ? undefined : on((v) => commands?.snapshots(v)),
     ),
     sub(m("manage"), vm ? manage : undefined),
     item(

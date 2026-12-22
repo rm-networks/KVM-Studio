@@ -1,11 +1,11 @@
-import { Cpu, Link2, MemoryStick, Monitor, Play, Settings2, Terminal } from "lucide-react";
+import { Copy, Cpu, Link2, MemoryStick, Monitor, Play, Settings2, Terminal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, type VmSummary } from "../../api/client";
 import { SerialConsole } from "../console/SerialConsole";
 import { VmConsole } from "../console/VmConsole";
-import { powerAllowed } from "./power";
+import { vmAllows } from "./power";
 import { useVmActions } from "./vmActionsContext";
 import "./VmTab.css";
 
@@ -85,8 +85,14 @@ export function VmTab({ vm, onSettings }: { vm: VmSummary | undefined; onSetting
   return (
     <div className="vm-summary">
       <h1 className="vm-summary-name">{vm.name}</h1>
-      <p className="vm-summary-state">{t(`state.${vm.state}`)}</p>
-      {powerAllowed(vm.state, "start") && (
+      <p className="vm-summary-state">{t(vm.template ? "template.label" : `state.${vm.state}`)}</p>
+      {vm.template && (
+        <button type="button" className="vm-summary-action" onClick={() => actions.clone(vm)}>
+          <Copy />
+          {t("template.newVm")}
+        </button>
+      )}
+      {vmAllows(vm, "start") && (
         <button
           type="button"
           className="vm-summary-action"

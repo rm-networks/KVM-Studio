@@ -209,6 +209,7 @@ def _set_metadata(root: etree._Element, plan: ClonePlan) -> None:
         values["linked_to"] = plan.source_uuid
     else:
         values.pop("linked_to", None)  # a full copy depends on nothing
+    values.pop("template", None)  # what comes out of a template is a plain VM
     metadata = root.find("metadata")
     if metadata is None:
         metadata = etree.SubElement(root, "metadata")

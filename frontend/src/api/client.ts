@@ -3,6 +3,7 @@ import { getToken } from "./token";
 
 export type AppInfo = components["schemas"]["AppInfo"];
 export type AuthMe = components["schemas"]["Me"];
+export type HostUsage = components["schemas"]["HostUsage"];
 export type SharingState = components["schemas"]["SharingState"];
 export type DiskSize = components["schemas"]["DiskSize"];
 export type DiskCreate = components["schemas"]["DiskCreate"];
@@ -28,8 +29,8 @@ type Defaulted<T> = Omit<T, "gateway"> & Partial<Pick<T & { gateway: unknown }, 
 export type NetworkSettings = Defaulted<components["schemas"]["NetworkSettings"]>;
 export type NetworkCreate = Defaulted<components["schemas"]["NetworkCreate"]>;
 export type NetworkSuggestion = components["schemas"]["Suggestion"];
-export type NetworkExport = components["schemas"]["NetworkExport-Output"];
-export type NetworkImport = components["schemas"]["NetworkExport-Input"];
+export type NetworkExport = components["schemas"]["NetworkExport"];
+export type NetworkImport = components["schemas"]["NetworkExport"];
 export type ImportReport = components["schemas"]["ImportReport"];
 export type Config = Required<components["schemas"]["Config"]>;
 export type DisplayInfo = components["schemas"]["DisplayInfo"];
@@ -137,6 +138,10 @@ export const api = {
     request<undefined>("POST", `${vmPath(uuid)}/power/${action}${force ? "?force=true" : ""}`),
   cloneVm: (uuid: string, body: CloneRequest) =>
     request<TaskInfo>("POST", `${vmPath(uuid)}/clone`, body),
+  setTemplate: (uuid: string, template: boolean) =>
+    request<undefined>("PUT", `${vmPath(uuid)}/template`, { template }),
+  exportVm: (uuid: string, folder: string, name: string) =>
+    request<TaskInfo>("POST", `${vmPath(uuid)}/export`, { folder, name }),
   linkedClones: (uuid: string) =>
     request<{ names: string[] }>("GET", `${vmPath(uuid)}/linked-clones`),
   task: (id: string) => request<TaskInfo>("GET", `/api/tasks/${encodeURIComponent(id)}`),
@@ -187,6 +192,7 @@ export const api = {
   profiles: () => request<ProfileInfo[]>("GET", "/api/profiles"),
   guessProfile: (iso: string) =>
     request<{ profile: string }>("GET", `/api/profiles/guess?iso=${encodeURIComponent(iso)}`),
+  hostUsage: () => request<HostUsage>("GET", "/api/host/usage"),
   host: () => request<HostCapabilities>("GET", "/api/host"),
   createVm: (body: NewVmRequest) => request<{ uuid: string }>("POST", "/api/vms", body),
   hardware: (uuid: string) => request<Hardware>("GET", `${vmPath(uuid)}/hardware`),

@@ -50,7 +50,10 @@
     "logout": "Se déconnecter",
     "documentation": "Documentation",
     "sendKey": "Envoyer une touche",
-    "autofitShared": "Désactivé : console partagée"
+    "autofitShared": "Désactivé : console partagée",
+    "toTemplate": "Convertir en modèle…",
+    "toVm": "Convertir en machine virtuelle…",
+    "export": "Exporter en OVA…"
   },
   "toolbar": {
     "start": "Démarrer",
@@ -136,7 +139,13 @@
   },
   "home": {
     "tab": "Accueil",
-    "create": "Créer une machine virtuelle"
+    "create": "Créer une machine virtuelle",
+    "host": "Cet ordinateur",
+    "cpu": "Processeurs",
+    "memory": "Mémoire",
+    "disk": "Disque",
+    "percent": "{{value}} %",
+    "usedOf": "{{used}} sur {{total}} Gio"
   },
   "status": {
     "connected": "Connecté à {{uri}}",
@@ -341,6 +350,17 @@
     "scan": {
       "gone": "Cette machine virtuelle n'est plus dans le dossier : relancez la recherche.",
       "known": "Cette machine virtuelle est déjà dans libvirt."
+    },
+    "template": {
+      "read_only": "Un modèle ne démarre pas et ses disques ne changent pas : clonez-le, ou reconvertissez-le en machine virtuelle.",
+      "has_snapshots": "La machine virtuelle a des instantanés : supprimez-les avant d'en faire un modèle.",
+      "suspended": "La machine virtuelle est suspendue : démarrez-la puis éteignez-la avant d'en faire un modèle."
+    },
+    "export": {
+      "exists": "Un fichier de ce nom existe déjà dans le dossier.",
+      "iso_library": "Ce dossier est une bibliothèque ISO, en lecture seule.",
+      "unwritable": "Impossible d'écrire dans ce dossier.",
+      "failed": "L'export a échoué ; rien n'a été laissé derrière."
     }
   },
   "about": {
@@ -1245,5 +1265,30 @@
   "memory": {
     "overTitle": "Les machines virtuelles occupent beaucoup de mémoire",
     "overText": "Les machines virtuelles allumées occupent {{used}} de mémoire sur l'hôte, au-delà de la limite de {{limit}}. La limite se règle dans Édition, Préférences, Mémoire."
+  },
+  "template": {
+    "label": "Modèle",
+    "newVm": "Créer une machine virtuelle depuis ce modèle",
+    "confirm": "Convertir",
+    "linkedHint": "De nouveaux disques qui ne gardent que les changements et lisent le reste dans le modèle. Prêt tout de suite et peu volumineux ; le modèle ne peut pas être supprimé tant que de tels clones existent.",
+    "toTemplate": {
+      "title": "Convertir en modèle",
+      "text": "« {{name}} » devient un modèle : il ne démarre plus, ses disques passent en lecture seule, et de nouvelles machines virtuelles sont clonées à partir de lui."
+    },
+    "toVm": {
+      "title": "Convertir en machine virtuelle",
+      "text": "« {{name}} » redevient une machine virtuelle : elle peut démarrer et ses disques être modifiés. C'est refusé tant que des clones liés en dépendent."
+    }
+  },
+  "export": {
+    "title": "Exporter {{name}}",
+    "intro": "Écrit la machine virtuelle dans un seul fichier .ova, que VMware, VirtualBox et Proxmox VE savent importer.",
+    "name": "Nom du fichier (sans .ova)",
+    "folder": "Dossier",
+    "browse": "Parcourir…",
+    "confirm": "Exporter",
+    "hint": "Les instantanés, les variables du firmware et l'état du TPM ne font pas partie du fichier. Les disques sont compressés : cela peut prendre plusieurs minutes.",
+    "task": "Export de {{name}}",
+    "done": "Exportée dans {{path}}"
   }
 }

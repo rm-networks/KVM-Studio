@@ -24,7 +24,7 @@ interface Props {
 export function CloneWizard({ source, onClose }: Props) {
   const { t } = useTranslation();
   const [step, setStep] = useState<Step>("source");
-  const [kind, setKind] = useState<Kind>("full");
+  const [kind, setKind] = useState<Kind>(source.template ? "linked" : "full");
   const [name, setName] = useState("");
   const [folder, setFolder] = useState(source.folder);
   const [library, setLibrary] = useState<LibraryInfo | null>(null);
@@ -161,7 +161,7 @@ export function CloneWizard({ source, onClose }: Props) {
               </tr>
               <tr>
                 <td>{t("clone.state")}</td>
-                <td>{t(`state.${source.state}`)}</td>
+                <td>{t(source.template ? "template.label" : `state.${source.state}`)}</td>
               </tr>
             </tbody>
           </table>
@@ -183,7 +183,11 @@ export function CloneWizard({ source, onClose }: Props) {
                 <input type="radio" checked={kind === k} onChange={() => setKind(k)} />
                 {t(`clone.kind.${k}`)}
               </label>
-              <p className="check-hint">{t(`clone.kindHint.${k}`)}</p>
+              <p className="check-hint">
+                {t(
+                  k === "linked" && source.template ? "template.linkedHint" : `clone.kindHint.${k}`,
+                )}
+              </p>
             </div>
           ))}
         </>
@@ -249,7 +253,7 @@ export function CloneWizard({ source, onClose }: Props) {
             </tbody>
           </table>
           <p className="muted">{t("clone.summaryHint")}</p>
-          {kind === "linked" && (
+          {kind === "linked" && !source.template && (
             <p className="note note-warn">
               <TriangleAlert aria-hidden />
               <span>{t("clone.linkedWarning", { name: source.name })}</span>

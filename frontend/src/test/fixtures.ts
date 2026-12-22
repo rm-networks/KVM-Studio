@@ -12,6 +12,7 @@ export function makeVm(overrides: Partial<VmSummary> & { name: string }): VmSumm
     files: "own",
     drift: [],
     notes: "",
+    template: false,
     ...overrides,
   };
 }

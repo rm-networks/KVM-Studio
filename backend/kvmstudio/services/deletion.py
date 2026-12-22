@@ -16,6 +16,7 @@ from ..backend.types import KeepReason, KeptFile, VmFiles, VmRecord
 from ..config import Config
 from ..errors import ApiException
 from ..paths import in_iso_library, in_library, library_root, resolve
+from .templates import is_template
 
 
 @dataclass(slots=True)
@@ -134,9 +135,13 @@ def delete_vm(
     record, others = _snapshot(backend, uuid)
     if record.summary.state != "shutoff":
         raise ApiException(409, "vm.not_shut_off", "Power the virtual machine off first")
-    if delete_files:
+    template = is_template(record.metadata)
+    if delete_files or template:
         _no_linked_clones(backend, uuid)
     plan = plan_files(backend, record, others, config) if delete_files else DeletionPlan()
+    if template and not delete_files:
+        # The disks stay: writable again, for the VM they may be given to.
+        backend.vms.set_template(uuid, False)
     backend.vms.undefine(uuid, delete_nvram=plan.delete_nvram)
 
     report = DeletionReport()
