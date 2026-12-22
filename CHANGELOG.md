@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.1.7 (2026-12-23)
+
+Templates, export to OVA, host resources, and Proxmox VE servers.
+
+- Proxmox VE: File > Connect to Server lists the VMs of a server in the
+  library. Start and stop them, use their console with copy and paste, change
+  their memory and processors, clone them, make templates, create new VMs.
+- Copy a VM from this computer to a Proxmox VE server, and from the server to
+  this computer. The source is never changed. Copying to a server takes
+  Proxmox VE 8.4 or later and a storage that accepts the content type Import;
+  copying from a server reads the disks over SSH and takes the root account.
+- The certificate and the SSH key of a server are shown before anything is
+  sent to it. Its password is asked at each connection and never saved.
+- Templates: VM > Manage > Convert to Template. A template cannot start, its
+  disks are read only, and it is used to make full or linked clones. It can
+  become a normal VM again as long as no linked clone depends on it.
+- Export to OVA: VM > Manage > Export to OVA writes the VM to a single file.
+- Home shows the processors, memory and disk of the computer: green, orange
+  from 80 %, red above 95 %.
+- The packages now depend on the OpenSSH client.
+
 ## 1.1.6 (2026-12-11)
 
 An internal reorganisation, with no change to what KVM Studio does or shows.

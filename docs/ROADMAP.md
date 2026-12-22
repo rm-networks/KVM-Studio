@@ -100,9 +100,15 @@ Backend abstraction layer: the core speaks to the hypervisor through a common
 interface, and libvirt is its only implementation. No visible change.
 Other platforms: exploration, without commitment.
 
+## 1.1.7: done
+
+VM templates (F-87), export to OVA (F-86), resources of the host on Home, and
+Proxmox VE servers (F-110 to F-114): their VMs in the library, consoles, new
+VMs, and copies of VMs both ways.
+
 ## V2 (public release)
 
 Easy Install, virtiofs shared folders, network diagnostics, Bridged, USB
 devices other than storage,
-thumbnails, topology, AutoProtect, import and export of OVF,
-COPR and APT repositories, remote server.
+thumbnails, topology, AutoProtect, import of OVF,
+COPR and APT repositories.

@@ -46,5 +46,8 @@ Please keep the details private until a fixed release is published.
   manages virtual machines but not the host: preferences, the network
   editor, ISO access rights, USB devices, imports and host files outside the
   VM library are refused on every route.
+- Passwords and token secrets of Proxmox VE servers are never written to disk,
+  and nothing is sent to a server before its certificate, or its SSH key, is
+  known or accepted by the user.
 
 Details are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

@@ -391,6 +391,31 @@ device is attached live as `<hostdev type='usb' managed='yes'>` by bus and
 device number; libvirt sets the owner and SELinux label of the device node,
 so the helper is not involved.
 
+## Proxmox VE servers
+
+`pve/` is a client of Proxmox VE's own API and does not go through the backend
+layer: it is not another hypervisor of this computer. It only uses the backend
+for the local half of a copy.
+
+- `client.py`: HTTPS with the standard library, one connection per call. A
+  certificate is trusted when a system authority signed it, or when it is
+  exactly the one the user accepted (it is then the only trusted one). The
+  ticket is renewed every hour; the password stays in memory until the server
+  is disconnected or KVM Studio closes.
+- `servers.py`: `$XDG_CONFIG_HOME/kvm-studio/servers.json`, mode 0600, without
+  any secret.
+- `console.py`: relays noVNC to the server's `vncwebsocket`. The page only gets
+  a single-use key and the password of that VNC session, never the ticket.
+- `transfer.py`: to a server, each disk is flattened to a temporary qcow2 in
+  the library, uploaded and imported (`import-from`). From a server, `ssh.py`
+  runs `qemu-nbd --read-only` there on a private socket forwarded by OpenSSH,
+  and `qemu-img convert` reads it. The export ends with the connection. The
+  password goes to ssh through `SSH_ASKPASS` and the environment of that
+  process, never on a command line; the host key is checked against the one
+  the user accepted, in a known_hosts file made for the occasion.
+
+Every route and the console are refused to a guest of LAN sharing.
+
 ## Source tree
 
 ```
@@ -407,6 +432,7 @@ kvm-studio/
 │   ├── rules.py, paths.py   # path confinement and the rules of the LAN guest
 │   ├── console/             # VNC and serial WebSocket relays
 │   ├── events.py            # live events to /ws/events
+│   ├── pve/                 # Proxmox VE servers (see above)
 │   ├── isolib/              # ISO scan of the libraries
 │   ├── guesttools/files/    # contents of the guest tools CDs
 │   └── backend/             # the common layer (see Backends)

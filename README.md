@@ -25,6 +25,11 @@ and `virsh`, and they keep running when KVM Studio closes.
   forwarding. The host network applet stays free of KVM Studio's interfaces.
 - Snapshots (with or without the memory), clones, disks added, removed and
   expanded, USB storage devices of the host connected to a running VM.
+- Templates that only serve to make full or linked clones, and export of a VM
+  to an OVA file.
+- Proxmox VE servers in the library: power, console with copy and paste, new
+  VMs, and copies of VMs from this computer to the server and back.
+- Processors, memory and disk of the host on the Home tab.
 - Guest tools CD for Windows and Linux, started by the user in the guest.
 - Interface in English and French.
 

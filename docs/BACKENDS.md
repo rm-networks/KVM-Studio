@@ -14,9 +14,9 @@ read-only facets, each grouping the operations of one area:
 | Facet | Operations |
 | --- | --- |
 | `host` | `info`, `hardware`, `kvm`, `memory_used_by_vms` |
-| `vms` | `summaries`, `files`, `records`, `record`, `set_metadata`, `rebase_files`, `repoint_disks`, `adopt_copies`, `undefine`, `snapshot_count`, `linked_clones`, `power`, `rename`, `running`, `stop_running` |
-| `storage` | `format_from_name`, `backing_files`, `image_info`, `rebase_unsafe`, `convert` |
-| `creation` | `create`, `prepare_clone` |
+| `vms` | `summaries`, `files`, `records`, `record`, `set_metadata`, `rebase_files`, `repoint_disks`, `adopt_copies`, `undefine`, `snapshot_count`, `firmware_variables`, `set_firmware_variables`, `set_template`, `linked_clones`, `power`, `rename`, `running`, `stop_running` |
+| `storage` | `format_from_name`, `backing_files`, `image_info`, `rebase_unsafe`, `convert`, `copy_with_progress`, `copy_from_socket` |
+| `creation` | `create`, `prepare_clone`, `prepare_export` |
 | `hardware` | `get`, `set_cpu_memory`, `set_notes`, `add_nic`, `update_nic`, `new_mac`, `remove_nic`, `add_cdrom`, `remove_cdrom`, `set_media` |
 | `disks` | `size`, `expand`, `default_dir`, `add`, `remove` |
 | `options` | `get`, `update`, `after_reboot` |
@@ -31,7 +31,7 @@ read-only facets, each grouping the operations of one area:
 | `events` | `subscribe`, `unsubscribe`, `ping` |
 | `setup` | `account`, `host_checks`, `account_access`, `grant_account_access`, `default_networks`, `create_default_networks` |
 | `uninstall` | `plan`, `execute`, `installed_from_package`, `package_present`, `remove_package` |
-| `platform` | `host_addresses`, `listening_ports`, `open_lan_port`, `close_lan_port`, `environment_checks`, `uninstall_in_terminal` |
+| `platform` | `usage`, `host_addresses`, `listening_ports`, `open_lan_port`, `close_lan_port`, `environment_checks`, `uninstall_in_terminal` |
 
 Each operation is documented where it is declared. The rules every backend
 follows:

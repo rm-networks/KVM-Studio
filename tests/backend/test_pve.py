@@ -259,6 +259,26 @@ def test_a_failed_upload_leaves_nothing(studio: Studio, pve: FakePve, library: P
     assert not list(library.glob(".transfer-*"))
 
 
+def test_an_upload_cut_on_the_way_starts_again(
+    studio: Studio, pve: FakePve, library: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    uuid = _local_vm(studio, library)
+    base = studio.connect()
+    real = pve_client.PveClient.upload
+    cuts: list[int] = []
+
+    def cut_once(self: pve_client.PveClient, *args: Any) -> Any:
+        if not cuts:
+            cuts.append(1)
+            raise pve_client.unreachable("pve", 8006, BrokenPipeError())
+        return real(self, *args)
+
+    monkeypatch.setattr(pve_client.PveClient, "upload", cut_once)
+    body = {"uuid": uuid, "node": "pve", "storage": "local", "name": "Web"}
+    task = studio.finish(studio.http.post(f"{base}/upload", json=body))
+    assert task["state"] == "done", task
+
+
 @pytest.fixture
 def served(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[tuple[str, ...]]:
     asked: list[tuple[str, ...]] = []

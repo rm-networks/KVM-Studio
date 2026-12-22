@@ -171,7 +171,7 @@ Only what works is shown: an entry, a tile or a setting that is not available ye
 
 | Menu | Entries |
 | --- | --- |
-| File | New Virtual Machine… (Ctrl+N), Open… (Ctrl+O: libvirt XML, OVA/OVF), Scan for Virtual Machines…, Configure Auto Start of VMs…, Close Tab (Ctrl+W), Connect to a Server… (V2), Export to OVF…, Quit |
+| File | New Virtual Machine… (Ctrl+N), Open… (Ctrl+O: libvirt XML, OVA/OVF), Scan for Virtual Machines…, Configure Auto Start of VMs…, Close Tab (Ctrl+W), Connect to Server… (F-110), Quit |
 | Edit | Cut / Copy / Paste, Virtual Network Editor…, Preferences… (Ctrl+P) |
 | View | Full Screen (Ctrl+Alt+Enter), Toggle Application Full Screen (F11), Autofit Guest, Console View, Fit Guest Now, Fit Window Now, Customize › (library, toolbar, status bar, thumbnails) |
 | VM | Open in a Tab, Power ›, Removable Devices ›, Pause (Ctrl+Shift+P), Send Key ›, Grab Input (Ctrl+G), Snapshot Manager…, Capture Screen (Ctrl+Alt+PrtScn), Manage › (clone, rename, move to, file moves, remove, delete from disk), Install Guest Tools…, Settings… (Ctrl+D) |
@@ -317,7 +317,8 @@ The library folders are real folders on disk: what the user sees in the tree mat
 - **F-83** AutoProtect: scheduled snapshots with rotation.
 - **F-84** Full clone and linked clone (details in 6.9.1).
 - **F-85** OVA/OVF/VMDK import: extraction, qcow2 conversion, translation of the OVF hardware, import report.
-- **F-86** Export to OVF.
+- **F-86** Export to OVA (1.1.7), owner only: VM > Manage > Export to OVA… writes one `.ova` file (OVF descriptor, compressed VMDK disks, SHA-256 manifest) in a folder of the host, in the background. The VM must be powered off and stays unchanged. Snapshots, the TPM state and the UEFI variables are not part of the format.
+- **F-87** Templates (1.1.7): VM > Manage > Convert to Template on a powered-off VM without snapshots. A template never starts, its disks are read only and its hardware is not changed; it is only cloned, linked by default. Convert to Virtual Machine undoes it, except while linked clones depend on it.
 
 #### 6.9.1 Cloning (F-84)
 
@@ -349,6 +350,18 @@ The library folders are real folders on disk: what the user sees in the tree mat
 - **F-105** Login security: self-signed HTTPS (TLS 1.2 or later, AEAD suites), hashed password, temporary lockout after 5 attempts counted before the check, sessions expired after inactivity.
 - **F-106** Port opened and closed automatically in the firewall (firewalld or ufw) when LAN sharing is turned on or off.
 
+### 6.12 Proxmox VE servers (1.1.7)
+
+Owner only, like everything that concerns other computers.
+
+- **F-110** File > Connect to Server… signs in to a Proxmox VE server (user and password with an optional TOTP code, or an API token). A certificate that no known authority signed is shown by its SHA-256 fingerprint before anything is sent, then remembered; another certificate later is refused and told. The address, the user, the certificate and the SSH key are saved; passwords and token secrets never are, they are asked at each connection.
+- **F-111** The servers and their VMs are listed in the library under this computer. A remote VM has a tab like a local one: power actions, settings (name, memory, processors), clone, template, delete, and its console with copy and paste of text (Proxmox VE's VNC clipboard, with `spice-vdagent` in the guest).
+- **F-112** New VM on a server: system, ISO image, memory, processors, disk, storage, bridge, UEFI, Secure Boot and TPM.
+- **F-113** Copy a VM to a server: disks and UEFI variables are uploaded through the API to a storage with the content type Import (Proxmox VE 8.4 or later), imported, then the uploads are removed.
+- **F-114** Copy a VM from a server: Proxmox VE has no API to download a disk, so the disks are read over SSH as root, which takes a connection as `root@pam` with its password. The SSH key is confirmed like the certificate.
+- Both copies need the VM powered off and leave the source as it is. Snapshots and the TPM state are not copied; the interface says what was left out.
+- Containers, snapshots on the server, live migration and the other settings stay in the web interface of the server, one click away.
+
 ## 7. Prioritization
 
 The MVP is Romain's personal tool on Fedora: installed from the .rpm, it builds an OPNsense lab with 3 NICs (NAT + 2 Host-only) from an ISO stored in a subfolder, with copy and paste, in window mode.
@@ -359,7 +372,7 @@ The MVP is Romain's personal tool on Fedora: installed from the .rpm, it builds 
 | MVP | Romain, Fedora | F-01, F-02, F-03, F-04, F-10, F-12, F-20, F-22, F-24, F-30, F-31, F-33, F-34, F-35, F-40, F-41, F-52, F-53, F-60, F-61, F-62, F-64, F-70, F-71, F-72, F-73 (without port forwarding), F-76, F-77, F-90, F-93, F-94 (window + local web), F-95 (.rpm + first run) | OPNsense 3 NIC lab + Windows 11 installed, guest tools in one click, copy and paste OK, clean network applet |
 | Before V1 | Romain, Fedora | F-36, F-84, English as the source language, redesign of the interface, vnet* hidden from NetworkManager | Acceptance feedback of 0.1.0 handled |
 | V1 | Friends, Fedora + Debian/Ubuntu | F-05, F-11, F-13, F-21, F-23, F-25, F-42 to F-45, F-50, F-51, F-54, F-55, F-63, F-73 (port forwarding), F-80 to F-82, F-91, F-92, F-95 (.deb), F-100 to F-106 (LAN sharing + guest account) | A friend installs the .deb or the .rpm and builds their lab alone; working together on the LAN |
-| V2 | Public | F-26 (Easy Install), F-44 (host mount), F-46, F-56, F-57 (other USB devices), F-65 (virtiofs), F-66, F-67, F-74 and F-75 (Bridged), F-78, F-79, F-83, F-85, F-86, COPR/APT repositories, connection to a remote server | A former Workstation user moves their VMs over for good |
+| V2 | Public | F-26 (Easy Install), F-44 (host mount), F-46, F-56, F-57 (other USB devices), F-65 (virtiofs), F-66, F-67, F-74 and F-75 (Bridged), F-78, F-79, F-83, F-85, COPR/APT repositories | A former Workstation user moves their VMs over for good |
 | Later | Public | Other distributions (Arch, openSUSE), PCI passthrough, shareable lab templates | - |
 
 Advised order in the MVP: foundation → UTF-8 copy and paste prototype → list and states → life cycle → library folders → kvmnet + hiding → ISO picker → assistant → console + copy and paste + guest tools → several NICs → .rpm package.
