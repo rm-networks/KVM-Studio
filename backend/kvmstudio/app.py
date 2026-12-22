@@ -30,6 +30,7 @@ from .api import (
     networks,
     options,
     preferences,
+    pve,
     scan,
     session,
     setup,
@@ -61,6 +62,9 @@ from .errors import (
 from .events import EventHub, events_socket
 from .frontend import find_frontend_dir
 from .limits import BodyLimit, SocketLimit, SocketOrigin
+from .pve.console import pve_console
+from .pve.servers import Servers
+from .pve.vms import ConsoleTickets
 from .security_headers import SecurityHeaders
 from .services import memory_watch, vm_view
 from .services.tasks import TaskRegistry
@@ -137,6 +141,8 @@ def create_app(
     )
     app.state.events = hub
     app.state.tasks = TaskRegistry()
+    app.state.pve_servers = Servers()
+    app.state.pve_tickets = ConsoleTickets()
     # Open console connections by VM uuid (shared console, F-104).
     app.state.viewers = {}
     # Set by the shell that started us; tests and --reload have none.
@@ -184,6 +190,7 @@ def create_app(
     private.include_router(library.router)
     private.include_router(networks.router)
     private.include_router(preferences.router)
+    private.include_router(pve.router)
     private.include_router(display.router)
     private.include_router(hardware.router)
     private.include_router(options.router)
@@ -203,6 +210,7 @@ def create_app(
     # WebSockets check the token themselves (see console.vnc).
     app.add_api_websocket_route("/api/vms/{uuid}/console", vnc_console)
     app.add_api_websocket_route("/api/vms/{uuid}/serial", serial_console)
+    app.add_api_websocket_route("/api/pve/servers/{server_id}/console", pve_console)
     app.add_api_websocket_route("/ws/events", events_socket)
 
     if frontend_dir is not None:

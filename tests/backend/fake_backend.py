@@ -247,6 +247,15 @@ class FakeVms:
     def snapshot_count(self, uuid: str) -> int:
         return len(self._state.vm(uuid).snapshots)
 
+    def firmware_variables(self, uuid: str, dest: Path) -> bool:
+        if self._state.vm(uuid).nvram is None:
+            return False
+        dest.write_bytes(b"vars")
+        return True
+
+    def set_firmware_variables(self, uuid: str, source: Path) -> bool:
+        return self._state.vm(uuid).nvram is not None
+
     def set_template(self, uuid: str, template: bool) -> None:
         vm = self._state.vm(uuid)
         if vm.active:
@@ -315,6 +324,18 @@ class FakeStorage:
             shutil.copyfile(src, dest)
         except OSError as exc:
             raise Failed("storage.failed", str(exc)) from exc
+
+    def copy_with_progress(
+        self, src: Path, src_fmt: str, dest: Path, fmt: str, on_progress: Callable[[float], None]
+    ) -> None:
+        shutil.copyfile(src, dest)
+        on_progress(1.0)
+
+    def copy_from_socket(
+        self, socket: Path, dest: Path, fmt: str, on_progress: Callable[[float], None]
+    ) -> None:
+        dest.write_bytes(socket.read_bytes())
+        on_progress(1.0)
 
 
 class FakeCreation:

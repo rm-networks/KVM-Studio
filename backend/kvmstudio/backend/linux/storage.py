@@ -6,6 +6,7 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from ..errors import Failed
 from . import qemu_img
@@ -34,4 +35,23 @@ class Storage:
         try:
             qemu_img.convert(src, src_fmt, dest, fmt)
         except (qemu_img.QemuImgError, subprocess.SubprocessError, OSError) as exc:
+            raise Failed("storage.failed", str(exc)) from exc
+
+    def copy_with_progress(
+        self, src: Path, src_fmt: str, dest: Path, fmt: str, on_progress: Callable[[float], None]
+    ) -> None:
+        self._copy(src, src_fmt, dest, fmt, on_progress)
+
+    def copy_from_socket(
+        self, socket: Path, dest: Path, fmt: str, on_progress: Callable[[float], None]
+    ) -> None:
+        self._copy(f"nbd+unix:///?socket={quote(str(socket))}", "raw", dest, fmt, on_progress)
+
+    @staticmethod
+    def _copy(
+        src: Path | str, src_fmt: str, dest: Path, fmt: str, on_progress: Callable[[float], None]
+    ) -> None:
+        try:
+            qemu_img.convert_progress(src, src_fmt, dest, fmt, on_progress)
+        except (qemu_img.QemuImgError, OSError) as exc:
             raise Failed("storage.failed", str(exc)) from exc

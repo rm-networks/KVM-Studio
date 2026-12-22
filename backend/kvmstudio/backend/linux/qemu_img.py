@@ -116,7 +116,7 @@ def create(path: Path, fmt: str, size_gib: int, *, preallocate: bool) -> None:
 
 
 def convert_progress(
-    src: Path,
+    src: Path | str,
     src_fmt: str,
     dest: Path,
     fmt: str,

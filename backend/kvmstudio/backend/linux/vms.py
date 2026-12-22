@@ -15,7 +15,7 @@ from ...config import Config
 from ...paths import rebased, resolve
 from .. import errors as e
 from ..types import CloseAction, DomainSummary, PowerAction, VmFiles, VmRecord
-from . import domain_xml, qemu_img
+from . import domain_xml, firmware, qemu_img
 from .connection import LibvirtConnection, summarize
 from .disk_format import set_backing_store
 from .errors import facet, kind_of
@@ -284,6 +284,12 @@ class Vms:
             return result
 
         return self._conn.run(op)
+
+    def firmware_variables(self, uuid: str, dest: Path) -> bool:
+        return firmware.export_variables(self._conn, uuid, dest)
+
+    def set_firmware_variables(self, uuid: str, source: Path) -> bool:
+        return firmware.import_variables(self._conn, uuid, source)
 
     def set_template(self, uuid: str, template: bool) -> None:
         def op(c: libvirt.virConnect) -> list[Path]:

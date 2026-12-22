@@ -145,6 +145,12 @@ class VmsFacet(Protocol):
     def linked_clones(self, uuid: str) -> list[str]:
         """Names of the VMs whose disks are overlays of this VM's disks."""
 
+    def firmware_variables(self, uuid: str, dest: Path) -> bool:
+        """Write the UEFI variables to dest as a raw image; False when it cannot be done."""
+
+    def set_firmware_variables(self, uuid: str, source: Path) -> bool:
+        """Give a VM that never ran these variables; False when its firmware cannot use them."""
+
     def set_template(self, uuid: str, template: bool) -> None:
         """Make a shut-off VM without snapshots a template, its disks read only, or back."""
 
@@ -178,6 +184,16 @@ class StorageFacet(Protocol):
 
     def convert(self, src: Path, src_fmt: str, dest: Path, fmt: str) -> None:
         """A full copy of an image; Failed when it cannot be made."""
+
+    def copy_with_progress(
+        self, src: Path, src_fmt: str, dest: Path, fmt: str, on_progress: Callable[[float], None]
+    ) -> None:
+        """convert(), telling how far it went (0 to 1); on_progress may raise to stop it."""
+
+    def copy_from_socket(
+        self, socket: Path, dest: Path, fmt: str, on_progress: Callable[[float], None]
+    ) -> None:
+        """The same, from a disk served on a local socket (NBD)."""
 
 
 class CreationFacet(Protocol):

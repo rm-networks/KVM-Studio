@@ -1,0 +1,352 @@
+"""Proxmox VE servers, their VMs, and copies to and from them (owner only)."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from fastapi import APIRouter, Request
+from pydantic import BaseModel, Field
+
+from ..context import Context
+from ..pve import transfer
+from ..pve import vms as remote
+from ..pve.servers import Server, Servers
+from ..services.tasks import TaskRegistry
+from .clone import TaskInfo, task_info
+from .vms import VmName
+
+router = APIRouter(prefix="/pve", tags=["pve"])
+
+Bus = Literal["scsi", "virtio", "sata", "ide"]
+Nic = Literal["virtio", "e1000", "e1000e", "rtl8139", "vmxnet3"]
+OsType = Literal["l26", "win11", "win10", "win8", "win7", "other"]
+
+
+class PveServer(BaseModel):
+    id: str
+    host: str
+    port: int
+    username: str
+    connected: bool
+
+
+class PveVm(BaseModel):
+    vmid: int
+    name: str
+    node: str
+    state: remote.State
+    template: bool
+    vcpus: int
+    memory_mib: int
+
+
+class PveDisk(BaseModel):
+    key: str
+    volume: str
+    size: str
+
+
+class PveVmDetails(BaseModel):
+    vm: PveVm
+    sockets: int
+    cores: int
+    ostype: str
+    uefi: bool
+    tpm: bool
+    clipboard: bool
+    notes: str
+    digest: str
+    disks: list[PveDisk]
+    bridges: list[str]
+
+
+class PveStorage(BaseModel):
+    name: str
+    content: list[str]
+    free: int
+    total: int
+
+
+class PveNode(BaseModel):
+    storages: list[PveStorage]
+    bridges: list[str]
+    isos: list[str]
+    cpus: int
+    memory_mib: int
+
+
+class ConnectRequest(BaseModel):
+    host: str = Field(max_length=255)
+    port: int = Field(default=8006, ge=1, le=65535)
+    username: str = Field(max_length=128)
+    password: str = Field(min_length=1, max_length=1024)
+    otp: str | None = Field(default=None, max_length=64)
+    # The certificate the user was shown and accepted.
+    accepted_fingerprint: str | None = None
+
+
+class PowerRequest(BaseModel):
+    action: remote.Power
+
+
+class ChangeRequest(BaseModel):
+    name: str
+    memory_mib: int = Field(ge=16)
+    cores: int = Field(ge=1, le=512)
+    digest: str
+
+
+class CloneRequest(BaseModel):
+    name: str
+    full: bool = True
+
+
+class CreateRequest(BaseModel):
+    node: str
+    name: str
+    ostype: OsType = "l26"
+    memory_mib: int = Field(ge=16)
+    cores: int = Field(ge=1, le=512)
+    storage: str
+    disk_gib: int = Field(ge=1, le=65536)
+    bus: Bus = "scsi"
+    bridge: str | None = None
+    nic_model: Nic = "virtio"
+    iso: str | None = None
+    uefi: bool = False
+    secure_boot: bool = False
+    tpm: bool = False
+    start: bool = False
+
+
+class DownloadRequest(BaseModel):
+    name: VmName
+    folder: str = ""
+    network: str | None = None
+    # The SSH key the user was shown and accepted.
+    accepted_key: str | None = None
+
+
+class UploadRequest(BaseModel):
+    uuid: str
+    node: str
+    storage: str
+    bridge: str | None = None
+    name: str
+
+
+class ConsoleKey(BaseModel):
+    key: str
+    password: str
+
+
+def _servers(request: Request) -> Servers:
+    servers: Servers = request.app.state.pve_servers
+    return servers
+
+
+def _shown(servers: Servers, server: Server) -> PveServer:
+    return PveServer(
+        id=server.id,
+        host=server.host,
+        port=server.port,
+        username=server.username,
+        connected=servers.connected(server.id),
+    )
+
+
+def _vm(vm: remote.RemoteVm) -> PveVm:
+    return PveVm(
+        vmid=vm.vmid,
+        name=vm.name,
+        node=vm.node,
+        state=vm.state,
+        template=vm.template,
+        vcpus=vm.vcpus,
+        memory_mib=vm.memory_mib,
+    )
+
+
+# Every route below waits for the network: plain functions, run in threads.
+
+
+@router.get("/servers")
+def list_servers(request: Request) -> list[PveServer]:
+    servers = _servers(request)
+    return [_shown(servers, s) for s in servers.all()]
+
+
+@router.post("/servers", status_code=201)
+def connect(request: Request, body: ConnectRequest) -> PveServer:
+    servers = _servers(request)
+    server = servers.connect(
+        body.host,
+        body.port,
+        body.username,
+        body.password,
+        otp=body.otp,
+        accepted=body.accepted_fingerprint,
+    )
+    return _shown(servers, server)
+
+
+@router.post("/servers/{server_id}/disconnect", status_code=204)
+def disconnect(request: Request, server_id: str) -> None:
+    _servers(request).disconnect(server_id)
+
+
+@router.delete("/servers/{server_id}", status_code=204)
+def forget(request: Request, server_id: str) -> None:
+    _servers(request).forget(server_id)
+
+
+@router.get("/servers/{server_id}/vms")
+def list_vms(request: Request, server_id: str) -> list[PveVm]:
+    return [_vm(v) for v in remote.list_vms(_servers(request).client(server_id))]
+
+
+@router.get("/servers/{server_id}/nodes")
+def list_nodes(request: Request, server_id: str) -> list[str]:
+    return remote.nodes(_servers(request).client(server_id))
+
+
+@router.get("/servers/{server_id}/nodes/{node}")
+def node_resources(request: Request, server_id: str, node: str) -> PveNode:
+    found = remote.resources(_servers(request).client(server_id), remote.check_id(node))
+    return PveNode(
+        storages=[
+            PveStorage(name=s.name, content=s.content, free=s.free, total=s.total)
+            for s in found.storages
+        ],
+        bridges=found.bridges,
+        isos=found.isos,
+        cpus=found.cpus,
+        memory_mib=found.memory_mib,
+    )
+
+
+@router.post("/servers/{server_id}/vms", status_code=201)
+def create_vm(request: Request, server_id: str, body: CreateRequest) -> PveVm:
+    client = _servers(request).client(server_id)
+    vmid, task = remote.create(client, remote.NewRemoteVm(**body.model_dump()))
+    client.wait(task)
+    return _vm(remote.find(client, vmid))
+
+
+@router.get("/servers/{server_id}/vms/{vmid}")
+def vm_details(request: Request, server_id: str, vmid: int) -> PveVmDetails:
+    client = _servers(request).client(server_id)
+    vm = remote.find(client, vmid)
+    config = remote.config_of(client, vm)
+    return PveVmDetails(
+        vm=_vm(vm),
+        sockets=config.sockets,
+        cores=config.cores,
+        ostype=config.ostype,
+        uefi=config.uefi,
+        tpm=config.tpm,
+        clipboard=config.clipboard,
+        notes=config.notes,
+        digest=config.digest,
+        disks=[PveDisk(key=d.key, volume=d.volume, size=d.size) for d in config.disks],
+        bridges=[bridge for _model, bridge in config.nics],
+    )
+
+
+@router.put("/servers/{server_id}/vms/{vmid}", status_code=204)
+def change_vm(request: Request, server_id: str, vmid: int, body: ChangeRequest) -> None:
+    client = _servers(request).client(server_id)
+    remote.change(
+        client,
+        remote.find(client, vmid),
+        name=body.name,
+        memory_mib=body.memory_mib,
+        cores=body.cores,
+        digest=body.digest,
+    )
+
+
+@router.delete("/servers/{server_id}/vms/{vmid}", status_code=204)
+def delete_vm(request: Request, server_id: str, vmid: int) -> None:
+    client = _servers(request).client(server_id)
+    client.wait(remote.delete(client, remote.find(client, vmid)))
+
+
+@router.post("/servers/{server_id}/vms/{vmid}/power", status_code=204)
+def power(request: Request, server_id: str, vmid: int, body: PowerRequest) -> None:
+    client = _servers(request).client(server_id)
+    task = remote.power(client, remote.find(client, vmid), body.action)
+    if body.action != "shutdown":  # the guest takes its time, or ignores it
+        client.wait(task)
+
+
+@router.post("/servers/{server_id}/vms/{vmid}/clipboard", status_code=204)
+def enable_clipboard(request: Request, server_id: str, vmid: int) -> None:
+    client = _servers(request).client(server_id)
+    remote.enable_clipboard(client, remote.find(client, vmid))
+
+
+@router.post("/servers/{server_id}/vms/{vmid}/template", status_code=204)
+def make_template(request: Request, server_id: str, vmid: int) -> None:
+    client = _servers(request).client(server_id)
+    client.wait(remote.make_template(client, remote.find(client, vmid)))
+
+
+@router.post("/servers/{server_id}/vms/{vmid}/clone", status_code=202)
+def clone_vm(request: Request, server_id: str, vmid: int, body: CloneRequest) -> TaskInfo:
+    client = _servers(request).client(server_id)
+    new, upid = remote.clone(client, remote.find(client, vmid), body.name, full=body.full)
+
+    def job(_task: object) -> dict[str, object]:
+        client.wait(upid)
+        return {"vmid": new, "name": body.name}
+
+    registry: TaskRegistry = request.app.state.tasks
+    return task_info(registry.start("pve_clone", job))
+
+
+@router.post("/servers/{server_id}/vms/{vmid}/console")
+def console(request: Request, server_id: str, vmid: int) -> ConsoleKey:
+    """Opens the display on the server; the key goes to the console WebSocket at once."""
+    client = _servers(request).client(server_id)
+    tickets: remote.ConsoleTickets = request.app.state.pve_tickets
+    key, password = tickets.open(client, server_id, remote.find(client, vmid))
+    return ConsoleKey(key=key, password=password)
+
+
+@router.post("/servers/{server_id}/vms/{vmid}/download", status_code=202)
+def download(
+    ctx: Context, request: Request, server_id: str, vmid: int, body: DownloadRequest
+) -> TaskInfo:
+    """Copy a VM of the server to this computer: follow /tasks/{id}."""
+    servers = _servers(request)
+    job = transfer.prepare_download(
+        servers,
+        servers.server(server_id),
+        ctx.backend,
+        ctx.config,
+        vmid,
+        name=body.name,
+        folder=body.folder,
+        network=body.network,
+        accepted_key=body.accepted_key,
+    )
+    registry: TaskRegistry = request.app.state.tasks
+    return task_info(registry.start("pve_download", job))
+
+
+@router.post("/servers/{server_id}/upload", status_code=202)
+def upload(ctx: Context, request: Request, server_id: str, body: UploadRequest) -> TaskInfo:
+    """Copy a VM of this computer to the server: follow /tasks/{id}."""
+    job = transfer.prepare_upload(
+        _servers(request).client(server_id),
+        ctx.backend,
+        ctx.config,
+        body.uuid,
+        node=body.node,
+        storage=body.storage,
+        bridge=body.bridge,
+        name=body.name,
+    )
+    registry: TaskRegistry = request.app.state.tasks
+    return task_info(registry.start("pve_upload", job))
