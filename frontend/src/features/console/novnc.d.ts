@@ -3,6 +3,7 @@ declare module "@novnc/novnc" {
   export interface RfbOptions {
     shared?: boolean;
     wsProtocols?: string[];
+    credentials?: { password: string };
   }
 
   export default class RFB extends EventTarget {

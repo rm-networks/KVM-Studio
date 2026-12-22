@@ -96,7 +96,7 @@ class ChangeRequest(BaseModel):
     digest: str
 
 
-class CloneRequest(BaseModel):
+class PveCloneRequest(BaseModel):
     name: str
     full: bool = True
 
@@ -293,7 +293,7 @@ def make_template(request: Request, server_id: str, vmid: int) -> None:
 
 
 @router.post("/servers/{server_id}/vms/{vmid}/clone", status_code=202)
-def clone_vm(request: Request, server_id: str, vmid: int, body: CloneRequest) -> TaskInfo:
+def clone_vm(request: Request, server_id: str, vmid: int, body: PveCloneRequest) -> TaskInfo:
     client = _servers(request).client(server_id)
     new, upid = remote.clone(client, remote.find(client, vmid), body.name, full=body.full)
 

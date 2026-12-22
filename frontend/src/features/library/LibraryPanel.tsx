@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { ApiError, LibraryInfo, VmSummary } from "../../api/client";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import type { VmFilter, VmSort } from "./filter";
+import { PveTree } from "../pve/PveTree";
 import { LibraryTree } from "./LibraryTree";
 import { buildTree } from "./tree";
 import "./LibraryPanel.css";
@@ -16,6 +17,7 @@ interface Props {
   loading: boolean;
   error: ApiError | null;
   selected: string | null;
+  activeTab: string;
   onSelect: (id: string) => void;
   onOpen: (uuid: string) => void;
   onRefresh: () => void;
@@ -41,6 +43,7 @@ export function LibraryPanel({
   loading,
   error,
   selected,
+  activeTab,
   onSelect,
   onOpen,
   onRefresh,
@@ -140,6 +143,7 @@ export function LibraryPanel({
             vmsByUuid={vmsByUuid}
           />
         )}
+        <PveTree active={activeTab} query={query} runningOnly={filter === "running"} />
       </div>
     </aside>
   );

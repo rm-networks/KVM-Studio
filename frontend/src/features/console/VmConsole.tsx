@@ -1,6 +1,13 @@
 import RFB from "@novnc/novnc";
 import { Users } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, type DisplayInfo } from "../../api/client";
@@ -19,6 +26,7 @@ import {
   updateConsole,
 } from "./consoleRegistry";
 import { pressCombo } from "./keys";
+import { socketUrl } from "./socketUrl";
 import { isShared, subscribeViewers, useViewers } from "./viewers";
 import "./VmConsole.css";
 
@@ -70,10 +78,7 @@ const XK_INSERT = 0xff63;
 // Lets the guest agent take the clipboard before the paste keystroke arrives.
 const PASTE_DELAY_MS = 150;
 
-function consoleUrl(uuid: string): string {
-  const scheme = window.location.protocol === "https:" ? "wss" : "ws";
-  return `${scheme}://${window.location.host}/api/vms/${encodeURIComponent(uuid)}/console`;
-}
+const consoleUrl = (uuid: string) => socketUrl(`/api/vms/${encodeURIComponent(uuid)}/console`);
 
 function pasteKey(e: KeyboardEvent): [number, string] | null {
   if (e.ctrlKey && !e.altKey && !e.metaKey && e.code === "KeyV") return [XK_V, "KeyV"];
@@ -233,13 +238,145 @@ function BootSplash() {
   );
 }
 
-function VncScreen({
+/** Connects noVNC to screen; returns what closes it. */
+function openScreen(
+  screen: HTMLDivElement,
+  uuid: string,
+  setStatus: Dispatch<SetStateAction<Status>>,
+  url: string,
+  password?: string,
+): () => void {
+  const rfb = new RFB(screen, url, {
+    shared: true,
+    credentials: password === undefined ? undefined : { password },
+    wsProtocols: ["binary", `kvmstudio.${getToken() ?? ""}`],
+  });
+  rfb.scaleViewport = true;
+  rfb.focusOnClick = true;
+  rfb.background = "transparent";
+  const bridge = new ClipboardBridge(rfb, hostClipboard);
+
+  const timer = setTimeout(() => {
+    setStatus((s) => (s === "connecting" ? "timeout" : s));
+  }, CONNECT_TIMEOUT_MS);
+  // noVNC asks the server for the console's size when resizeSession is set.
+  const fitGuest = () => {
+    if (!getAutofit() || rfb.viewOnly || isShared(uuid)) return;
+    rfb.resizeSession = true;
+    rfb.resizeSession = false;
+  };
+  let fitTimer: ReturnType<typeof setTimeout> | undefined;
+  const scheduleFit = () => {
+    clearTimeout(fitTimer);
+    fitTimer = setTimeout(fitGuest, AUTOFIT_DELAY_MS);
+  };
+  const resizes = new ResizeObserver(scheduleFit);
+  const stopAutofit = subscribeAutofit(scheduleFit);
+  // Back to one person: the guest follows this window again. A request the
+  // server held back while shared got no answer: noVNC must not wait for it.
+  let wasShared = isShared(uuid);
+  const stopViewers = subscribeViewers(() => {
+    const shared = isShared(uuid);
+    if (wasShared && !shared) {
+      (rfb as unknown as { _pendingRemoteResize: boolean })._pendingRemoteResize = false;
+      scheduleFit();
+    }
+    wasShared = shared;
+  });
+  const onConnect = () => {
+    clearTimeout(timer);
+    setStatus("connected");
+    resizes.observe(screen);
+    scheduleFit();
+    registerConsole(uuid, {
+      sendKeys: (keys) => pressCombo((s, c, d) => rfb.sendKey(s, c, d), keys),
+      grab: () => rfb.focus(),
+      grabbed: false,
+    });
+  };
+  const onDisconnect = () => {
+    clearTimeout(timer);
+    unregisterConsole(uuid);
+    setStatus((s) => (s === "timeout" ? s : "disconnected"));
+  };
+  const onClipboard = (e: Event) => {
+    const text = (e as CustomEvent<{ text: string }>).detail.text;
+    void bridge.fromGuest(text);
+  };
+  const onFocus = () => {
+    updateConsole(uuid, { grabbed: true });
+    void bridge.toGuest();
+  };
+  const onBlur = (e: FocusEvent) => {
+    if (!screen.contains(e.relatedTarget as Node | null)) updateConsole(uuid, { grabbed: false });
+  };
+  // Ctrl+Alt pressed and released alone gives the keyboard back to the host.
+  let releasePending = false;
+  const onKeyUp = (e: KeyboardEvent) => {
+    if (releasePending && (e.key === "Control" || e.key === "Alt")) {
+      releasePending = false;
+      (document.activeElement as HTMLElement | null)?.blur();
+    }
+  };
+  // Capture phase: runs before noVNC forwards the keystroke to the guest.
+  const onKeyDown = (e: KeyboardEvent) => {
+    releasePending = (e.key === "Alt" && e.ctrlKey) || (e.key === "Control" && e.altKey);
+    if (e.ctrlKey && e.altKey && e.key === "Enter") {
+      // Full screen key for the host (handled at the window level), not the guest.
+      e.stopImmediatePropagation();
+      return;
+    }
+    const key = pasteKey(e);
+    if (!key) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    void (async () => {
+      if (await bridge.toGuest()) await sleep(PASTE_DELAY_MS);
+      // The modifier is already down on the guest side; replay the key itself.
+      rfb.sendKey(key[0], key[1], true);
+      rfb.sendKey(key[0], key[1], false);
+    })();
+  };
+
+  rfb.addEventListener("connect", onConnect);
+  rfb.addEventListener("disconnect", onDisconnect);
+  rfb.addEventListener("clipboard", onClipboard);
+  screen.addEventListener("focusin", onFocus);
+  screen.addEventListener("focusout", onBlur);
+  screen.addEventListener("keydown", onKeyDown, { capture: true });
+  screen.addEventListener("keyup", onKeyUp, { capture: true });
+
+  return () => {
+    clearTimeout(timer);
+    clearTimeout(fitTimer);
+    resizes.disconnect();
+    stopAutofit();
+    stopViewers();
+    unregisterConsole(uuid);
+    screen.removeEventListener("focusin", onFocus);
+    screen.removeEventListener("focusout", onBlur);
+    screen.removeEventListener("keydown", onKeyDown, { capture: true });
+    screen.removeEventListener("keyup", onKeyUp, { capture: true });
+    rfb.removeEventListener("connect", onConnect);
+    rfb.removeEventListener("disconnect", onDisconnect);
+    rfb.removeEventListener("clipboard", onClipboard);
+    rfb.disconnect();
+  };
+}
+
+/** Where a console connects, when it is not a VM of this computer; asked at each attempt. */
+export type ConsoleSource = () => Promise<{ url: string; password: string }>;
+
+export function VncScreen({
   uuid,
+  source,
   splash = false,
   onConnected,
   children,
 }: {
+  /** The VM, or whatever names this console. */
   uuid: string;
+  source?: ConsoleSource;
   splash?: boolean;
   onConnected?: (connected: boolean) => void;
   children?: ReactNode;
@@ -257,123 +394,20 @@ function VncScreen({
     // Out of sight for a while: no stream (it connects again once shown).
     if (!screen || paused) return;
     setStatus("connecting");
-
-    const rfb = new RFB(screen, consoleUrl(uuid), {
-      shared: true,
-      wsProtocols: ["binary", `kvmstudio.${getToken() ?? ""}`],
-    });
-    rfb.scaleViewport = true;
-    rfb.focusOnClick = true;
-    rfb.background = "transparent";
-    const bridge = new ClipboardBridge(rfb, hostClipboard);
-
-    const timer = setTimeout(() => {
-      setStatus((s) => (s === "connecting" ? "timeout" : s));
-    }, CONNECT_TIMEOUT_MS);
-    // noVNC asks the server for the console's size when resizeSession is set.
-    const fitGuest = () => {
-      if (!getAutofit() || rfb.viewOnly || isShared(uuid)) return;
-      rfb.resizeSession = true;
-      rfb.resizeSession = false;
-    };
-    let fitTimer: ReturnType<typeof setTimeout> | undefined;
-    const scheduleFit = () => {
-      clearTimeout(fitTimer);
-      fitTimer = setTimeout(fitGuest, AUTOFIT_DELAY_MS);
-    };
-    const resizes = new ResizeObserver(scheduleFit);
-    const stopAutofit = subscribeAutofit(scheduleFit);
-    // Back to one person: the guest follows this window again. A request the
-    // server held back while shared got no answer: noVNC must not wait for it.
-    let wasShared = isShared(uuid);
-    const stopViewers = subscribeViewers(() => {
-      const shared = isShared(uuid);
-      if (wasShared && !shared) {
-        (rfb as unknown as { _pendingRemoteResize: boolean })._pendingRemoteResize = false;
-        scheduleFit();
-      }
-      wasShared = shared;
-    });
-    const onConnect = () => {
-      clearTimeout(timer);
-      setStatus("connected");
-      resizes.observe(screen);
-      scheduleFit();
-      registerConsole(uuid, {
-        sendKeys: (keys) => pressCombo((s, c, d) => rfb.sendKey(s, c, d), keys),
-        grab: () => rfb.focus(),
-        grabbed: false,
-      });
-    };
-    const onDisconnect = () => {
-      clearTimeout(timer);
-      unregisterConsole(uuid);
-      setStatus((s) => (s === "timeout" ? s : "disconnected"));
-    };
-    const onClipboard = (e: Event) => {
-      const text = (e as CustomEvent<{ text: string }>).detail.text;
-      void bridge.fromGuest(text);
-    };
-    const onFocus = () => {
-      updateConsole(uuid, { grabbed: true });
-      void bridge.toGuest();
-    };
-    const onBlur = (e: FocusEvent) => {
-      if (!screen.contains(e.relatedTarget as Node | null)) updateConsole(uuid, { grabbed: false });
-    };
-    // Ctrl+Alt pressed and released alone gives the keyboard back to the host.
-    let releasePending = false;
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (releasePending && (e.key === "Control" || e.key === "Alt")) {
-        releasePending = false;
-        (document.activeElement as HTMLElement | null)?.blur();
-      }
-    };
-    // Capture phase: runs before noVNC forwards the keystroke to the guest.
-    const onKeyDown = (e: KeyboardEvent) => {
-      releasePending = (e.key === "Alt" && e.ctrlKey) || (e.key === "Control" && e.altKey);
-      if (e.ctrlKey && e.altKey && e.key === "Enter") {
-        // Full screen key for the host (handled at the window level), not the guest.
-        e.stopImmediatePropagation();
-        return;
-      }
-      const key = pasteKey(e);
-      if (!key) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      void (async () => {
-        if (await bridge.toGuest()) await sleep(PASTE_DELAY_MS);
-        // The modifier is already down on the guest side; replay the key itself.
-        rfb.sendKey(key[0], key[1], true);
-        rfb.sendKey(key[0], key[1], false);
-      })();
-    };
-
-    rfb.addEventListener("connect", onConnect);
-    rfb.addEventListener("disconnect", onDisconnect);
-    rfb.addEventListener("clipboard", onClipboard);
-    screen.addEventListener("focusin", onFocus);
-    screen.addEventListener("focusout", onBlur);
-    screen.addEventListener("keydown", onKeyDown, { capture: true });
-    screen.addEventListener("keyup", onKeyUp, { capture: true });
-
+    if (!source) return openScreen(screen, uuid, setStatus, consoleUrl(uuid));
+    let close: (() => void) | undefined;
+    let gone = false;
+    source().then(
+      ({ url, password }) => {
+        if (!gone) close = openScreen(screen, uuid, setStatus, url, password);
+      },
+      () => !gone && setStatus("disconnected"),
+    );
     return () => {
-      clearTimeout(timer);
-      clearTimeout(fitTimer);
-      resizes.disconnect();
-      stopAutofit();
-      stopViewers();
-      unregisterConsole(uuid);
-      screen.removeEventListener("focusin", onFocus);
-      screen.removeEventListener("focusout", onBlur);
-      screen.removeEventListener("keydown", onKeyDown, { capture: true });
-      screen.removeEventListener("keyup", onKeyUp, { capture: true });
-      rfb.removeEventListener("connect", onConnect);
-      rfb.removeEventListener("disconnect", onDisconnect);
-      rfb.removeEventListener("clipboard", onClipboard);
-      rfb.disconnect();
+      gone = true;
+      close?.();
     };
-  }, [uuid, attempt, paused]);
+  }, [uuid, source, attempt, paused]);
 
   useEffect(() => {
     onConnected?.(status === "connected");

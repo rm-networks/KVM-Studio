@@ -2,8 +2,6 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { NotificationProvider } from "../../components/Notifications";
-import { makeVm } from "../../test/fixtures";
-import { VmActionsProvider } from "../vm/VmActions";
 import { FullscreenBar } from "./FullscreenBar";
 
 const BAR_HIDE_MS = 2000;
@@ -19,13 +17,11 @@ describe("FullscreenBar", () => {
     const onExit = vi.fn();
     render(
       <NotificationProvider>
-        <VmActionsProvider>
-          <FullscreenBar
-            vm={makeVm({ name: "OPNsense", state: "running" })}
-            vmConsole={{ sendKeys, grab: vi.fn(), grabbed: true }}
-            onExit={onExit}
-          />
-        </VmActionsProvider>
+        <FullscreenBar
+          vm={{ name: "OPNsense", allows: () => true, power: vi.fn() }}
+          vmConsole={{ sendKeys, grab: vi.fn(), grabbed: true }}
+          onExit={onExit}
+        />
       </NotificationProvider>,
     );
     const bar = screen.getByRole("toolbar", { name: "OPNsense" });

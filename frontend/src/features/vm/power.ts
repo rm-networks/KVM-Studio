@@ -18,6 +18,13 @@ export function powerAllowed(state: VmState, action: PowerAction): boolean {
   }
 }
 
+/** A VM of another host, for the toolbar and the full screen bar. */
+export interface PowerTarget {
+  name: string;
+  allows: (action: PowerAction) => boolean;
+  power: (action: PowerAction) => void;
+}
+
 /** The same for a VM: a template never starts. */
 export function vmAllows(vm: VmSummary, action: PowerAction): boolean {
   return !vm.template && powerAllowed(vm.state, action);

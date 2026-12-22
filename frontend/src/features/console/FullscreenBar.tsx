@@ -3,9 +3,7 @@ import { ChevronDown, Keyboard, Minimize, Power } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { VmSummary } from "../../api/client";
-import { POWER_ACTIONS, vmAllows } from "../vm/power";
-import { useVmActions } from "../vm/vmActionsContext";
+import { POWER_ACTIONS, type PowerTarget } from "../vm/power";
 import type { ConsoleHandle } from "./consoleRegistry";
 import { SendKeyItems } from "./SendKeyItems";
 import "./FullscreenBar.css";
@@ -15,7 +13,7 @@ const BAR_HIDE_MS = 2000;
 const EDGE_PX = 2;
 
 interface Props {
-  vm: VmSummary;
+  vm: PowerTarget;
   vmConsole: ConsoleHandle | null;
   onExit: () => void;
 }
@@ -26,7 +24,6 @@ interface Props {
  */
 export function FullscreenBar({ vm, vmConsole, onExit }: Props) {
   const { t } = useTranslation();
-  const actions = useVmActions();
   const [shown, setShown] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false);
@@ -80,8 +77,8 @@ export function FullscreenBar({ vm, vmConsole, onExit }: Props) {
               <DropdownMenu.Item
                 key={action}
                 className="menu-item"
-                disabled={!vmAllows(vm, action)}
-                onSelect={() => actions.power(vm, action)}
+                disabled={!vm.allows(action)}
+                onSelect={() => vm.power(action)}
               >
                 <span className="menu-indicator" />
                 <span className="menu-label">{t(`power.${action}`)}</span>

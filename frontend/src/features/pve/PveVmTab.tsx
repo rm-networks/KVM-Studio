@@ -1,0 +1,152 @@
+import { Copy, Cpu, Download, MemoryStick, Play, Server, Settings2 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { api } from "../../api/client";
+import { useNotifier } from "../../components/notifier";
+import { ConfirmDialog } from "../vm/ConfirmDialog";
+import { type ConsoleSource, VncScreen } from "../console/VmConsole";
+import { socketUrl } from "../console/socketUrl";
+import { type RemoteVm, remoteTab, usePve } from "./pveContext";
+import { remoteAllows } from "./pveMenu";
+import "../vm/VmTab.css";
+
+/** The screen of a running remote VM, through this computer. */
+function RemoteConsole({ remote }: { remote: RemoteVm }) {
+  const { t } = useTranslation();
+  const { notifyError } = useNotifier();
+  const server = remote.server.id;
+  const { vmid } = remote.vm;
+  const [clipboard, setClipboard] = useState(true);
+  const [confirming, setConfirming] = useState(false);
+  const [asked, setAsked] = useState(false);
+
+  const source = useCallback<ConsoleSource>(async () => {
+    try {
+      const { key, password } = await api.pveConsole(server, vmid);
+      const at = `/api/pve/servers/${encodeURIComponent(server)}/console`;
+      return { url: socketUrl(`${at}?key=${encodeURIComponent(key)}`), password };
+    } catch (err) {
+      notifyError(t("console.title"), err);
+      throw err;
+    }
+  }, [server, vmid, notifyError, t]);
+
+  useEffect(() => {
+    let gone = false;
+    api
+      .pveVm(server, vmid)
+      .then((d) => !gone && setClipboard(d.clipboard))
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+    };
+  }, [server, vmid]);
+
+  return (
+    <VncScreen uuid={remoteTab(server, vmid)} source={source}>
+      {!clipboard && (
+        <div className="console-banner">
+          <span>{t(asked ? "console.restartForClipboard" : "console.clipboardOff")}</span>
+          {!asked && (
+            <button type="button" className="button" onClick={() => setConfirming(true)}>
+              {t("console.enableClipboard")}
+            </button>
+          )}
+        </div>
+      )}
+      {confirming && (
+        <ConfirmDialog
+          title={t("console.enableClipboard")}
+          message={t("pve.clipboardConfirm")}
+          confirmLabel={t("console.enableClipboard")}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => {
+            setConfirming(false);
+            api.pveClipboard(server, vmid).then(
+              () => setAsked(true),
+              (err: unknown) => notifyError(t("console.enableClipboard"), err),
+            );
+          }}
+        />
+      )}
+    </VncScreen>
+  );
+}
+
+/** The tab of a remote VM: its screen while it runs, else what it is and what to do. */
+export function PveVmTab({ remote }: { remote: RemoteVm | null }) {
+  const { t } = useTranslation();
+  const pve = usePve();
+  if (!remote || !pve) return <div className="vm-tab-note">{t("pve.gone")}</div>;
+  const { server, vm } = remote;
+  if (vm.state === "running" || vm.state === "paused") return <RemoteConsole remote={remote} />;
+  return (
+    <div className="vm-summary">
+      <h1 className="vm-summary-name">{vm.name}</h1>
+      <p className="vm-summary-state">{t(vm.template ? "template.label" : `state.${vm.state}`)}</p>
+      {vm.template && (
+        <button type="button" className="vm-summary-action" onClick={() => pve.clone(remote)}>
+          <Copy />
+          {t("template.newVm")}
+        </button>
+      )}
+      {remoteAllows(remote, "start") && (
+        <button
+          type="button"
+          className="vm-summary-action"
+          onClick={() => pve.power(remote, "start")}
+        >
+          <Play />
+          {t("summary.start")}
+        </button>
+      )}
+      <button type="button" className="vm-summary-action" onClick={() => pve.settings(remote)}>
+        <Settings2 />
+        {t("summary.settings")}
+      </button>
+      {vm.state === "shutoff" && (
+        <button type="button" className="vm-summary-action" onClick={() => pve.download(remote)}>
+          <Download />
+          {t("pve.download")}
+        </button>
+      )}
+      <h2 className="vm-summary-heading">{t("summary.devices")}</h2>
+      <table className="vm-summary-devices">
+        <tbody>
+          <tr>
+            <td>
+              <span className="vm-summary-device">
+                <Server aria-hidden />
+                {t("pve.server")}
+              </span>
+            </td>
+            <td>{t("pve.where", { host: server.host, node: vm.node, vmid: vm.vmid })}</td>
+          </tr>
+          <tr>
+            <td>
+              <span className="vm-summary-device">
+                <MemoryStick aria-hidden />
+                {t("summary.memory")}
+              </span>
+            </td>
+            <td>
+              {vm.memory_mib % 1024 === 0
+                ? t("units.gib", { value: vm.memory_mib / 1024 })
+                : t("units.mib", { value: vm.memory_mib })}
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <span className="vm-summary-device">
+                <Cpu aria-hidden />
+                {t("summary.processors")}
+              </span>
+            </td>
+            <td>{vm.vcpus}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}

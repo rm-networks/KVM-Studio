@@ -69,6 +69,13 @@ export type UninstallRequest = components["schemas"]["UninstallRequest"];
 export type UninstallReport = components["schemas"]["UninstallReport"];
 export type CloneRequest = components["schemas"]["CloneRequest"];
 export type TaskInfo = components["schemas"]["TaskInfo"];
+export type PveServer = components["schemas"]["PveServer"];
+export type PveVm = components["schemas"]["PveVm"];
+export type PveVmDetails = components["schemas"]["PveVmDetails"];
+export type PveNode = components["schemas"]["PveNode"];
+export type PveConnect = components["schemas"]["ConnectRequest"];
+export type PveCreate = components["schemas"]["CreateRequest"];
+export type PvePower = components["schemas"]["PowerRequest"]["action"];
 export type PackageState = components["schemas"]["PackageState"];
 type ApiErrorBody = components["schemas"]["ApiError"];
 
@@ -123,6 +130,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 const vmPath = (uuid: string) => `/api/vms/${encodeURIComponent(uuid)}`;
+const pvePath = (server: string) => `/api/pve/servers/${encodeURIComponent(server)}`;
+const pveVmPath = (server: string, vmid: number) => `${pvePath(server)}/vms/${vmid}`;
 
 export const api = {
   info: () => request<AppInfo>("GET", "/api/info"),
@@ -279,6 +288,43 @@ export const api = {
     request<IsoLibraryChange>("POST", "/api/preferences/iso-libraries", library),
   removeIsoLibrary: (path: string) =>
     request<IsoLibraryChange>("POST", "/api/preferences/iso-libraries/remove", { path }),
+  pveServers: () => request<PveServer[]>("GET", "/api/pve/servers"),
+  pveConnect: (body: PveConnect) => request<PveServer>("POST", "/api/pve/servers", body),
+  pveDisconnect: (server: string) => request<undefined>("POST", `${pvePath(server)}/disconnect`),
+  pveForget: (server: string) => request<undefined>("DELETE", pvePath(server)),
+  pveVms: (server: string) => request<PveVm[]>("GET", `${pvePath(server)}/vms`),
+  pveNodes: (server: string) => request<string[]>("GET", `${pvePath(server)}/nodes`),
+  pveNode: (server: string, node: string) =>
+    request<PveNode>("GET", `${pvePath(server)}/nodes/${encodeURIComponent(node)}`),
+  pveCreate: (server: string, body: PveCreate) =>
+    request<PveVm>("POST", `${pvePath(server)}/vms`, body),
+  pveVm: (server: string, vmid: number) => request<PveVmDetails>("GET", pveVmPath(server, vmid)),
+  pveChange: (
+    server: string,
+    vmid: number,
+    body: { name: string; memory_mib: number; cores: number; digest: string },
+  ) => request<undefined>("PUT", pveVmPath(server, vmid), body),
+  pveDelete: (server: string, vmid: number) =>
+    request<undefined>("DELETE", pveVmPath(server, vmid)),
+  pvePower: (server: string, vmid: number, action: PvePower) =>
+    request<undefined>("POST", `${pveVmPath(server, vmid)}/power`, { action }),
+  pveClipboard: (server: string, vmid: number) =>
+    request<undefined>("POST", `${pveVmPath(server, vmid)}/clipboard`),
+  pveTemplate: (server: string, vmid: number) =>
+    request<undefined>("POST", `${pveVmPath(server, vmid)}/template`),
+  pveClone: (server: string, vmid: number, name: string, full: boolean) =>
+    request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/clone`, { name, full }),
+  pveConsole: (server: string, vmid: number) =>
+    request<{ key: string; password: string }>("POST", `${pveVmPath(server, vmid)}/console`),
+  pveDownload: (
+    server: string,
+    vmid: number,
+    body: { name: string; folder: string; network: string | null; accepted_key?: string },
+  ) => request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/download`, body),
+  pveUpload: (
+    server: string,
+    body: { uuid: string; node: string; storage: string; bridge: string | null; name: string },
+  ) => request<TaskInfo>("POST", `${pvePath(server)}/upload`, body),
   networks: () => request<Network[]>("GET", "/api/networks"),
   networkSuggestion: () => request<NetworkSuggestion>("GET", "/api/networks/suggestion"),
   createNetwork: (body: NetworkCreate) => request<Network>("POST", "/api/networks", body),

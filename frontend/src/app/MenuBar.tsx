@@ -30,6 +30,8 @@ interface Props {
   onOpenDisk: () => void;
   /** Host files: none for a guest of LAN sharing. */
   onScan?: () => void;
+  /** Proxmox VE servers: the owner's. */
+  onConnect?: () => void;
   onFullscreen?: () => void;
   onAppFullscreen: () => void;
   onGoHome: () => void;
@@ -48,6 +50,8 @@ interface Props {
   /** A menu of the bar opened (its key), to refresh what it lists. */
   onMenuOpen?: (menu: string) => void;
   vm: VmSummary | null;
+  /** Entries of the VM menu when the VM in sight is on a server. */
+  remoteEntries?: Entry[];
 }
 
 export function MenuBar({
@@ -62,6 +66,7 @@ export function MenuBar({
   onNewVm,
   onOpenDisk,
   onScan,
+  onConnect,
   onFullscreen,
   onAppFullscreen,
   onGoHome,
@@ -76,6 +81,7 @@ export function MenuBar({
   usb,
   onMenuOpen,
   vm,
+  remoteEntries,
 }: Props) {
   const { t } = useTranslation();
   const autofit = useAutofit();
@@ -98,6 +104,7 @@ export function MenuBar({
         item(m("newVm"), ["Ctrl", "N"], onNewVm),
         item(m("open"), undefined, onOpenDisk),
         ...(onScan ? [item(m("scan"), undefined, onScan)] : []),
+        ...(onConnect ? [item(m("connect"), undefined, onConnect)] : []),
         sep,
         item(m("closeTab"), ["Ctrl", "W"], onCloseTab),
         ...(onQuit ? [sep, item(m("quit"), undefined, onQuit)] : []),
@@ -146,7 +153,7 @@ export function MenuBar({
         sub(m("customize"), [check("library"), check("toolbar"), check("statusBar")]),
       ],
     ],
-    ["vm", vmEntries],
+    ["vm", remoteEntries ?? vmEntries],
     [
       "tabs",
       [

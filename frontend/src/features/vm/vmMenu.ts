@@ -21,6 +21,8 @@ export interface VmCommands {
   usb: (vm: VmSummary, device: UsbDevice, connect: boolean) => void;
   /** Writes on the host: absent for a guest of LAN sharing. */
   exportVm?: (vm: VmSummary) => void;
+  /** Copies to a Proxmox VE server: only while connected to one. */
+  toServer?: (vm: VmSummary) => void;
 }
 
 export const VmCommandsContext = createContext<VmCommands | null>(null);
@@ -101,6 +103,15 @@ export function useVmMenu(
     ),
     ...(commands?.exportVm
       ? [item(m("export"), undefined, vm?.state === "shutoff" ? on(commands.exportVm) : undefined)]
+      : []),
+    ...(commands?.toServer
+      ? [
+          item(
+            m("toServer"),
+            undefined,
+            vm?.state === "shutoff" ? on(commands.toServer) : undefined,
+          ),
+        ]
       : []),
     item(m("rename"), undefined, on(actions.rename)),
     item(

@@ -35,6 +35,13 @@ import {
   setFullscreen,
   toggleFullscreen,
 } from "../platform/fullscreen";
+import { PveContext, findRemote, isRemoteTab } from "../features/pve/pveContext";
+import { remoteAllows, remoteMenu } from "../features/pve/pveMenu";
+import { PveVmTab } from "../features/pve/PveVmTab";
+import { UploadDialog } from "../features/pve/UploadDialog";
+import { usePveServers } from "../features/pve/usePveServers";
+import { type PowerTarget, vmAllows } from "../features/vm/power";
+import { useVmActions } from "../features/vm/vmActionsContext";
 import { VmTab } from "../features/vm/VmTab";
 import { storeGuestLanguage } from "../i18n";
 import { diskPicker } from "../platform/folders";
@@ -90,6 +97,7 @@ function MainWindow() {
   const [pickingDisk, setPickingDisk] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [exportFor, setExportFor] = useState<string | null>(null);
+  const [uploadFor, setUploadFor] = useState<string | null>(null);
   const [settingsFor, setSettingsFor] = useState<string | null>(null);
   const [guestToolsFor, setGuestToolsFor] = useState<string | null>(null);
   const [openVms, setOpenVms] = useState<string[]>([]);
@@ -100,7 +108,7 @@ function MainWindow() {
   const [syncedTab, setSyncedTab] = useState<string>(HOME_TAB);
   if (activeTab !== syncedTab) {
     setSyncedTab(activeTab);
-    setSelectedNode(activeTab === HOME_TAB ? null : `v:${activeTab}`);
+    setSelectedNode(activeTab === HOME_TAB || isRemoteTab(activeTab) ? null : `v:${activeTab}`);
   }
   // Quitting asks first what to do with the VMs still running.
   const [quitting, setQuitting] = useState(false);
@@ -145,7 +153,8 @@ function MainWindow() {
 
   // A VM can be missing from the list for a moment (renamed, defined elsewhere):
   // its tab keeps the last known name, and the list is fetched again.
-  const missingTab = vms !== null && openVms.some((uuid) => !vms.some((vm) => vm.uuid === uuid));
+  const missingTab =
+    vms !== null && openVms.some((id) => !isRemoteTab(id) && !vms.some((vm) => vm.uuid === id));
   useEffect(() => {
     if (missingTab) refresh();
   }, [missingTab, refresh]);
@@ -199,17 +208,41 @@ function MainWindow() {
     if (activeTab === uuid) setActiveTab(rest[Math.min(index, rest.length - 1)] ?? HOME_TAB);
   };
 
+  const { pve, dialogs: pveDialogs } = usePveServers({
+    enabled: info != null && !guest,
+    library,
+    localVms: vms,
+    openTab: openVm,
+  });
+  const vmActions = useVmActions();
   const vmByUuid = new Map((vms ?? []).map((vm) => [vm.uuid, vm]));
   const tabs = openVms.map((uuid) => ({
     id: uuid,
-    label: vmByUuid.get(uuid)?.name ?? knownNames.get(uuid) ?? tabNames.get(uuid) ?? "",
+    label:
+      vmByUuid.get(uuid)?.name ??
+      findRemote(pve, uuid)?.vm.name ??
+      knownNames.get(uuid) ??
+      tabNames.get(uuid) ??
+      "",
   }));
   // Menu and toolbar act on the VM of the active tab, else on the library selection.
   const selectedVm = selectedNode?.startsWith("v:") ? selectedNode.slice(2) : "";
   const currentVm = vmByUuid.get(activeTab !== HOME_TAB ? activeTab : selectedVm) ?? null;
+  const currentRemote = findRemote(pve, activeTab);
+  const powerTarget: PowerTarget | null = currentRemote
+    ? {
+        name: currentRemote.vm.name,
+        allows: (action) => remoteAllows(currentRemote, action),
+        power: (action) => pve?.power(currentRemote, action),
+      }
+    : currentVm && {
+        name: currentVm.name,
+        allows: (action) => vmAllows(currentVm, action),
+        power: (action) => vmActions.power(currentVm, action),
+      };
   const { drives, reload: reloadDrives } = useCdroms(currentVm);
   const { devices: usb, reload: reloadUsb } = useUsb(currentVm);
-  const vmConsole = useConsole(currentVm?.uuid);
+  const vmConsole = useConsole(currentRemote ? activeTab : currentVm?.uuid);
   const allTabs = [HOME_TAB, ...openVms];
   const cycleTab = (delta: number) => {
     const at = allTabs.indexOf(activeTab);
@@ -219,7 +252,7 @@ function MainWindow() {
   const consoleFullscreen =
     fullscreenVm !== null &&
     activeTab === fullscreenVm &&
-    ["running", "paused"].includes(vmByUuid.get(fullscreenVm)?.state ?? "")
+    ["running", "paused"].includes((vmByUuid.get(fullscreenVm) ?? currentRemote?.vm)?.state ?? "")
       ? fullscreenVm
       : null;
   const exitConsoleFullscreen = useCallback(() => setFullscreenVm(null), []);
@@ -279,7 +312,10 @@ function MainWindow() {
     nextTab: () => cycleTab(1),
     previousTab: () => cycleTab(-1),
     preferences: () => !guest && setPreferencesOpen(true),
-    settings: () => currentVm && setSettingsFor(currentVm.uuid),
+    settings: () => {
+      if (currentRemote) pve?.settings(currentRemote);
+      else if (currentVm) setSettingsFor(currentVm.uuid);
+    },
     grab: () => vmConsole?.grab(),
     consoleFullscreen: toggleConsoleFullscreen,
     appFullscreen: toggleFullscreen,
@@ -310,6 +346,7 @@ function MainWindow() {
   };
   // A LAN guest keeps the default list: Preferences belong to the owner.
   const hotkeys = (!guest && info?.ui.hotkeys) || DEFAULT_HOTKEYS;
+  const connected = pve?.servers.filter((s) => s.connected) ?? [];
   const vmCommands: VmCommands = {
     openTab: (vm) => openVm(vm.uuid, vm.name),
     settings: (vm) => setSettingsFor(vm.uuid),
@@ -319,6 +356,7 @@ function MainWindow() {
     eject: (vm, target) => setMedia(vm, target, null),
     usb: toggleUsb,
     exportVm: guest ? undefined : (vm) => setExportFor(vm.uuid),
+    toServer: connected.length ? (vm) => setUploadFor(vm.uuid) : undefined,
   };
 
   if (error?.code === "auth.invalid_token") {
@@ -339,222 +377,247 @@ function MainWindow() {
       }}
       onSnapshots={(vm) => setSnapshotFor({ uuid: vm.uuid, kind: "manager" })}
     >
-      <VmCommandsContext.Provider value={vmCommands}>
-        <HotkeysContext.Provider value={hotkeys}>
-          <div className="app">
-            <MenuBar
-              layout={layout}
-              onToggle={toggle}
-              onAbout={() => setAboutOpen(true)}
-              onNetworkEditor={guest ? undefined : () => setNetworkEditorOpen(true)}
-              onPreferences={guest ? undefined : () => setPreferencesOpen(true)}
-              onFirstRun={guest ? undefined : () => setFirstRunOpen(true)}
-              onLogout={guest ? logout : undefined}
-              guestLanguage={
-                guest
-                  ? {
-                      current: i18n.language,
-                      onChange: (language) => {
-                        storeGuestLanguage(language);
-                        void i18n.changeLanguage(language);
-                        document.documentElement.lang = language;
-                      },
-                    }
-                  : undefined
-              }
-              onNewVm={() => setWizardOpen(true)}
-              onOpenDisk={openDisk}
-              onScan={guest ? undefined : () => setScanOpen(true)}
-              onFullscreen={consoleFullscreenFor ? toggleConsoleFullscreen : undefined}
-              onAppFullscreen={toggleFullscreen}
-              onGoHome={() => setActiveTab(HOME_TAB)}
-              onCloseTab={activeTab !== HOME_TAB ? () => closeTab(activeTab) : undefined}
-              onNextTab={allTabs.length > 1 ? () => cycleTab(1) : undefined}
-              onPreviousTab={allTabs.length > 1 ? () => cycleTab(-1) : undefined}
-              tabs={[{ id: HOME_TAB, label: t("home.tab") }, ...tabs]}
-              activeTab={activeTab}
-              onActivateTab={setActiveTab}
-              onQuit={
-                info?.mode === "desktop" && desktopWindow() ? () => setQuitting(true) : undefined
-              }
-              drives={drives}
-              usb={usb}
-              onMenuOpen={(menu) => menu === "vm" && reloadUsb()}
-              vm={currentVm}
-            />
-            {layout.toolbar && (
-              <Toolbar
-                libraryVisible={layout.library}
-                onToggleLibrary={() => toggle("library")}
-                vm={currentVm}
-                vmConsole={vmConsole}
-                onFullscreen={consoleFullscreenFor ? toggleConsoleFullscreen : undefined}
-                onSnapshot={
-                  currentVm && !currentVm.template
-                    ? (kind) => setSnapshotFor({ uuid: currentVm.uuid, kind })
+      <PveContext.Provider value={pve}>
+        <VmCommandsContext.Provider value={vmCommands}>
+          <HotkeysContext.Provider value={hotkeys}>
+            <div className="app">
+              <MenuBar
+                layout={layout}
+                onToggle={toggle}
+                onAbout={() => setAboutOpen(true)}
+                onNetworkEditor={guest ? undefined : () => setNetworkEditorOpen(true)}
+                onPreferences={guest ? undefined : () => setPreferencesOpen(true)}
+                onFirstRun={guest ? undefined : () => setFirstRunOpen(true)}
+                onLogout={guest ? logout : undefined}
+                guestLanguage={
+                  guest
+                    ? {
+                        current: i18n.language,
+                        onChange: (language) => {
+                          storeGuestLanguage(language);
+                          void i18n.changeLanguage(language);
+                          document.documentElement.lang = language;
+                        },
+                      }
                     : undefined
                 }
+                onNewVm={() => setWizardOpen(true)}
+                onOpenDisk={openDisk}
+                onScan={guest ? undefined : () => setScanOpen(true)}
+                onConnect={pve ? () => pve.connect() : undefined}
+                onFullscreen={consoleFullscreenFor ? toggleConsoleFullscreen : undefined}
+                onAppFullscreen={toggleFullscreen}
+                onGoHome={() => setActiveTab(HOME_TAB)}
+                onCloseTab={activeTab !== HOME_TAB ? () => closeTab(activeTab) : undefined}
+                onNextTab={allTabs.length > 1 ? () => cycleTab(1) : undefined}
+                onPreviousTab={allTabs.length > 1 ? () => cycleTab(-1) : undefined}
+                tabs={[{ id: HOME_TAB, label: t("home.tab") }, ...tabs]}
+                activeTab={activeTab}
+                onActivateTab={setActiveTab}
+                onQuit={
+                  info?.mode === "desktop" && desktopWindow() ? () => setQuitting(true) : undefined
+                }
+                drives={drives}
+                usb={usb}
+                onMenuOpen={(menu) => menu === "vm" && reloadUsb()}
+                vm={currentVm}
+                remoteEntries={pve && currentRemote ? remoteMenu(currentRemote, pve, t) : undefined}
               />
-            )}
-            <div className="app-body">
-              {layout.library && (
-                <LibraryPanel
-                  vms={vms}
-                  library={library}
-                  loading={loading}
-                  error={error}
-                  selected={selectedNode}
-                  onSelect={(id) => {
-                    setSelectedNode(id);
-                    // Without a tab bar, My Computer is the way back to Home.
-                    if (id === ROOT_ID && !(info?.ui.vm_tabs ?? true)) setActiveTab(HOME_TAB);
-                  }}
-                  onOpen={(uuid) => openVm(uuid, vmByUuid.get(uuid)?.name)}
-                  onRefresh={refresh}
-                  onClose={() => toggle("library")}
+              {layout.toolbar && (
+                <Toolbar
+                  libraryVisible={layout.library}
+                  onToggleLibrary={() => toggle("library")}
+                  vm={powerTarget}
+                  vmConsole={vmConsole}
+                  onFullscreen={consoleFullscreenFor ? toggleConsoleFullscreen : undefined}
+                  onSnapshot={
+                    currentVm && !currentVm.template
+                      ? (kind) => setSnapshotFor({ uuid: currentVm.uuid, kind })
+                      : undefined
+                  }
                 />
               )}
-              <main className="workspace">
-                {(info?.ui.vm_tabs ?? true) && (
-                  <TabBar
-                    tabs={tabs}
-                    active={activeTab}
-                    onActivate={setActiveTab}
-                    onClose={closeTab}
+              <div className="app-body">
+                {layout.library && (
+                  <LibraryPanel
+                    vms={vms}
+                    library={library}
+                    loading={loading}
+                    error={error}
+                    selected={selectedNode}
+                    activeTab={activeTab}
+                    onSelect={(id) => {
+                      setSelectedNode(id);
+                      // Without a tab bar, My Computer is the way back to Home.
+                      if (id === ROOT_ID && !(info?.ui.vm_tabs ?? true)) setActiveTab(HOME_TAB);
+                    }}
+                    onOpen={(uuid) => openVm(uuid, vmByUuid.get(uuid)?.name)}
+                    onRefresh={() => {
+                      refresh();
+                      pve?.refresh();
+                    }}
+                    onClose={() => toggle("library")}
                   />
                 )}
-                <div className="workspace-content" hidden={activeTab !== HOME_TAB}>
-                  <HomeTab
-                    onNewVm={() => setWizardOpen(true)}
-                    showUsage={info != null && !guest && activeTab === HOME_TAB}
-                  />
-                </div>
-                {/* VM tabs stay mounted so their console keeps its connection. */}
-                {openVms.map((uuid) => (
-                  <div
-                    key={uuid}
-                    className={
-                      uuid === consoleFullscreen
-                        ? "workspace-content workspace-fullscreen"
-                        : "workspace-content"
-                    }
-                    hidden={activeTab !== uuid}
-                  >
-                    <VmTab vm={vmByUuid.get(uuid)} onSettings={() => setSettingsFor(uuid)} />
+                <main className="workspace">
+                  {(info?.ui.vm_tabs ?? true) && (
+                    <TabBar
+                      tabs={tabs}
+                      active={activeTab}
+                      onActivate={setActiveTab}
+                      onClose={closeTab}
+                    />
+                  )}
+                  <div className="workspace-content" hidden={activeTab !== HOME_TAB}>
+                    <HomeTab
+                      onNewVm={() => setWizardOpen(true)}
+                      onConnect={pve ? () => pve.connect() : undefined}
+                      showUsage={info != null && !guest && activeTab === HOME_TAB}
+                    />
                   </div>
-                ))}
-              </main>
+                  {/* VM tabs stay mounted so their console keeps its connection. */}
+                  {openVms.map((uuid) => (
+                    <div
+                      key={uuid}
+                      className={
+                        uuid === consoleFullscreen
+                          ? "workspace-content workspace-fullscreen"
+                          : "workspace-content"
+                      }
+                      hidden={activeTab !== uuid}
+                    >
+                      {isRemoteTab(uuid) ? (
+                        <PveVmTab remote={findRemote(pve, uuid)} />
+                      ) : (
+                        <VmTab vm={vmByUuid.get(uuid)} onSettings={() => setSettingsFor(uuid)} />
+                      )}
+                    </div>
+                  ))}
+                </main>
+              </div>
+              {layout.statusBar && (
+                <StatusBar
+                  info={info}
+                  vms={vms}
+                  libvirtLost={libvirtLost}
+                  vmConsole={activeTab !== HOME_TAB ? vmConsole : null}
+                />
+              )}
+              {consoleFullscreen && powerTarget && (
+                <FullscreenBar
+                  vm={powerTarget}
+                  vmConsole={vmConsole}
+                  onExit={exitConsoleFullscreen}
+                />
+              )}
+              <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} version={info?.version} />
+              {networkEditorOpen && <NetworkEditor onClose={() => setNetworkEditorOpen(false)} />}
+              {settingsFor && vmByUuid.get(settingsFor) && (
+                <VmSettings
+                  vm={vmByUuid.get(settingsFor) as VmSummary}
+                  onClose={() => setSettingsFor(null)}
+                />
+              )}
+              {exportFor && vmByUuid.get(exportFor) && (
+                <ExportDialog
+                  vm={vmByUuid.get(exportFor) as VmSummary}
+                  start={library?.root ?? null}
+                  onClose={() => setExportFor(null)}
+                />
+              )}
+              {uploadFor && vmByUuid.get(uploadFor) && connected.length > 0 && (
+                <UploadDialog
+                  vm={vmByUuid.get(uploadFor) as VmSummary}
+                  servers={connected}
+                  onDone={() => pve?.refresh()}
+                  onClose={() => setUploadFor(null)}
+                />
+              )}
+              {pveDialogs}
+              {guestToolsFor && vmByUuid.get(guestToolsFor) && (
+                <GuestToolsDialog
+                  vm={vmByUuid.get(guestToolsFor) as VmSummary}
+                  onClose={() => setGuestToolsFor(null)}
+                />
+              )}
+              {wizardOpen && (
+                <NewVmWizard
+                  library={library}
+                  vms={vms ?? []}
+                  initialFolder={
+                    wizardFolder ?? (selectedNode?.startsWith("f:") ? selectedNode.slice(2) : "")
+                  }
+                  initialDisk={wizardDisk}
+                  onCreated={(uuid, name) => {
+                    refresh();
+                    openVm(uuid, name);
+                  }}
+                  onClose={() => {
+                    setWizardOpen(false);
+                    setWizardDisk(undefined);
+                    setWizardFolder(undefined);
+                  }}
+                />
+              )}
+              {scanOpen && (
+                <ScanDialog start={library?.root ?? null} onClose={() => setScanOpen(false)} />
+              )}
+              {pickingDisk && (
+                <PathPicker
+                  kind="disk"
+                  title={t("files.openDisk")}
+                  start={library?.root ?? null}
+                  onChoose={(path) => {
+                    setPickingDisk(false);
+                    startFromDisk(path);
+                  }}
+                  onClose={() => setPickingDisk(false)}
+                />
+              )}
+              {mediaTarget && (
+                <IsoPicker
+                  title={t("iso.titleFor", {
+                    name: mediaTarget.vm.name,
+                    target: mediaTarget.target,
+                  })}
+                  onPick={(path) => {
+                    setMedia(mediaTarget.vm, mediaTarget.target, path);
+                    setMediaTarget(null);
+                  }}
+                  onClose={() => setMediaTarget(null)}
+                />
+              )}
+              {preferencesOpen && (
+                <PreferencesDialog
+                  onClose={() => setPreferencesOpen(false)}
+                  onSaved={refresh}
+                  onScan={() => {
+                    setPreferencesOpen(false);
+                    setScanOpen(true);
+                  }}
+                />
+              )}
+              {snapshotFor && vmByUuid.get(snapshotFor.uuid) && (
+                <SnapshotRequest
+                  vm={vmByUuid.get(snapshotFor.uuid) as VmSummary}
+                  kind={snapshotFor.kind}
+                  onClose={closeSnapshot}
+                />
+              )}
+              {quitting && (
+                <CloseDialog
+                  reason="quit"
+                  onCancel={() => setQuitting(false)}
+                  onProceed={() => void window.pywebview?.api?.close_window?.()}
+                />
+              )}
+              {firstRunOpen && (
+                <FirstRunWizard onClose={() => setFirstRunOpen(false)} onSaved={refresh} />
+              )}
             </div>
-            {layout.statusBar && (
-              <StatusBar
-                info={info}
-                vms={vms}
-                libvirtLost={libvirtLost}
-                vmConsole={activeTab !== HOME_TAB ? vmConsole : null}
-              />
-            )}
-            {consoleFullscreen && (
-              <FullscreenBar
-                vm={vmByUuid.get(consoleFullscreen) as VmSummary}
-                vmConsole={vmConsole}
-                onExit={exitConsoleFullscreen}
-              />
-            )}
-            <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} version={info?.version} />
-            {networkEditorOpen && <NetworkEditor onClose={() => setNetworkEditorOpen(false)} />}
-            {settingsFor && vmByUuid.get(settingsFor) && (
-              <VmSettings
-                vm={vmByUuid.get(settingsFor) as VmSummary}
-                onClose={() => setSettingsFor(null)}
-              />
-            )}
-            {exportFor && vmByUuid.get(exportFor) && (
-              <ExportDialog
-                vm={vmByUuid.get(exportFor) as VmSummary}
-                start={library?.root ?? null}
-                onClose={() => setExportFor(null)}
-              />
-            )}
-            {guestToolsFor && vmByUuid.get(guestToolsFor) && (
-              <GuestToolsDialog
-                vm={vmByUuid.get(guestToolsFor) as VmSummary}
-                onClose={() => setGuestToolsFor(null)}
-              />
-            )}
-            {wizardOpen && (
-              <NewVmWizard
-                library={library}
-                vms={vms ?? []}
-                initialFolder={
-                  wizardFolder ?? (selectedNode?.startsWith("f:") ? selectedNode.slice(2) : "")
-                }
-                initialDisk={wizardDisk}
-                onCreated={(uuid, name) => {
-                  refresh();
-                  openVm(uuid, name);
-                }}
-                onClose={() => {
-                  setWizardOpen(false);
-                  setWizardDisk(undefined);
-                  setWizardFolder(undefined);
-                }}
-              />
-            )}
-            {scanOpen && (
-              <ScanDialog start={library?.root ?? null} onClose={() => setScanOpen(false)} />
-            )}
-            {pickingDisk && (
-              <PathPicker
-                kind="disk"
-                title={t("files.openDisk")}
-                start={library?.root ?? null}
-                onChoose={(path) => {
-                  setPickingDisk(false);
-                  startFromDisk(path);
-                }}
-                onClose={() => setPickingDisk(false)}
-              />
-            )}
-            {mediaTarget && (
-              <IsoPicker
-                title={t("iso.titleFor", { name: mediaTarget.vm.name, target: mediaTarget.target })}
-                onPick={(path) => {
-                  setMedia(mediaTarget.vm, mediaTarget.target, path);
-                  setMediaTarget(null);
-                }}
-                onClose={() => setMediaTarget(null)}
-              />
-            )}
-            {preferencesOpen && (
-              <PreferencesDialog
-                onClose={() => setPreferencesOpen(false)}
-                onSaved={refresh}
-                onScan={() => {
-                  setPreferencesOpen(false);
-                  setScanOpen(true);
-                }}
-              />
-            )}
-            {snapshotFor && vmByUuid.get(snapshotFor.uuid) && (
-              <SnapshotRequest
-                vm={vmByUuid.get(snapshotFor.uuid) as VmSummary}
-                kind={snapshotFor.kind}
-                onClose={closeSnapshot}
-              />
-            )}
-            {quitting && (
-              <CloseDialog
-                reason="quit"
-                onCancel={() => setQuitting(false)}
-                onProceed={() => void window.pywebview?.api?.close_window?.()}
-              />
-            )}
-            {firstRunOpen && (
-              <FirstRunWizard onClose={() => setFirstRunOpen(false)} onSaved={refresh} />
-            )}
-          </div>
-        </HotkeysContext.Provider>
-      </VmCommandsContext.Provider>
+          </HotkeysContext.Provider>
+        </VmCommandsContext.Provider>
+      </PveContext.Provider>
     </LibraryActionsProvider>
   );
 }

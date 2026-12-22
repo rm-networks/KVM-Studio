@@ -12,19 +12,17 @@ import {
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useTranslation } from "react-i18next";
 
-import type { VmSummary } from "../api/client";
 import type { ConsoleHandle } from "../features/console/consoleRegistry";
 import { SendKeyItems } from "../features/console/SendKeyItems";
-import { POWER_ACTIONS, vmAllows } from "../features/vm/power";
+import { POWER_ACTIONS, type PowerTarget } from "../features/vm/power";
 import type { SnapshotKind } from "../features/snapshots/SnapshotRequest";
-import { useVmActions } from "../features/vm/vmActionsContext";
 
 import "./Toolbar.css";
 
 interface Props {
   libraryVisible: boolean;
   onToggleLibrary: () => void;
-  vm: VmSummary | null;
+  vm: PowerTarget | null;
   vmConsole: ConsoleHandle | null;
   onFullscreen?: () => void;
   onSnapshot?: (kind: SnapshotKind) => void;
@@ -63,16 +61,14 @@ export function Toolbar({
   onSnapshot,
 }: Props) {
   const { t } = useTranslation();
-  const actions = useVmActions();
   const l = (key: string) => t(`toolbar.${key}`);
-  const canStart = vm !== null && vmAllows(vm, "start");
 
   return (
     <div className="toolbar" role="toolbar">
       <Tool
         icon={Play}
         label={l("start")}
-        onClick={canStart && vm ? () => actions.power(vm, "start") : undefined}
+        onClick={vm?.allows("start") ? () => vm.power("start") : undefined}
       />
       <DropdownMenu.Root>
         <DropdownMenu.Trigger
@@ -89,8 +85,8 @@ export function Toolbar({
               <DropdownMenu.Item
                 key={action}
                 className="menu-item"
-                disabled={!vm || !vmAllows(vm, action)}
-                onSelect={() => vm && actions.power(vm, action)}
+                disabled={!vm?.allows(action)}
+                onSelect={() => vm?.power(action)}
               >
                 <span className="menu-indicator" />
                 <span className="menu-label">{t(`power.${action}`)}</span>
