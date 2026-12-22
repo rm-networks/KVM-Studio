@@ -145,8 +145,9 @@ class VmsFacet(Protocol):
     def linked_clones(self, uuid: str) -> list[str]:
         """Names of the VMs whose disks are overlays of this VM's disks."""
 
-    def firmware_variables(self, uuid: str, dest: Path) -> bool:
-        """Write the UEFI variables to dest as a raw image; False when it cannot be done."""
+    def firmware_variables(self, uuid: str, dest: Path) -> bool | None:
+        """Write the UEFI variables to dest as a raw image; None when the VM has none yet
+        (it never ran, or has no UEFI), False when they cannot be read."""
 
     def set_firmware_variables(self, uuid: str, source: Path) -> bool:
         """Give a VM that never ran these variables; False when its firmware cannot use them."""

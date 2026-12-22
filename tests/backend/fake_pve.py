@@ -57,12 +57,6 @@ class FakePve:
     def answer(self, method: str, path: str, form: dict[str, str]) -> tuple[int, Any]:
         if path == "/access/ticket":
             return self._ticket(form)
-        if path == "/cluster/resources":
-            return 200, [
-                {"type": "qemu", "vmid": i, "name": c["name"], "node": "pve", "maxcpu": 2,
-                 "status": self.status[i], "maxmem": 2 * GIB, "template": c.get("template", 0)}
-                for i, c in self.vms.items()
-            ] + [{"type": "lxc", "vmid": 900, "node": "pve"}]  # fmt: skip
         if path == "/cluster/nextid":
             return 200, str(max(self.vms, default=99) + 1)
         if path == "/cluster/status":
@@ -80,7 +74,19 @@ class FakePve:
             return 200, {"status": "stopped", "exitstatus": self.task_result}
         if path.startswith("/nodes/pve/storage/local/content"):
             return self._content(method, path, form)
-        if path == "/nodes/pve/qemu" and method == "POST":
+        if path == "/nodes/pve/qemu" and method == "GET":
+            return 200, [
+                {
+                    "vmid": i,
+                    "name": c["name"],
+                    "cpus": 2,
+                    "status": self.status[i],
+                    "maxmem": 2 * GIB,
+                    "template": c.get("template", 0),
+                }
+                for i, c in self.vms.items()
+            ]
+        if path == "/nodes/pve/qemu":
             self.add(int(form["vmid"]), **{k: v for k, v in form.items() if k != "vmid"})
             return 200, UPID
         if match := re.fullmatch(r"/nodes/pve/qemu/(\d+)(/.*)?", path):

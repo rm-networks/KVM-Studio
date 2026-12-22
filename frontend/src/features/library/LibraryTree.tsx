@@ -43,6 +43,8 @@ const inside = (path: string, top: string) => path === top || path.startsWith(`$
 interface Props {
   root: FolderNode;
   selected: string | null;
+  /** The selection is in another tree: no row is highlighted here. */
+  inactive?: boolean;
   onSelect: (id: string) => void;
   onOpen: (uuid: string) => void;
   /** While searching, every folder is shown open. */
@@ -108,6 +110,7 @@ function FolderMenu({ path, children }: { path: string; children: ReactNode }) {
 export function LibraryTree({
   root,
   selected,
+  inactive = false,
   onSelect,
   onOpen,
   forceOpen,
@@ -266,7 +269,7 @@ export function LibraryTree({
       onKeyDown={onKeyDown}
     >
       {rows.map((row) => {
-        const isSelected = current === row.id;
+        const isSelected = current === row.id && !(inactive && selected === null);
         if (row.folder) {
           const folder = row.folder;
           const open = isOpen(folder.path);

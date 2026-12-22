@@ -285,7 +285,7 @@ class Vms:
 
         return self._conn.run(op)
 
-    def firmware_variables(self, uuid: str, dest: Path) -> bool:
+    def firmware_variables(self, uuid: str, dest: Path) -> bool | None:
         return firmware.export_variables(self._conn, uuid, dest)
 
     def set_firmware_variables(self, uuid: str, source: Path) -> bool:

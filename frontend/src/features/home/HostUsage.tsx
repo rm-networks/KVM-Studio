@@ -46,7 +46,12 @@ function Meter({
 
 /** Processors, memory and disk of the host, read again while Home is in sight. */
 export function HostUsage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const inGib = (bytes: number) =>
+    (bytes / GIB).toLocaleString(i18n.language, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
   const [usage, setUsage] = useState<Usage | null>(null);
 
   useEffect(() => {
@@ -70,8 +75,8 @@ export function HostUsage() {
   if (!usage) return null;
   const size = (used: number, total: number) =>
     t("home.usedOf", {
-      used: (used / GIB).toFixed(1),
-      total: (total / GIB).toFixed(1),
+      used: inGib(used),
+      total: inGib(total),
     });
   return (
     <section className="usage" aria-label={t("home.host")}>

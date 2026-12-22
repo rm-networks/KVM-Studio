@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { ApiError, LibraryInfo, VmSummary } from "../../api/client";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import type { VmFilter, VmSort } from "./filter";
+import { isRemoteTab } from "../pve/pveContext";
 import { PveTree } from "../pve/PveTree";
 import { LibraryTree } from "./LibraryTree";
 import { buildTree } from "./tree";
@@ -136,6 +137,7 @@ export function LibraryPanel({
           <LibraryTree
             root={tree}
             selected={selected}
+            inactive={isRemoteTab(activeTab)}
             onSelect={onSelect}
             onOpen={onOpen}
             forceOpen={narrowed}

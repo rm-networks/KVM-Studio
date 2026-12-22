@@ -150,21 +150,24 @@ def properties(text: str) -> tuple[str, dict[str, str]]:
 
 
 def list_vms(client: PveClient) -> list[RemoteVm]:
+    """Asked to each node: the list of the whole cluster is several seconds late."""
     rows = []
-    for row in client.get("/cluster/resources", type="vm") or []:
-        if row.get("type") != "qemu":
-            continue  # containers are not virtual machines
-        rows.append(
-            RemoteVm(
-                vmid=int(row["vmid"]),
-                name=str(row.get("name") or f"VM {row['vmid']}"),
-                node=str(row["node"]),
-                state=_STATES.get(str(row.get("status")), "unknown"),
-                template=bool(row.get("template")),
-                vcpus=int(row.get("maxcpu") or 0),
-                memory_mib=int(row.get("maxmem") or 0) // MIB,
+    for node in nodes(client):
+        for row in client.get(f"/nodes/{node}/qemu", full=1) or []:
+            state = str(row.get("qmpstatus") or row.get("status"))
+            if row.get("status") == "stopped":
+                state = "suspended" if row.get("lock") == "suspended" else "stopped"
+            rows.append(
+                RemoteVm(
+                    vmid=int(row["vmid"]),
+                    name=str(row.get("name") or f"VM {row['vmid']}"),
+                    node=node,
+                    state=_STATES.get(state, "unknown"),
+                    template=bool(row.get("template")),
+                    vcpus=int(row.get("cpus") or 0),
+                    memory_mib=int(row.get("maxmem") or 0) // MIB,
+                )
             )
-        )
     return sorted(rows, key=lambda v: v.vmid)
 
 

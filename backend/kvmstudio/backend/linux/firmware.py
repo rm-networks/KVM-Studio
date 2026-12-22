@@ -59,12 +59,18 @@ def _through_libvirt(conn: LibvirtConnection, path: Path, dest: Path) -> None:
     conn.run(op)
 
 
-def export_variables(conn: LibvirtConnection, uuid: str, dest: Path) -> bool:
-    """Write the variables to dest (raw); False when there are none to give."""
+def export_variables(conn: LibvirtConnection, uuid: str, dest: Path) -> bool | None:
+    """Write the variables to dest (raw); None without any yet, False on failure."""
     found = _variables(conn, uuid)
     if found is None:
-        return False
+        return None
     path, fmt, _template = found
+    try:
+        path.stat()
+    except FileNotFoundError:
+        return None  # it never ran
+    except OSError:
+        pass
     with tempfile.TemporaryDirectory(prefix=".efi-", dir=dest.parent) as tmp:
         source = path
         try:

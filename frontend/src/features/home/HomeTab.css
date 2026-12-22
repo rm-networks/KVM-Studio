@@ -18,6 +18,8 @@
 }
 
 .home-action {
+  min-width: 260px;
+  margin-bottom: var(--space-2);
   height: 32px;
   padding: 0 var(--space-4);
 }

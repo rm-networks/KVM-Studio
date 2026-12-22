@@ -247,9 +247,9 @@ class FakeVms:
     def snapshot_count(self, uuid: str) -> int:
         return len(self._state.vm(uuid).snapshots)
 
-    def firmware_variables(self, uuid: str, dest: Path) -> bool:
+    def firmware_variables(self, uuid: str, dest: Path) -> bool | None:
         if self._state.vm(uuid).nvram is None:
-            return False
+            return None
         dest.write_bytes(b"vars")
         return True
 

@@ -328,11 +328,12 @@ def prepare_upload(
                 image.unlink()
             if uefi:
                 variables = work / f"{stem}-efi.raw"
-                if backend.vms.firmware_variables(uuid, variables):
+                given = backend.vms.firmware_variables(uuid, variables)
+                if given:
                     volume = send(variables, lambda _p: None)
                     form["efidisk0"] += f",import-from={volume}"
                     form["efidisk0"] = form["efidisk0"].replace(f"{storage}:1", f"{storage}:0")
-                else:
+                elif given is False:
                     warnings.append(NO_FIRMWARE)
             task.report(0.92, name)
             vmid = remote.next_id(client)
