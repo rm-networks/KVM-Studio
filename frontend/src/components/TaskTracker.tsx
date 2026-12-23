@@ -35,7 +35,7 @@ export function TaskTrackerProvider({ children }: { children: ReactNode }) {
       const task = { info, label, doneTitle, cancelling: false };
       if (onEnd) endings.current.set(info.id, onEnd);
       if (info.state !== "running") finish(task, info);
-      else setTasks((list) => [...list, task]);
+      else setTasks((list) => (list.some((x) => x.info.id === info.id) ? list : [...list, task]));
     },
     [finish],
   );

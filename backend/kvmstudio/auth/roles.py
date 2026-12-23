@@ -127,9 +127,9 @@ def require_access(request: Request) -> None:
     role = role_of(request, token_ok=bearer_ok(request))
     if role is None:
         raise ApiException(401, "auth.invalid_token", "Missing or invalid session token")
+    request.state.role = role  # known to the activity log even when refused
     if role == "guest" and guest_forbidden(request.method, request.url.path):
         raise ApiException(403, "auth.guest_forbidden", "Not allowed with the guest account")
-    request.state.role = role
 
 
 def socket_role(websocket: HTTPConnection) -> Role | None:

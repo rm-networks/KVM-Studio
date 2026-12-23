@@ -3,11 +3,15 @@ import { createContext, useContext } from "react";
 import type { PeerInfo, VmSummary } from "../../api/client";
 import { type MenuEntry, item, sep } from "../../components/menuModel";
 
+import type { Away } from "../pve/away";
+
 /** The other KVM Studio, and their VMs: those have ids of their own (peerScope). */
 export interface PeersActions {
   peers: PeerInfo[];
   /** VMs of the connected peers, by peer id; absent until first read. */
   vms: ReadonlyMap<string, VmSummary[]>;
+  /** Peers that do not answer for now. */
+  away: Away;
   connect: (peer: PeerInfo) => void;
   disconnect: (peer: PeerInfo) => void;
   forget: (peer: PeerInfo) => void;

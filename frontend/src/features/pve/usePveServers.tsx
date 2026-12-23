@@ -14,6 +14,7 @@ import {
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { useNotifier } from "../../components/notifier";
 import { GuestFilesDialog } from "../files/GuestFilesDialog";
+import { useAway } from "./away";
 import { CloneDialog } from "./CloneDialog";
 import { ConnectDialog } from "./ConnectDialog";
 import { CreateDialog } from "./CreateDialog";
@@ -67,8 +68,7 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
   const [servers, setServers] = useState<PveServer[]>([]);
   const [vms, setVms] = useState<ReadonlyMap<string, PveVm[]>>(new Map());
   const [pending, setPending] = useState<Pending>(null);
-  // Servers that stopped answering: said once, not at every reading.
-  const lost = useRef(new Set<string>());
+  const { away, answered, failed, reset } = useAway();
   const openTabRef = useRef(openTab);
   useEffect(() => {
     openTabRef.current = openTab;
@@ -87,17 +87,18 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
     (server: PveServer) =>
       api.pveVms(server.id).then(
         (list) => {
-          lost.current.delete(server.id);
+          answered(server.id, server.host);
           setVms((all) => new Map(all).set(server.id, list));
         },
         (err: unknown) => {
-          if (err instanceof ApiError && err.code === "pve.signed_out") readServers();
-          if (lost.current.has(server.id)) return;
-          lost.current.add(server.id);
-          notifyError(server.host, err);
+          if (err instanceof ApiError && err.code === "pve.signed_out") {
+            reset(server.id);
+            readServers();
+            notifyError(server.host, err);
+          } else failed(server.id, server.host, err);
         },
       ),
-    [notifyError, readServers],
+    [answered, failed, notifyError, readServers, reset],
   );
   const refresh = useCallback(() => {
     for (const server of servers) if (server.connected) void readVms(server);
@@ -138,6 +139,7 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
         ? {
             servers,
             vms,
+            away,
             connect: (server) => setPending({ kind: "connect", server }),
             disconnect: (server) => {
               void api.pveDisconnect(server.id).then(readServers, readServers);
@@ -162,7 +164,7 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
             refresh,
           }
         : null,
-    [enabled, servers, vms, readServers, runPower, refresh],
+    [enabled, servers, vms, away, readServers, runPower, refresh],
   );
 
   const close = () => setPending(null);
@@ -178,7 +180,7 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
         }}
         onConnected={(server) => {
           close();
-          lost.current.delete(server.id);
+          reset(server.id);
           notify(t("pve.connected", { host: server.host }));
           readServers();
         }}

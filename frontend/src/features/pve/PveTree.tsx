@@ -7,6 +7,7 @@ import { DRAG_TYPE, REMOTE_TYPE } from "../library/drag";
 import { StateDot } from "../library/StateDot";
 import { onRowKey } from "../library/treeKeys";
 import { RowMenu } from "../library/RowMenu";
+import { SilentNote } from "./SilentNote";
 import { copies, findRemote, remoteTab, serverTab, usePve } from "./pveContext";
 import { remoteMenu, serverMenu } from "./pveMenu";
 
@@ -68,7 +69,12 @@ export function PveTree({ localVms, active, query, runningOnly }: Props) {
         };
         const here = serverTab(server.id) === active;
         const show = () => (server.connected ? pve.openServer(server) : pve.connect(server));
-        const state = server.connected ? "" : ` (${t("pve.disconnected")})`;
+        const silent = server.connected && pve.away.has(server.id);
+        const state = !server.connected
+          ? ` (${t("pve.disconnected")})`
+          : silent
+            ? ` (${t("pve.silent")})`
+            : "";
         return (
           <li key={server.id} role="none">
             <RowMenu entries={serverMenu(server, pve, t)}>
@@ -103,6 +109,7 @@ export function PveTree({ localVms, active, query, runningOnly }: Props) {
                 </span>
               </div>
             </RowMenu>
+            {open && silent && <SilentNote since={pve.away.get(server.id) ?? null} />}
             {open && (
               <ul role="group">
                 {vms.map((vm) => {

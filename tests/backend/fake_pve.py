@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import re
 import ssl
@@ -20,6 +21,7 @@ UPID = "UPID:pve:0001:0002:0003:job:100:root@pam:"
 
 # The server gives its reasons in the status line.
 REASONS = {
+    597: "unable to create VM 101: config file already exists",
     595: "QEMU guest agent is not running",
     596: "Agent error: failed to open file (mode: 'rb'): No such file or directory",
 }
@@ -37,6 +39,9 @@ class FakePve:
         self.uploads: dict[str, bytes] = {}
         self.content = "images,import,iso"
         self.task_result = "OK"
+        # Bumped, every ticket given before is refused.
+        self.age = 0
+        self.taken: set[int] = set()
         self.networks: dict[str, dict[str, Any]] = {
             "vmbr0": {"type": "bridge", "cidr": "10.0.0.2/24", "bridge_ports": "eno1"},
             "eno1": {"type": "eth"},
@@ -122,6 +127,10 @@ class FakePve:
                 for i, c in self.vms.items()
             ]
         if path == "/nodes/pve/qemu":
+            if int(form["vmid"]) in self.taken:
+                self.taken.remove(int(form["vmid"]))
+                self.add(int(form["vmid"]))
+                return 597, None
             self.add(int(form["vmid"]), **{k: v for k, v in form.items() if k != "vmid"})
             return 200, UPID
         if match := re.fullmatch(r"/nodes/pve/qemu/(\d+)(/.*)?", path):
@@ -147,7 +156,7 @@ class FakePve:
         return 200, None
 
     def _ticket(self, form: dict[str, str]) -> tuple[int, Any]:
-        given = {"ticket": "PVE:root@pam:abc/+=", "CSRFPreventionToken": "csrf"}
+        given = {"ticket": f"PVE:root@pam:{self.age}/+=", "CSRFPreventionToken": "csrf"}
         if "tfa-challenge" in form:
             return (200, given) if form["password"] == f"totp:{self.otp}" else (401, None)
         if form["password"] not in (PASSWORD, given["ticket"]):
@@ -260,6 +269,15 @@ class FakePve:
                     name = parts[-1].get_filename()  # type: ignore[union-attr,index]
                     body = parts[-1].get_payload(decode=True)  # type: ignore[union-attr,index]
                     content = parts[0].get_payload()  # type: ignore[union-attr,index]
+                    fields = {
+                        p.get_param("name", header="content-disposition"): p.get_payload()  # type: ignore[union-attr]
+                        for p in parts[:-1]  # type: ignore[index]
+                    }
+                    assert list(fields) == ["content", "checksum-algorithm", "checksum"]
+                    assert (
+                        fields["checksum"]
+                        == hashlib.new(fields["checksum-algorithm"], body).hexdigest()
+                    )  # type: ignore[arg-type]
                     fake.uploads[f"local:{content}/{name}"] = body  # type: ignore[assignment]
                     form = {"filename": str(name)}
                     data = UPID
@@ -270,7 +288,7 @@ class FakePve:
                     }
                 fake.requests.append((self.command, path, form))
                 signed = self.headers.get("Cookie") == (
-                    "PVEAuthCookie=PVE%3Aroot%40pam%3Aabc%2F%2B%3D"
+                    f"PVEAuthCookie=PVE%3Aroot%40pam%3A{fake.age}%2F%2B%3D"
                 )
                 wrote = self.command != "GET"
                 if path != "/access/ticket" and not (

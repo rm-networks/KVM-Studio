@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError, api, isPeerId, type UsbDevice, type VmSummary } from "../api/client";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { NotificationProvider } from "../components/Notifications";
+import { useTasks } from "../components/taskContext";
 import { useNotifier } from "../components/notifier";
 import { TaskTrackerProvider } from "../components/TaskTracker";
 import { ExportDialog } from "../features/export/ExportDialog";
@@ -186,6 +187,29 @@ function MainWindow() {
     window.addEventListener("kvmstudio:close", onClose);
     return () => window.removeEventListener("kvmstudio:close", onClose);
   }, [info]);
+
+  // The window opened again while copies run: they are followed as before.
+  const role = info?.role;
+  const { track } = useTasks();
+  useEffect(() => {
+    if (role !== "owner") return;
+    let gone = false;
+    api.tasks().then(
+      (list) => {
+        if (gone) return;
+        for (const task of list) {
+          const label = t(`activity.task.${task.kind}`, { defaultValue: task.kind });
+          track(task, label, t("activity.taskDone", { label }), refresh);
+        }
+      },
+      () => undefined,
+    );
+    return () => {
+      gone = true;
+    };
+    // Once, when who we are is known: later tasks are tracked by what starts them.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [role]);
 
   // The assistant opens by itself until a VM location is chosen.
   useEffect(() => {

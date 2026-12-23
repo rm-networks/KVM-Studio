@@ -7,6 +7,7 @@ accepted (Proxmox VE makes its own by default).
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import http.client
 import json
@@ -302,8 +303,8 @@ class PveClient:
         conn = self._connection(timeout=600)
         size = len(head.encode()) + file.stat().st_size + len(tail)
         try:
-            conn.request(
-                "POST",
+            self._send_form(
+                conn,
                 f"/api2/json{path}",
                 body(),
                 {
@@ -317,6 +318,21 @@ class PveClient:
             raise unreachable(self.host, self.port, exc) from exc
         finally:
             conn.close()
+
+    def _send_form(
+        self,
+        conn: http.client.HTTPSConnection,
+        url: str,
+        body: Iterator[bytes],
+        headers: dict[str, str],
+    ) -> None:
+        try:
+            conn.request("POST", url, body, headers)
+        except (BrokenPipeError, ConnectionResetError, ssl.SSLEOFError):
+            # The server hangs up on a form it refuses: its reason may be there to read.
+            with contextlib.suppress(OSError, http.client.HTTPException):
+                self._answer(conn.getresponse())
+            raise
 
     def wait(self, upid: Any, tick: Callable[[], None] = lambda: None) -> None:
         """Follow a task of the server to its end; tick may raise to stop waiting."""

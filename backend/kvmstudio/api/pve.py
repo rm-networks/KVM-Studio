@@ -243,7 +243,13 @@ def forget(request: Request, server_id: str) -> Response:
 
 @router.get("/servers/{server_id}/vms")
 def list_vms(request: Request, server_id: str) -> list[PveVm]:
-    return [_vm(v) for v in remote.list_vms(_servers(request).client(server_id))]
+    servers = _servers(request)
+    try:
+        return [_vm(v) for v in remote.list_vms(servers.client(server_id))]
+    except ApiException as exc:
+        if exc.code == "pve.signed_out":
+            servers.disconnect(server_id)  # shown as such: only the person can sign in again
+        raise
 
 
 @router.get("/servers/{server_id}/nodes")

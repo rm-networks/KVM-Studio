@@ -24,8 +24,12 @@ def stored_name(name: str) -> str:
     return re.sub(r"[^-A-Za-z0-9_.]", "_", name)
 
 
-def sha256(file: Path, task: Task) -> str:
-    digest, done, size = hashlib.sha256(), 0, file.stat().st_size
+def checksum(file: Path, task: Task) -> str:
+    """SHA-1: it finds what a disk or a cable spoils, at twice the speed of SHA-256.
+
+    It protects from nobody, and has not to: TLS does.
+    """
+    digest, done, size = hashlib.sha1(usedforsecurity=False), 0, file.stat().st_size
     with file.open("rb") as stream:
         while chunk := stream.read(4 * 1024 * 1024):
             digest.update(chunk)
@@ -58,8 +62,9 @@ def send_file(
     # The server reads the file again once written and refuses it if it differs.
     fields = {
         "content": content,
-        "checksum": sha256(file, task),
-        "checksum-algorithm": "sha256",
+        # In this order: the server reads the fields one after the other.
+        "checksum-algorithm": "sha1",
+        "checksum": checksum(file, task),
     }
     for pause in [*UPLOAD_PAUSES, None]:
         done = 0

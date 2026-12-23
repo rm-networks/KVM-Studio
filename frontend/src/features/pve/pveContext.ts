@@ -8,6 +8,8 @@ import {
   type VmSummary,
 } from "../../api/client";
 
+import type { Away } from "./away";
+
 /** A VM of a server, with the server it is on. */
 export interface RemoteVm {
   server: PveServer;
@@ -21,6 +23,8 @@ export interface PveActions {
   servers: PveServer[];
   /** VMs of the connected servers, by server id; absent until first read. */
   vms: ReadonlyMap<string, PveVm[]>;
+  /** Servers that do not answer for now. */
+  away: Away;
   /** Asks who signs in, on a new server or on a known one. */
   connect: (server?: PveServer) => void;
   disconnect: (server: PveServer) => void;

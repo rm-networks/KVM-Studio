@@ -1640,7 +1640,11 @@
     "transfer": "Copier vers un autre serveur…",
     "transferIntro": "La copie passe par cet ordinateur. La machine virtuelle reste sur son serveur.",
     "intro": "Utilisez les machines virtuelles de ce serveur depuis ici.",
-    "hint": "Le mot de passe n'est pas enregistré : il est demandé à chaque connexion. Pour copier une machine virtuelle du serveur vers cet ordinateur, connectez-vous avec root@pam."
+    "hint": "Le mot de passe n'est pas enregistré : il est demandé à chaque connexion. Pour copier une machine virtuelle du serveur vers cet ordinateur, connectez-vous avec root@pam.",
+    "answersAgain": "{{host}} répond de nouveau",
+    "silent": "ne répond pas",
+    "silentSince": "États de {{time}}. Nouvel essai…",
+    "silentRetry": "Nouvel essai…"
   },
   "guestFiles": {
     "title": "Copier des fichiers, {{name}}",
@@ -1772,6 +1776,19 @@
         "add": "Image disque ajoutée",
         "delete": "Image disque supprimée"
       }
-    }
+    },
+    "task": {
+      "clone": "Clone",
+      "export": "Export en OVA",
+      "snapshot": "Instantané",
+      "pve_clone": "Clone sur le serveur",
+      "pve_download": "Copie vers cet ordinateur",
+      "pve_transfer": "Copie entre serveurs",
+      "pve_upload": "Copie vers un serveur",
+      "pve_image": "Image disque",
+      "pve_snapshot": "Instantané sur le serveur",
+      "guest_files": "Copie d'un fichier"
+    },
+    "taskDone": "{{label}} : terminé"
   }
 }

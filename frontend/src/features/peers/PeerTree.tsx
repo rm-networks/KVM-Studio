@@ -12,6 +12,7 @@ import { RowMenu } from "../library/RowMenu";
 import { StateDot } from "../library/StateDot";
 import { onRowKey } from "../library/treeKeys";
 import { VmContextMenu } from "../library/VmContextMenu";
+import { SilentNote } from "../pve/SilentNote";
 import { peerMenu, usePeersContext } from "./peersContext";
 
 interface Props {
@@ -49,7 +50,12 @@ export function PeerTree({ active, query, runningOnly, onOpen }: Props) {
           if (!next.delete(peer.id)) next.add(peer.id);
           setClosed(next);
         };
-        const state = peer.connected ? "" : ` (${t("pve.disconnected")})`;
+        const silent = peer.connected && peers.away.has(peer.id);
+        const state = !peer.connected
+          ? ` (${t("pve.disconnected")})`
+          : silent
+            ? ` (${t("pve.silent")})`
+            : "";
         return (
           <li key={peer.id} role="none">
             <RowMenu entries={peerMenu(peer, peers, t)}>
@@ -72,6 +78,7 @@ export function PeerTree({ active, query, runningOnly, onOpen }: Props) {
                 </span>
               </div>
             </RowMenu>
+            {open && silent && <SilentNote since={peers.away.get(peer.id) ?? null} />}
             {open && (
               <ul role="group">
                 {vms.map((vm) => {

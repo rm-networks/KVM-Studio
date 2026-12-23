@@ -19,6 +19,7 @@ from kvmstudio.pve import client as pve_client
 from kvmstudio.pve import ssh, upload
 from kvmstudio.pve import vms as remote
 from kvmstudio.pve.servers import Servers
+from kvmstudio.services.unfinished import Leftovers, Sent
 
 from .conftest import TOKEN
 from .fake_backend import FakeBackend
@@ -415,3 +416,50 @@ def test_a_vm_goes_from_a_server_to_another(
         assert code(studio.http.post(url, json=body)) == "vm.not_shut_off"
     finally:
         other.close()
+
+
+def test_an_expired_ticket_is_renewed_with_the_password(studio: Studio, pve: FakePve) -> None:
+    """After a night asleep, the ticket is over and the clock here does not know."""
+    base = studio.connect()
+    pve.add(100)
+    pve.age += 1
+    assert len(studio.http.get(f"{base}/vms").json()) == 1
+    # What was refused is asked again once, and done once.
+    pve.age += 1
+    assert studio.http.post(f"{base}/vms/100/power", json={"action": "start"}).status_code == 204
+    assert pve.status[100] == "running"
+
+
+def test_a_code_is_never_guessed_to_sign_in_again(studio: Studio, pve: FakePve) -> None:
+    pve.otp = "123456"
+    base = studio.connect(otp="123456")
+    pve.age += 1
+    assert code(studio.http.get(f"{base}/vms")) == "pve.signed_out"
+    # The library shows the server as disconnected, to be signed in to again.
+    assert [s["connected"] for s in studio.http.get("/api/pve/servers").json()] == [False]
+
+
+def test_a_number_taken_meanwhile_is_not_an_error(
+    studio: Studio, pve: FakePve, library: Path
+) -> None:
+    base = studio.connect()
+    pve.add(100)
+    pve.taken.add(101)
+    body = {"uuid": _local_vm(studio, library), "node": "pve", "storage": "local", "name": "Web"}
+    done = studio.finish(studio.http.post(f"{base}/upload", json=body))
+    assert (done["state"], done["result"]["vmid"]) == ("done", 102)
+    assert pve.uploads == {}
+
+
+def test_what_a_cut_copy_left_goes_at_the_next_connection(studio: Studio, pve: FakePve) -> None:
+    volume = "local:import/kvmstudio-0123456789ab-0.qcow2"
+    pve.uploads[volume] = b"half"
+    left = Leftovers("cut")
+    left.add_sent(Sent("127.0.0.1", pve.port, "pve", volume))
+    left.close()
+    studio.connect()
+    for _ in range(100):
+        if not pve.uploads:
+            break
+        time.sleep(0.05)
+    assert pve.uploads == {}

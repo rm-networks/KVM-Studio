@@ -15,7 +15,7 @@ from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.services import activity
 from kvmstudio.services.activity import Activity, Entry
 
-from .test_guest import PASSWORD, app_with_sharing, guest_client  # noqa: F401 (fixtures)
+from .test_guest import PASSWORD, app_with_sharing, lan, sharing  # noqa: F401 (fixtures)
 
 
 def test_every_change_is_told_or_known_to_be_quiet(client: TestClient) -> None:
@@ -78,3 +78,45 @@ def test_a_damaged_line_is_left_out(tmp_path: Path) -> None:
     with log.path.open("a") as out:
         out.write('{"time": 2.0, "ki\n[]\n' + json.dumps({"time": "x"}) + "\n")
     assert [e.kind for e in log.latest(10)] == ["login"]
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "kind"),
+    [
+        ("POST", "/api/pve/servers", "server.connect"),
+        ("POST", "/api/pve/servers/a/upload", "vm.copy"),
+        ("POST", "/api/pve/servers/a/vms/100/transfer", "vm.copy"),
+        ("DELETE", "/api/esxi/servers/esxi-a/vms/4", "vm.delete"),
+        ("DELETE", "/api/peers/a", "server.forget"),
+        ("POST", "/api/networks/import", "network.create"),
+        ("PUT", "/api/networks/LAN/forwards", "network.edit"),
+        ("DELETE", "/api/vms/a/disks/vdb", "vm.hardware"),
+        ("POST", "/api/pve/servers/a/vms/100/terminal", "server.shell"),
+    ],
+)
+def test_the_kind_of_an_action(method: str, path: str, kind: str) -> None:
+    found = activity.kind_of(method, path)
+    assert found is not None
+    assert found[0] == kind
+
+
+def test_a_guest_is_told_by_address(
+    lan: TestClient,  # noqa: F811
+    app_with_sharing: FastAPI,  # noqa: F811
+) -> None:
+    for word in ("wrong one", PASSWORD):
+        lan.post("/api/auth/login", json={"password": word})
+    lan.post("/api/uninstall", json={})
+    lan.post("/api/auth/logout")
+    lan.post("/api/auth/logout")  # nobody is there any more: nothing to tell
+    log: Activity = app_with_sharing.state.activity
+    told = [(e.kind, e.error) for e in reversed(log.latest(10))]
+    assert told == [
+        ("login", "auth.bad_password"),
+        ("login", None),
+        ("uninstall", "auth.guest_forbidden"),
+        ("logout", None),
+    ]
+    assert {e.who for e in log.latest(10)} == {"testclient"}
+    assert PASSWORD not in log.path.read_text()
+    assert "wrong one" not in log.path.read_text()

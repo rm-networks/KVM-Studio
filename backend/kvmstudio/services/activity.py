@@ -34,7 +34,7 @@ _CHANGES = "POST PUT PATCH DELETE"
 # (methods, path, kind), the first that matches. A route that changes
 # something and is not here must be in QUIET: a test checks it.
 _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
-    (frozenset(methods.split()), re.compile(path + "$"), kind)
+    (frozenset(methods.split()), re.compile(f"(?:{path})$"), kind)
     for methods, path, kind in (
         ("POST", r"^/api/auth/login", "login"),
         ("POST", r"^/api/auth/logout", "logout"),

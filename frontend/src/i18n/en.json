@@ -1640,7 +1640,11 @@
     "transfer": "Copy to Another Server…",
     "transferIntro": "The copy goes through this computer. The virtual machine stays on its server.",
     "intro": "Use the virtual machines of this server from here.",
-    "hint": "The password is not saved: it is asked at each connection. To copy a virtual machine from the server to this computer, sign in as root@pam."
+    "hint": "The password is not saved: it is asked at each connection. To copy a virtual machine from the server to this computer, sign in as root@pam.",
+    "answersAgain": "{{host}} answers again",
+    "silent": "not answering",
+    "silentSince": "States of {{time}}. Trying again…",
+    "silentRetry": "Trying again…"
   },
   "guestFiles": {
     "title": "Copy Files, {{name}}",
@@ -1772,6 +1776,19 @@
         "add": "Disc image added",
         "delete": "Disc image deleted"
       }
-    }
+    },
+    "task": {
+      "clone": "Clone",
+      "export": "Export to OVA",
+      "snapshot": "Snapshot",
+      "pve_clone": "Clone on the server",
+      "pve_download": "Copy to this computer",
+      "pve_transfer": "Copy between servers",
+      "pve_upload": "Copy to a server",
+      "pve_image": "Disc image",
+      "pve_snapshot": "Snapshot on the server",
+      "guest_files": "Copy of a file"
+    },
+    "taskDone": "{{label}}: done"
   }
 }

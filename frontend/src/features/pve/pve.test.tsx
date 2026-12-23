@@ -51,6 +51,7 @@ const actions = (vms: PveVm[], servers = [server]) =>
   ({
     servers,
     vms: new Map([[server.id, vms]]),
+    away: new Map(),
     connect: vi.fn(),
     openTab: vi.fn(),
   }) as unknown as PveActions;
