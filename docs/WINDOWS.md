@@ -1,155 +1,98 @@
-# Windows guests
+# KVM Studio on Windows
 
-Settings that matter for a responsive Windows VM, what KVM Studio sets for new
-VMs, and how to check an existing one. Since 1.1.4, telling an existing VM what
-it runs, in Settings > Options > General, applies the enlightenments and the
-clock of that system at its next start; the rest of this page is still manual.
+KVM Studio runs on 64-bit Windows 10 (version 1809 or later) and Windows 11.
+The interface and the library are the same as on Linux. There is no libvirt
+underneath: KVM Studio starts QEMU itself, with the hypervisor of Windows.
 
-Status: the settings below were checked with libvirt and QEMU (the VM is
-accepted and starts up to its UEFI firmware). They were not validated on a
-Windows guest by the project; the measurement procedure at the end of this
-page is how to do it.
+Everything needed is in the installer (QEMU and Python included). No driver
+and no service is installed.
 
-## What a new Windows VM gets
+## Installing
 
-The assistant's Windows 10, Windows 11 and Windows Server profiles produce:
+1. Download `kvm-studio-<version>-x64-setup.exe` and `SHA256SUMS` from the
+   [releases page](https://github.com/rm-networks/KVM-Studio/releases).
+2. Check the installer in PowerShell; the value must be the one in
+   `SHA256SUMS`:
 
-| Area | Setting |
-|---|---|
-| CPU | `host-passthrough` |
-| Clock | `localtime`; `rtc` catchup, `pit` delay, `hpet` off, `hypervclock` on |
-| Hyper-V enlightenments | relaxed, vapic, spinlocks (8191), vpindex, runtime, synic, stimer, reset, frequencies, tlbflush, ipi |
-| Pointer | USB tablet (absolute), and the mouse of the QEMU vdagent channel once the guest tools run |
-| Disk | SATA, so that Windows setup finds it without drivers |
-| Network | e1000e, same reason |
-| Display | `bochs` |
-| Firmware | UEFI; Secure Boot for 11 and Server, TPM 2.0 for 11 |
+   ```powershell
+   Get-FileHash .\kvm-studio-*-x64-setup.exe
+   ```
 
-Since 1.1.3, `tlbflush` and `ipi` are added: Windows then flushes the TLB of
-other vCPUs and sends them interrupts with a hypercall instead of exits the
-hypervisor has to emulate, which matters more as the vCPU count grows.
+3. Run it. It asks for an administrator, because it writes to Program Files.
+   The installer is not signed: SmartScreen shows a warning, with
+   "More info" then "Run anyway".
+4. Keep "Turn on the hypervisor of Windows" ticked, and restart when asked.
 
-### Compared with virt-install
+Without the hypervisor, VMs run in emulation: they work, but very slowly. The
+first-run assistant says whether it is active and can turn it on later. If it
+stays inactive after a restart, turn on Intel VT-x or AMD-V in the firmware
+settings of the computer.
 
-`virt-install --print-xml` (virt-install 5.1, libvirt 12.6, QEMU 11.1) for
-`--osinfo win10`, `win11` and `win2k22` gives the same CPU mode, clock, timers,
-tablet and e1000e card. Differences:
+An update is the new installer run over the old one. Shut the VMs down and
+close KVM Studio first: the installer refuses to replace programs in use.
 
-| Setting | virt-install | KVM Studio | Note |
-|---|---|---|---|
-| `tlbflush`, `ipi` | on | on since 1.1.3 | |
-| `evmcs` | on | off | Intel hosts only; helps when Windows runs Hyper-V itself (VBS, WSL 2). Not set by default because it depends on the host CPU. |
-| `avic` | on | off | AMD hosts only. Same reason. |
-| `reset` | off | on | Lets Windows reset the VM through Hyper-V; harmless. |
-| Video | `bochs` (11), `vga` (10, 2022) | `bochs` | |
-| CPU topology | none | none | See below. |
+## What differs from Linux
 
-## CPU topology: check it first
+| | On Windows |
+| --- | --- |
+| Secure Boot and TPM 2.0 | Not available. The Windows 11 installer stops on this, unless the image was prepared to do without. Windows 10, Windows Server and Linux are not concerned. |
+| Snapshots | Of a VM that is off: disks, UEFI variables and settings. The memory is not saved. |
+| Suspending VMs on close | Not available: they keep running, or are shut down. |
+| USB devices of the host | Not available. |
+| Networks | NAT and host-only, with DHCP and port forwarding. The addresses of the gateway and of the host are not chosen, and no network card is added to Windows. |
+| Host-only networks | Between VMs only: Windows itself is not on them. |
+| Proxmox VE | Servers, consoles and new VMs work. Copying a VM from a server to this computer does not. |
+| Uninstall | See below. |
 
-Without a `<topology>` element, libvirt gives QEMU one socket per vCPU
-(`-smp 4,sockets=4,cores=1,threads=1`). Windows 10 and 11 limit the sockets
-they use: one for Home, two for Pro and Education. A Pro VM with four vCPUs
-then runs on two of them. Windows Server editions accept more sockets.
+VMs keep running when KVM Studio closes. Signing out of Windows or shutting it
+down cuts them like a power failure: shut them down first. A VM set to start
+automatically starts when you sign in, not when the computer starts.
 
-In Windows, Task Manager > Performance > CPU shows "Sockets" and "Logical
-processors". If Sockets is greater than what the edition uses, give the VM a
-single socket:
+## Networks
 
-```bash
-virsh -c qemu:///system edit CLT-W10
+A network is a QEMU process that joins the cards of its VMs. On a NAT network,
+that process also gives them addresses and reaches the outside in your name:
+
+- the first address of the network is the gateway and the DNS server;
+- through the gateway, a VM reaches the services listening on this computer,
+  including those on 127.0.0.1. Put a VM you do not trust on a host-only
+  network;
+- ping to the outside may not answer, even when TCP and UDP work.
+
+A forwarded port on 127.0.0.1 needs nothing more. On any other address, Windows
+asks once whether QEMU may pass its firewall.
+
+## Files
+
+| | |
+| --- | --- |
+| Configuration | `%APPDATA%\kvm-studio\config.toml` |
+| VMs and networks (their definition) | `%LOCALAPPDATA%\kvm-studio` |
+| Disks | the location chosen at first run |
+| Program | `C:\Program Files\KVM Studio` |
+
+From a terminal, `"C:\Program Files\KVM Studio\kvm-studio.cmd" --check` checks
+the computer and the configuration.
+
+## Removing
+
+Settings > Apps > KVM Studio removes the program and keeps the VMs and the
+settings. To delete those too, open "Erase the data of KVM Studio" in the
+Start menu first: it lists the files and asks before deleting anything.
+
+The hypervisor of Windows is left on, because other programs may use it. It is
+"Windows Hypervisor Platform" in "Turn Windows features on or off".
+
+## Building the installer
+
+With Python 3.14, Node.js and Inno Setup 7 on Windows:
+
+```powershell
+cd frontend; npm ci; npm run build; cd ..
+python packaging\windows\build.py --installer
 ```
 
-and in `<cpu ...>`, with N the number of vCPUs:
-
-```xml
-<cpu mode='host-passthrough' check='none' migratable='on'>
-  <topology sockets='1' dies='1' cores='N' threads='1'/>
-</cpu>
-```
-
-Changing the vCPU count later in Settings > Hardware removes this element (the
-count must match it): add it again afterwards.
-
-## Recommended for an existing Windows VM
-
-1. In Settings > Options > General, set the guest system to the Windows edition
-   the VM runs. KVM Studio then writes the full list of enlightenments above,
-   `localtime` and the `hypervclock` timer, which take effect at the next start.
-   A VM created before 1.1.3, or created without its system being recognised,
-   has none of them; the symptom is a VM that keeps its processors busy while
-   the guest does nothing, and a clock off by the time zone.
-
-   Check what was written:
-
-   ```bash
-   virsh -c qemu:///system dumpxml <vm> | grep -E "hyperv|offset=|tlbflush|ipi"
-   ```
-
-   The disk bus, the network card model and the video model are left as they
-   are: changing them under an installed system stops it from starting.
-2. With the VM powered off, `virsh -c qemu:///system edit <vm>`, on an Intel
-   host with Hyper-V features turned on in Windows (VBS, WSL 2), `<evmcs
-   state='on'/>` can be added under `<hyperv>`; on an AMD host, `<avic
-   state='on'/>`. Both depend on the host CPU, so KVM Studio does not set them.
-3. The CPU topology above, for a client edition with more sockets than it uses.
-4. After the guest tools (VM > Install Guest Tools), the virtio disk and
-   network drivers are installed; moving the system disk to VirtIO is a
-   separate, manual step not covered here.
-
-Check that libvirt kept the topology:
-
-```bash
-virsh -c qemu:///system dumpxml <vm> | grep -E "topology"
-```
-
-## What was measured
-
-KVM Studio does not draw the guest picture: QEMU's VNC server does, and the
-console relays it to noVNC. What KVM Studio adds was measured on a Linux guest
-(Debian 13, Plasma), in a nested VM, by the same VNC client connected straight
-to QEMU through libvirt, then through the console relay (web mode, 127.0.0.1),
-40 key presses each, time from the key to the first screen update:
-
-| Path | Median | 90th percentile |
-|---|---|---|
-| QEMU VNC, direct | 82.3 ms | 83.0 ms |
-| Console relay, 1.1.1 | 84.7 ms | 85.5 ms |
-| Console relay, 1.1.2 | 84.7 ms | 85.9 ms |
-| Console relay, 1.1.3 | 84.7 ms | 85.1 ms |
-| Console relay, WebSocket compression off | 84.4 ms | 84.9 ms |
-
-The relay adds about 2.5 ms; the WebSocket compression about 0.3 ms. The
-update rate with on-screen activity was the same direct and through the relay.
-The remaining time is QEMU's update cycle and the guest itself. Absolute values
-from a nested VM say nothing about a laptop: compare on the same machine.
-
-## Measuring on a Windows VM
-
-On the host, with the VM running, the same steps before and after a change:
-
-1. Window mode, then web mode (Firefox and a Chromium-based browser), same VM,
-   same window size. Move a window in circles for 10 s, scroll a long page,
-   type in Notepad; note what feels slower.
-2. Frame rate seen by the page: in a Chromium-based browser, DevTools > More
-   tools > Rendering > Frame rendering stats. For window mode, start it with
-   `QTWEBENGINE_REMOTE_DEBUGGING=127.0.0.1:9223 kvm-studio --mode desktop` and
-   open `http://127.0.0.1:9223` in a Chromium-based browser to get the same
-   DevTools.
-3. VM exits, which the enlightenments reduce, over 30 s of the same activity:
-
-   ```bash
-   sudo perf kvm stat record -p $(pgrep -f 'guest=CLT-W10') -o /tmp/kvm.data sleep 30
-   ```
-
-   ```bash
-   sudo perf kvm stat report -i /tmp/kvm.data | head -20
-   ```
-
-4. CPU used by QEMU for the same activity:
-
-   ```bash
-   top -b -d 5 -n 6 -p $(pgrep -f 'guest=CLT-W10') | grep qemu
-   ```
-
-Report the values with the host CPU model, the Windows edition and version, the
-vCPU count and topology, the display model and the KVM Studio version.
+The script downloads CPython, QEMU and the Python packages, checks each one
+against a pinned SHA-256, and writes the installer in `dist`. The CI does the
+same, then runs the tests against real QEMU processes, installs the result,
+opens the window, creates and starts a VM, and uninstalls.

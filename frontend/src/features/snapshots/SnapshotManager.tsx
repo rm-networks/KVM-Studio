@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { api, type Snapshot, type VmSummary } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { useNotifier } from "../../components/notifier";
-import { useTasks } from "../../components/taskTracker";
+import { useTasks } from "../../components/taskContext";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { treeRows } from "./snapshotTree";
 import { TakeSnapshotDialog } from "./TakeSnapshotDialog";

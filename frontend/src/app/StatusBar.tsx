@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { AppInfo, VmSummary } from "../api/client";
-import { useTasks } from "../components/taskTracker";
+import { useTasks } from "../components/taskContext";
 import type { ConsoleHandle } from "../features/console/consoleRegistry";
 import "./StatusBar.css";
 

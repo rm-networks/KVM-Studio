@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { api, ApiError, type TaskInfo } from "../api/client";
 import { useNotifier } from "./notifier";
-import { type TaskTracker, type TrackedTask, TaskTrackerContext } from "./taskTracker";
+import { type TaskTracker, type TrackedTask, TaskTrackerContext } from "./taskContext";
 
 const POLL_MS = 1000;
 

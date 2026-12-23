@@ -1,5 +1,8 @@
 # Virtual networks
 
+This page is about Linux. The networks of the Windows version are described in
+[WINDOWS.md](WINDOWS.md#networks).
+
 The virtual network editor (Edit > Virtual Network Editor) shows every libvirt
 network of the machine, including those created with virt-manager.
 

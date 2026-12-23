@@ -50,4 +50,9 @@ Please keep the details private until a fixed release is published.
   and nothing is sent to a server before its certificate, or its SSH key, is
   known or accepted by the user.
 
+- On Windows nothing of KVM Studio runs as administrator once installed; only
+  turning the hypervisor of Windows on asks for one. QEMU runs as the user and
+  is reached through local sockets in the user's own folder. Paths to other
+  computers are refused, and the LAN guest is held to the same rules.
+
 Details are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

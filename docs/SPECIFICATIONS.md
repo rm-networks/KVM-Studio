@@ -28,8 +28,8 @@ Oct 22, 2026 · @Romain
 
 - No containers (LXC, Docker, Incus): only VMs, like Workstation.
 - No multi-host management or cluster.
-- No hypervisor of its own: everything goes through libvirt.
-- No Windows or macOS host.
+- No hypervisor of its own: libvirt and QEMU on Linux, QEMU on Windows (since 1.1.8).
+- No macOS host.
 - No exposure on the Internet.
 - No copy and paste of files or images (text only).
 

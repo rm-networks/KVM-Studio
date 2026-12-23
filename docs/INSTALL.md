@@ -1,5 +1,7 @@
 # Installation
 
+This page is about Linux. For Windows, see [WINDOWS.md](WINDOWS.md).
+
 ## .rpm package (Fedora)
 
 Each release (tag `vX.Y.Z`) has its .rpm in the GitHub Releases; the CI also

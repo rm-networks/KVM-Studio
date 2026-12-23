@@ -106,6 +106,12 @@ VM templates (F-87), export to OVA (F-86), resources of the host on Home, and
 Proxmox VE servers (F-110 to F-114): their VMs in the library, consoles, new
 VMs, and copies of VMs both ways.
 
+## 1.1.8: done
+
+KVM Studio on Windows 10 and 11: a second backend, which runs QEMU with the
+hypervisor of Windows, and an installer. Its limits are in
+[WINDOWS.md](WINDOWS.md).
+
 ## V2 (public release)
 
 Easy Install, virtiofs shared folders, network diagnostics, Bridged, USB

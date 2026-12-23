@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.1.8 (2026-12-23)
+
+KVM Studio on Windows.
+
+- An installer for 64-bit Windows 10 (1809 or later) and Windows 11, with QEMU
+  included. VMs run on the hypervisor of Windows, which the installer can turn
+  on.
+- The library, the assistants, the console, the settings, snapshots, clones,
+  templates, OVA export, NAT and host-only networks, port forwarding, sharing
+  on the local network and Proxmox VE servers work as on Linux.
+- Not available on Windows: TPM and Secure Boot (so the Windows 11 installer
+  refuses to continue), USB devices of the host, suspending VMs, snapshots of
+  the memory, and copying a VM from a Proxmox VE server. The interface hides
+  or announces them. See docs/WINDOWS.md.
+- New Virtual Machine warns when the chosen system needs a TPM that the
+  computer does not provide.
+- Fixed: a VM or folder name ending with a line break was accepted.
+
 ## 1.1.7 (2026-12-23)
 
 Templates, export to OVA, host resources, and Proxmox VE servers.

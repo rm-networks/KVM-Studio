@@ -90,7 +90,7 @@ const listing = {
   truncated: false,
 };
 
-function mockApi() {
+function mockApi(able: Partial<typeof host> = {}, offered = profiles) {
   const posts: unknown[] = [];
   vi.stubGlobal(
     "fetch",
@@ -101,9 +101,9 @@ function mockApi() {
       }
       const body =
         path === "/api/profiles"
-          ? profiles
+          ? offered
           : path === "/api/host"
-            ? host
+            ? { ...host, ...able }
             : path === "/api/networks"
               ? networks
               : path.startsWith("/api/files")
@@ -224,5 +224,25 @@ describe("NewVmWizard", () => {
       existing_mode: "move",
       disk_gib: 0,
     });
+  });
+
+  it("says that Windows 11 needs a TPM this computer does not give", async () => {
+    const eleven = { ...profiles[0], id: "windows11", family: "windows", tpm: true };
+    mockApi({ tpm: false }, [...profiles, eleven] as typeof profiles);
+    render(
+      <NotificationProvider>
+        <NewVmWizard
+          library={{ root: "/data/KVM-Studio/VM", folders: [], order: {} }}
+          vms={[]}
+          onCreated={() => undefined}
+          onClose={() => undefined}
+        />
+      </NotificationProvider>,
+    );
+    fireEvent.click(await screen.findByLabelText(/installerai le système plus tard/));
+    fireEvent.click(screen.getByRole("button", { name: "Suivant >" }));
+    expect(screen.queryByText(/ne fournit pas de TPM/)).toBeNull();
+    fireEvent.click(await screen.findByText("Windows 11"));
+    expect(screen.getByText(/l'installation de Windows 11 s'arrête/)).toBeTruthy();
   });
 });

@@ -1,8 +1,8 @@
 # Backends
 
-KVM Studio reaches the hypervisor through a backend. The only backend is the
-Linux one (`kvmstudio.backend.linux`): QEMU/KVM driven through libvirt. This
-page describes the contract a backend keeps, for whoever writes or changes
+KVM Studio reaches the hypervisor through a backend. There are two: Linux
+(`kvmstudio.backend.linux`), QEMU/KVM driven through libvirt, and Windows
+(`kvmstudio.backend.windows`), QEMU processes driven directly. This page describes the contract a backend keeps, for whoever writes or changes
 one. The layers and their dependency rules are in
 [ARCHITECTURE.md](ARCHITECTURE.md#backends).
 
@@ -93,7 +93,9 @@ They run on:
 - `fake`: the in-memory backend of the tests, `tests/backend/fake_backend.py`;
 - `libvirt-test`: the Linux backend on a private libvirt test driver;
 - `libvirt`: the Linux backend on a real libvirt, when
-  `KVMSTUDIO_CONTRACT_URI` names one.
+  `KVMSTUDIO_CONTRACT_URI` names one;
+- `windows`: the Windows backend with real QEMU processes, on Linux too, when
+  QEMU is installed. The CI runs it on Windows as well.
 
 A new backend gets an entry in `BACKENDS` in that file. To check the Linux
 backend on a real hypervisor without touching the system's VMs:

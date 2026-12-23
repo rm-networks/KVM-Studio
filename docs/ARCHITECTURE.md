@@ -46,9 +46,11 @@ Common layer    kvmstudio/backend: protocol.py, types.py, errors.py,
   v
 Linux backend   kvmstudio/backend/linux: libvirt, QEMU/KVM, qemu-img,
                 the root helper, polkit, ACLs, firewall, systemd
+Windows backend kvmstudio/backend/windows: QEMU processes, driven through QMP
+Shared          kvmstudio/backend/common: disk images, OVA, tools CD, plans
 ```
 
-Only the Linux backend exists. It keeps every rule of this document: libvirt
+The Linux backend keeps every rule of this document: libvirt
 stays the source of truth, the VMs stay usable in virt-manager and virsh, and
 the helper stays the only component running as root.
 
@@ -59,7 +61,7 @@ Dependency rules:
   calls the helper or names libvirt's folders. `tests/backend/test_architecture.py`
   checks it on every module and fails when a new one does.
 - The common layer depends on nothing of the core but the configuration.
-  `select.py` is the one place that names the Linux backend, to open it.
+  `select.py` is the one place that names the two backends, to open one.
 - The Linux backend may use the shared parts of the core (configuration,
   paths, translations, the library and its rules); the core never imports it.
 - Nothing that belongs to the hypervisor crosses the line: operations take
@@ -100,6 +102,23 @@ and its polkit rules, the ACLs on ISO folders, the firewall (LAN sharing and
 port forwarding), the systemd units, `/dev/kvm` and the `libvirt` group. The
 web server's check of the local account of a loopback client reads
 `/proc/net/tcp`; elsewhere it falls back on the session token.
+
+What is specific to the Windows backend, which has no libvirt under it:
+
+- KVM Studio is the source of truth: each VM is a JSON file in
+  `%LOCALAPPDATA%\kvm-studio\vms`, the networks are in `networks.json`.
+- A running VM is a QEMU process that outlives the application, which finds it
+  again through its control socket. QMP, the VNC display, the serial port and
+  the guest agent are local sockets (AF_UNIX) in the user's own folder; none of
+  them listens on TCP.
+- QEMU does not lock disk images on Windows. A VM therefore starts only once its
+  control socket was tried and nothing answered there.
+- A network is a QEMU process without a machine, used as a switch; its user
+  mode network gives DHCP, DNS and NAT, and opens the forwarded ports.
+- QEMU uses the hypervisor of Windows (`whpx`) when it is active, and emulation
+  otherwise.
+- The account of a loopback client is found through the table of TCP
+  connections of Windows and the owner of the process.
 
 See [BACKENDS.md](BACKENDS.md) to write a backend and validate it.
 
@@ -512,4 +531,4 @@ again from the Help menu.
 ## Out of scope
 
 Containers, multiple hosts, clusters, a hypervisor of its own, exposure on the
-Internet, Windows or macOS hosts, copy and paste of files or images.
+Internet, macOS hosts, copy and paste of files or images.

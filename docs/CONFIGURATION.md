@@ -1,7 +1,8 @@
 # Configuration
 
 KVM Studio reads `$XDG_CONFIG_HOME/kvm-studio/config.toml`, usually
-`~/.config/kvm-studio/config.toml`. The file is optional and so is every key:
+`~/.config/kvm-studio/config.toml`, and `%APPDATA%\kvm-studio\config.toml` on
+Windows. The file is optional and so is every key:
 a missing key takes its default value. A commented template is in
 [config.example.toml](../config.example.toml).
 
@@ -42,7 +43,7 @@ and setting a new password ends them all.
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `uri` | `"qemu:///system"` | libvirt connection URI. `qemu:///session` works but without kvmnet virtual networks. |
+| `uri` | `"qemu:///system"` | libvirt connection URI (Linux only). `qemu:///session` works but without kvmnet virtual networks. |
 
 ## [storage]
 
@@ -130,6 +131,7 @@ Z, W and M give other letters.
 | `XDG_STATE_HOME` | Location of the state folder (`kvm-studio/library-order.json`: display order of the library folders). |
 | `KVMSTUDIO_FRONTEND_DIR` | Folder of the built interface, when it is not at its usual place. |
 | `KVMSTUDIO_BACKEND` | Development: API address for the Vite server (default `http://127.0.0.1:60080`). |
+| `KVMSTUDIO_QEMU` | Windows, development: folder of QEMU, when it is not the one of the installation. |
 | `KVMSTUDIO_HELPER_SOCKET` | Helper socket (default `/run/kvmstudio-helper.sock`). |
 
 ## ISO libraries and the helper

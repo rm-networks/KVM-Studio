@@ -783,6 +783,7 @@
     "sourceLater": "J'installerai le système plus tard (disque vierge, lecteur CD vide)",
     "sourceExisting": "Utiliser un disque existant (appliance, disque copié)",
     "osIntro": "Quel système va tourner dans cette machine virtuelle ? Le matériel proposé en dépend.",
+    "noTpm": "Cet ordinateur ne fournit pas de TPM 2.0 aux machines virtuelles : l'installation de {{system}} s'arrête sur ce manque, sauf si votre image a été préparée pour s'en passer.",
     "profile": {
       "windows11": "Windows 11",
       "windows10": "Windows 10",

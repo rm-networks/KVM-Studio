@@ -321,6 +321,11 @@ export function NewVmWizard({
                 </li>
               ))}
             </ul>
+            {profile?.tpm && host && !host.tpm && (
+              <p className="note note-warn">
+                {t("wizard.noTpm", { system: t(`wizard.profile.${profile.id}`) })}
+              </p>
+            )}
           </>
         )}
 

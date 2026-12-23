@@ -1,13 +1,14 @@
 # KVM Studio
 
-KVM Studio is a virtual machine manager for Linux desktops, built on QEMU/KVM
-and libvirt. It brings a VM library, tabs, assistants and a virtual network
+KVM Studio is a virtual machine manager for Linux and Windows desktops, built on
+QEMU. It brings a VM library, tabs, assistants and a virtual network
 editor to administrators who build labs on their own computer: network and
 security labs, multi-NIC firewalls, Windows Server, Linux, nested hypervisors.
 
-KVM Studio drives libvirt and keeps no database of its own. The VMs and
-networks it creates are standard libvirt objects: they open in virt-manager
-and `virsh`, and they keep running when KVM Studio closes.
+On Linux, KVM Studio drives libvirt and keeps no database of its own. The VMs
+and networks it creates are standard libvirt objects: they open in virt-manager
+and `virsh`. On Windows, it runs QEMU directly with the hypervisor of Windows.
+On both, VMs keep running when KVM Studio closes.
 
 ![Library](docs/screenshots/library.png)
 
@@ -42,7 +43,8 @@ and `virsh`, and they keep running when KVM Studio closes.
 ## Installation
 
 Packages are on the [releases page](https://github.com/rm-networks/KVM-Studio/releases):
-a .rpm for Fedora and a .deb for Debian 13 and Ubuntu 26.04 LTS. Each release
+a .rpm for Fedora, a .deb for Debian 13 and Ubuntu 26.04 LTS, and an installer
+for Windows 10 and 11. Each release
 carries a `SHA256SUMS` file; download it next to the package and check the
 package first (the command prints `OK` for the downloaded file):
 
@@ -61,6 +63,10 @@ Debian and Ubuntu:
 ```bash
 sudo apt install ./kvm-studio_*.deb
 ```
+
+Windows: run `kvm-studio-<version>-x64-setup.exe`. A few features do not exist
+there (TPM and Secure Boot, USB devices, snapshots of the memory):
+[docs/WINDOWS.md](docs/WINDOWS.md) lists them.
 
 Details, removal and building from the sources: [docs/INSTALL.md](docs/INSTALL.md).
 
@@ -95,7 +101,8 @@ guest account when LAN sharing is on. See [SECURITY.md](SECURITY.md).
 - [Configuration](docs/CONFIGURATION.md)
 - [Interface](docs/INTERFACE.md)
 - [Virtual networks](docs/NETWORKING.md)
-- [Windows guests](docs/WINDOWS.md)
+- [KVM Studio on Windows](docs/WINDOWS.md)
+- [Windows guests](docs/WINDOWS-GUESTS.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Backends](docs/BACKENDS.md)
 - [Specifications](docs/SPECIFICATIONS.md)

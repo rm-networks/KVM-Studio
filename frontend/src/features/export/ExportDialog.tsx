@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api, type VmSummary } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { useNotifier } from "../../components/notifier";
-import { useTasks } from "../../components/taskTracker";
+import { useTasks } from "../../components/taskContext";
 import { folderPicker } from "../../platform/folders";
 import { inFolder, isAbsolutePath } from "../../platform/paths";
 import { PathPicker } from "../files/PathPicker";

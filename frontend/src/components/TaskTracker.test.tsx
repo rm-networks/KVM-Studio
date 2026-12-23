@@ -5,7 +5,7 @@ import type { TaskInfo } from "../api/client";
 import { StatusBar } from "../app/StatusBar";
 import { NotificationProvider } from "./Notifications";
 import { TaskTrackerProvider } from "./TaskTracker";
-import { useTasks } from "./taskTracker";
+import { useTasks } from "./taskContext";
 
 const running: TaskInfo = {
   id: "t1",

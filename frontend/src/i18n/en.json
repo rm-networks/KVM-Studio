@@ -783,6 +783,7 @@
     "sourceLater": "I will install the system later (blank disk, empty CD drive)",
     "sourceExisting": "Use an existing disk (appliance, copied disk)",
     "osIntro": "Which system will run in this virtual machine? The suggested hardware depends on it.",
+    "noTpm": "This computer gives virtual machines no TPM 2.0: the installation of {{system}} stops there, unless your image was prepared to do without.",
     "profile": {
       "windows11": "Windows 11",
       "windows10": "Windows 10",

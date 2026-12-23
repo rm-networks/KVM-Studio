@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { api, type VmSummary } from "../../api/client";
 import { useNotifier } from "../../components/notifier";
-import { useTasks } from "../../components/taskTracker";
+import { useTasks } from "../../components/taskContext";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { SnapshotManager } from "./SnapshotManager";
 import { TakeSnapshotDialog } from "./TakeSnapshotDialog";
