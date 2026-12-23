@@ -146,6 +146,14 @@ class Runtime:
     def sockets(self, uuid: str) -> Sockets:
         return Sockets(self._folder, uuid)
 
+    def _log(self, uuid: str) -> Path:
+        return self._folder / f"{uuid}.log"
+
+    def forget(self, uuid: str) -> None:
+        """What QEMU wrote goes with its virtual machine."""
+        with contextlib.suppress(OSError):
+            self._log(uuid).unlink()
+
     def _started_file(self, uuid: str) -> Path:
         return self._folder / f"{uuid}.json"
 
@@ -248,9 +256,7 @@ class Runtime:
                     path.unlink(missing_ok=True)
                 # Paused until it is known here: no event of its start is lost.
                 args = [self._program, *command.build(machine, self._engine(), sockets), "-S"]
-                qmp = process.launch(
-                    args, sockets.control, self._folder / f"{uuid}.log", *self._hooks(uuid)
-                )
+                qmp = process.launch(args, sockets.control, self._log(uuid), *self._hooks(uuid))
                 self._live[uuid] = Live(qmp, machine, "paused")
                 self._ended[uuid] = threading.Event()
                 self.save_live(self._live[uuid])

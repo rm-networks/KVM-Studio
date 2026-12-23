@@ -119,6 +119,15 @@ def test_the_current_folder_does_not_matter(
     assert backend.vms.record(uuid).active
 
 
+def test_the_log_goes_with_its_vm(backend: WindowsBackend, config: Config, tmp_path: Path) -> None:
+    uuid = backend.creation.create(config, new_vm("logged"))
+    backend.vms.power(uuid, "start")
+    assert list(tmp_path.rglob(f"{uuid}.log"))
+    backend.vms.power(uuid, "poweroff")
+    backend.vms.undefine(uuid, delete_nvram=True)
+    assert not list(tmp_path.rglob(f"{uuid}.log"))
+
+
 def test_a_running_vm_takes_no_snapshot(backend: WindowsBackend, config: Config) -> None:
     uuid = backend.creation.create(config, new_vm("busy"))
     backend.vms.power(uuid, "start")

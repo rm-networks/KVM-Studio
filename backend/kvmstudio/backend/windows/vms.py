@@ -115,6 +115,7 @@ class Vms:
         if self._runtime.active(uuid):
             raise Conflict("libvirt.invalid_state", "The virtual machine is running")
         self._store.remove(uuid)
+        self._runtime.forget(uuid)
         if delete_nvram and machine.nvram:
             with contextlib.suppress(OSError):
                 Path(machine.nvram).unlink()
