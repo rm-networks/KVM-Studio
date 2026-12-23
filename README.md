@@ -22,14 +22,18 @@ On both, VMs keep running when KVM Studio closes.
   follows the window; serial console for firewalls and appliances. Several
   people can share the console of a VM. A guest running a Wayland session does
   not send its copies to the host yet.
-- Virtual network editor: NAT and host-only networks, DHCP, NAT port
+- Virtual network editor: NAT, host-only and bridged networks, DHCP, NAT port
   forwarding. The host network applet stays free of KVM Studio's interfaces.
 - Snapshots (with or without the memory), clones, disks added, removed and
   expanded, USB storage devices of the host connected to a running VM.
 - Templates that only serve to make full or linked clones, and export of a VM
   to an OVA file.
-- Proxmox VE servers in the library: power, console with copy and paste, new
-  VMs, and copies of VMs from this computer to the server and back.
+- Proxmox VE and ESXi servers in the library: consoles, settings, new VMs,
+  snapshots, networks and disc images. VMs are copied to and from Proxmox VE by
+  drag and drop.
+- The KVM Studio of a colleague, shared on the local network, in the same
+  library.
+- Files copied between the computer and a running VM.
 - Processors, memory and disk of the host on the Home tab.
 - Guest tools CD for Windows and Linux, started by the user in the guest.
 - Interface in English and French.
@@ -82,7 +86,7 @@ virtual networks.
 - **Window mode** (default): a native window.
 - **Web mode**: the same interface in a browser on the same computer, with an
   icon in the notification area.
-- **Sharing on the local network** (web mode only): other computers reach the
+- **Sharing on the local network** (in both modes): other computers reach the
   VMs over HTTPS with a guest account protected by a password. The guest
   manages virtual machines, not the host.
 

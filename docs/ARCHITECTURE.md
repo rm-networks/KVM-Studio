@@ -433,7 +433,37 @@ for the local half of a copy.
   process, never on a command line; the host key is checked against the one
   the user accepted, in a known_hosts file made for the occasion.
 
-Every route and the console are refused to a guest of LAN sharing.
+- `node.py`, `hardware.py`, `snapshots.py`: the server itself and the devices of
+  its VMs. A change carries the digest of the configuration it was decided on.
+- `guest_files.py`: files of a guest through the agent of the server. Reads go
+  1 MiB at a time, the size after which the server cuts its base64 answer.
+
+A copy between two servers reads one like a copy from a server, and sends each
+disk to the other without defining a VM here.
+
+## ESXi servers
+
+`esxi/` speaks the web services API of ESXi (SOAP) with the standard library.
+Its routes, `/api/esxi`, answer with the same shapes as those of Proxmox VE, so
+the interface uses the same pages and hides what ESXi does not do. Certificates
+are accepted the same way; `esxi.json` holds no secret. An answer with a
+document type is refused, so no XML entity is ever expanded. The console is the
+server's own WebSocket (`webmks` ticket), which speaks RFB.
+
+## Another KVM Studio
+
+`peers/` signs in to the HTTPS sharing of another computer with its guest
+password, and relays an allow-list of routes and the two console WebSockets
+under `/api/peers/{id}/api/`. The other computer applies the rights of its
+guest account: nothing more is possible from here than from a browser.
+
+Every route and console of these three is refused to a guest of LAN sharing.
+
+## Files of the guests
+
+`services/guest_files.py` copies a file through the QEMU guest agent, in pieces
+of 48 KiB: larger ones make some agents hang. An existing file is never
+replaced without being asked, in the guest or here.
 
 ## Source tree
 
@@ -452,6 +482,8 @@ kvm-studio/
 │   ├── console/             # VNC and serial WebSocket relays
 │   ├── events.py            # live events to /ws/events
 │   ├── pve/                 # Proxmox VE servers (see above)
+│   ├── esxi/                # ESXi servers
+│   ├── peers/               # KVM Studio of other computers
 │   ├── isolib/              # ISO scan of the libraries
 │   ├── guesttools/files/    # contents of the guest tools CDs
 │   └── backend/             # the common layer (see Backends)

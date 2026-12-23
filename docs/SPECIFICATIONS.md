@@ -15,7 +15,7 @@ Oct 22, 2026 · @Romain
 1. The organization of Workstation: library tree, VM tabs, summary, assistants, same menus and dialogs.
 2. Running either as desktop software (native window) or as a web interface that can be shared on the LAN with a guest account, never both at once.
 3. Every location can be changed: existing ISO folders (subfolders included, without import or copy), VM location.
-4. NAT and Host-only networks as precise as the Virtual Network Editor, working without tinkering; Bridged in V2.
+4. NAT and Host-only networks as precise as the Virtual Network Editor, working without tinkering; Bridged on wired cards (1.1.9, Linux).
 5. Virtual disks with the same range of choices as Workstation.
 6. Native text copy and paste between the host and the VMs, and guest tools installed in one click.
 7. A clean computer: no virtual card in the network applet, no Docker, complete uninstall.
@@ -295,15 +295,16 @@ The library folders are real folders on disk: what the user sees in the tree mat
 - **F-65** Shared folders host → VM through virtiofs.
 - **F-66** VM screenshot (clipboard and/or file).
 - **F-67** Live thumbnails of the running VMs.
+- **F-68** Copy Files (1.1.9, owner only): one file at a time between this computer and a running VM, through the guest agent; a file already there is only replaced on request.
 
 ### 6.8 Virtual networks
 
 - **F-70** Virtual network editor: Name / Type / External connection / Host connection / DHCP / Subnet table; Add, Remove, Rename buttons; panel of the selected network (type, host adapter, DHCP and its settings, IP and mask); Restore Defaults, Import, Export.
-- **F-71** Networks created at first run: kvmnet1 (Host-only, DHCP) and kvmnet8 (NAT, DHCP), on subnets that do not overlap the LAN. kvmnet0 is reserved for Bridged (V2).
+- **F-71** Networks created at first run: kvmnet1 (Host-only, DHCP) and kvmnet8 (NAT, DHCP), on subnets that do not overlap the LAN. kvmnet0 is the default name of the first bridged network.
 - **F-72** Host-only: isolated network, "Connect a host virtual adapter" box (the host has an IP on this network or not), optional DHCP. The host address can be anywhere in the subnet (the DHCP range moves off it); DHCP Settings choose the gateway DHCP announces (none, which is libvirt's default, the host, or another address such as a firewall VM); KVM Studio reserves no DHCP address. Changes that restart the network list the running VMs that use it and ask before stopping and starting them again (details in NETWORKING.md).
 - **F-73** NAT: outside access through the host IP, DHCP, NAT settings (gateway, TCP/UDP port forwarding) handled in an nftables table of KVM Studio's own. NAT Settings > Port Forwarding as in Workstation (Host port, Type, VM IP address, VM port, Description; Add, Remove, Properties): the administrator writes the VM address, KVM Studio neither looks it up nor reserves it; the host address is 127.0.0.1 by default and can be any address, 0.0.0.0 included, without a confirmation; a host port already in use is only mentioned. The helper checks protocol, ports, addresses and that the VM address is in the network's subnet read from libvirt (details in NETWORKING.md, with the limit of libvirt's own rules for connections from other machines).
-- **F-74** Transparent Bridged (V2): small transparent router with proxy ARP + DHCP relay, Wi-Fi or wired, without touching the user's connection. To prototype before committing (boxes refusing the DHCP relay, corporate networks with port security).
-- **F-75** Full L2 Bridged (V2, Ethernet only option): a real bridge through NetworkManager.
+- **F-74** Transparent Bridged (V2): small transparent router with proxy ARP + DHCP relay, for Wi-Fi, without touching the user's connection. To prototype before committing (boxes refusing the DHCP relay, corporate networks with port security).
+- **F-75** Bridged on a wired card (1.1.9, Linux): a libvirt network in bridge mode on a card the user chooses. The card keeps its settings, nothing appears in the network applet, and a VM and the host do not reach each other through it (macvtap).
 - **F-76** Quick lab segments (LAN-1, LAN-2, DMZ…) = Host-only without a host adapter.
 - **F-77** Clean computer: every network created by KVM Studio has a bridge named `kvmnetN`, whatever its displayed name (for example Host-Only-3); VM cards `ks-*`; they and the `vnet*` cards libvirt names itself are declared unmanaged in NetworkManager → invisible in the network applet (`virbr*` and the other interfaces are left alone). `kvm-studio --check` reports a missing `/etc/NetworkManager/conf.d/90-kvm-studio.conf` and prints the sudo command installing it.
 - **F-78** Network diagnostics: IP routing, nftables, subnet overlap with the LAN, Docker or a firewall blocking forwarding, with a fix offered.
@@ -340,7 +341,7 @@ The library folders are real folders on disk: what the user sees in the tree mat
 - **F-96** Memory warning (Preferences > Memory, no limit by default): when the running VMs, KVM Studio's or not, hold more host memory than the limit, a notice shows once, again only after the total went back under it. The figure is the memory really held (resident size of each QEMU process, huge pages in full), measured every 15 s while KVM Studio is open. Nothing is stopped or refused.
 - **F-97** Help > Documentation opens the project page in the default browser.
 
-### 6.11 Shared web mode and guest account
+### 6.11 LAN sharing and guest account (web mode, window mode since 1.1.9)
 
 - **F-100** A single guest account, password set by the owner in Preferences > Interface, usable by several people at once.
 - **F-101** The guest manages VMs like the owner: create, delete, change the settings, start/stop, console, snapshots, clones.
@@ -350,17 +351,20 @@ The library folders are real folders on disk: what the user sees in the tree mat
 - **F-105** Login security: self-signed HTTPS (TLS 1.2 or later, AEAD suites), hashed password, temporary lockout after 5 attempts counted before the check, sessions expired after inactivity.
 - **F-106** Port opened and closed automatically in the firewall (firewalld or ufw) when LAN sharing is turned on or off.
 
-### 6.12 Proxmox VE servers (1.1.7)
+### 6.12 Servers and other computers (1.1.7, extended in 1.1.9)
 
 Owner only, like everything that concerns other computers.
 
 - **F-110** File > Connect to Server… signs in to a Proxmox VE server (user and password with an optional TOTP code, or an API token). A certificate that no known authority signed is shown by its SHA-256 fingerprint before anything is sent, then remembered; another certificate later is refused and told. The address, the user, the certificate and the SSH key are saved; passwords and token secrets never are, they are asked at each connection.
-- **F-111** The servers and their VMs are listed in the library under this computer. A remote VM has a tab like a local one: power actions, settings (name, memory, processors), clone, template, delete, and its console with copy and paste of text (Proxmox VE's VNC clipboard, with `spice-vdagent` in the guest).
-- **F-112** New VM on a server: system, ISO image, memory, processors, disk, storage, bridge, UEFI, Secure Boot and TPM.
+- **F-111** The servers and their VMs are listed in the library under this computer. A server has a page: load, storages, networks (Proxmox VE's own two steps: write, then apply), disc images, latest tasks, shell, restart and shutdown. A remote VM has a tab like a local one: power actions with pause and suspend, settings (devices added, changed and removed, options, boot order), snapshots, clone, template, delete, and its console with copy and paste of text (Proxmox VE's VNC clipboard, with `spice-vdagent` in the guest).
+- **F-112** New VM on a server: system, ISO image, memory, processors, disk, storage, bridge, UEFI, Secure Boot and TPM; under Advanced, the VM number, pool, processor type, machine, display, bus, card, VLAN, tags and notes.
 - **F-113** Copy a VM to a server: disks and UEFI variables are uploaded through the API to a storage with the content type Import (Proxmox VE 8.4 or later), imported, then the uploads are removed.
 - **F-114** Copy a VM from a server: Proxmox VE has no API to download a disk, so the disks are read over SSH as root, which takes a connection as `root@pam` with its password. The SSH key is confirmed like the certificate.
-- Both copies need the VM powered off and leave the source as it is. Snapshots and the TPM state are not copied; the interface says what was left out.
-- Containers, snapshots on the server, live migration and the other settings stay in the web interface of the server, one click away.
+- **F-115** ESXi servers (1.1.9): signing in as for Proxmox VE. Power, console, settings, snapshots, new VMs, datastores, disc images and networks (port groups); the network the server itself uses is never changed. No copy of VMs, clone, guest files or shell. A free licence only allows looking.
+- **F-116** The KVM Studio of another computer (1.1.9): with its guest password, its VMs are in the library and do what its guest may do there.
+- **F-117** Drag and drop (1.1.9): a VM dropped on a Proxmox VE server is copied there, from this computer or from another server; dropped on a folder, it is copied here. A dialog asks for the storage, the network and the name first.
+- All copies need the VM powered off and leave the source as it is. Snapshots and the TPM state are not copied; the interface says what was left out.
+- Containers, live migration and the other settings stay in the web interface of the server, one click away.
 
 ## 7. Prioritization
 
@@ -372,7 +376,7 @@ The MVP is Romain's personal tool on Fedora: installed from the .rpm, it builds 
 | MVP | Romain, Fedora | F-01, F-02, F-03, F-04, F-10, F-12, F-20, F-22, F-24, F-30, F-31, F-33, F-34, F-35, F-40, F-41, F-52, F-53, F-60, F-61, F-62, F-64, F-70, F-71, F-72, F-73 (without port forwarding), F-76, F-77, F-90, F-93, F-94 (window + local web), F-95 (.rpm + first run) | OPNsense 3 NIC lab + Windows 11 installed, guest tools in one click, copy and paste OK, clean network applet |
 | Before V1 | Romain, Fedora | F-36, F-84, English as the source language, redesign of the interface, vnet* hidden from NetworkManager | Acceptance feedback of 0.1.0 handled |
 | V1 | Friends, Fedora + Debian/Ubuntu | F-05, F-11, F-13, F-21, F-23, F-25, F-42 to F-45, F-50, F-51, F-54, F-55, F-63, F-73 (port forwarding), F-80 to F-82, F-91, F-92, F-95 (.deb), F-100 to F-106 (LAN sharing + guest account) | A friend installs the .deb or the .rpm and builds their lab alone; working together on the LAN |
-| V2 | Public | F-26 (Easy Install), F-44 (host mount), F-46, F-56, F-57 (other USB devices), F-65 (virtiofs), F-66, F-67, F-74 and F-75 (Bridged), F-78, F-79, F-83, F-85, COPR/APT repositories | A former Workstation user moves their VMs over for good |
+| V2 | Public | F-26 (Easy Install), F-44 (host mount), F-46, F-56, F-57 (other USB devices), F-65 (virtiofs), F-66, F-67, F-74 (Bridged over Wi-Fi), F-78, F-79, F-83, F-85, COPR/APT repositories | A former Workstation user moves their VMs over for good |
 | Later | Public | Other distributions (Arch, openSUSE), PCI passthrough, shareable lab templates | - |
 
 Advised order in the MVP: foundation → UTF-8 copy and paste prototype → list and states → life cycle → library folders → kvmnet + hiding → ISO picker → assistant → console + copy and paste + guest tools → several NICs → .rpm package.
@@ -420,7 +424,7 @@ Advised order in the MVP: foundation → UTF-8 copy and paste prototype → list
 - Exclusive window and web modes; LAN sharing in V1 with a single guest account, self-signed HTTPS.
 - Guest: full VM management, no access to the host settings, confined paths.
 - Text copy and paste only, through qemu-vdagent; guest tools from a small CD started by the user, and Easy Install (answer files).
-- NAT and Host-only networks (kvmnet1, kvmnet8); Bridged postponed to V2.
+- NAT and Host-only networks (kvmnet1, kvmnet8); Bridged on wired cards since 1.1.9.
 - No Docker; interfaces hidden in NetworkManager.
 - GPL-3.0 license; code and commits in English, English interface with French.
 - V1 target Ubuntu: 26.04 LTS.

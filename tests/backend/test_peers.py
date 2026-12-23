@@ -31,6 +31,8 @@ def peer(tmp_path_factory: pytest.TempPathFactory) -> Iterator[int]:
     with pytest.MonkeyPatch.context() as env:
         env.setenv("XDG_CONFIG_HOME", str(tmp))
         env.setenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent")
+        # Else sharing asks the desktop to open the firewall, and waits for an answer.
+        env.setenv("KVMSTUDIO_HELPER_SOCKET", str(tmp / "no-helper.sock"))
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port: int = sock.getsockname()[1]

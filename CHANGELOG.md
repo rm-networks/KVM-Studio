@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.1.9 (2026-12-23)
+
+Servers driven like this computer, files in and out of the VMs, and bridged
+networks.
+
+- A page for each server: processors, memory, storages, networks, disc images,
+  latest tasks, shell, restart and shutdown.
+- The settings of a VM of a Proxmox VE server add, change and remove disks,
+  network cards and CD/DVD drives, its options and its boot order. New VMs
+  there choose their number, pool, machine, processor type, VLAN and more.
+- Snapshots of the VMs of a server.
+- ESXi servers (File > Connect to Server): their VMs, consoles, settings,
+  snapshots, datastores, disc images and networks. ESXi refuses changes under
+  its free licence.
+- The KVM Studio of another computer, shared on the local network, joins the
+  library: its VMs are used from here with its guest password.
+- Drag a VM to a Proxmox VE server, from a server to this computer, or from a
+  server to another. The VM must be off; it is copied, never moved.
+- Copy files between this computer and a running VM, here or on a Proxmox VE
+  server, through the guest agent.
+- Pause and resume a VM.
+- Bridged networks (Linux): VMs join the network of a wired card of the
+  computer, without a new card in the desktop's network menu. Not available on
+  Windows yet. A VM and this computer do not reach each other through it.
+- Sharing on the local network works in window mode too.
+- The bar about copy and paste over a console can be closed, or turned off in
+  Preferences > Interface.
+- The mouse pointer of a console is drawn by this computer when the VM does
+  not send its own, and new Linux VMs on a server get a display whose pointer
+  follows the mouse at once.
+
 ## 1.1.8 (2026-12-23)
 
 KVM Studio on Windows.

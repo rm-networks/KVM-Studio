@@ -34,8 +34,12 @@ window.
 - Menus: File, Edit, View, VM, Tabs, Help.
 - Toolbar under the menus. Send Key lists the combinations of Preferences >
   Hotkeys; the full screen bar has the same list.
-- Library tree on the left (folders and VMs), then the Proxmox VE servers and
-  their VMs. A disconnected server asks for its password when it is opened.
+- Library tree on the left (folders and VMs), then the servers and the other
+  computers, with their VMs. A disconnected one asks for its password when it
+  is opened. A VM dropped on a Proxmox VE server is copied there; a VM of a
+  server dropped on a folder is copied here. A dialog confirms first.
+- A server has its own tab: Summary, Networks, Disc Images, Tasks and Shell
+  (the first three for ESXi).
 - Home: new VM, connect to a server, and the processors, memory and disk of
   this computer (green, orange from 80 %, red above 95 %); not for a guest.
 - Tabs in the middle: Home, then one tab per open VM. Preferences >

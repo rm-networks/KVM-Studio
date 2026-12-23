@@ -112,9 +112,17 @@ KVM Studio on Windows 10 and 11: a second backend, which runs QEMU with the
 hypervisor of Windows, and an installer. Its limits are in
 [WINDOWS.md](WINDOWS.md).
 
+## 1.1.9: done
+
+A page and full settings for the servers and their VMs, ESXi servers (F-115),
+the KVM Studio of another computer (F-116), drag and drop between computer and
+servers (F-117), files in and out of the guests (F-68), bridged networks on
+Linux (F-75).
+
 ## V2 (public release)
 
-Easy Install, virtiofs shared folders, network diagnostics, Bridged, USB
+Easy Install, virtiofs shared folders, network diagnostics, bridged networks on
+Windows and over Wi-Fi, USB
 devices other than storage,
 thumbnails, topology, AutoProtect, import of OVF,
 COPR and APT repositories.

@@ -119,7 +119,9 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
               </span>
             </div>
             <p className="mono">{unknown.fingerprint}</p>
-            <p className="muted">{t(kind === "pve" ? "pve.certificateHint" : "esxi.certificateHint")}</p>
+            <p className="muted">
+              {t(kind === "pve" ? "pve.certificateHint" : "esxi.certificateHint")}
+            </p>
           </>
         ) : (
           <>

@@ -13,7 +13,7 @@ network of the machine, including those created with virt-manager.
 | Host-only | network without `<forward>` | between VMs, and with the host when the host card is connected |
 | Host-only without host card | no address on the bridge | isolated lab segment (LAN-1, DMZ...) |
 | NAT | `<forward mode='nat'/>` | outside access through the host address |
-| Bridged | planned for V2 | |
+| Bridged | `<forward mode='bridge'>` on a wired card of the computer | the local network itself, like a computer plugged into it |
 
 The libvirt DHCP service needs an address on the bridge: ticking DHCP implies
 the host virtual card. A NAT network always has this address.
@@ -23,8 +23,8 @@ renamed and deleted here, but their settings are changed in virt-manager.
 
 ## Names
 
-KVM Studio names its bridges `kvmnetN` (1 to 99). `kvmnet0` is reserved for
-Bridged mode. The libvirt network name can differ from the bridge (for example
+KVM Studio names its bridges `kvmnetN` (1 to 99). `kvmnet0` is the
+name given to the first bridged network, which has no bridge of its own. The libvirt network name can differ from the bridge (for example
 `LAN-1` on bridge `kvmnet4`). Renaming a network updates the VMs using it; it is
 refused while a running VM is connected to it.
 
@@ -35,6 +35,22 @@ Default networks, created at first run or by "Restore Defaults":
 
 Their subnets are chosen so as not to overlap the local network or the other
 libvirt networks (192.168.101.0/24 and 192.168.108.0/24 when free).
+
+## Bridged
+
+"Add Bridged…" asks for a wired card of the computer. Its VMs get their
+addresses from the local network, and other computers reach them directly.
+
+- libvirt gives each VM card a macvtap interface on the chosen card. The card
+  of the computer keeps its address and its settings: nothing is changed in
+  NetworkManager. The interfaces are named `ks-*`, so the network menu of the
+  desktop hides them; `ip link` shows them.
+- A VM and this computer do not reach each other through a bridged network:
+  that is how macvtap works. Add a second card on a host-only network when they
+  must.
+- Wi-Fi cards are not offered: access points refuse the addresses of VMs. A
+  switch that accepts one address per port refuses them too.
+- A running VM moves to or from a bridged network at its next start.
 
 ## Addresses and DHCP
 
@@ -130,8 +146,8 @@ nmcli device status
 | Host-only | network without `<forward>`; `<ip>` when the host card is connected; optional `<dhcp>` | MVP |
 | NAT | `<forward mode='nat'/>` with DHCP | MVP |
 | NAT port forwarding | nftables table `inet kvmstudio` managed by the helper; other tables are never changed | V1 |
-| Transparent Bridged (proxy ARP and DHCP relay) | to prototype | V2 |
-| L2 Bridged (NetworkManager bridge, Ethernet) | option | V2 |
+| Bridged (wired) | `<forward mode='bridge'>` with macvtap | 1.1.9 |
+| Transparent Bridged for Wi-Fi (proxy ARP and DHCP relay) | to prototype | V2 |
 
 VM cards are named `ks-<id>-<n>` (15 characters at most). The prefixes reserved
 by libvirt (`vnet`, `macvtap`, `macvlan`) are never used.

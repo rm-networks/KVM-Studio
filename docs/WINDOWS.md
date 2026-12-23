@@ -39,9 +39,10 @@ close KVM Studio first: the installer refuses to replace programs in use.
 | Snapshots | Of a VM that is off: disks, UEFI variables and settings. The memory is not saved. |
 | Suspending VMs on close | Not available: they keep running, or are shut down. |
 | USB devices of the host | Not available. |
+| Bridged networks | Not available: they need a network driver, and joining it to the main card of the computer. |
 | Networks | NAT and host-only, with DHCP and port forwarding. The addresses of the gateway and of the host are not chosen, and no network card is added to Windows. |
 | Host-only networks | Between VMs only: Windows itself is not on them. |
-| Proxmox VE | Servers, consoles and new VMs work. Copying a VM from a server to this computer does not. |
+| Proxmox VE | Copying a VM from a server, to this computer or to another server, is not available. The rest works. |
 | Uninstall | See below. |
 
 VMs keep running when KVM Studio closes. Signing out of Windows or shutting it
