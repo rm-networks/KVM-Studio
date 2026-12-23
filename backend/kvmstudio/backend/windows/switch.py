@@ -81,13 +81,22 @@ class Switch:
         args += ["-chardev", f"socket,id=control,path={str(control).replace(',', ',,')},"
                  "server=on,wait=off", "-mon", "chardev=control,mode=control"]  # fmt: skip
         switch = cls(process.launch(args, control, log, on_close=on_close), control.parent)
-        if uplink is not None:
-            try:
-                switch._join(UPLINK, uplink.netdev())
-            except Failed:
-                switch.stop()
-                raise
+        try:
+            switch.set_uplink(uplink)
+        except Failed:
+            switch.stop()
+            raise
         return switch
+
+    @property
+    def closed(self) -> bool:
+        return self._qmp.closed
+
+    def set_uplink(self, uplink: Uplink | None) -> None:
+        """Change the address, DHCP and NAT; the cards stay plugged."""
+        self._leave(UPLINK)
+        if uplink is not None:
+            self._join(UPLINK, uplink.netdev())
 
     @classmethod
     def find(cls, control: Path, on_close: Callable[[], None] | None = None) -> Switch | None:
@@ -103,6 +112,12 @@ class Switch:
             )
         except (QmpError, QmpClosed) as exc:
             raise Failed("libvirt.error", str(exc)) from exc
+
+    def _leave(self, name: str) -> None:
+        for part in (f"hub-{name}", name):
+            # Not there: nothing to take out.
+            with contextlib.suppress(QmpError, QmpClosed):
+                self._qmp.execute("netdev_del", id=part)
 
     def plug(self, mac: str) -> None:
         """Listen for the card; its VM connects by itself, now or when it starts."""
@@ -120,10 +135,7 @@ class Switch:
         )
 
     def unplug(self, mac: str) -> None:
-        for name in (f"hub-{_end(mac)}", _end(mac)):
-            # Not plugged here: nothing to take out.
-            with contextlib.suppress(QmpError, QmpClosed):
-                self._qmp.execute("netdev_del", id=name)
+        self._leave(_end(mac))
         with contextlib.suppress(OSError):
             Sockets(self._sockets, "").card(mac).unlink()
 

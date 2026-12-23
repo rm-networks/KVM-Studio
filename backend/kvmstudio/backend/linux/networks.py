@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import fcntl
 import ipaddress
-import re
 import socket
 import struct
 import time
@@ -20,6 +19,7 @@ from typing import Literal
 import libvirt
 from lxml import etree
 
+from ..common.network_rules import NAME_RE, RESERVED_NUMBERS, check_spec, fit_range
 from ..errors import Conflict, Invalid
 from ..types import (
     BRIDGE_PREFIX,
@@ -40,9 +40,6 @@ from .connection import LibvirtConnection
 DNSMASQ_NS = "http://libvirt.org/schemas/network/dnsmasq/1.0"
 # Clean shutdown of the VMs of a network about to restart.
 SHUTDOWN_WAIT_S = 60
-
-RESERVED_NUMBERS = {0}  # kvmnet0 is kept for bridged networking (V2)
-NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,49}$")
 
 
 _PARSER = etree.XMLParser(resolve_entities=False, remove_blank_text=True)
@@ -182,90 +179,6 @@ def apply_spec(xml: str | None, name: str, bridge: str, spec: NetworkSpec) -> st
                     dhcp.append(host_el)
     _set_router_option(root, spec)
     return etree.tostring(root, pretty_print=True).decode()
-
-
-# Validation
-
-
-def fit_range(spec: NetworkSpec) -> NetworkSpec:
-    """Move the DHCP range off the host address when it falls inside it."""
-    if spec.dhcp is None or spec.subnet is None or not spec.host_adapter:
-        return spec
-    try:
-        start = ipaddress.IPv4Address(spec.dhcp.start)
-        end = ipaddress.IPv4Address(spec.dhcp.end)
-        host = spec.host_address()
-    except ValueError:
-        return spec
-    if host is None or not start <= host <= end:
-        return spec
-    # Keep the larger side of the range.
-    below, above = int(host) - int(start), int(end) - int(host)
-    if below == 0 and above == 0:
-        return spec
-    if above >= below:
-        dhcp = DhcpRange(str(host + 1), str(end))
-    else:
-        dhcp = DhcpRange(str(start), str(host - 1))
-    return NetworkSpec(
-        spec.kind, spec.subnet, spec.host_adapter, dhcp,
-        spec.host_ip, spec.gateway, spec.gateway_ip,
-    )  # fmt: skip
-
-
-def check_spec(spec: NetworkSpec) -> None:
-    def bad(code: str, detail: str) -> Invalid:
-        return Invalid(f"net.{code}", detail)
-
-    def usable(value: str, what: str) -> ipaddress.IPv4Address:
-        try:
-            address = ipaddress.IPv4Address(value)
-        except ValueError as exc:
-            raise bad("bad_address", f"{what}: {exc}") from exc
-        assert spec.subnet is not None  # noqa: S101 (checked by the callers)
-        if address not in spec.subnet:
-            raise bad("address_outside", f"{what} {address} is not in {spec.subnet}")
-        if address in (spec.subnet.network_address, spec.subnet.broadcast_address):
-            raise bad("address_reserved", f"{what} {address} is the network or broadcast address")
-        return address
-
-    if spec.kind == "nat" and not spec.host_adapter:
-        raise bad("nat_needs_adapter", "A NAT network always has a host address")
-    if spec.host_adapter or spec.dhcp is not None:
-        if spec.subnet is None:
-            raise bad("subnet_required", "A subnet is required")
-        if not (8 <= spec.subnet.prefixlen <= 30):
-            raise bad("bad_prefix", "Use a prefix between /8 and /30")
-        if not spec.subnet.is_private:
-            raise bad("not_private", "Use a private address range")
-    host = None
-    if spec.host_adapter and spec.subnet is not None and spec.host_ip:
-        host = usable(spec.host_ip, "Host address")
-    elif spec.host_adapter and spec.subnet is not None:
-        host = next(spec.subnet.hosts())
-    if spec.dhcp is not None:
-        if not spec.host_adapter:
-            raise bad("dhcp_needs_adapter", "libvirt's DHCP needs the host adapter")
-        if spec.subnet is None:
-            raise bad("subnet_required", "A subnet is required")
-        try:
-            start = ipaddress.IPv4Address(spec.dhcp.start)
-            end = ipaddress.IPv4Address(spec.dhcp.end)
-        except ValueError as exc:
-            raise bad("bad_dhcp", str(exc)) from exc
-        hosts = set(spec.subnet.hosts())
-        if start not in hosts or end not in hosts or start > end:
-            raise bad("bad_dhcp", "The DHCP range must lie inside the subnet")
-        if host is not None and start <= host <= end:
-            raise bad("bad_dhcp", f"The DHCP range must not include the host address {host}")
-        if spec.kind == "nat" and spec.gateway_mode != "host":
-            raise bad("gateway_nat", "A NAT network's gateway is the host address")
-        if spec.gateway_mode == "custom":
-            if not spec.gateway_ip:
-                raise bad("gateway_required", "Give the gateway address")
-            usable(spec.gateway_ip, "Gateway")
-    elif spec.gateway not in (None, default_gateway(spec.kind)):
-        raise bad("needs_dhcp", "The announced gateway needs DHCP")
 
 
 # Host side
