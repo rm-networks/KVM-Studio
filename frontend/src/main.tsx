@@ -10,7 +10,7 @@ import { captureToken } from "./api/token";
 import { Gate } from "./app/Gate";
 import { NotificationProvider } from "./components/Notifications";
 import { UninstallWizard } from "./features/uninstall/UninstallWizard";
-import "./i18n";
+import i18n from "./i18n";
 import { setFeatures } from "./platform/features";
 
 // A desktop application: no browser context menu, except where text is edited.
@@ -24,7 +24,9 @@ const uninstalling = new URLSearchParams(window.location.search).get("page") ===
 /** The main window asks for this itself, once signed in. */
 async function prepare(): Promise<void> {
   await captureToken();
-  if (uninstalling) setFeatures((await api.info()).features);
+  if (!uninstalling) return;
+  setFeatures((await api.info()).features);
+  await i18n.changeLanguage((await api.preferences()).config.ui.language);
 }
 
 function render(): void {
