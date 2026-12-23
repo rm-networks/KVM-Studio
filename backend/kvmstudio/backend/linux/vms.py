@@ -14,8 +14,9 @@ from lxml import etree
 from ...config import Config
 from ...paths import rebased, resolve
 from .. import errors as e
+from ..common import qemu_img
 from ..types import CloseAction, DomainSummary, PowerAction, VmFiles, VmRecord
-from . import domain_xml, firmware, qemu_img
+from . import domain_xml, firmware
 from .connection import LibvirtConnection, summarize
 from .disk_format import set_backing_store
 from .errors import facet, kind_of

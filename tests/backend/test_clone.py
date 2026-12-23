@@ -14,7 +14,8 @@ import pytest
 from fastapi.testclient import TestClient
 from lxml import etree
 
-from kvmstudio.backend.linux import clone, helper_client, qemu_img
+from kvmstudio.backend.common import qemu_img
+from kvmstudio.backend.linux import clone, helper_client
 from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.backend.linux.create import create_vm
 from kvmstudio.backend.linux.metadata import metadata_values

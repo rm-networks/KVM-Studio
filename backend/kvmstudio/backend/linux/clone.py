@@ -31,9 +31,10 @@ from ...config import Config
 from ...paths import LIBRARY_KEY, library_root, noted_root, resolve
 from ...services.library import _SEGMENT_RE, check_folder
 from ...services.tasks import Task
+from ..common import qemu_img
 from ..errors import BackendError, Conflict, Denied, Invalid, NotFound
 from ..types import CloneKind
-from . import disk_format, domain_xml, helper_client, qemu_img
+from . import disk_format, domain_xml, helper_client
 from .connection import LibvirtConnection
 from .create import nic_target
 from .metadata import NAMESPACE, PREFIX, metadata_values

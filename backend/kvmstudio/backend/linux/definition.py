@@ -27,7 +27,7 @@ from ..types import (
     Snapshot,
     UsbStorage,
 )
-from . import clone, create, disks, hardware, options, ova, scan, snapshots, usb
+from . import clone, create, disks, export, hardware, options, scan, snapshots, usb
 from .connection import LibvirtConnection
 from .errors import facet
 
@@ -57,7 +57,7 @@ class Creation:
 
     def prepare_export(self, uuid: str, dest: Path) -> Callable[[Task], dict[str, Any]]:
         """Check an export to the OVA file dest now; the returned job writes it."""
-        return ova.prepare(self._conn, uuid, dest)
+        return export.prepare(self._conn, uuid, dest)
 
 
 @facet

@@ -7,7 +7,8 @@ import libvirt
 import pytest
 from fastapi.testclient import TestClient
 
-from kvmstudio.backend.linux import disks, qemu_img
+from kvmstudio.backend.common import qemu_img
+from kvmstudio.backend.linux import disks
 from kvmstudio.backend.linux.connection import LibvirtConnection
 
 from .helpers import AUTH, add_domain, needs_qemu_img

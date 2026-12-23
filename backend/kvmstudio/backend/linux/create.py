@@ -15,10 +15,11 @@ from ... import rules
 from ...config import Config
 from ...paths import confine, in_iso_library, in_library, library_root, noted_root, resolve
 from ...services.library import _SEGMENT_RE, check_folder
+from ..common import qemu_img
 from ..errors import Conflict, Denied, Failed, Invalid, NotFound
 from ..profiles import PROFILES
 from ..types import MAX_NICS, ExistingMode, NewVm
-from . import disk_format, qemu_img
+from . import disk_format
 from .connection import LibvirtConnection
 from .host_kvm import kvm_state
 from .xml.domain import DiskSpec, DomainSpec, NicSpec, build_domain

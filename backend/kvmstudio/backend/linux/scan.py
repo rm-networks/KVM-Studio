@@ -20,13 +20,14 @@ from ...errors import ApiException
 from ...paths import LIBRARY_DIRNAME, VMS_DIRNAME, is_strictly_within, library_root, resolve
 from ...services.library import _SEGMENT_RE, check_folder, create_folder
 from .. import BackendError
+from ..common import qemu_img
 from ..profiles import PROFILES, NicModel
 from ..types import FoundVm as Found
 from ..types import NewVm, NicChoice
 from ..types import ScanChoice as Choice
 from ..types import ScanMode as Mode
 from ..types import ScanOutcome as Outcome
-from . import create, disk_format, domain_xml, networks, qemu_img
+from . import create, disk_format, domain_xml, networks
 from .connection import LibvirtConnection
 from .metadata import set_metadata_folder
 

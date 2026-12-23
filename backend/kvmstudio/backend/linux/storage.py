@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+from ..common import qemu_img
 from ..errors import Failed
-from . import qemu_img
 
 
 class Storage:

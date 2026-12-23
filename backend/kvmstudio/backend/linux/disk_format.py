@@ -18,8 +18,9 @@ from lxml import etree
 from ... import rules
 from ...config import Config
 from ...paths import resolve
+from ..common import qemu_img
 from ..errors import Invalid
-from . import domain_xml, qemu_img
+from . import domain_xml
 from .connection import LibvirtConnection
 
 log = logging.getLogger(__name__)

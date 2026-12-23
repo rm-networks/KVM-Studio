@@ -21,15 +21,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import libvirt
-
-from ...paths import resolve
 from ...services.tasks import Task
-from ..errors import Conflict, Denied, Failed, Invalid
-from ..profiles import PROFILES
-from . import domain_xml, hardware, options, qemu_img
-from .connection import LibvirtConnection
-from .xml import ovf
+from ..errors import Conflict, Denied, Failed
+from . import ovf, qemu_img
 
 CHUNK = 1024 * 1024
 VMDK_OPTIONS = "subformat=streamOptimized,adapter_type=lsilogic,compat6"
@@ -40,7 +34,7 @@ CONVERTING = 0.85
 
 
 @dataclass(slots=True)
-class _Source:
+class Source:
     path: Path
     format: str
     capacity: int
@@ -49,47 +43,6 @@ class _Source:
 def file_stem(name: str) -> str:
     """The VM's name as a file name every system accepts."""
     return re.sub(r"[^A-Za-z0-9._]+", "-", name).strip("-.") or "vm"
-
-
-def prepare(conn: LibvirtConnection, uuid: str, dest: Path) -> Callable[[Task], dict[str, Any]]:
-    def op(c: libvirt.virConnect) -> tuple[str, bool]:
-        dom = c.lookupByUUIDString(uuid)
-        return dom.XMLDesc(libvirt.VIR_DOMAIN_XML_INACTIVE), bool(dom.isActive())
-
-    xml, active = conn.run(op)
-    if active:
-        raise Conflict("vm.not_shut_off", "Power the virtual machine off first")
-    sources = []
-    for disk in domain_xml.disks(xml):
-        if disk.device != "disk" or not disk.path:
-            continue
-        if disk.source_type != "file":
-            raise Invalid("clone.unsupported_disk", f"{disk.target} is not a file")
-        path = resolve(disk.path)
-        info = qemu_img.image_info(path, disk.format)
-        if info is None or not os.access(path, os.R_OK):
-            raise Denied("clone.unreadable_disk", f"Cannot read {path}")
-        sources.append(_Source(path, disk.format, int(info["virtual-size"])))
-    hw = hardware.read(xml, active)
-    opts = options.read(xml, active=active, autostart=False)
-    profile = PROFILES.get(opts.profile or "other", PROFILES["other"])
-
-    def describe(disks: list[ovf.OvfDisk]) -> bytes:
-        return ovf.build(
-            ovf.OvfVm(
-                name=opts.name,
-                family=profile.family,
-                vcpus=hw.vcpus,
-                memory_mib=hw.memory_mib,
-                uefi=opts.firmware == "uefi",
-                secure_boot=opts.secure_boot,
-                disks=disks,
-                networks=[n.network or "default" for n in hw.nics],
-                notes=opts.notes,
-            )
-        )
-
-    return lambda task: _write(task, opts.name, sources, describe, dest)
 
 
 def _sha256(path: Path, step: Callable[[int], None]) -> str:
@@ -113,10 +66,10 @@ class _Reader:
         return data
 
 
-def _write(
+def write(
     task: Task,
     name: str,
-    sources: list[_Source],
+    sources: list[Source],
     describe: Callable[[list[ovf.OvfDisk]], bytes],
     dest: Path,
 ) -> dict[str, Any]:

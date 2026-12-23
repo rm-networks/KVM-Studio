@@ -28,10 +28,11 @@ from ... import rules
 from ...config import Config
 from ...paths import in_library, library_root
 from ...services.library import placement_of
+from ..common import qemu_img
 from ..errors import Conflict, Failed, Invalid, NotFound
 from ..profiles import DiskBus
 from ..types import MAX_GIB, AddedDisk, DiskSize
-from . import disk_format, qemu_img
+from . import disk_format
 from .clone import linked_clones
 from .connection import LibvirtConnection
 from .create import existing_disk

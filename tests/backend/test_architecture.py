@@ -1,6 +1,7 @@
 """The core never reaches the hypervisor except through the backend.
 
-Outside kvmstudio.backend.linux, no module imports libvirt or lxml, the Linux
+Outside the backends (kvmstudio.backend.linux and the pieces they share in
+kvmstudio.backend.common), no module imports libvirt or lxml, the Linux
 backend itself, or the client of the privileged helper; none runs qemu-img or
 virsh, and none names libvirt's own folders. The modules not moved yet are
 listed below with the reason, and the list can only get shorter: a module
@@ -15,7 +16,7 @@ from pathlib import Path
 import kvmstudio
 
 PACKAGE = Path(kvmstudio.__file__).parent
-BACKEND = PACKAGE / "backend" / "linux"
+BACKENDS = tuple(PACKAGE / "backend" / name for name in ("linux", "common"))
 # The one place that chooses the backend, and so names it.
 SELECTION = PACKAGE / "backend" / "select.py"
 
@@ -74,7 +75,11 @@ def _words(tree: ast.Module) -> set[str]:
 def violations() -> dict[str, list[str]]:
     found: dict[str, list[str]] = {}
     for path in sorted(PACKAGE.rglob("*.py")):
-        if path.is_relative_to(BACKEND) or path == SELECTION or "__pycache__" in path.parts:
+        if (
+            any(path.is_relative_to(b) for b in BACKENDS)
+            or path == SELECTION
+            or "__pycache__" in path.parts
+        ):
             continue
         module = _module_name(path)
         tree = ast.parse(path.read_text(encoding="utf-8"))

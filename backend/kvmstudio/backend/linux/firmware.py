@@ -16,7 +16,8 @@ from pathlib import Path
 import libvirt
 from lxml import etree
 
-from . import domain_xml, qemu_img
+from ..common import qemu_img
+from . import domain_xml
 from .connection import LibvirtConnection
 
 

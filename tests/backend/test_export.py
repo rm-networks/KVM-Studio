@@ -10,8 +10,8 @@ from typing import Any
 from fastapi.testclient import TestClient
 from lxml import etree
 
-from kvmstudio.backend.linux import qemu_img
-from kvmstudio.backend.linux.ova import file_stem
+from kvmstudio.backend.common import qemu_img
+from kvmstudio.backend.common.ova import file_stem
 
 from .helpers import AUTH
 from .test_clone import pytestmark, source, wait  # noqa: F401
