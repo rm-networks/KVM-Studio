@@ -43,7 +43,7 @@ def as_backend(given: object) -> Backend:
 
     if isinstance(given, LibvirtConnection):
         return LinuxBackend(given)
-    return given  # type: ignore[return-value]
+    return cast("Backend", given)
 
 
 def open_platform() -> PlatformFacet:
