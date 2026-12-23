@@ -18,6 +18,7 @@ from ..profiles import NicModel
 from ..types import MAX_NICS, Drive, Hardware, Nic
 from .connection import LibvirtConnection
 from .create import nic_target
+from .networks import bridged_card
 
 _PARSER = etree.XMLParser(resolve_entities=False, remove_blank_text=True)
 MAC_RE = re.compile(r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
@@ -265,6 +266,12 @@ def _edit_nic(
         link.set("state", "up" if connected else "down")
 
 
+def _bridged(c: libvirt.virConnect, network: str | None) -> bool:
+    if network is None or network not in {n.name() for n in c.listAllNetworks()}:
+        return False
+    return bridged_card(c.networkLookupByName(network).XMLDesc(0)) is not None
+
+
 def update_nic(
     conn: LibvirtConnection,
     uuid: str,
@@ -287,7 +294,11 @@ def update_nic(
             live_model = live.find("model")
             # The cable and the network change live; a new model needs a new device.
             restart = model is not None and (live_model is None or live_model.get("type") != model)
-            if network is not None or connected is not None:
+            source = live.find("source")
+            now = source.get("network") if source is not None else None
+            if network not in (None, now) and _bridged(c, network) != _bridged(c, now):
+                restart = True  # another kind of interface on the host: a new device too
+            elif network is not None or connected is not None:
                 _edit_nic(live, network, None, connected)
                 dom.updateDeviceFlags(etree.tostring(live).decode(), libvirt.VIR_DOMAIN_AFFECT_LIVE)
         c.defineXML(etree.tostring(root).decode())

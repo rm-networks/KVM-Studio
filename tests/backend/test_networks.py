@@ -501,3 +501,18 @@ def test_cards_a_bridged_network_can_join(tmp_path: Path) -> None:
         ("enp3s0", False, False, False),
         ("wlan0", False, True, True),
     ]
+
+
+def test_a_running_card_joins_the_bridged_network_at_the_next_start(
+    client: TestClient, conn: LibvirtConnection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(net, "host_cards", lambda: [_card("enp3s0")])
+    body = {"interface": "enp3s0"}
+    assert client.put("/api/networks/kvmnet0/bridged", json=body, headers=AUTH).status_code == 204
+    dom = add_vm(conn, "default", start=True)
+    url = f"/api/vms/{dom.UUIDString()}"
+    mac = client.get(f"{url}/hardware", headers=AUTH).json()["nics"][0]["mac"]
+    r = client.patch(f"{url}/nics/{mac}", json={"network": "kvmnet0"}, headers=AUTH)
+    assert r.json() == {"restart_required": True}
+    nics = client.get(f"{url}/hardware", headers=AUTH).json()["nics"]
+    assert nics[0]["network"] == "kvmnet0"
