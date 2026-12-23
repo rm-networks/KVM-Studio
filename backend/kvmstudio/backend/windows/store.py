@@ -1,0 +1,170 @@
+"""The virtual machines KVM Studio knows, one JSON file each.
+
+There is no libvirt on Windows to keep them. A file is written whole under a
+temporary name, then renamed: a crash leaves the former version, never half
+of a new one.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import os
+import threading
+from collections.abc import Iterator
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any, Literal
+from uuid import UUID
+
+from ..errors import Conflict, NotFound
+from ..types import BootKind
+
+VERSION = 1
+
+
+@dataclass(slots=True)
+class Disk:
+    target: str
+    bus: str
+    path: str | None
+    format: str = "raw"
+    device: Literal["disk", "cdrom"] = "disk"
+    # The backing files and their formats, top first. They were checked when the
+    # disk was given to the VM: QEMU opens these, never what the image's header
+    # says later.
+    backing: list[tuple[str, str]] = field(default_factory=list)
+
+
+@dataclass(slots=True)
+class Card:
+    mac: str
+    network: str
+    model: str
+    connected: bool = True
+
+
+@dataclass(slots=True)
+class SavedSnapshot:
+    name: str
+    description: str
+    created: int
+    state: str
+    parent: str | None
+    # The VM as it was: going back to the snapshot restores it too.
+    machine: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(slots=True)
+class Machine:
+    """A virtual machine, as its next start will see it."""
+
+    uuid: str
+    name: str
+    memory_mib: int
+    vcpus: int
+    # Versioned machine type: the same virtual hardware after a QEMU update.
+    machine: str
+    video: str = "bochs"
+    serial: bool = False
+    nvram: str | None = None  # None: BIOS
+    disks: list[Disk] = field(default_factory=list)
+    nics: list[Card] = field(default_factory=list)
+    # Boot order: (kind, id) of the enabled devices.
+    boot: list[tuple[BootKind, str]] = field(default_factory=list)
+    boot_menu: bool = True
+    on_reboot: str = "restart"
+    on_crash: str = "destroy"
+    clipboard: bool = True
+    autostart: bool = False
+    notes: str = ""
+    metadata: dict[str, str] = field(default_factory=dict)
+    snapshots: list[SavedSnapshot] = field(default_factory=list)
+    current_snapshot: str | None = None
+
+    def drives(self, device: str) -> list[Disk]:
+        return [d for d in self.disks if d.device == device]
+
+
+def to_json(machine: Machine) -> dict[str, Any]:
+    return {"version": VERSION, **asdict(machine)}
+
+
+def from_json(data: dict[str, Any]) -> Machine:
+    values = {k: v for k, v in data.items() if k in Machine.__dataclass_fields__}
+    values["disks"] = [
+        Disk(**{**d, "backing": [(path, fmt) for path, fmt in d.get("backing", [])]})
+        for d in values.get("disks", [])
+    ]
+    values["nics"] = [Card(**n) for n in values.get("nics", [])]
+    values["boot"] = [(kind, name) for kind, name in values.get("boot", [])]
+    values["snapshots"] = [SavedSnapshot(**s) for s in values.get("snapshots", [])]
+    return Machine(**values)
+
+
+def write_json(path: Path, data: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(path.name + ".tmp")
+    with partial.open("w", encoding="utf-8") as out:
+        json.dump(data, out, indent=1, ensure_ascii=False)
+        out.flush()
+        os.fsync(out.fileno())
+    os.replace(partial, path)
+
+
+class Store:
+    def __init__(self, folder: Path) -> None:
+        self._folder = folder
+        self._lock = threading.RLock()
+
+    def _path(self, uuid: str) -> Path:
+        try:
+            # Also keeps anything but an identifier out of the file name.
+            return self._folder / f"{UUID(uuid)}.json"
+        except ValueError:
+            raise _missing(uuid) from None
+
+    def all(self) -> list[Machine]:
+        with self._lock:
+            found = []
+            for path in sorted(self._folder.glob("*.json")):
+                # A file someone broke by hand must not hide the other VMs.
+                with contextlib.suppress(OSError, ValueError, TypeError, KeyError):
+                    found.append(from_json(json.loads(path.read_text(encoding="utf-8"))))
+            return found
+
+    def get(self, uuid: str) -> Machine:
+        with self._lock:
+            try:
+                return from_json(json.loads(self._path(uuid).read_text(encoding="utf-8")))
+            except FileNotFoundError:
+                raise _missing(uuid) from None
+
+    def add(self, machine: Machine) -> None:
+        with self._lock:
+            self.check_name(machine.name)
+            write_json(self._path(machine.uuid), to_json(machine))
+
+    @contextlib.contextmanager
+    def edit(self, uuid: str) -> Iterator[Machine]:
+        """Change a VM; nothing is written when the change fails."""
+        with self._lock:
+            machine = self.get(uuid)
+            yield machine
+            write_json(self._path(uuid), to_json(machine))
+
+    def remove(self, uuid: str) -> None:
+        with self._lock:
+            try:
+                self._path(uuid).unlink()
+            except FileNotFoundError:
+                raise _missing(uuid) from None
+
+    def check_name(self, name: str, uuid: str | None = None) -> None:
+        """Windows file names ignore case, and so do the names of VMs."""
+        if any(m.name.casefold() == name.casefold() and m.uuid != uuid for m in self.all()):
+            raise Conflict("vm.exists", f"{name} already exists")
+
+
+def _missing(uuid: str) -> NotFound:
+    return NotFound("libvirt.no_domain", f"no virtual machine {uuid}")
