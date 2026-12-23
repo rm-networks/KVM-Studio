@@ -1,14 +1,18 @@
 """Use the installed Windows version as a person would: check the computer, open
-the window, then create a VM through the server, start it, look at its screen
-and delete it. Run by the Python of the installation:
+the window, then through the server create a VM, start a Linux in it, use its
+network, take a snapshot, clone it, go back, and delete everything.
+
+Run by the Python of the installation:
 
     "C:\\Program Files\\KVM Studio\\python\\python.exe" windows-smoke.py
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,12 +22,15 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from websockets.sync.client import connect
+from websockets.sync.client import ClientConnection, connect
 
 from kvmstudio.auth.token import new_token
 from kvmstudio.shell.backend_process import BackendProcess
 
-BOOT_SECONDS = 25
+ALPINE = "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86_64/alpine-virt-3.25.1-x86_64.iso"
+ALPINE_SHA256 = "898a1dbca84095f8d154feb34c190d2e7d0c158057bf4013b41b666212d57352"
+# Emulated, a guest takes several minutes to start.
+BOOT_SECONDS = 600
 
 
 class Server:
@@ -44,15 +51,25 @@ class Server:
             raise SystemExit(f"{method} {path}: {exc.code} {exc.read().decode()}") from exc
         return json.loads(data) if data else None
 
-    def screen(self, uuid: str) -> bytes:
-        """What the console of the page receives first."""
-        with connect(
-            f"ws://{self._where}/api/vms/{uuid}/console",
+    def task(self, method: str, path: str, body: object) -> dict[str, Any]:
+        """Something long: asked, then followed to its end."""
+        task = self.ask(method, path, body)
+        while task["state"] == "running":
+            time.sleep(0.5)
+            task = self.ask("GET", f"/tasks/{task['id']}")
+        if task["state"] != "done":
+            raise SystemExit(f"{path}: {task}")
+        return dict(task["result"])
+
+    def state(self, uuid: str) -> str:
+        return str(next(v["state"] for v in self.ask("GET", "/vms") if v["uuid"] == uuid))
+
+    def socket(self, path: str) -> ClientConnection:
+        return connect(
+            f"ws://{self._where}/api{path}",
             origin=f"http://{self._where}",  # type: ignore[arg-type]
             subprotocols=["binary", f"kvmstudio.{self._token}"],  # type: ignore[list-item]
-        ) as socket:
-            said = socket.recv(timeout=60)
-            return said if isinstance(said, bytes) else said.encode()
+        )
 
 
 def step(text: str) -> None:
@@ -73,32 +90,100 @@ def window(config: Path) -> None:
         raise SystemExit(f"the window did not open ({said.returncode})")
 
 
+def guest_image(folder: Path) -> Path:
+    """A small Linux that runs from its CD and answers on the serial port."""
+    image = folder / Path(ALPINE).name
+    given = os.environ.get("SMOKE_ISO")
+    if given:
+        shutil.copy(given, image)
+    else:
+        urllib.request.urlretrieve(ALPINE, image)
+    if hashlib.sha256(image.read_bytes()).hexdigest() != ALPINE_SHA256:
+        raise SystemExit("not the expected guest image")
+    return image
+
+
+class Guest:
+    """A session in the guest, typed on the serial console."""
+
+    def __init__(self, server: Server, uuid: str) -> None:
+        self._server, self._uuid = server, uuid
+        server.ask("POST", f"/vms/{uuid}/power/start")
+        self._line = server.socket(f"/vms/{uuid}/serial")
+        self._wait(b"login:", BOOT_SECONDS)
+        self._line.send(b"root\n")
+        self._wait(b"# ", 60)
+
+    def _wait(self, text: bytes, seconds: float) -> bytes:
+        heard, deadline = b"", time.monotonic() + seconds
+        while text not in heard:
+            try:
+                said = self._line.recv(timeout=max(0.1, deadline - time.monotonic()))
+            except TimeoutError:
+                raise SystemExit(f"{text!r} did not come: {heard[-1500:]!r}") from None
+            heard += said if isinstance(said, bytes) else said.encode()
+        return heard
+
+    def run(self, command: str) -> str:
+        # The mark is split in the command, so that its echo is not taken for the answer.
+        self._line.send(f"{command}; echo EN''D\n".encode())
+        return self._wait(b"END", 120).decode(errors="replace")
+
+    def off(self) -> None:
+        self._line.send(b"poweroff\n")
+        deadline = time.monotonic() + 120
+        while self._server.state(self._uuid) != "shutoff":
+            if time.monotonic() > deadline:
+                raise SystemExit("the guest does not shut down")
+            time.sleep(1)
+        self._line.close()
+
+
 def virtual_machine(server: Server, folder: Path) -> None:
-    print(json.dumps(server.ask("GET", "/setup"), indent=1))
+    print(json.dumps(server.ask("GET", "/setup")["checks"]))
+    image = guest_image(folder)
+    server.ask(
+        "POST",
+        "/preferences/iso-libraries",
+        {"name": "ISO", "path": str(folder), "recursive": False},
+    )
     preferences = server.ask("GET", "/preferences")["config"]
     preferences["storage"]["vm_default_location"] = str(folder)
     server.ask("PUT", "/preferences", preferences)
     step(f"networks: {server.ask('POST', '/setup/networks')}")
     vm = {
-        "name": "smoke test", "profile": "linux", "disk_gib": 4, "disk_bus": "virtio",
-        "memory_mib": 512, "vcpus": 2, "uefi": True, "start": True,
+        "name": "Été 1", "profile": "firewall", "disk_gib": 4, "disk_bus": "virtio",
+        "memory_mib": 512, "vcpus": 2, "uefi": True, "iso": str(image),
         "nics": [{"network": "kvmnet8", "model": "virtio"}],
     }  # fmt: skip
     uuid = server.ask("POST", "/vms", vm)["uuid"]
-    step(f"created {uuid}")
-    print(server.screen(uuid))
-    time.sleep(BOOT_SECONDS)
-    state = next(v for v in server.ask("GET", "/vms") if v["uuid"] == uuid)["state"]
-    if state != "running":
-        raise SystemExit(f"the VM is {state} after {BOOT_SECONDS} s")
-    server.ask("POST", f"/vms/{uuid}/power/poweroff")
-    step("ran and stopped")
-    disk = folder / "KVM-Studio" / "VM" / "smoke test"
-    if not any(disk.glob("*.qcow2")):
-        raise SystemExit(f"no disk in {disk}")
-    server.ask("DELETE", f"/vms/{uuid}?files=true")
-    if disk.exists() or server.ask("GET", "/vms"):
-        raise SystemExit("the VM is still there")
+    step("start")
+    guest = Guest(server, uuid)
+    with server.socket(f"/vms/{uuid}/console") as display:
+        if not bytes(display.recv(timeout=60)).startswith(b"RFB"):  # type: ignore[arg-type]
+            raise SystemExit("no display")
+    said = guest.run("ip link set eth0 up; udhcpc -n -i eth0; wget -qO- http://example.com")
+    print(said)
+    if "192.168.108." not in said or "Example Domain" not in said:
+        raise SystemExit("no network in the guest")
+    guest.run("echo first-text | dd of=/dev/vda conv=sync,fsync")
+    guest.off()
+    step("snapshot, change, clone, go back")
+    server.task("POST", f"/vms/{uuid}/snapshots", {"name": "before"})
+    guest = Guest(server, uuid)
+    guest.run("echo other-text | dd of=/dev/vda conv=sync,fsync")
+    guest.off()
+    copy = server.task("POST", f"/vms/{uuid}/clone", {"kind": "full", "name": "Été 2"})["uuid"]
+    server.ask("POST", f"/vms/{uuid}/snapshots/before/revert")
+    for which, text in ((uuid, "first-text"), (copy, "other-text")):
+        guest = Guest(server, which)
+        if text not in guest.run("head -c 10 /dev/vda"):
+            raise SystemExit(f"the disk does not hold {text}")
+        guest.off()
+        server.ask("DELETE", f"/vms/{which}?files=true")
+    left = [str(f) for f in (folder / "KVM-Studio" / "VM").rglob("*")]
+    if left or server.ask("GET", "/vms"):
+        raise SystemExit(f"left behind: {left}")
     step("deleted")
 
 
