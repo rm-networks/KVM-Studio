@@ -3,17 +3,19 @@ import { useTranslation } from "react-i18next";
 
 import type { PveDiskCreate, PveDrive, PveNode } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
-import { BUSES, diskStorages } from "./useNode";
+import { BUSES, ESXI_BUSES, diskStorages } from "./useNode";
 
 type Bus = PveDiskCreate["bus"];
 type NewDisk = Omit<PveDiskCreate, "digest">;
 
 export function AddRemoteDisk({
   node,
+  esxi,
   onAdd,
   onClose,
 }: {
   node: PveNode;
+  esxi: boolean;
   onAdd: (disk: NewDisk) => void;
   onClose: () => void;
 }) {
@@ -76,30 +78,35 @@ export function AddRemoteDisk({
           value={disk.bus}
           onChange={(e) => set({ bus: e.target.value as Bus })}
         >
-          {BUSES.map((b) => (
+          {(esxi ? ESXI_BUSES : BUSES).map((b) => (
             <option key={b} value={b}>
               {t(`wizard.bus.${b}`)}
             </option>
           ))}
         </select>
       </div>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={disk.discard}
-          onChange={(e) => set({ discard: e.target.checked })}
-        />
-        {t("pve.discard")}
-      </label>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={disk.ssd && disk.bus !== "virtio"}
-          disabled={disk.bus === "virtio"}
-          onChange={(e) => set({ ssd: e.target.checked })}
-        />
-        {t("pve.ssd")}
-      </label>
+      {!esxi && (
+        <>
+          {" "}
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={disk.discard}
+              onChange={(e) => set({ discard: e.target.checked })}
+            />
+            {t("pve.discard")}
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={disk.ssd && disk.bus !== "virtio"}
+              disabled={disk.bus === "virtio"}
+              onChange={(e) => set({ ssd: e.target.checked })}
+            />
+            {t("pve.ssd")}
+          </label>
+        </>
+      )}
     </Dialog>
   );
 }
@@ -107,12 +114,14 @@ export function AddRemoteDisk({
 export function RemoveRemoteDrive({
   name,
   drive,
+  esxi,
   onRemove,
   onClose,
 }: {
   name: string;
   /** Null for a network card. */
   drive: PveDrive | null;
+  esxi: boolean;
   onRemove: (erase: boolean) => void;
   onClose: () => void;
 }) {
@@ -144,7 +153,7 @@ export function RemoveRemoteDrive({
           {t("pve.alsoErase", { volume: drive.volume })}
         </label>
       )}
-      {data && !erase && <p className="muted">{t("pve.keptUnused")}</p>}
+      {data && !erase && <p className="muted">{t(esxi ? "esxi.keptFile" : "pve.keptUnused")}</p>}
     </Dialog>
   );
 }

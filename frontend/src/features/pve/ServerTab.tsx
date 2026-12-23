@@ -2,7 +2,15 @@ import { Cpu, Database, HardDrive, MemoryStick } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { type ApiError, api, type PveServer, type PveTask, type PveUsage } from "../../api/client";
+import {
+  type ApiError,
+  api,
+  isEsxiId,
+  pveSocketPath,
+  type PveServer,
+  type PveTask,
+  type PveUsage,
+} from "../../api/client";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { Meter } from "../../components/Meter";
@@ -10,6 +18,7 @@ import { useSizeOf } from "../../components/useSizeOf";
 import { useNotifier } from "../../components/notifier";
 import { socketUrl } from "../console/socketUrl";
 import { TerminalView } from "../console/SerialConsole";
+import { EsxiNetworks } from "./EsxiNetworks";
 import { ImagesPanel } from "./ImagesPanel";
 import { NetworksPanel } from "./NetworksPanel";
 import { usePve } from "./pveContext";
@@ -21,6 +30,8 @@ import "./ServerTab.css";
 const REFRESH_MS = 3000;
 const PANELS = ["summary", "networks", "images", "tasks", "shell"] as const;
 type Panel = (typeof PANELS)[number];
+/** An ESXi server gives neither its tasks nor a shell. */
+const ESXI_PANELS: readonly Panel[] = ["summary", "networks", "images"];
 
 /** Storages that hold files: only those can take a disk image to import. */
 const FILE_STORAGES = ["dir", "nfs", "cifs", "btrfs", "cephfs"];
@@ -88,12 +99,14 @@ function Summary({ server, node, active }: PanelProps & { active: boolean }) {
           percent={(100 * usage.memory_used) / usage.memory_total}
           detail={size(usage.memory_used, usage.memory_total)}
         />
-        <Meter
-          icon={HardDrive}
-          label={t("pve.systemDisk")}
-          percent={(100 * usage.disk_used) / usage.disk_total}
-          detail={size(usage.disk_used, usage.disk_total)}
-        />
+        {usage.disk_total > 0 && (
+          <Meter
+            icon={HardDrive}
+            label={t("pve.systemDisk")}
+            percent={(100 * usage.disk_used) / usage.disk_total}
+            detail={size(usage.disk_used, usage.disk_total)}
+          />
+        )}
       </section>
       <section className="usage" aria-label={t("pve.storages")}>
         <h2 className="usage-title">{t("pve.storages")}</h2>
@@ -111,7 +124,11 @@ function Summary({ server, node, active }: PanelProps & { active: boolean }) {
         <tbody>
           <tr>
             <td>{t("pve.version")}</td>
-            <td>{t("pve.versionValue", { version: usage.version })}</td>
+            <td>
+              {t(isEsxiId(server.id) ? "esxi.versionValue" : "pve.versionValue", {
+                version: usage.version,
+              })}
+            </td>
           </tr>
           <tr>
             <td>{t("pve.cpuModel")}</td>
@@ -206,8 +223,7 @@ function Shell({ server, node }: PanelProps) {
   const id = server.id;
   const source = useCallback(async () => {
     const { key } = await api.pveShell(id, node);
-    const at = `/api/pve/servers/${encodeURIComponent(id)}/console`;
-    return socketUrl(`${at}?key=${encodeURIComponent(key)}`);
+    return socketUrl(pveSocketPath(id, key));
   }, [id, node]);
   return <TerminalView source={source} sized />;
 }
@@ -255,6 +271,7 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
   }
   const node = nodes.includes(chosen) ? chosen : (nodes[0] ?? "");
   const shown = { server, node };
+  const esxi = isEsxiId(server.id);
   return (
     <div className="server-tab">
       <div className="server-head">
@@ -295,7 +312,7 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
         </div>
       </div>
       <div className="settings-tabs" role="tablist">
-        {PANELS.map((p) => (
+        {(esxi ? ESXI_PANELS : PANELS).map((p) => (
           <button
             key={p}
             type="button"
@@ -317,7 +334,8 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
           {panel !== "shell" && (
             <div className="server-body" key={node}>
               {panel === "summary" && <Summary {...shown} active={active} />}
-              {panel === "networks" && <NetworksPanel {...shown} />}
+              {panel === "networks" &&
+                (esxi ? <EsxiNetworks server={server} /> : <NetworksPanel {...shown} />)}
               {panel === "images" && <ImagesPanel {...shown} />}
               {panel === "tasks" && active && <Tasks {...shown} />}
             </div>

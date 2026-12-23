@@ -395,9 +395,9 @@
     },
     "pve": {
       "unreachable": "Le serveur ne répond pas.",
-      "bad_answer": "Le serveur a donné une réponse inattendue : est-ce un serveur Proxmox VE ?",
+      "bad_answer": "Réponse inattendue du serveur : est-ce le bon type de serveur ?",
       "bad_host": "Nom ou adresse de serveur invalide.",
-      "bad_username": "Nom d'utilisateur invalide. Exemple : root@pam.",
+      "bad_username": "Nom d'utilisateur invalide.",
       "login_failed": "Nom d'utilisateur, mot de passe ou code de vérification incorrect.",
       "signed_out": "Vous n'êtes plus connecté à ce serveur : reconnectez-vous.",
       "otp_required": "Ce compte demande un code de vérification.",
@@ -454,6 +454,23 @@
       "signed_out": "Plus connecté à cet ordinateur.",
       "not_relayed": "Indisponible pour un autre ordinateur.",
       "no_vm": "Cette machine virtuelle n'existe pas."
+    },
+    "esxi": {
+      "licence": "La licence de ce serveur n'autorise pas les modifications depuis l'extérieur : une licence gratuite ne permet que la consultation.",
+      "changed": "La machine virtuelle a été modifiée entre-temps par quelqu'un d'autre : rouvrez ses paramètres.",
+      "not_a_host": "Ce n'est pas un hôte ESXi. Connectez-vous aux hôtes eux-mêmes, pas au serveur qui les gère.",
+      "bad_name": "80 caractères au plus, sans / \\ ni %.",
+      "no_pause": "ESXi suspend une machine virtuelle sur disque, il ne la met pas en pause.",
+      "unreadable": "Le serveur n'arrive pas à lire la configuration de cette machine virtuelle.",
+      "no_slot": "Plus de place pour un autre lecteur.",
+      "only_grow": "Un disque ne peut que grandir.",
+      "nic_model": "Le modèle d'une carte existante ne change pas : supprimez-la et ajoutez-en une autre.",
+      "no_snapshot": "Cet instantané n'existe plus.",
+      "same_name": "Plusieurs instantanés portent ce nom : utilisez l'interface web du serveur.",
+      "image_exists": "Le serveur a déjà une image de ce nom.",
+      "network_exists": "Un réseau porte déjà ce nom.",
+      "no_network": "Ce réseau n'existe plus.",
+      "management_network": "Le serveur lui-même utilise ce réseau : il ne se modifie pas d'ici."
     }
   },
   "about": {
@@ -1409,8 +1426,6 @@
     "connect": "Se connecter",
     "connecting": "Connexion…",
     "trust": "Faire confiance et continuer",
-    "connectIntro": "Utilisez les machines virtuelles de ce serveur depuis ici.",
-    "connectHint": "Le mot de passe n'est pas enregistré : il est demandé à chaque connexion. Pour copier une machine virtuelle du serveur vers cet ordinateur, connectez-vous avec root@pam.",
     "address": "Serveur",
     "username": "Nom d'utilisateur",
     "password": "Mot de passe",
@@ -1621,7 +1636,9 @@
     "displayHint": "Avec VirtIO-GPU, le pointeur suit la souris sans délai (Linux, ou Windows avec les pilotes virtio).",
     "kind": "Serveur Proxmox VE",
     "transfer": "Copier vers un autre serveur…",
-    "transferIntro": "La copie passe par cet ordinateur. La machine virtuelle reste sur son serveur."
+    "transferIntro": "La copie passe par cet ordinateur. La machine virtuelle reste sur son serveur.",
+    "intro": "Utilisez les machines virtuelles de ce serveur depuis ici.",
+    "hint": "Le mot de passe n'est pas enregistré : il est demandé à chaque connexion. Pour copier une machine virtuelle du serveur vers cet ordinateur, connectez-vous avec root@pam."
   },
   "guestFiles": {
     "title": "Copier des fichiers, {{name}}",
@@ -1646,5 +1663,25 @@
     "password": "Mot de passe invité",
     "hint": "Le mot de passe invité est celui choisi sur cet ordinateur. Il n'est pas enregistré : il est demandé à chaque connexion.",
     "forgetConfirm": "Oublier {{host}} ? Rien ne change sur cet ordinateur."
+  },
+  "esxi": {
+    "kind": "Serveur ESXi",
+    "intro": "Les machines virtuelles du serveur apparaissent dans la bibliothèque, à côté de celles de cet ordinateur.",
+    "addressExample": "esxi.exemple.lan",
+    "hint": "Le mot de passe reste en mémoire jusqu'à la déconnexion ou la fermeture de {{app}}. Un serveur sous licence gratuite ne peut être que consulté.",
+    "versionValue": "ESXi {{version}}",
+    "keptFile": "Le fichier du disque reste dans la banque de données.",
+    "switch": "Commutateur virtuel",
+    "isolated": "Nouveau commutateur, sans sortie",
+    "uplinks": "Cartes physiques",
+    "noUplink": "Aucune : isolé",
+    "management": "Utilisé par le serveur",
+    "edit": "Modifier…",
+    "delete": "Supprimer…",
+    "addNetwork": "Ajouter un réseau…",
+    "editNetwork": "Modifier le réseau",
+    "deleteNetwork": "Supprimer le réseau",
+    "deleteNetworkConfirm": "Supprimer le réseau {{name}} de {{host}} ?",
+    "certificateHint": "Comparez cette empreinte SHA-256 avec celle du certificat que montre un navigateur sur l'interface web du serveur, depuis un ordinateur de confiance. Elle est retenue une fois acceptée."
   }
 }

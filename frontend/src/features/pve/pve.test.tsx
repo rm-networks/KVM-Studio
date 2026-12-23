@@ -19,6 +19,7 @@ import { PveTree } from "./PveTree";
 import {
   type PveActions,
   PveContext,
+  copies,
   findRemote,
   isServerTab,
   remoteTab,
@@ -108,6 +109,32 @@ describe("the menu of a remote VM", () => {
   it("never starts a template", () => {
     expect(remoteAllows({ server, vm: vm({ template: true }) }, "start")).toBe(false);
     expect(enabled({ template: true })).not.toContain("power.start");
+  });
+});
+
+describe("an ESXi server", () => {
+  const esxi = { ...server, id: "esxi-1", port: 443 };
+  const labels = (state: PveVm["state"]) =>
+    remoteMenu(
+      { server: esxi, vm: vm({ state }) },
+      actions([], [server, esxi]),
+      ((k: string) => k) as never,
+    )
+      .flatMap((e) => (e.kind === "sub" ? (e.entries ?? []) : [e]))
+      .flatMap((e) => (e.kind === "item" ? [e.label] : []));
+
+  it("offers only what it can do", () => {
+    const shown = labels("shutoff");
+    expect(shown).toEqual(expect.arrayContaining(["pve.delete", "menu.snapshotManager"]));
+    for (const absent of ["pve.download", "pve.transfer", "menu.clone", "menu.files"])
+      expect(shown).not.toContain(absent);
+    expect(labels("running")).not.toContain("power.pause");
+  });
+
+  it("is never where a VM is copied", () => {
+    expect(copies(esxi)).toBe(false);
+    expect(copies(server)).toBe(true);
+    expect(webAddress(esxi, 3)).toBe("https://pve.lan:443/ui/#/host/vms/3");
   });
 });
 

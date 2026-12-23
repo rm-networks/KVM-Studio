@@ -26,6 +26,9 @@ export type ScanChoice = components["schemas"]["ScanChoice"];
 export type ScanResult = components["schemas"]["ScanResult"];
 export type Drift = VmSummary["drift"][number];
 export type Network = components["schemas"]["Network"];
+export type EsxiConnect = components["schemas"]["EsxiConnect"];
+export type EsxiNetwork = components["schemas"]["EsxiNetwork"];
+export type EsxiNetworkCreate = components["schemas"]["EsxiNetworkCreate"];
 export type PveTransfer = components["schemas"]["TransferRequest"];
 export type PeerInfo = components["schemas"]["PeerInfo"];
 export type PeerConnect = components["schemas"]["PeerConnect"];
@@ -183,7 +186,15 @@ const taskPath = (id: string) => {
   return `${root}/tasks/${encodeURIComponent(rest)}`;
 };
 const peerPath = (peer: string) => `/api/peers/${encodeURIComponent(peer)}`;
-const pvePath = (server: string) => `/api/pve/servers/${encodeURIComponent(server)}`;
+/** An ESXi server, by its id: it answers with the same shapes at another address. */
+export const isEsxiId = (server: string) => server.startsWith("esxi-");
+const PVE = "/api/pve/servers";
+const ESXI = "/api/esxi/servers";
+const pvePath = (server: string) =>
+  `${isEsxiId(server) ? ESXI : PVE}/${encodeURIComponent(server)}`;
+/** Where the console and the shell of a server are opened with the key it gave. */
+export const pveSocketPath = (server: string, key: string) =>
+  `${pvePath(server)}/console?key=${encodeURIComponent(key)}`;
 const pveNodePath = (server: string, node: string) =>
   `${pvePath(server)}/nodes/${encodeURIComponent(node)}`;
 const pveVmPath = (server: string, vmid: number) => `${pvePath(server)}/vms/${vmid}`;
@@ -364,8 +375,18 @@ export const api = {
     request<IsoLibraryChange>("POST", "/api/preferences/iso-libraries", library),
   removeIsoLibrary: (path: string) =>
     request<IsoLibraryChange>("POST", "/api/preferences/iso-libraries/remove", { path }),
-  pveServers: () => request<PveServer[]>("GET", "/api/pve/servers"),
-  pveConnect: (body: PveConnect) => request<PveServer>("POST", "/api/pve/servers", body),
+  /** Of both kinds. */
+  pveServers: async () =>
+    (await Promise.all([PVE, ESXI].map((at) => request<PveServer[]>("GET", at)))).flat(),
+  pveConnect: (body: PveConnect) => request<PveServer>("POST", PVE, body),
+  esxiConnect: (body: EsxiConnect) => request<PveServer>("POST", ESXI, body),
+  esxiNetworks: (server: string) => request<EsxiNetwork[]>("GET", `${pvePath(server)}/networks`),
+  esxiCreateNetwork: (server: string, body: EsxiNetworkCreate) =>
+    request<undefined>("POST", `${pvePath(server)}/networks`, body),
+  esxiChangeNetwork: (server: string, name: string, vlan: number) =>
+    request<undefined>("PUT", `${pvePath(server)}/networks/${encodeURIComponent(name)}`, { vlan }),
+  esxiDeleteNetwork: (server: string, name: string) =>
+    request<undefined>("DELETE", `${pvePath(server)}/networks/${encodeURIComponent(name)}`),
   pveDisconnect: (server: string) => request<undefined>("POST", `${pvePath(server)}/disconnect`),
   pveForget: (server: string) => request<undefined>("DELETE", pvePath(server)),
   pveVms: (server: string) => request<PveVm[]>("GET", `${pvePath(server)}/vms`),
@@ -463,9 +484,12 @@ export const api = {
     body: { name: string; description: string; memory: boolean },
   ) => request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/snapshots`, body),
   pveRevertSnapshot: (server: string, vmid: number, name: string) =>
-    request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/snapshots/${name}/revert`),
+    request<TaskInfo>(
+      "POST",
+      `${pveVmPath(server, vmid)}/snapshots/${encodeURIComponent(name)}/revert`,
+    ),
   pveDeleteSnapshot: (server: string, vmid: number, name: string) =>
-    request<TaskInfo>("DELETE", `${pveVmPath(server, vmid)}/snapshots/${name}`),
+    request<TaskInfo>("DELETE", `${pveVmPath(server, vmid)}/snapshots/${encodeURIComponent(name)}`),
   pveCreate: (server: string, body: PveCreate) =>
     request<PveVm>("POST", `${pvePath(server)}/vms`, body),
   pveVm: (server: string, vmid: number) => request<PveVmDetails>("GET", pveVmPath(server, vmid)),

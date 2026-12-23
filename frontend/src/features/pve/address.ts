@@ -1,4 +1,5 @@
 export const DEFAULT_PORT = 8006;
+export const ESXI_PORT = 443;
 /** LAN sharing of another KVM Studio. */
 export const PEER_PORT = 60443;
 

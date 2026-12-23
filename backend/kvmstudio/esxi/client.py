@@ -1,0 +1,293 @@
+"""The web services API of an ESXi server: XML over HTTPS.
+
+As for the other servers, nothing is sent before its certificate is accepted.
+"""
+
+from __future__ import annotations
+
+import http.client
+import ssl
+import threading
+import time
+import xml.etree.ElementTree as ET
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote, urlencode
+
+from ..errors import ApiException
+from ..pve.client import CHUNK, MAX_ANSWER, TIMEOUT, tls_context, unreachable
+from ..pve.servers import Connections
+
+DEFAULT_PORT = 443
+# The objects an ESXi server has once each, always under these names.
+HOST = ("HostSystem", "ha-host")
+FOLDER = ("Folder", "ha-folder-vm")
+POOL = ("ResourcePool", "ha-root-pool")
+DATACENTER = "ha-datacenter"
+_TASK_POLL = 0.5
+_ENVELOPE = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<e:Envelope xmlns:e="http://schemas.xmlsoap.org/soap/envelope/" '
+    'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><e:Body>%s</e:Body></e:Envelope>'
+)
+_CODES = {
+    "InvalidLogin": (403, "pve.login_failed"),
+    "NotAuthenticated": (409, "pve.signed_out"),
+    "ConcurrentAccess": (409, "esxi.changed"),
+    "NoPermission": (403, "pve.forbidden"),
+    # What a free licence answers to every change.
+    "RestrictedVersion": (409, "esxi.licence"),
+}
+
+# Kind and name of an object of the server.
+Ref = tuple[str, str]
+
+
+def el(name: str, *content: Any, kind: str | None = None) -> ET.Element:
+    """<name xsi:type="kind">content</name>; what is None is left out."""
+    node = ET.Element(name, {"xsi:type": kind} if kind else {})
+    for part in content:
+        if isinstance(part, ET.Element):
+            node.append(part)
+        elif isinstance(part, bool):
+            node.text = str(part).lower()
+        elif part is not None:
+            node.text = str(part)
+    return node
+
+
+def ref(name: str, target: Ref) -> ET.Element:
+    node = el(name, target[1])
+    node.set("type", target[0])
+    return node
+
+
+def text(node: ET.Element | None, path: str, default: str = "") -> str:
+    found = node.find(path) if node is not None else None
+    return (found.text or "") if found is not None else default
+
+
+def number(node: ET.Element | None, path: str) -> int:
+    return int(text(node, path) or 0)
+
+
+def kind_of(node: ET.Element) -> str:
+    return node.get("xsi:type", "")
+
+
+def _parse(raw: bytes) -> ET.Element:
+    """The answer without its namespaces: they say nothing here."""
+    if b"<!DOCTYPE" in raw:  # never there: no entity is ever expanded
+        raise ApiException(502, "pve.bad_answer", "unexpected document type")
+    try:
+        root = ET.fromstring(raw)  # noqa: S314
+    except ET.ParseError as exc:
+        raise ApiException(502, "pve.bad_answer", str(exc)) from exc
+    for node in root.iter():
+        node.tag = node.tag.rpartition("}")[2]
+        for key in [k for k in node.attrib if k.endswith("}type")]:
+            node.set("xsi:type", node.attrib.pop(key).rpartition(":")[2])
+    return root
+
+
+class EsxiClient:
+    """One signed in user of one server. Every call opens its own connection."""
+
+    def __init__(
+        self, host: str, port: int, username: str, secret: str, certificate: str | None
+    ) -> None:
+        self.host, self.port, self.username = host, port, username
+        # In memory only: signs in again when the server ends the session.
+        self._secret = secret
+        self.tls = tls_context(certificate)
+        self._cookie = ""
+        self._lock = threading.Lock()
+
+    def login(self, otp: str | None = None) -> None:
+        about = self.call("RetrieveServiceContent", ("ServiceInstance", "ServiceInstance"))
+        if text(about, "returnval/about/apiType") != "HostAgent":
+            raise ApiException(422, "esxi.not_a_host", "This server is not an ESXi host")
+        self._sign_in()
+
+    def _sign_in(self) -> None:
+        self._send(
+            "Login",
+            ("SessionManager", "ha-sessionmgr"),
+            (el("userName", self.username), el("password", self._secret)),
+        )
+
+    def headers(self) -> dict[str, str]:
+        return {"Cookie": self._cookie}
+
+    def _connection(self, timeout: float = TIMEOUT) -> http.client.HTTPSConnection:
+        return http.client.HTTPSConnection(self.host, self.port, timeout=timeout, context=self.tls)
+
+    def call(self, method: str, target: Ref, *args: ET.Element | None) -> ET.Element:
+        """The answer of a method of an object of the server."""
+        cookie = self._cookie
+        try:
+            return self._send(method, target, args)
+        except ApiException as exc:
+            if exc.code != "pve.signed_out" or not cookie:
+                raise
+        with self._lock:
+            if self._cookie == cookie:  # else another call signed in meanwhile
+                self._sign_in()
+        return self._send(method, target, args)
+
+    def _send(self, method: str, target: Ref, args: tuple[ET.Element | None, ...]) -> ET.Element:
+        body = el(method, ref("_this", target), *args)
+        body.set("xmlns", "urn:vim25")
+        headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction": "urn:vim25/7.0"}
+        conn = self._connection()
+        try:
+            conn.request(
+                "POST",
+                "/sdk",
+                (_ENVELOPE % ET.tostring(body, encoding="unicode")).encode(),
+                headers | (self.headers() if self._cookie else {}),
+            )
+            response = conn.getresponse()
+            raw = response.read(MAX_ANSWER)
+            if cookie := response.getheader("Set-Cookie"):
+                self._cookie = cookie.partition(";")[0]
+        except ssl.SSLCertVerificationError as exc:
+            raise ApiException(409, "pve.certificate_changed", str(exc)) from exc
+        except (OSError, http.client.HTTPException) as exc:
+            raise unreachable(self.host, self.port, exc) from exc
+        finally:
+            conn.close()
+        if response.status not in (200, 500):  # 500 carries the reason
+            raise ApiException(502, "pve.bad_answer", f"HTTP {response.status} {response.reason}")
+        answer = _parse(raw)
+        fault = answer.find("Body/Fault")
+        if fault is not None:
+            detail = fault.find("detail/*")
+            name = kind_of(detail) or detail.tag.removesuffix("Fault") if detail is not None else ""
+            status, code = _CODES.get(name, (409, "pve.refused"))
+            raise ApiException(status, code, text(fault, "faultstring").strip() or name)
+        found = answer.find("Body/*")
+        if found is None:
+            raise ApiException(502, "pve.bad_answer", "empty answer")
+        return found
+
+    # Reading
+
+    def read(
+        self, target: Ref, *paths: str, through: str | None = None, of: str = ""
+    ) -> dict[str, dict[str, ET.Element]]:
+        """Properties of an object; or, through one of its properties, of the
+        objects of type `of` listed there. By object, then by property."""
+        chosen = el(
+            "objectSet",
+            ref("obj", target),
+            el("skip", through is not None),
+            el(
+                "selectSet",
+                el("type", target[0]),
+                el("path", through),
+                el("skip", False),
+                kind="TraversalSpec",
+            )
+            if through
+            else None,
+        )
+        wanted = el("propSet", el("type", of or target[0]), *(el("pathSet", p) for p in paths))
+        collector = ("PropertyCollector", "ha-property-collector")
+        answer = self.call(
+            "RetrievePropertiesEx", collector, el("specSet", wanted, chosen), el("options")
+        )
+        found: dict[str, dict[str, ET.Element]] = {}
+        while True:
+            for row in answer.iterfind("returnval/objects"):
+                found[text(row, "obj")] = {
+                    text(prop, "name"): value
+                    for prop in row.iterfind("propSet")
+                    if (value := prop.find("val")) is not None
+                }
+            token = text(answer, "returnval/token")
+            if not token:
+                return found
+            answer = self.call("ContinueRetrievePropertiesEx", collector, el("token", token))
+
+    def get(self, target: Ref, *paths: str) -> dict[str, ET.Element]:
+        """The properties of one object; one it does not have is absent."""
+        return self.read(target, *paths).get(target[1], {})
+
+    def value(self, target: Ref, path: str) -> ET.Element:
+        """A property the server always has; missing, the account may not read it."""
+        found = self.get(target, path).get(path)
+        if found is None:
+            raise ApiException(403, "pve.forbidden", path)
+        return found
+
+    # Long operations
+
+    def run(
+        self,
+        method: str,
+        target: Ref,
+        *args: ET.Element | None,
+        tick: Callable[[], None] = lambda: None,
+    ) -> ET.Element | None:
+        """A method that starts a task, followed to its end; what it made."""
+        task = ("Task", text(self.call(method, target, *args), "returnval"))
+        while True:
+            info = self.value(task, "info")
+            state = text(info, "state")
+            if state == "success":
+                return info.find("result")
+            if state == "error":
+                error = info.find("error")
+                fault = error.find("fault") if error is not None else None
+                name = kind_of(fault) if fault is not None else ""
+                status, code = _CODES.get(name, (409, "pve.task_failed"))
+                raise ApiException(status, code, text(error, "localizedMessage") or name)
+            tick()
+            time.sleep(_TASK_POLL)
+
+    # Files of the datastores
+
+    def put(self, datastore: str, path: str, file: Path, on_sent: Callable[[int], None]) -> None:
+        """Send a file, streamed; on_sent hears how many bytes went, and may raise."""
+
+        def body() -> Iterator[bytes]:
+            with file.open("rb") as f:
+                while chunk := f.read(CHUNK):
+                    yield chunk
+                    on_sent(len(chunk))
+
+        query = urlencode({"dcPath": DATACENTER, "dsName": datastore})
+        conn = self._connection(timeout=600)
+        try:
+            conn.request(
+                "PUT",
+                f"/folder/{quote(path)}?{query}",
+                body(),
+                {**self.headers(), "Content-Length": str(file.stat().st_size)},
+            )
+            response = conn.getresponse()
+            response.read(MAX_ANSWER)
+        except (OSError, http.client.HTTPException) as exc:
+            raise unreachable(self.host, self.port, exc) from exc
+        finally:
+            conn.close()
+        if response.status not in (200, 201):
+            raise ApiException(409, "pve.refused", f"HTTP {response.status} {response.reason}")
+
+
+class EsxiServers(Connections[EsxiClient]):
+    FILE = "esxi.json"
+    ID_PREFIX = "esxi-"
+
+    def _open(
+        self, host: str, port: int, username: str, secret: str, certificate: str | None
+    ) -> EsxiClient:
+        return EsxiClient(host, port, username, secret, certificate)
+
+    def _username(self, name: str) -> str:
+        name = name.strip()
+        if not name or len(name) > 128 or not name.isprintable():
+            raise ApiException(422, "pve.bad_username", f"invalid user name: {name}")
+        return name

@@ -395,9 +395,9 @@
     },
     "pve": {
       "unreachable": "The server does not answer.",
-      "bad_answer": "The server gave an unexpected answer: is it a Proxmox VE server?",
+      "bad_answer": "The server gave an unexpected answer: is it the right kind of server?",
       "bad_host": "Invalid server name or address.",
-      "bad_username": "Invalid user name. Example: root@pam.",
+      "bad_username": "Invalid user name.",
       "login_failed": "Wrong user name, password or verification code.",
       "signed_out": "Not connected to this server any more: connect again.",
       "otp_required": "This account needs a verification code.",
@@ -454,6 +454,23 @@
       "signed_out": "Not connected to this computer any more.",
       "not_relayed": "Not available for another computer.",
       "no_vm": "This virtual machine does not exist."
+    },
+    "esxi": {
+      "licence": "The licence of this server does not allow changes from outside: a free licence can only be looked at.",
+      "changed": "The virtual machine was changed by someone else in the meantime: open its settings again.",
+      "not_a_host": "This is not an ESXi host. Connect to the hosts themselves, not to the server that manages them.",
+      "bad_name": "Up to 80 characters, without / \\ or %.",
+      "no_pause": "ESXi suspends a virtual machine to disk; it cannot pause it.",
+      "unreadable": "The server cannot read the configuration of this virtual machine.",
+      "no_slot": "No room left for another drive.",
+      "only_grow": "A disk can only grow.",
+      "nic_model": "The model of an existing card cannot change: remove it and add another.",
+      "no_snapshot": "This snapshot no longer exists.",
+      "same_name": "Several snapshots have this name: use the web interface of the server.",
+      "image_exists": "The server already has an image with this name.",
+      "network_exists": "A network already has this name.",
+      "no_network": "This network no longer exists.",
+      "management_network": "The server itself uses this network: it cannot be changed from here."
     }
   },
   "about": {
@@ -1409,8 +1426,6 @@
     "connect": "Connect",
     "connecting": "Connecting…",
     "trust": "Trust and Continue",
-    "connectIntro": "Use the virtual machines of this server from here.",
-    "connectHint": "The password is not saved: it is asked at each connection. To copy a virtual machine from the server to this computer, sign in as root@pam.",
     "address": "Server",
     "username": "User name",
     "password": "Password",
@@ -1621,7 +1636,9 @@
     "displayHint": "With VirtIO-GPU, the pointer follows the mouse without delay (Linux, or Windows with the virtio drivers).",
     "kind": "Proxmox VE server",
     "transfer": "Copy to Another Server…",
-    "transferIntro": "The copy goes through this computer. The virtual machine stays on its server."
+    "transferIntro": "The copy goes through this computer. The virtual machine stays on its server.",
+    "intro": "Use the virtual machines of this server from here.",
+    "hint": "The password is not saved: it is asked at each connection. To copy a virtual machine from the server to this computer, sign in as root@pam."
   },
   "guestFiles": {
     "title": "Copy Files, {{name}}",
@@ -1646,5 +1663,25 @@
     "password": "Guest password",
     "hint": "The guest password is the one chosen on that computer. It is not saved: it is asked at each connection.",
     "forgetConfirm": "Forget {{host}}? Nothing changes on that computer."
+  },
+  "esxi": {
+    "kind": "ESXi server",
+    "intro": "The virtual machines of the server appear in the library, next to those of this computer.",
+    "addressExample": "esxi.example.lan",
+    "hint": "The password stays in memory until you disconnect or close {{app}}. A server with a free licence can only be looked at.",
+    "versionValue": "ESXi {{version}}",
+    "keptFile": "The file of the disk stays in the datastore.",
+    "switch": "Virtual switch",
+    "isolated": "New switch, without a way out",
+    "uplinks": "Physical cards",
+    "noUplink": "None: isolated",
+    "management": "Used by the server",
+    "edit": "Edit…",
+    "delete": "Delete…",
+    "addNetwork": "Add Network…",
+    "editNetwork": "Edit Network",
+    "deleteNetwork": "Delete Network",
+    "deleteNetworkConfirm": "Delete the network {{name}} of {{host}}?",
+    "certificateHint": "Compare this SHA-256 fingerprint with that of the certificate a browser shows on the web interface of the server, from a computer you trust. It is remembered once accepted."
   }
 }

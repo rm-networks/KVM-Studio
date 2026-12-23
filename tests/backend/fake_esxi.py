@@ -1,0 +1,310 @@
+"""A small ESXi server: the part of its web services API that KVM Studio calls."""
+
+from __future__ import annotations
+
+import ssl
+import threading
+import xml.etree.ElementTree as ET
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from xml.sax.saxutils import escape
+
+GIB = 1024**3
+PASSWORD = "lab & <secret>"
+_ENVELOPE = (
+    '<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
+    'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><s:Body>%s</s:Body></s:Envelope>'
+)
+_HOST = {
+    "summary": "<config><product><version>9.0.0</version></product></config><hardware>"
+    f"<cpuModel>Xeon</cpuModel><cpuMhz>2000</cpuMhz><numCpuCores>4</numCpuCores>"
+    f"<numCpuThreads>8</numCpuThreads><memorySize>{16 * GIB}</memorySize></hardware><quickStats>"
+    "<overallCpuUsage>2000</overallCpuUsage><overallMemoryUsage>1024</overallMemoryUsage>"
+    "<uptime>60</uptime></quickStats>",
+    "summary.hardware": f"<numCpuThreads>8</numCpuThreads><memorySize>{16 * GIB}</memorySize>",
+}
+
+
+class Fault(Exception):
+    def __init__(self, kind: str) -> None:
+        self.kind = kind
+
+
+class FakeEsxi:
+    def __init__(self, folder: Path) -> None:
+        from kvmstudio.tls import ensure_certificate
+
+        self.cert, key = ensure_certificate(["127.0.0.1"], folder)
+        self.api_type = "HostAgent"
+        self.sessions: set[str] = set()
+        self.calls: list[str] = []
+        # Method -> the fault it answers with, once.
+        self.faults: dict[str, str] = {}
+        self.vms: dict[int, dict[str, Any]] = {}
+        self.files: dict[str, bytes] = {}
+        self.groups: dict[str, tuple[str, int]] = {
+            "Management Network": ("vSwitch0", 0),
+            "VM Network": ("vSwitch0", 0),
+        }
+        self.switches = ["vSwitch0"]
+        self._results: list[tuple[str, str]] = []
+        self._keys = 4000
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(self.cert, key)
+        server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
+        server.socket = context.wrap_socket(server.socket, server_side=True)
+        self.server = server
+        self.port = int(server.server_address[1])
+        threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True).start()
+
+    def close(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+    def add(self, vmid: int, name: str, state: str = "poweredOff") -> None:
+        self.vms[vmid] = {"name": name, "state": state, "cpus": 2, "cores": 1, "memory": 1024,
+                          "notes": "", "version": "v1", "devices": [], "snapshots": []}  # fmt: skip
+
+    # What each method answers: the inside of <Response>.
+
+    def answer(self, method: str, target: str, args: ET.Element) -> str:
+        def arg(path: str) -> str:
+            return args.findtext(path) or ""
+
+        if method == "AddPortGroup":
+            self.groups[arg("portgrp/name")] = (
+                arg("portgrp/vswitchName"),
+                int(arg("portgrp/vlanId")),
+            )
+        elif method == "UpdatePortGroup":
+            self.groups[arg("pgName")] = (arg("portgrp/vswitchName"), int(arg("portgrp/vlanId")))
+        elif method == "RemovePortGroup":
+            del self.groups[arg("pgName")]
+        elif method == "AddVirtualSwitch":
+            self.switches.append(arg("vswitchName"))
+        elif method == "RemoveVirtualSwitch":
+            self.switches.remove(arg("vswitchName"))
+        elif method == "AcquireTicket":
+            return "<returnval><ticket>t1</ticket></returnval>"
+        elif method == "RetrievePropertiesEx":
+            return self._read(args)
+        elif method.endswith("_Task"):
+            try:
+                self._results.append((self._task(method, target, args), ""))
+            except Fault as exc:
+                self._results.append(("", exc.kind))
+            return f'<returnval type="Task">task-{len(self._results) - 1}</returnval>'
+        return ""
+
+    def _task(self, method: str, target: str, args: ET.Element) -> str:
+        if method == "CreateVM_Task":
+            vmid = max(self.vms, default=0) + 1
+            self.add(vmid, "")
+            self._reconfigure(self.vms[vmid], args.find("config"))
+            return f'<result type="VirtualMachine">{vmid}</result>'
+        if method == "SearchDatastoreSubFolders_Task":
+            rows = "".join(
+                f"<file><path>{p.rpartition('/')[2]}</path><fileSize>{len(d)}</fileSize></file>"
+                for p, d in self.files.items()
+            )
+            return (
+                "<result><HostDatastoreBrowserSearchResults><folderPath>[ds 1] ISO/</folderPath>"
+                f"{rows}</HostDatastoreBrowserSearchResults></result>"
+            )
+        if method == "DeleteDatastoreFile_Task":
+            del self.files[(args.findtext("name") or "").removeprefix("[ds 1] ")]
+            return ""
+        if target.startswith("snap-"):
+            for vm in self.vms.values():
+                if method == "RemoveSnapshot_Task":
+                    vm["snapshots"] = [s for s in vm["snapshots"] if f"snap-{s}" != target]
+            return ""
+        vm = self.vms[int(target)]
+        states = {"PowerOnVM_Task": "poweredOn", "PowerOffVM_Task": "poweredOff",
+                  "SuspendVM_Task": "suspended"}  # fmt: skip
+        if method in states:
+            vm["state"] = states[method]
+        elif method == "Destroy_Task":
+            del self.vms[int(target)]
+        elif method == "CreateSnapshot_Task":
+            vm["snapshots"].append(args.findtext("name"))
+        elif method == "ReconfigVM_Task":
+            spec = args.find("spec")
+            assert spec is not None
+            if spec.findtext("changeVersion") not in (None, vm["version"]):
+                raise Fault("ConcurrentAccess")
+            self._reconfigure(vm, spec)
+        return ""
+
+    def _reconfigure(self, vm: dict[str, Any], spec: ET.Element | None) -> None:
+        assert spec is not None
+        for key, tag in (("name", "name"), ("notes", "annotation")):
+            vm[key] = spec.findtext(tag, vm[key])
+        sizes = {"cpus": "numCPUs", "cores": "numCoresPerSocket", "memory": "memoryMB"}
+        for key, tag in sizes.items():
+            vm[key] = int(spec.findtext(tag, str(vm[key])))
+        given: dict[str, str] = {}  # temporary negative keys -> real ones
+        for change in spec.iterfind("deviceChange"):
+            device = change.find("device")
+            assert device is not None
+            number = device.find("key")
+            assert number is not None
+            if change.findtext("operation") == "add":
+                self._keys += 1
+                nic = device.find("addressType") is not None
+                given[number.text or ""] = str(self._keys if nic else 10000 + self._keys)
+                number.text = given[number.text or ""]
+                on = device.find("controllerKey")
+                if on is not None:
+                    on.text = given.get(on.text or "", on.text)
+                vm["devices"].append(device)
+                continue
+            at = next(i for i, d in enumerate(vm["devices"]) if d.findtext("key") == number.text)
+            if change.findtext("operation") == "remove":
+                vm["erased"] = change.findtext("fileOperation")
+                del vm["devices"][at]
+            else:
+                vm["devices"][at] = device
+        vm["version"] += "+"
+
+    def _read(self, args: ET.Element) -> str:
+        spec = args.find("specSet")
+        assert spec is not None
+        kind = spec.findtext("propSet/type")
+        target = spec.findtext("objectSet/obj") or ""
+        if kind == "VirtualMachine" and target == "ha-host":
+            rows = {
+                str(vmid): {
+                    "summary.config": f"<name>{escape(vm['name'])}</name><template>false</template>"
+                    f"<memorySizeMB>{vm['memory']}</memorySizeMB><numCpu>{vm['cpus']}</numCpu>",
+                    "runtime.powerState": vm["state"],
+                }
+                for vmid, vm in self.vms.items()
+            }
+        elif kind == "Datastore" and target == "ha-host":
+            summary = (
+                "<name>ds 1</name><accessible>true</accessible><type>VMFS</type>"
+                f"<capacity>{100 * GIB}</capacity><freeSpace>{60 * GIB}</freeSpace>"
+            )
+            rows = {"ds-1": {"summary": summary}}
+        elif kind == "Datastore":
+            rows = {target: {"browser": "browser-1"}}
+        elif kind == "Task":
+            result, fault = self._results[int(target.removeprefix("task-"))]
+            error = f'<error><fault xsi:type="{fault}"/></error>'
+            info = f"<state>{'error' if fault else 'success'}</state>{error if fault else result}"
+            rows = {target: {"info": info}}
+        elif kind == "VirtualMachine":
+            rows = {target: self._vm(self.vms[int(target)])}
+        else:
+            network = (
+                "<vnic><portgroup>Management Network</portgroup></vnic>"
+                "<pnic><key>p0</key><device>vmnic0</device></pnic>"
+            )
+            for name in self.switches:
+                out = "<pnic>p0</pnic>" if name == "vSwitch0" else ""
+                network += f"<vswitch><name>{name}</name>{out}</vswitch>"
+            for name, (switch, vlan) in self.groups.items():
+                network += (
+                    f"<portgroup><spec><name>{name}</name><vlanId>{vlan}</vlanId>"
+                    f"<vswitchName>{switch}</vswitchName></spec></portgroup>"
+                )
+            rows = {target: {**_HOST, "config.network": network}}
+        wanted = {p.text for p in spec.iterfind("propSet/pathSet")}
+        return "<returnval>" + "".join(
+            f"<objects><obj>{key}</obj>"
+            + "".join(
+                f"<propSet><name>{n}</name><val>{v}</val></propSet>"
+                for n, v in props.items()
+                if n in wanted
+            )
+            + "</objects>"
+            for key, props in rows.items()
+        ) + "</returnval>"  # fmt: skip
+
+    def _vm(self, vm: dict[str, Any]) -> dict[str, str]:
+        devices = "".join(ET.tostring(d, encoding="unicode") for d in vm["devices"])
+        config = (
+            f"<changeVersion>{vm['version']}</changeVersion><annotation>{vm['notes']}</annotation>"
+            f"<firmware>efi</firmware><hardware><numCPU>{vm['cpus']}</numCPU>"
+            f"<numCoresPerSocket>{vm['cores']}</numCoresPerSocket>"
+            f"<memoryMB>{vm['memory']}</memoryMB>{devices}</hardware>"
+        )
+        tree = "".join(
+            f"<rootSnapshotList><snapshot>snap-{s}</snapshot><name>{s}</name>"
+            "<createTime>2026-12-23T20:00:00.5Z</createTime><state>poweredOff</state>"
+            "</rootSnapshotList>"
+            for s in vm["snapshots"]
+        )
+        found = {"config": config}
+        if tree:
+            last = vm["snapshots"][-1]
+            found["snapshot"] = f"<currentSnapshot>snap-{last}</currentSnapshot>{tree}"
+        return found
+
+    def _handler(self) -> type[BaseHTTPRequestHandler]:
+        fake = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *_args: object) -> None:
+                pass
+
+            def _reply(self, status: int, body: str, cookie: str = "") -> None:
+                data = body.encode()
+                self.send_response(status)
+                if cookie:
+                    self.send_header("Set-Cookie", f"{cookie}; Path=/; HttpOnly; Secure")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_POST(self) -> None:
+                raw = self.rfile.read(int(self.headers["Content-Length"]))
+                root = ET.fromstring(raw)  # noqa: S314
+                for node in root.iter():
+                    node.tag = node.tag.rpartition("}")[2]
+                    for name in [n for n in node.attrib if n.endswith("}type")]:
+                        node.set("xsi:type", node.attrib.pop(name))
+                call = root.find("Body/*")
+                assert call is not None
+                method = call.tag
+                fake.calls.append(method)
+                cookie = ""
+                try:
+                    if method in fake.faults:
+                        raise Fault(fake.faults.pop(method))
+                    if method == "RetrieveServiceContent":
+                        about = f"<apiType>{fake.api_type}</apiType>"
+                        inside = f"<returnval><about>{about}</about></returnval>"
+                    elif method == "Login":
+                        if call.findtext("password") != PASSWORD:
+                            raise Fault("InvalidLogin")
+                        cookie = f"vmware_soap_session=s{len(fake.calls)}"
+                        fake.sessions.add(cookie)
+                        inside = ""
+                    elif self.headers.get("Cookie") not in fake.sessions:
+                        raise Fault("NotAuthenticated")
+                    else:
+                        inside = fake.answer(method, call.findtext("_this") or "", call)
+                except Fault as exc:
+                    fault = (
+                        f"<s:Fault><faultstring>refused</faultstring><detail><{exc.kind}Fault "
+                        f'xsi:type="{exc.kind}"/></detail></s:Fault>'
+                    )
+                    self._reply(500, _ENVELOPE % fault)
+                    return
+                xmlns = 'xmlns="urn:vim25"'
+                body = f"<{method}Response {xmlns}>{inside}</{method}Response>"
+                self._reply(200, _ENVELOPE % body, cookie)
+
+            def do_PUT(self) -> None:
+                data = self.rfile.read(int(self.headers["Content-Length"]))
+                if self.headers.get("Cookie") not in fake.sessions:
+                    self._reply(401, "")
+                    return
+                assert self.path.endswith("?dcPath=ha-datacenter&dsName=ds+1")
+                fake.files[self.path.partition("?")[0].removeprefix("/folder/")] = data
+                self._reply(201, "")
+
+        return Handler

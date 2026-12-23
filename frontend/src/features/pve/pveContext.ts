@@ -1,8 +1,14 @@
 import { createContext, useContext } from "react";
 
-import type { PvePower, PveServer, PveVm, VmSummary } from "../../api/client";
+import {
+  isEsxiId,
+  type PvePower,
+  type PveServer,
+  type PveVm,
+  type VmSummary,
+} from "../../api/client";
 
-/** A VM of a Proxmox VE server, with the server it is on. */
+/** A VM of a server, with the server it is on. */
 export interface RemoteVm {
   server: PveServer;
   vm: PveVm;
@@ -63,9 +69,16 @@ export function findRemote(pve: PveActions | null, tab: string): RemoteVm | null
   return server && vm ? { server, vm } : null;
 }
 
+/** Whether VMs can be copied to this server and from it. */
+export const copies = (server: PveServer) => server.connected && !isEsxiId(server.id);
+
 /** The address of the web interface of a server. */
 export function webAddress(server: PveServer, vmid?: number): string {
   const host = server.host.includes(":") ? `[${server.host}]` : server.host;
+  if (isEsxiId(server.id)) {
+    const at = vmid === undefined ? "" : `/vms/${vmid}`;
+    return `https://${host}:${server.port}/ui/#/host${at}`;
+  }
   const at = vmid === undefined ? "" : `/#v1:0:=qemu%2F${vmid}`;
   return `https://${host}:${server.port}${at}`;
 }

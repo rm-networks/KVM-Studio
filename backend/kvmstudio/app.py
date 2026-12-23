@@ -21,6 +21,7 @@ from .api import (
     clone,
     create,
     display,
+    esxi,
     export,
     files,
     guest,
@@ -62,12 +63,13 @@ from .errors import (
     backend_error_handler,
     validation_error_handler,
 )
+from .esxi.client import EsxiServers
 from .events import EventHub, events_socket
 from .frontend import find_frontend_dir
 from .limits import BodyLimit, SocketLimit, SocketOrigin
 from .peers.console import peer_serial, peer_vnc
 from .peers.peers import Peers
-from .pve.console import pve_console
+from .pve.console import esxi_console, pve_console
 from .pve.servers import Servers
 from .pve.vms import ConsoleTickets
 from .security_headers import SecurityHeaders
@@ -148,6 +150,7 @@ def create_app(
     app.state.events = hub
     app.state.tasks = TaskRegistry()
     app.state.pve_servers = Servers()
+    app.state.esxi_servers = EsxiServers()
     app.state.pve_tickets = ConsoleTickets()
     # Open console connections by VM uuid (shared console, F-104).
     app.state.viewers = {}
@@ -200,6 +203,7 @@ def create_app(
     private.include_router(preferences.router)
     private.include_router(peers.router)
     private.include_router(pve.router)
+    private.include_router(esxi.router)
     private.include_router(pve_node.router)
     private.include_router(pve_hardware.router)
     private.include_router(display.router)
@@ -222,6 +226,7 @@ def create_app(
     app.add_api_websocket_route("/api/vms/{uuid}/console", vnc_console)
     app.add_api_websocket_route("/api/vms/{uuid}/serial", serial_console)
     app.add_api_websocket_route("/api/pve/servers/{server_id}/console", pve_console)
+    app.add_api_websocket_route("/api/esxi/servers/{server_id}/console", esxi_console)
     app.add_api_websocket_route("/api/peers/{peer_id}/api/vms/{uuid}/console", peer_vnc)
     app.add_api_websocket_route("/api/peers/{peer_id}/api/vms/{uuid}/serial", peer_serial)
     app.add_api_websocket_route("/ws/events", events_socket)

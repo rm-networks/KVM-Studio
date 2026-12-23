@@ -2,10 +2,15 @@ import { ShieldAlert } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ApiError, api, type PeerInfo, type PveServer } from "../../api/client";
+import { ApiError, api, isEsxiId, type PeerInfo, type PveServer } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
-import { DEFAULT_PORT, PEER_PORT, splitAddress } from "./address";
+import { DEFAULT_PORT, ESXI_PORT, PEER_PORT, splitAddress } from "./address";
+
+type Kind = "pve" | "esxi" | "peer";
+const PORTS: Record<Kind, number> = { pve: DEFAULT_PORT, esxi: ESXI_PORT, peer: PEER_PORT };
+const USERS = { pve: "root@pam", esxi: "root", peer: "" };
+const TEXTS = { pve: "pve", esxi: "esxi", peer: "peers" } as const;
 
 interface Props {
   /** A server already known: only its password is asked. */
@@ -24,8 +29,10 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
   const { t } = useTranslation();
   const form = useId();
   const known = server ?? peer;
-  const [kind, setKind] = useState<"pve" | "peer">(peer ? "peer" : "pve");
-  const port = kind === "peer" ? PEER_PORT : DEFAULT_PORT;
+  const [kind, setKind] = useState<Kind>(
+    peer ? "peer" : server && isEsxiId(server.id) ? "esxi" : "pve",
+  );
+  const port = PORTS[kind];
   const [address, setAddress] = useState(
     known ? (known.port === port ? known.host : `${known.host}:${known.port}`) : "",
   );
@@ -49,7 +56,9 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
     };
     (kind === "peer"
       ? api.connectPeer(to).then(onPeer)
-      : api.pveConnect({ ...to, username, otp: askOtp && otp ? otp : null }).then(onConnected)
+      : kind === "esxi"
+        ? api.esxiConnect({ ...to, username, otp: null }).then(onConnected)
+        : api.pveConnect({ ...to, username, otp: askOtp && otp ? otp : null }).then(onConnected)
     ).catch((err: unknown) => {
       setBusy(false);
       setUnknown(null);
@@ -110,13 +119,13 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
               </span>
             </div>
             <p className="mono">{unknown.fingerprint}</p>
-            <p className="muted">{t("pve.certificateHint")}</p>
+            <p className="muted">{t(kind === "pve" ? "pve.certificateHint" : "esxi.certificateHint")}</p>
           </>
         ) : (
           <>
             {error && <ErrorMessage error={error} />}
             {!known &&
-              (["pve", "peer"] as const).map((id) => (
+              (["pve", "esxi", "peer"] as const).map((id) => (
                 <label key={id} className="check">
                   <input
                     type="radio"
@@ -124,25 +133,26 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
                     checked={kind === id}
                     onChange={() => {
                       setKind(id);
+                      setUsername(USERS[id]);
                       setAccepted(undefined);
                       setError(null);
                     }}
                   />
-                  {t(id === "peer" ? "peers.kind" : "pve.kind")}
+                  {t(`${TEXTS[id]}.kind`)}
                 </label>
               ))}
-            <p>{t(kind === "peer" ? "peers.intro" : "pve.connectIntro")}</p>
+            <p>{t(`${TEXTS[kind]}.intro`)}</p>
             <div className="form">
               <label htmlFor={`${form}-host`}>{t("pve.address")}</label>
               <input
                 id={`${form}-host`}
                 type="text"
                 value={address}
-                placeholder={t(kind === "peer" ? "peers.addressExample" : "pve.addressExample")}
+                placeholder={t(`${TEXTS[kind]}.addressExample`)}
                 disabled={known !== undefined}
                 onChange={(e) => setAddress(e.target.value)}
               />
-              {kind === "pve" && (
+              {kind !== "peer" && (
                 <>
                   <label htmlFor={`${form}-user`}>{t("pve.username")}</label>
                   <input
@@ -159,7 +169,7 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
                 {t(
                   kind === "peer"
                     ? "peers.password"
-                    : username.includes("!")
+                    : kind === "pve" && username.includes("!")
                       ? "pve.secret"
                       : "pve.password",
                 )}
@@ -186,7 +196,7 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
                 </>
               )}
             </div>
-            <p className="muted">{t(kind === "peer" ? "peers.hint" : "pve.connectHint")}</p>
+            <p className="muted">{t(`${TEXTS[kind]}.hint`)}</p>
           </>
         )}
       </form>

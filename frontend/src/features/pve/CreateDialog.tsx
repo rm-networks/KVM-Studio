@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, type PveCreate, type PveServer, type PveVm } from "../../api/client";
+import { api, isEsxiId, type PveCreate, type PveServer, type PveVm } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { MemoryField } from "../../components/MemoryField";
@@ -9,10 +9,13 @@ import { useNotifier } from "../../components/notifier";
 import { NodeFields } from "./NodeFields";
 import {
   BUSES,
+  ESXI_BUSES,
+  ESXI_NICS,
   CPU_MODELS,
   DISPLAYS,
   NIC_MODELS,
   diskStorages,
+  isEsxiName,
   isRemoteName,
   useNode,
 } from "./useNode";
@@ -84,6 +87,7 @@ export function CreateDialog({ server, onCreated, onClose }: Props) {
   const { notifyError } = useNotifier();
   const choice = useNode(server.id);
   const { resources } = choice;
+  const esxi = isEsxiId(server.id);
   const [name, setName] = useState("");
   const [ostype, setOstype] = useState<OsType>("l26");
   const [iso, setIso] = useState("");
@@ -100,8 +104,10 @@ export function CreateDialog({ server, onCreated, onClose }: Props) {
   const storages = diskStorages(resources);
   const into = storages.find((s) => s.name === storage)?.name ?? storages[0]?.name ?? "";
   const plug = bridge ?? resources?.bridges[0] ?? "";
-  const ready =
-    resources && into && isRemoteName(name) && cores >= 1 && disk >= 1 && memory >= 16 && !busy;
+  const named = esxi ? isEsxiName(name) : isRemoteName(name);
+  // Linux has the driver of the fast card; ESXi has its own.
+  const presetNic = esxi && ostype === "l26" ? "vmxnet3" : PRESETS[ostype].nic;
+  const ready = resources && into && named && cores >= 1 && disk >= 1 && memory >= 16 && !busy;
 
   const choose = (os: OsType) => {
     const preset = PRESETS[os];
@@ -127,11 +133,11 @@ export function CreateDialog({ server, onCreated, onClose }: Props) {
         disk_gib: disk,
         bus: more.bus ?? PRESETS[ostype].bus,
         bridge: plug || null,
-        nic_model: more.nic ?? PRESETS[ostype].nic,
+        nic_model: more.nic ?? presetNic,
         iso: iso || null,
         uefi,
-        secure_boot: uefi && secure,
-        tpm: uefi && secure,
+        secure_boot: !esxi && uefi && secure,
+        tpm: !esxi && uefi && secure,
         start,
         vmid: more.vmid,
         pool: more.pool || null,
@@ -290,15 +296,17 @@ export function CreateDialog({ server, onCreated, onClose }: Props) {
         <input type="checkbox" checked={uefi} onChange={(e) => setUefi(e.target.checked)} />
         {t("pve.uefi")}
       </label>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={uefi && secure}
-          disabled={!uefi}
-          onChange={(e) => setSecure(e.target.checked)}
-        />
-        {t("pve.secureBoot")}
-      </label>
+      {!esxi && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={uefi && secure}
+            disabled={!uefi}
+            onChange={(e) => setSecure(e.target.checked)}
+          />
+          {t("pve.secureBoot")}
+        </label>
+      )}
       <label className="check">
         <input type="checkbox" checked={start} onChange={(e) => setStart(e.target.checked)} />
         {t("pve.startAfter")}
@@ -306,57 +314,72 @@ export function CreateDialog({ server, onCreated, onClose }: Props) {
       <details className="pve-more">
         <summary>{t("pve.advanced")}</summary>
         <div className="form">
-          {number("vmid", t("pve.vmid"), resources ? String(resources.next_id) : undefined)}
-          {resources && resources.pools.length > 0
-            ? pick("pool", t("pve.pool"), more.pool, [
-                ["", t("pve.noPool")],
-                ...resources.pools.map((p): [string, string] => [p, p]),
-              ])
-            : null}
+          {!esxi && (
+            <>
+              {" "}
+              {number("vmid", t("pve.vmid"), resources ? String(resources.next_id) : undefined)}
+              {resources && resources.pools.length > 0
+                ? pick("pool", t("pve.pool"), more.pool, [
+                    ["", t("pve.noPool")],
+                    ...resources.pools.map((p): [string, string] => [p, p]),
+                  ])
+                : null}
+            </>
+          )}
           {number("sockets", t("pve.sockets"))}
-          <label htmlFor="pve-more-cpu">{t("pve.cpuType")}</label>
-          <input
-            id="pve-more-cpu"
-            type="text"
-            list="pve-more-cpus"
-            value={more.cpu}
-            onChange={(e) => set({ cpu: e.target.value })}
-          />
-          <datalist id="pve-more-cpus">
-            {[...CPU_MODELS, ...(resources?.cpu_models ?? [])].map((m) => (
-              <option key={m} value={m} />
-            ))}
-          </datalist>
-          {pick("machine", t("pve.machine"), more.machine, [
-            ["q35", "q35"],
-            ["i440fx", "i440fx"],
-          ])}
-          {pick(
-            "display",
-            t("pve.display"),
-            display,
-            DISPLAYS.map((d) => [d, t(`pve.displays.${d}`)]),
+          {!esxi && (
+            <>
+              {" "}
+              <label htmlFor="pve-more-cpu">{t("pve.cpuType")}</label>
+              <input
+                id="pve-more-cpu"
+                type="text"
+                list="pve-more-cpus"
+                value={more.cpu}
+                onChange={(e) => set({ cpu: e.target.value })}
+              />
+              <datalist id="pve-more-cpus">
+                {[...CPU_MODELS, ...(resources?.cpu_models ?? [])].map((m) => (
+                  <option key={m} value={m} />
+                ))}
+              </datalist>
+              {pick("machine", t("pve.machine"), more.machine, [
+                ["q35", "q35"],
+                ["i440fx", "i440fx"],
+              ])}
+              {pick(
+                "display",
+                t("pve.display"),
+                display,
+                DISPLAYS.map((d) => [d, t(`pve.displays.${d}`)]),
+              )}
+            </>
           )}
           {pick(
             "bus",
             t("pve.bus"),
             more.bus ?? PRESETS[ostype].bus,
-            BUSES.map((b) => [b, t(`wizard.bus.${b}`)]),
+            (esxi ? ESXI_BUSES : BUSES).map((b) => [b, t(`wizard.bus.${b}`)]),
           )}
           {pick(
             "nic",
             t("settings.model"),
-            more.nic ?? PRESETS[ostype].nic,
-            NIC_MODELS.map((m) => [m, m]),
+            more.nic ?? presetNic,
+            (esxi ? ESXI_NICS : NIC_MODELS).map((m) => [m, m]),
           )}
-          {number("vlan", t("pve.vlan"), t("pve.noVlan"))}
-          <label htmlFor="pve-more-tags">{t("pve.tags")}</label>
-          <input
-            id="pve-more-tags"
-            type="text"
-            value={more.tags}
-            onChange={(e) => set({ tags: e.target.value })}
-          />
+          {!esxi && (
+            <>
+              {" "}
+              {number("vlan", t("pve.vlan"), t("pve.noVlan"))}
+              <label htmlFor="pve-more-tags">{t("pve.tags")}</label>
+              <input
+                id="pve-more-tags"
+                type="text"
+                value={more.tags}
+                onChange={(e) => set({ tags: e.target.value })}
+              />
+            </>
+          )}
           <label htmlFor="pve-more-notes">{t("pve.notes")}</label>
           <input
             id="pve-more-notes"
@@ -365,14 +388,19 @@ export function CreateDialog({ server, onCreated, onClose }: Props) {
             onChange={(e) => set({ notes: e.target.value })}
           />
         </div>
-        {flag("discard", t("pve.discard"))}
-        {flag("ssd", t("pve.ssd"))}
-        {flag("firewall", t("pve.firewall"))}
-        {flag("agent", t("pve.option.agent"))}
-        {flag("autostart", t("pve.option.autostart"))}
+        {!esxi && (
+          <>
+            {" "}
+            {flag("discard", t("pve.discard"))}
+            {flag("ssd", t("pve.ssd"))}
+            {flag("firewall", t("pve.firewall"))}
+            {flag("agent", t("pve.option.agent"))}
+            {flag("autostart", t("pve.option.autostart"))}
+          </>
+        )}
       </details>
-      {name !== "" && !isRemoteName(name) && (
-        <p className="field-error">{t("errors.pve.bad_name")}</p>
+      {name !== "" && !named && (
+        <p className="field-error">{t(esxi ? "errors.esxi.bad_name" : "errors.pve.bad_name")}</p>
       )}
     </Dialog>
   );

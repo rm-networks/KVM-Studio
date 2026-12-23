@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import {
   type ApiError,
   api,
+  isEsxiId,
   type PveDrive,
   type PveHardware,
   type PveNic,
@@ -19,7 +20,7 @@ import { AddRemoteDisk, RemoveRemoteDrive } from "./DriveDialogs";
 import { NicFields } from "./NicFields";
 import { type RemoteVm, webAddress } from "./pveContext";
 import { type Values, changeOf, draftOf } from "./remoteDraft";
-import { CPU_MODELS, DISPLAYS, asError, isRemoteName } from "./useNode";
+import { CPU_MODELS, DISPLAYS, asError, isEsxiName, isRemoteName } from "./useNode";
 import "../vm-settings/VmSettings.css";
 
 interface Props {
@@ -34,6 +35,7 @@ const DRIVE_ICONS: Partial<Record<PveDrive["kind"], LucideIcon>> = { cdrom: Disc
 export function SettingsDialog({ remote, onSaved, onClose }: Props) {
   const { t } = useTranslation();
   const { server, vm } = remote;
+  const esxi = isEsxiId(server.id);
   const [hw, setHw] = useState<PveHardware | null>(null);
   const [node, setNode] = useState<PveNode | null>(null);
   const [draft, setDraft] = useState<Values | null>(null);
@@ -91,7 +93,7 @@ export function SettingsDialog({ remote, onSaved, onClose }: Props) {
   });
   const valid =
     draft !== null &&
-    isRemoteName(draft.name) &&
+    (esxi ? isEsxiName(draft.name) : isRemoteName(draft.name)) &&
     draft.cores >= 1 &&
     draft.sockets >= 1 &&
     draft.memory_mib >= 16;
@@ -272,7 +274,7 @@ export function SettingsDialog({ remote, onSaved, onClose }: Props) {
                             run((digest) =>
                               api.pveAddNic(server.id, vm.vmid, {
                                 digest,
-                                model: "virtio",
+                                model: esxi ? "vmxnet3" : "virtio",
                                 bridge: node?.bridges[0] ?? "",
                                 vlan: null,
                                 firewall: false,
@@ -335,19 +337,24 @@ export function SettingsDialog({ remote, onSaved, onClose }: Props) {
                       />
                     </label>
                   ))}
-                  <label htmlFor="pve-cpu">{t("pve.cpuType")}</label>
-                  <input
-                    id="pve-cpu"
-                    type="text"
-                    list="pve-cpus"
-                    value={draft.cpu}
-                    onChange={(e) => set({ cpu: e.target.value })}
-                  />
-                  <datalist id="pve-cpus">
-                    {[...CPU_MODELS, ...(node?.cpu_models ?? [])].map((m) => (
-                      <option key={m} value={m} />
-                    ))}
-                  </datalist>
+                  {!esxi && (
+                    <>
+                      {" "}
+                      <label htmlFor="pve-cpu">{t("pve.cpuType")}</label>
+                      <input
+                        id="pve-cpu"
+                        type="text"
+                        list="pve-cpus"
+                        value={draft.cpu}
+                        onChange={(e) => set({ cpu: e.target.value })}
+                      />
+                      <datalist id="pve-cpus">
+                        {[...CPU_MODELS, ...(node?.cpu_models ?? [])].map((m) => (
+                          <option key={m} value={m} />
+                        ))}
+                      </datalist>
+                    </>
+                  )}
                 </div>
               </fieldset>
             )}
@@ -429,6 +436,7 @@ export function SettingsDialog({ remote, onSaved, onClose }: Props) {
                 <NicFields
                   nic={nics[nic.key] ?? nic}
                   bridges={node?.bridges ?? []}
+                  esxi={esxi}
                   onChange={(values) =>
                     setNics({ ...nics, [nic.key]: { ...(nics[nic.key] ?? nic), ...values } })
                   }
@@ -449,73 +457,85 @@ export function SettingsDialog({ remote, onSaved, onClose }: Props) {
                 maxLength={255}
                 onChange={(e) => set({ name: e.target.value })}
               />
-              <label htmlFor="pve-set-display">{t("pve.display")}</label>
-              <select
-                id="pve-set-display"
-                value={draft.display}
-                onChange={(e) => set({ display: e.target.value })}
-              >
-                {[...new Set([hw.display, ...DISPLAYS])].map((d) => (
-                  <option key={d} value={d}>
-                    {t(`pve.displays.${d}`, { defaultValue: d })}
-                  </option>
-                ))}
-              </select>
-              <p className="muted form-wide">{t("pve.displayHint")}</p>
-              <label htmlFor="pve-set-tags">{t("pve.tags")}</label>
-              <input
-                id="pve-set-tags"
-                type="text"
-                value={draft.tags}
-                onChange={(e) => set({ tags: e.target.value })}
-              />
+              {!esxi && (
+                <>
+                  {" "}
+                  <label htmlFor="pve-set-display">{t("pve.display")}</label>
+                  <select
+                    id="pve-set-display"
+                    value={draft.display}
+                    onChange={(e) => set({ display: e.target.value })}
+                  >
+                    {[...new Set([hw.display, ...DISPLAYS])].map((d) => (
+                      <option key={d} value={d}>
+                        {t(`pve.displays.${d}`, { defaultValue: d })}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="muted form-wide">{t("pve.displayHint")}</p>
+                  <label htmlFor="pve-set-tags">{t("pve.tags")}</label>
+                  <input
+                    id="pve-set-tags"
+                    type="text"
+                    value={draft.tags}
+                    onChange={(e) => set({ tags: e.target.value })}
+                  />
+                </>
+              )}
               <span>{t("pve.firmware")}</span>
               <span>
                 {hw.uefi ? "UEFI" : "BIOS"}
                 {hw.tpm && ", TPM"}
               </span>
             </div>
-            {check("autostart")}
-            {check("agent")}
-            {check("protection")}
-            <fieldset className="group">
-              <legend>{t("pve.bootOrder")}</legend>
-              {[...boot, ...bootable.filter((k) => !boot.includes(k))].map((key) => {
-                const at = boot.indexOf(key);
-                return (
-                  <div key={key} className="settings-inline">
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked={at >= 0}
-                        onChange={(e) =>
-                          set({
-                            boot: e.target.checked ? [...boot, key] : boot.filter((k) => k !== key),
-                          })
-                        }
-                      />
-                      {key}
-                    </label>
-                    <button
-                      type="button"
-                      className="button"
-                      disabled={at < 1}
-                      onClick={() => move(key, -1)}
-                    >
-                      {t("pve.up")}
-                    </button>
-                    <button
-                      type="button"
-                      className="button"
-                      disabled={at < 0 || at === boot.length - 1}
-                      onClick={() => move(key, 1)}
-                    >
-                      {t("pve.down")}
-                    </button>
-                  </div>
-                );
-              })}
-            </fieldset>
+            {!esxi && (
+              <>
+                {" "}
+                {check("autostart")}
+                {check("agent")}
+                {check("protection")}
+                <fieldset className="group">
+                  <legend>{t("pve.bootOrder")}</legend>
+                  {[...boot, ...bootable.filter((k) => !boot.includes(k))].map((key) => {
+                    const at = boot.indexOf(key);
+                    return (
+                      <div key={key} className="settings-inline">
+                        <label className="check">
+                          <input
+                            type="checkbox"
+                            checked={at >= 0}
+                            onChange={(e) =>
+                              set({
+                                boot: e.target.checked
+                                  ? [...boot, key]
+                                  : boot.filter((k) => k !== key),
+                              })
+                            }
+                          />
+                          {key}
+                        </label>
+                        <button
+                          type="button"
+                          className="button"
+                          disabled={at < 1}
+                          onClick={() => move(key, -1)}
+                        >
+                          {t("pve.up")}
+                        </button>
+                        <button
+                          type="button"
+                          className="button"
+                          disabled={at < 0 || at === boot.length - 1}
+                          onClick={() => move(key, 1)}
+                        >
+                          {t("pve.down")}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </fieldset>
+              </>
+            )}
             <label className="field">
               <span>{t("pve.notes")}</span>
               <textarea
@@ -530,6 +550,7 @@ export function SettingsDialog({ remote, onSaved, onClose }: Props) {
       {dialog === "disk" && node && (
         <AddRemoteDisk
           node={node}
+          esxi={esxi}
           onAdd={(body) => {
             setDialog(null);
             run((digest) => api.pveAddDisk(server.id, vm.vmid, { digest, ...body }));
@@ -541,6 +562,7 @@ export function SettingsDialog({ remote, onSaved, onClose }: Props) {
         <RemoveRemoteDrive
           name={drive ? driveName(drive) : t("pve.networkCard", { index: selected.slice(3) })}
           drive={drive ?? null}
+          esxi={esxi}
           onRemove={(erase) => {
             setDialog(null);
             run(

@@ -66,6 +66,8 @@ export function useNode(server: string | undefined): NodeChoice {
 
 export const NIC_MODELS = ["virtio", "e1000", "e1000e", "rtl8139", "vmxnet3"] as const;
 export const BUSES = ["scsi", "virtio", "sata"] as const;
+export const ESXI_NICS = ["vmxnet3", "e1000e", "e1000"] as const;
+export const ESXI_BUSES = ["scsi", "sata"] as const;
 export const DISPLAYS = ["std", "virtio", "vmware", "cirrus"] as const;
 /** The models worth a look first; the server knows many more. */
 export const CPU_MODELS = ["x86-64-v2-AES", "x86-64-v3", "x86-64-v4", "host"] as const;
@@ -83,6 +85,10 @@ export const isRemoteName = (name: string) =>
   name
     .split(".")
     .every((l) => l.length <= 63 && /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$/.test(l));
+
+/** ESXi takes nearly anything. */
+export const isEsxiName = (name: string) =>
+  name.trim().length > 0 && name.length <= 80 && !/[\p{Cc}/\\%]/u.test(name);
 
 /** The closest name it takes. */
 export const asRemoteName = (name: string) =>

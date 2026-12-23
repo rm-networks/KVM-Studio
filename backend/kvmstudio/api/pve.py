@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from ..context import Context
 from ..pve import transfer
 from ..pve import vms as remote
-from ..pve.servers import Server, Servers
+from ..pve.servers import Connections, Server, Servers
 from ..services.tasks import TaskRegistry
 from .clone import TaskInfo, task_info
 from .vms import VmName
@@ -169,7 +169,7 @@ def _servers(request: Request) -> Servers:
     return servers
 
 
-def _shown(servers: Servers, server: Server) -> PveServer:
+def shown_server(servers: Connections[Any], server: Server) -> PveServer:
     return PveServer(
         id=server.id,
         host=server.host,
@@ -197,7 +197,7 @@ def _vm(vm: remote.RemoteVm) -> PveVm:
 @router.get("/servers")
 def list_servers(request: Request) -> list[PveServer]:
     servers = _servers(request)
-    return [_shown(servers, s) for s in servers.all()]
+    return [shown_server(servers, s) for s in servers.all()]
 
 
 @router.post("/servers", status_code=201)
@@ -211,7 +211,7 @@ def connect(request: Request, body: ConnectRequest) -> PveServer:
         otp=body.otp,
         accepted=body.accepted_fingerprint,
     )
-    return _shown(servers, server)
+    return shown_server(servers, server)
 
 
 @router.post("/servers/{server_id}/disconnect", status_code=204)

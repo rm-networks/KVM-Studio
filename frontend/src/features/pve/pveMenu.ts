@@ -1,11 +1,11 @@
 import type { TFunction } from "i18next";
 
-import type { PowerAction, PveServer } from "../../api/client";
+import { isEsxiId, type PowerAction, type PveServer } from "../../api/client";
 import { type MenuEntry, item, sep, sub } from "../../components/menuModel";
 import { openLink } from "../../platform/links";
 import { features } from "../../platform/features";
 import { powerActions, powerAllowed } from "../vm/power";
-import { type PveActions, type RemoteVm, webAddress } from "./pveContext";
+import { copies, type PveActions, type RemoteVm, webAddress } from "./pveContext";
 
 /** A template never starts, there as here. */
 export function remoteAllows({ vm }: RemoteVm, action: PowerAction): boolean {
@@ -18,17 +18,20 @@ export function remoteAllows({ vm }: RemoteVm, action: PowerAction): boolean {
 export function remoteMenu(remote: RemoteVm, pve: PveActions, t: TFunction): MenuEntry[] {
   const { server, vm } = remote;
   const off = vm.state === "shutoff";
+  const esxi = isEsxiId(server.id);
   return [
     item(t("menu.openTab"), undefined, () => pve.openTab(remote)),
     sep,
     sub(t("menu.power"), [
-      ...powerActions((a) => remoteAllows(remote, a)).map((action) =>
-        item(
-          t(`power.${action}`),
-          undefined,
-          remoteAllows(remote, action) ? () => pve.power(remote, action) : undefined,
+      ...powerActions((a) => remoteAllows(remote, a))
+        .filter((a) => !esxi || a !== "pause")
+        .map((action) =>
+          item(
+            t(`power.${action}`),
+            undefined,
+            remoteAllows(remote, action) ? () => pve.power(remote, action) : undefined,
+          ),
         ),
-      ),
       item(
         t("pve.suspend"),
         undefined,
@@ -40,20 +43,30 @@ export function remoteMenu(remote: RemoteVm, pve: PveActions, t: TFunction): Men
       undefined,
       vm.template ? undefined : () => pve.snapshots(remote),
     ),
-    item(t("menu.files"), undefined, vm.state === "running" ? () => pve.files(remote) : undefined),
+    ...(esxi
+      ? []
+      : [
+          item(
+            t("menu.files"),
+            undefined,
+            vm.state === "running" ? () => pve.files(remote) : undefined,
+          ),
+        ]),
     sep,
-    ...(features().remote_disk_copy
+    ...(features().remote_disk_copy && !esxi
       ? [item(t("pve.download"), undefined, off ? () => pve.download(remote) : undefined)]
       : []),
-    ...(features().remote_disk_copy && pve.servers.some((s) => s.connected && s.id !== server.id)
+    ...(features().remote_disk_copy &&
+    !esxi &&
+    pve.servers.some((s) => copies(s) && s.id !== server.id)
       ? [item(t("pve.transfer"), undefined, off ? () => pve.copyTo({ remote }) : undefined)]
       : []),
     sub(t("menu.manage"), [
-      item(t("menu.clone"), undefined, () => pve.clone(remote)),
-      ...(vm.template
+      ...(esxi ? [] : [item(t("menu.clone"), undefined, () => pve.clone(remote))]),
+      ...(vm.template || esxi
         ? []
         : [item(t("menu.toTemplate"), undefined, off ? () => pve.toTemplate(remote) : undefined)]),
-      sep,
+      ...(esxi ? [] : [sep]),
       item(t("pve.delete"), undefined, off ? () => pve.remove(remote) : undefined),
     ]),
     item(t("pve.openWeb"), undefined, () => openLink(webAddress(server, vm.vmid))),

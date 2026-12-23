@@ -10,7 +10,9 @@ from __future__ import annotations
 import re
 import secrets
 import threading
+from abc import ABC, abstractmethod
 from pathlib import Path
+from typing import Generic, Protocol, TypeVar
 
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
@@ -36,8 +38,10 @@ class Server(BaseModel):
 _LIST = TypeAdapter(list[Server])
 
 
-def servers_path() -> Path:
-    return config_dir() / "servers.json"
+class Session(Protocol):
+    """Someone signed in to a server."""
+
+    def login(self, otp: str | None = None) -> None: ...
 
 
 def check_host(host: str) -> str:
@@ -47,21 +51,41 @@ def check_host(host: str) -> str:
     return host
 
 
-class Servers:
+C = TypeVar("C", bound=Session)
+
+
+class Connections(ABC, Generic[C]):
+    """The servers of one kind."""
+
+    FILE: str
+    ID_PREFIX = ""
+
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._sessions: dict[str, api.PveClient] = {}
+        self._sessions: dict[str, C] = {}
+
+    @abstractmethod
+    def _open(
+        self, host: str, port: int, username: str, secret: str, certificate: str | None
+    ) -> C: ...
+
+    @abstractmethod
+    def _username(self, name: str) -> str:
+        """The full name of a user, or an ApiException."""
+
+    def path(self) -> Path:
+        return config_dir() / self.FILE
 
     def all(self) -> list[Server]:
         try:
-            return _LIST.validate_json(servers_path().read_bytes())
+            return _LIST.validate_json(self.path().read_bytes())
         except FileNotFoundError:
             return []
         except (OSError, ValidationError) as exc:
-            raise ApiException(500, "pve.servers_file", f"{servers_path()}: {exc}") from exc
+            raise ApiException(500, "pve.servers_file", f"{self.path()}: {exc}") from exc
 
     def _save(self, servers: list[Server]) -> None:
-        write_private(servers_path(), _LIST.dump_json(servers, indent=2) + b"\n")
+        write_private(self.path(), _LIST.dump_json(servers, indent=2) + b"\n")
 
     def server(self, server_id: str) -> Server:
         for server in self.all():
@@ -72,7 +96,7 @@ class Servers:
     def connected(self, server_id: str) -> bool:
         return server_id in self._sessions
 
-    def client(self, server_id: str) -> api.PveClient:
+    def client(self, server_id: str) -> C:
         client = self._sessions.get(server_id)
         if client is None:
             self.server(server_id)
@@ -95,7 +119,7 @@ class Servers:
         to. Without it a certificate nobody vouches for ends the attempt before
         the password leaves this computer.
         """
-        host, username = check_host(host), api.full_username(username)
+        host, username = check_host(host), self._username(username)
         known = next(
             (s for s in self.all() if (s.host, s.port, s.username) == (host, port, username)), None
         )
@@ -108,12 +132,12 @@ class Servers:
                 code = "pve.certificate_changed" if changed else "pve.unknown_certificate"
                 raise ApiException(409, code, print_)
             certificate = shown
-        client = api.PveClient(host, port, username, secret, certificate)
+        client = self._open(host, port, username, secret, certificate)
         client.login(otp)
         with self._lock:
             servers = self.all()
             server = Server(
-                id=known.id if known else secrets.token_hex(6),
+                id=known.id if known else self.ID_PREFIX + secrets.token_hex(6),
                 host=host,
                 port=port,
                 username=username,
@@ -141,3 +165,15 @@ class Servers:
                 if server.id == server_id:
                     server.ssh_keys[address] = key
             self._save(servers)
+
+
+class Servers(Connections[api.PveClient]):
+    FILE = "servers.json"
+
+    def _open(
+        self, host: str, port: int, username: str, secret: str, certificate: str | None
+    ) -> api.PveClient:
+        return api.PveClient(host, port, username, secret, certificate)
+
+    def _username(self, name: str) -> str:
+        return api.full_username(name)

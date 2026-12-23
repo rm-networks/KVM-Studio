@@ -13,11 +13,13 @@ export interface NicValues {
 interface Props {
   nic: NicValues;
   bridges: string[];
+  /** On ESXi the VLAN belongs to the network, and a card keeps its model. */
+  esxi: boolean;
   onChange: (values: Partial<NicValues>) => void;
 }
 
 /** A network card of a remote VM. */
-export function NicFields({ nic, bridges, onChange }: Props) {
+export function NicFields({ nic, bridges, esxi, onChange }: Props) {
   const { t } = useTranslation();
   return (
     <>
@@ -31,28 +33,34 @@ export function NicFields({ nic, bridges, onChange }: Props) {
           {[...new Set([nic.bridge, ...bridges])].filter(Boolean).map((b) => (
             <option key={b}>{b}</option>
           ))}
-          <option value="">{t("pve.noNetwork")}</option>
+          {!esxi && <option value="">{t("pve.noNetwork")}</option>}
         </select>
         <label htmlFor="pve-nic-model">{t("settings.model")}</label>
         <select
           id="pve-nic-model"
           value={nic.model}
+          disabled={esxi}
           onChange={(e) => onChange({ model: e.target.value })}
         >
-          {NIC_MODELS.map((m) => (
+          {(esxi ? [nic.model] : NIC_MODELS).map((m) => (
             <option key={m}>{m}</option>
           ))}
         </select>
-        <label htmlFor="pve-nic-vlan">{t("pve.vlan")}</label>
-        <input
-          id="pve-nic-vlan"
-          type="number"
-          min={1}
-          max={4094}
-          value={nic.vlan ?? ""}
-          placeholder={t("pve.noVlan")}
-          onChange={(e) => onChange({ vlan: Number(e.target.value) || null })}
-        />
+        {!esxi && (
+          <>
+            {" "}
+            <label htmlFor="pve-nic-vlan">{t("pve.vlan")}</label>
+            <input
+              id="pve-nic-vlan"
+              type="number"
+              min={1}
+              max={4094}
+              value={nic.vlan ?? ""}
+              placeholder={t("pve.noVlan")}
+              onChange={(e) => onChange({ vlan: Number(e.target.value) || null })}
+            />
+          </>
+        )}
       </div>
       <label className="check">
         <input
@@ -62,14 +70,16 @@ export function NicFields({ nic, bridges, onChange }: Props) {
         />
         {t("settings.connected")}
       </label>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={nic.firewall}
-          onChange={(e) => onChange({ firewall: e.target.checked })}
-        />
-        {t("pve.firewall")}
-      </label>
+      {!esxi && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={nic.firewall}
+            onChange={(e) => onChange({ firewall: e.target.checked })}
+          />
+          {t("pve.firewall")}
+        </label>
+      )}
     </>
   );
 }

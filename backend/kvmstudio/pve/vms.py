@@ -420,7 +420,7 @@ class ConsoleTickets:
         answer = client.post(f"{path_of(vm)}/vncproxy", {"websocket": 1, "generate-password": 1})
         query = f"port={int(answer['port'])}&vncticket={quote(str(answer['ticket']), safe='')}"
         ticket = ConsoleTicket(f"{path_of(vm)}/vncwebsocket?{query}", str(answer["password"]))
-        return self._keep(server_id, ticket), ticket.password
+        return self.keep(server_id, ticket), ticket.password
 
     def open_terminal(self, client: PveClient, server_id: str, base: str) -> str:
         """base: a node (its shell) or a VM (its serial console)."""
@@ -428,9 +428,9 @@ class ConsoleTickets:
         secret = str(answer["ticket"])
         query = f"port={int(answer['port'])}&vncticket={quote(secret, safe='')}"
         path = f"{base}/vncwebsocket?{query}"
-        return self._keep(server_id, ConsoleTicket(path, secret, str(answer["user"])))
+        return self.keep(server_id, ConsoleTicket(path, secret, str(answer["user"])))
 
-    def _keep(self, server_id: str, ticket: ConsoleTicket) -> str:
+    def keep(self, server_id: str, ticket: ConsoleTicket) -> str:
         while len(self._tickets) >= self.MAX:
             self._tickets.pop(next(iter(self._tickets)))
         key = secrets.token_urlsafe(24)

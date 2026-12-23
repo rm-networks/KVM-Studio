@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+from typing import Any
 
 from fastapi import WebSocket
 from starlette.concurrency import run_in_threadpool
@@ -18,7 +19,7 @@ from websockets.exceptions import WebSocketException
 from ..auth.roles import socket_role
 from ..console.vnc import ACCEPTED_PROTOCOL
 from ..errors import ApiException
-from .servers import Servers
+from .servers import Connections
 from .vms import ConsoleTickets
 
 # The server ends a terminal that stays silent for longer.
@@ -41,10 +42,19 @@ def _resized(text: str) -> bytes | None:
 
 
 async def pve_console(websocket: WebSocket, server_id: str) -> None:
+    await _relay(websocket, server_id, websocket.app.state.pve_servers, "/api2/json")
+
+
+async def esxi_console(websocket: WebSocket, server_id: str) -> None:
+    await _relay(websocket, server_id, websocket.app.state.esxi_servers, "")
+
+
+async def _relay(
+    websocket: WebSocket, server_id: str, servers: Connections[Any], base: str
+) -> None:
     if socket_role(websocket) != "owner":
         await websocket.close(code=4401)
         return
-    servers: Servers = websocket.app.state.pve_servers
     tickets: ConsoleTickets = websocket.app.state.pve_tickets
     ticket = tickets.take(websocket.query_params.get("key", ""), server_id)
     await websocket.accept(subprotocol=ACCEPTED_PROTOCOL)
@@ -57,7 +67,7 @@ async def pve_console(websocket: WebSocket, server_id: str) -> None:
         host = f"[{client.host}]" if ":" in client.host else client.host
         headers.pop("CSRFPreventionToken", None)
         async with connect(
-            f"wss://{host}:{client.port}/api2/json{ticket.path}",
+            f"wss://{host}:{client.port}{base}{ticket.path}",
             ssl=client.tls,
             additional_headers=headers,
             subprotocols=["binary"],  # type: ignore[list-item]

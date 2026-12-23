@@ -7,7 +7,7 @@ import { DRAG_TYPE, REMOTE_TYPE } from "../library/drag";
 import { StateDot } from "../library/StateDot";
 import { onRowKey } from "../library/treeKeys";
 import { RowMenu } from "../library/RowMenu";
-import { findRemote, remoteTab, serverTab, usePve } from "./pveContext";
+import { copies, findRemote, remoteTab, serverTab, usePve } from "./pveContext";
 import { remoteMenu, serverMenu } from "./pveMenu";
 
 interface Props {
@@ -76,7 +76,7 @@ export function PveTree({ localVms, active, query, runningOnly }: Props) {
                 className={["tree-row", here && "selected", dropOn === server.id && "drop-target"]
                   .filter(Boolean)
                   .join(" ")}
-                {...(server.connected ? dropProps(server) : {})}
+                {...(copies(server) ? dropProps(server) : {})}
                 role="treeitem"
                 aria-level={1}
                 aria-expanded={open}
@@ -118,7 +118,7 @@ export function PveTree({ localVms, active, query, runningOnly }: Props) {
                           aria-level={2}
                           aria-selected={id === active}
                           tabIndex={0}
-                          draggable
+                          draggable={copies(server)}
                           onDragStart={(e) => {
                             e.dataTransfer.setData(REMOTE_TYPE, id);
                             e.dataTransfer.effectAllowed = "copy";

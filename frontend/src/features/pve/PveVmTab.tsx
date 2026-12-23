@@ -2,7 +2,7 @@ import { Camera, Copy, Cpu, Download, MemoryStick, Play, Server, Settings2 } fro
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api } from "../../api/client";
+import { api, isEsxiId, pveSocketPath } from "../../api/client";
 import { useNotifier } from "../../components/notifier";
 import { features } from "../../platform/features";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
@@ -28,8 +28,7 @@ function RemoteConsole({ remote }: { remote: RemoteVm }) {
   const source = useCallback<ConsoleSource>(async () => {
     try {
       const { key, password } = await api.pveConsole(server, vmid);
-      const at = `/api/pve/servers/${encodeURIComponent(server)}/console`;
-      return { url: socketUrl(`${at}?key=${encodeURIComponent(key)}`), password };
+      return { url: socketUrl(pveSocketPath(server, key)), password };
     } catch (err) {
       notifyError(t("console.title"), err);
       throw err;
@@ -37,6 +36,7 @@ function RemoteConsole({ remote }: { remote: RemoteVm }) {
   }, [server, vmid, notifyError, t]);
 
   useEffect(() => {
+    if (isEsxiId(server)) return; // no such setting there
     let gone = false;
     api
       .pveVm(server, vmid)
@@ -116,7 +116,7 @@ export function PveVmTab({ remote }: { remote: RemoteVm | null }) {
           {t("menu.snapshotManager")}
         </button>
       )}
-      {vm.state === "shutoff" && features().remote_disk_copy && (
+      {vm.state === "shutoff" && features().remote_disk_copy && !isEsxiId(server.id) && (
         <button type="button" className="vm-summary-action" onClick={() => pve.download(remote)}>
           <Download />
           {t("pve.download")}

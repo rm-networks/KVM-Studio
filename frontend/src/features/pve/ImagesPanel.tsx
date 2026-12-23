@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { type ApiError, api, type PveImage, type PveNode, type PveServer } from "../../api/client";
+import {
+  type ApiError,
+  api,
+  isEsxiId,
+  type PveImage,
+  type PveNode,
+  type PveServer,
+} from "../../api/client";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
@@ -140,14 +147,16 @@ export function ImagesPanel({ server, node }: Props) {
             void follow(baseName(path), api.pveSendImage(server.id, node, storage, path))
           }
         />
-        <button
-          type="button"
-          className="button"
-          disabled={!storage}
-          onClick={() => setFetching(true)}
-        >
-          {t("pve.fetchImage")}
-        </button>
+        {!isEsxiId(server.id) && (
+          <button
+            type="button"
+            className="button"
+            disabled={!storage}
+            onClick={() => setFetching(true)}
+          >
+            {t("pve.fetchImage")}
+          </button>
+        )}
       </div>
       {resources && !storage && <p className="muted">{t("pve.noIsoStorage")}</p>}
       <table className="table">

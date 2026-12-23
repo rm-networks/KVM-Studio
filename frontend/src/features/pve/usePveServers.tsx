@@ -19,6 +19,7 @@ import { ConnectDialog } from "./ConnectDialog";
 import { CreateDialog } from "./CreateDialog";
 import { DownloadDialog } from "./DownloadDialog";
 import {
+  copies,
   type CopySource,
   type PveActions,
   type RemoteVm,
@@ -54,7 +55,7 @@ interface Options {
   onPeer: (peer: PeerInfo) => void;
 }
 
-/** The Proxmox VE servers: their state, what can be done with them, and the dialogs for it. */
+/** The Proxmox VE and ESXi servers: their state, what can be done with them, and the dialogs for it. */
 export function usePveServers({ enabled, library, localVms, openTab, onPeer }: Options): {
   pve: PveActions | null;
   /** The same dialog, for a peer already known. */
@@ -243,7 +244,7 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
       <UploadDialog
         source={source}
         servers={servers.filter(
-          (s) => s.connected && !("remote" in source && source.remote.server.id === s.id),
+          (s) => copies(s) && !("remote" in source && source.remote.server.id === s.id),
         )}
         initial={server}
         onDone={refresh}

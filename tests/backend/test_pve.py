@@ -18,7 +18,7 @@ from kvmstudio.config import Config
 from kvmstudio.pve import client as pve_client
 from kvmstudio.pve import ssh, upload
 from kvmstudio.pve import vms as remote
-from kvmstudio.pve.servers import servers_path
+from kvmstudio.pve.servers import Servers
 
 from .conftest import TOKEN
 from .fake_backend import FakeBackend
@@ -90,7 +90,7 @@ def test_nothing_is_sent_to_an_unknown_server(studio: Studio, pve: FakePve) -> N
 
 def test_the_password_is_never_written(studio: Studio, pve: FakePve) -> None:
     base = studio.connect()
-    path = servers_path()
+    path = Servers().path()
     assert path.stat().st_mode & 0o777 == 0o600
     assert PASSWORD not in path.read_text()
     assert "abc" not in path.read_text()  # the ticket
@@ -111,8 +111,8 @@ def test_another_certificate_is_refused_and_told(
     studio.connect()
     other = FakePve(tmp_path / "other")
     try:
-        text = servers_path().read_text()
-        servers_path().write_text(text.replace(str(pve.port), str(other.port)))
+        text = Servers().path().read_text()
+        Servers().path().write_text(text.replace(str(pve.port), str(other.port)))
         assert code(studio.sign_in(port=other.port)) == "pve.certificate_changed"
         assert other.requests == []
     finally:
