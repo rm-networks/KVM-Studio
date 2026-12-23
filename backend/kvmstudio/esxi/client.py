@@ -131,10 +131,13 @@ class EsxiClient:
         except ApiException as exc:
             if exc.code != "pve.signed_out" or not cookie:
                 raise
+        self._renew(cookie)
+        return self._send(method, target, args)
+
+    def _renew(self, cookie: str) -> None:
         with self._lock:
             if self._cookie == cookie:  # else another call signed in meanwhile
                 self._sign_in()
-        return self._send(method, target, args)
 
     def _send(self, method: str, target: Ref, args: tuple[ET.Element | None, ...]) -> ET.Element:
         body = el(method, ref("_this", target), *args)
@@ -195,9 +198,15 @@ class EsxiClient:
         )
         wanted = el("propSet", el("type", of or target[0]), *(el("pathSet", p) for p in paths))
         collector = ("PropertyCollector", "ha-property-collector")
-        answer = self.call(
-            "RetrievePropertiesEx", collector, el("specSet", wanted, chosen), el("options")
-        )
+        args = (el("specSet", wanted, chosen), el("options"))
+        cookie = self._cookie
+        answer = self.call("RetrievePropertiesEx", collector, *args)
+        # Once the session has ended, the server answers with nothing instead of
+        # an error. The host itself always has a name.
+        itself = target == HOST and paths == ("name",)
+        if answer.find("returnval") is None and not itself and not self.get(HOST, "name"):
+            self._renew(cookie)
+            answer = self.call("RetrievePropertiesEx", collector, *args)
         found: dict[str, dict[str, ET.Element]] = {}
         while True:
             for row in answer.iterfind("returnval/objects"):

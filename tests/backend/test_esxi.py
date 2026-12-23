@@ -106,6 +106,13 @@ def test_a_session_the_server_ended_is_opened_again(
     esxi.add(1, "web")
     esxi.sessions.clear()
     assert [v["name"] for v in http.get(f"{server}/vms").json()] == ["web"]
+    esxi.sessions.clear()
+    assert http.post(f"{server}/networks", json={"name": "Lab"}).status_code == 204
+    # A server without VMs is not taken for an ended session.
+    esxi.vms.clear()
+    logins = esxi.calls.count("Login")
+    assert http.get(f"{server}/vms").json() == []
+    assert esxi.calls.count("Login") == logins
 
 
 def test_the_server_page(http: TestClient, esxi: FakeEsxi, server: str) -> None:

@@ -17,6 +17,7 @@ _ENVELOPE = (
     'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><s:Body>%s</s:Body></s:Envelope>'
 )
 _HOST = {
+    "name": "esxi",
     "summary": "<config><product><version>9.0.0</version></product></config><hardware>"
     f"<cpuModel>Xeon</cpuModel><cpuMhz>2000</cpuMhz><numCpuCores>4</numCpuCores>"
     f"<numCpuThreads>8</numCpuThreads><memorySize>{16 * GIB}</memorySize></hardware><quickStats>"
@@ -283,10 +284,12 @@ class FakeEsxi:
                         cookie = f"vmware_soap_session=s{len(fake.calls)}"
                         fake.sessions.add(cookie)
                         inside = ""
-                    elif self.headers.get("Cookie") not in fake.sessions:
-                        raise Fault("NotAuthenticated")
-                    else:
+                    elif self.headers.get("Cookie") in fake.sessions:
                         inside = fake.answer(method, call.findtext("_this") or "", call)
+                    elif method == "RetrievePropertiesEx":
+                        inside = ""  # as the real one does: nothing, not an error
+                    else:
+                        raise Fault("NotAuthenticated")
                 except Fault as exc:
                     fault = (
                         f"<s:Fault><faultstring>refused</faultstring><detail><{exc.kind}Fault "
