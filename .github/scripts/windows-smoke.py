@@ -109,7 +109,7 @@ class Guest:
     def __init__(self, server: Server, uuid: str) -> None:
         self._server, self._uuid = server, uuid
         server.ask("POST", f"/vms/{uuid}/power/start")
-        self._line = server.socket(f"/vms/{uuid}/serial")
+        self._line = server.socket(f"/vms/{uuid}/serial").__enter__()
         self._wait(b"login:", BOOT_SECONDS)
         self._line.send(b"root\n")
         self._wait(b"# ", 60)
@@ -141,11 +141,13 @@ class Guest:
 
 def virtual_machine(server: Server, folder: Path) -> None:
     print(json.dumps(server.ask("GET", "/setup")["checks"]))
-    image = guest_image(folder)
+    images = folder / "ISO"
+    images.mkdir()
+    image = guest_image(images)
     server.ask(
         "POST",
         "/preferences/iso-libraries",
-        {"name": "ISO", "path": str(folder), "recursive": False},
+        {"name": "ISO", "path": str(images), "recursive": False},
     )
     preferences = server.ask("GET", "/preferences")["config"]
     preferences["storage"]["vm_default_location"] = str(folder)
@@ -180,7 +182,7 @@ def virtual_machine(server: Server, folder: Path) -> None:
         if text not in guest.run("head -c 10 /dev/vda"):
             raise SystemExit(f"the disk does not hold {text}")
         guest.off()
-        server.ask("DELETE", f"/vms/{which}?files=true")
+        print(server.ask("DELETE", f"/vms/{which}?files=true"))
     left = [str(f) for f in (folder / "KVM-Studio" / "VM").rglob("*")]
     if left or server.ask("GET", "/vms"):
         raise SystemExit(f"left behind: {left}")
