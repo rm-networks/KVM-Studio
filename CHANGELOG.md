@@ -4,7 +4,7 @@
 
 KVM Studio on Windows.
 
-- An installer for 64-bit Windows 10 (1809 or later) and Windows 11, with QEMU
+- An installer for 64-bit Windows 10 (1903 or later) and Windows 11, with QEMU
   included. VMs run on the hypervisor of Windows, which the installer can turn
   on.
 - The library, the assistants, the console, the settings, snapshots, clones,

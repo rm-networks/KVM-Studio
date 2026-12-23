@@ -103,7 +103,9 @@ def virtual_machine(server: Server, folder: Path) -> None:
 
 
 def main() -> None:
-    folder = Path(tempfile.mkdtemp())
+    # The profile of an account whose name has an accent and a space.
+    folder = Path(tempfile.mkdtemp(prefix="Rémi Été "))
+    os.environ["LOCALAPPDATA"] = os.environ["APPDATA"] = str(folder)
     config = folder / "config.toml"
     step("window")
     window(config)

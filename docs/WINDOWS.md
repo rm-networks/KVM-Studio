@@ -1,6 +1,6 @@
 # KVM Studio on Windows
 
-KVM Studio runs on 64-bit Windows 10 (version 1809 or later) and Windows 11.
+KVM Studio runs on 64-bit Windows 10 (version 1903 or later) and Windows 11.
 The interface and the library are the same as on Linux. There is no libvirt
 underneath: KVM Studio starts QEMU itself, with the hypervisor of Windows.
 

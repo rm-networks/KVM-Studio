@@ -142,6 +142,9 @@ def add_qemu() -> None:
     missing = [name for name in wanted if not any(target.glob(name))]
     if missing:
         raise SystemExit(f"not in {QEMU_SETUP}: {', '.join(missing)}")
+    # Without it, QEMU reads "C:\Users\Rémi" in the regional encoding and finds nothing.
+    for program in target.glob("*.exe"):
+        shutil.copy(HERE / "utf-8.manifest", f"{program}.manifest")
 
 
 def add_application(packages: Path) -> None:

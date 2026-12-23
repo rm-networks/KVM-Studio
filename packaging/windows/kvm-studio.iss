@@ -20,8 +20,8 @@ OutputBaseFilename=kvm-studio-{#AppVersion}-x64-setup
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
-; Local sockets with a file name, and the hypervisor platform, came by then.
-MinVersion=10.0.17763
+; Version 1903: programs may ask for UTF-8 (qemu\*.manifest).
+MinVersion=10.0.18362
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
