@@ -1,0 +1,174 @@
+"""The Windows backend as the application uses it, with real QEMU processes."""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+from kvmstudio.backend.errors import Conflict, Unsupported
+from kvmstudio.backend.types import NewVm, NicChoice, OptionsChange, ScanChoice
+from kvmstudio.backend.windows import WindowsBackend
+from kvmstudio.config import Config
+
+from .lab import FakeSystem, open_backend, programs
+
+pytestmark = pytest.mark.skipif(
+    shutil.which("qemu-system-x86_64") is None and not Path("C:/").exists(),
+    reason="needs QEMU",
+)
+
+
+@pytest.fixture
+def config(tmp_path: Path) -> Config:
+    location = tmp_path / "vms"
+    (location / "KVM-Studio" / "VM").mkdir(parents=True)
+    return Config.model_validate({"storage": {"vm_default_location": str(location)}})
+
+
+@pytest.fixture
+def system() -> FakeSystem:
+    return FakeSystem()
+
+
+@pytest.fixture
+def backend(tmp_path: Path, system: FakeSystem) -> Iterator[WindowsBackend]:
+    # A short folder: the path of a local socket holds 107 bytes.
+    backend = open_backend(tmp_path / "s", system)
+    backend.networks.restore_defaults()
+    yield backend
+    for uuid, _name in backend.vms.running():
+        backend.vms.power(uuid, "poweroff")
+    for network in backend.networks.all():
+        backend.networks.set_state(network.name, active=False, autostart=False)
+    backend.close()
+
+
+def new_vm(name: str, **changes: object) -> NewVm:
+    values = {
+        "name": name, "folder": "", "profile": "linux", "iso": None, "existing_disk": None,
+        "disk_gib": 1, "nics": [NicChoice("kvmnet8", "virtio")], "disk_bus": "virtio",
+        "disk_format": "qcow2", "preallocate": False, "memory_mib": 256, "vcpus": 1, "uefi": True,
+    }  # fmt: skip
+    return NewVm(**(values | changes))  # type: ignore[arg-type]
+
+
+def qemu_img(*arguments: str) -> None:
+    subprocess.run([str(programs().qemu_img), *arguments], check=True)  # noqa: S603
+
+
+def write_mark(disk: Path, mark: bytes) -> None:
+    raw = disk.with_name("mark.raw")
+    with raw.open("wb") as out:
+        out.write(mark * 65536)
+        out.truncate(1024**3)
+    qemu_img("convert", "-n", "-f", "raw", "-O", "qcow2", str(raw), str(disk))
+    raw.unlink()
+
+
+def read_mark(disk: Path) -> bytes:
+    raw = disk.with_name("mark.raw")
+    qemu_img("dd", "-O", "raw", "bs=64k", "count=1", f"if={disk}", f"of={raw}")
+    mark = raw.read_bytes()[:1]
+    raw.unlink()
+    return mark
+
+
+def test_a_snapshot_gives_back_the_disks_and_the_hardware(
+    backend: WindowsBackend, config: Config
+) -> None:
+    uuid = backend.creation.create(config, new_vm("snap"))
+    disk = Path(str(backend.store.get(uuid).drives("disk")[0].path))
+    write_mark(disk, b"1")
+    backend.snapshots.check_new(uuid, "before", "", False)
+    backend.snapshots.take(uuid, "before", "clean")
+    write_mark(disk, b"2")
+    assert read_mark(disk) == b"2"
+    backend.hardware.set_cpu_memory(uuid, 512, 1)
+    backend.vms.rename(uuid, "renamed")
+    backend.snapshots.revert(uuid, "before")
+    machine = backend.store.get(uuid)
+    assert read_mark(Path(str(machine.drives("disk")[0].path))) == b"1"
+    assert (machine.memory_mib, machine.name) == (256, "renamed")
+    assert [(s.name, s.current) for s in backend.snapshots.all(uuid)] == [("before", True)]
+    backend.snapshots.delete(uuid, "before")
+    assert backend.snapshots.all(uuid) == []
+
+
+def test_a_running_vm_takes_no_snapshot(backend: WindowsBackend, config: Config) -> None:
+    uuid = backend.creation.create(config, new_vm("busy"))
+    backend.vms.power(uuid, "start")
+    with pytest.raises(Unsupported) as err:
+        backend.snapshots.check_new(uuid, "now", "", True)
+    assert err.value.code == "snapshot.power_off_first"
+
+
+def test_the_consoles_answer(backend: WindowsBackend, config: Config) -> None:
+    uuid = backend.creation.create(config, new_vm("screen"))
+    with pytest.raises(Conflict):
+        backend.console.open_vnc(uuid)
+    backend.vms.power(uuid, "start")
+    with backend.console.open_vnc(uuid) as screen:
+        screen.settimeout(20)
+        assert screen.recv(12).startswith(b"RFB 003.")
+    assert backend.display.info(uuid).live == ["vnc"]
+    assert backend.guest_tools.agent_responds(uuid) is False
+
+
+def test_vms_of_a_folder_are_brought_in(
+    backend: WindowsBackend, config: Config, tmp_path: Path
+) -> None:
+    old = tmp_path / "old" / "lab" / "web"
+    old.mkdir(parents=True)
+    backend_disk = old / "web.qcow2"
+    qemu_img("create", "-q", "-f", "qcow2", str(backend_disk), "1G")
+    found = backend.scan.found(str(tmp_path / "old"))
+    assert [(f.name, f.folder, f.known) for f in found] == [("web", "lab", None)]
+    choices = [ScanChoice(found[0].id, "copy")]
+    assert len(backend.scan.plan(config, str(tmp_path / "old"), choices)) == 1
+    outcome = backend.scan.import_found(config, str(tmp_path / "old"), choices)
+    assert (outcome.imported, outcome.failed) == (["web"], [])
+    assert backend_disk.exists()
+    assert backend.vms.summaries()[0].name == "web"
+
+
+def test_automatic_start_is_told_to_the_session(
+    backend: WindowsBackend, config: Config, system: FakeSystem, tmp_path: Path
+) -> None:
+    uuid = backend.creation.create(config, new_vm("early"))
+    assert system.with_session == []
+    backend.options.update(uuid, OptionsChange(autostart=True))
+    assert system.with_session == [True]
+    assert backend.start_automatic() == []
+    assert backend.vms.running() == [(uuid, "early")]
+    assert backend.start_automatic() == []  # already there: left alone
+    backend.vms.power(uuid, "poweroff")
+    backend.options.update(uuid, OptionsChange(autostart=False))
+    assert system.with_session == [True, False]
+
+
+def test_uninstalling_leaves_nothing_of_the_library(
+    backend: WindowsBackend, config: Config, tmp_path: Path
+) -> None:
+    from kvmstudio.backend.types import UninstallChoices
+
+    backend.creation.create(config, new_vm("gone"))
+    settings = tmp_path / "kvm-studio"
+    settings.mkdir()
+    plan = backend.uninstall.plan(config, settings)
+    assert [v.name for v in plan.vms] == ["gone"]
+    choices = UninstallChoices(delete_vms=True, delete_networks=True, delete_settings=True)
+    report = backend.uninstall.execute(config, choices, plan.plan_id, settings)
+    assert (report.deleted_vms, report.failed_files) == (["gone"], [])
+    assert sorted(report.deleted_networks) == ["kvmnet1", "kvmnet8"]
+    assert not (tmp_path / "vms" / "KVM-Studio").exists()
+
+
+def test_the_hypervisor_is_asked_for_once(backend: WindowsBackend, system: FakeSystem) -> None:
+    assert backend.setup.account_access() == "not_member"
+    assert backend.setup.grant_account_access() == "relogin"
+    assert backend.setup.account_access() == "relogin"
+    assert system.enabled == 1

@@ -26,6 +26,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--uninstall-wizard", action="store_true", help=t("cli.help_uninstall_wizard")
     )
+    if sys.platform == "win32":
+        # Written by the application itself in the programs of the session.
+        parser.add_argument("--autostart", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     return parser
 
@@ -39,6 +42,15 @@ def main(argv: list[str] | None = None) -> int:
         print(exc, file=sys.stderr)
         return 2
     set_language(config.ui.language)
+
+    if sys.platform == "win32" and args.autostart:
+        from .backend.select import open_windows
+
+        backend = open_windows()
+        failed = backend.start_automatic()
+        backend.close()
+        print("\n".join(failed), file=sys.stderr)
+        return 1 if failed else 0
 
     if args.check:
         from . import check

@@ -31,5 +31,8 @@ class System(Protocol):
     def accelerator(self) -> str | None:
         """QEMU's name for the hypervisor of the host, None when it is not available."""
 
+    def start_with_session(self, wanted: bool) -> None:
+        """Whether KVM Studio starts VMs when the person signs in."""
+
     def enable_hypervisor(self) -> None:
         """Turn the hypervisor on (asks for an administrator); Failed or Denied otherwise."""

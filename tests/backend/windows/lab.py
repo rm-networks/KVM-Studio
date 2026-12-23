@@ -17,6 +17,7 @@ class FakeSystem:
     def __init__(self) -> None:
         self.fast = False
         self.enabled = 0
+        self.with_session: list[bool] = []
 
     def account(self) -> str:
         return "tester"
@@ -42,6 +43,9 @@ class FakeSystem:
     def accelerator(self) -> str | None:
         return None  # the tests need no processor feature
 
+    def start_with_session(self, wanted: bool) -> None:
+        self.with_session.append(wanted)
+
     def enable_hypervisor(self) -> None:
         self.enabled += 1
 
@@ -53,5 +57,5 @@ def programs() -> Programs:
     return Programs(Path(str(qemu)), Path(str(qemu_img)), Path("/usr/share/edk2/ovmf/OVMF_CODE.fd"))
 
 
-def open_backend(folder: Path) -> WindowsBackend:
-    return WindowsBackend(folder, programs(), FakeSystem())
+def open_backend(folder: Path, system: FakeSystem | None = None) -> WindowsBackend:
+    return WindowsBackend(folder, programs(), system or FakeSystem())

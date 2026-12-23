@@ -18,7 +18,7 @@ from ...config import Config
 from ..capabilities import Capabilities
 from ..common import qemu_img, uninstalling
 from ..common.storage import Storage
-from ..errors import Unsupported
+from ..errors import BackendError, Unsupported
 from ..events import EventSink
 from ..types import UninstallChoices, UninstallPlan, UninstallReport
 from .command import Engine
@@ -118,7 +118,9 @@ class WindowsBackend:
 
         networks = Networks(folder / "networks.json", run, qemu, store, running, subnets)
         self._runtime = runtime = Runtime(store, run, qemu, engine, networks)
-        store.on_change = lambda uuid, gone: runtime.tell(uuid, "removed" if gone else "changed")
+        self._system = system
+        self._with_session = any(m.autostart for m in store.all())
+        store.on_change = self._changed
         self._networks = networks
         self.store = store
         self.host = Host(system, runtime, version)
@@ -146,6 +148,24 @@ class WindowsBackend:
         self.uninstall = Uninstall(self)
         runtime.find_running()
         networks.find_running()
+
+    def _changed(self, uuid: str, gone: bool) -> None:
+        self._runtime.tell(uuid, "removed" if gone else "changed")
+        wanted = any(m.autostart for m in self.store.all())
+        if wanted != self._with_session:
+            self._with_session = wanted
+            self._system.start_with_session(wanted)
+
+    def start_automatic(self) -> list[str]:
+        """Start the VMs meant to start with the session; those that did not."""
+        failed = []
+        for machine in self.store.all():
+            if machine.autostart and not self._runtime.active(machine.uuid):
+                try:
+                    self.vms.power(machine.uuid, "start")
+                except BackendError as exc:
+                    failed.append(f"{machine.name}: {exc.detail}")
+        return failed
 
     def close(self) -> None:
         """Let go of the VMs, which go on running."""

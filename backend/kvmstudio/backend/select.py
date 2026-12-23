@@ -18,14 +18,20 @@ if TYPE_CHECKING:
 
 def open_backend(config: Config) -> Backend:
     if sys.platform == "win32":
-        from .windows import WindowsBackend
+        return open_windows()
+    from .linux import LinuxBackend
+
+    return LinuxBackend.open(config.libvirt.uri)
+
+
+if sys.platform == "win32":
+    from .windows import WindowsBackend
+
+    def open_windows() -> WindowsBackend:
         from .windows.programs import find_programs
         from .windows.win32 import Win32System
 
         return WindowsBackend(state_dir(), find_programs(), Win32System())
-    from .linux import LinuxBackend
-
-    return LinuxBackend.open(config.libvirt.uri)
 
 
 def as_backend(given: object) -> Backend:

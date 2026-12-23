@@ -7,12 +7,14 @@ import sys
 if sys.platform != "win32":
     raise ImportError("this module only works on Windows")
 
+import contextlib
 import ctypes
 import getpass
 import ipaddress
 import platform
 import socket
 import struct
+import winreg
 from ctypes import wintypes
 from pathlib import Path
 
@@ -26,6 +28,8 @@ _psapi = ctypes.WinDLL("psapi", use_last_error=True)
 _ERROR_CANCELLED = 1223
 _REBOOT_REQUIRED = 3010
 _AF_INET = 2
+_RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+_RUN_NAME = "kvm-studio"  # also in packaging/windows/kvm-studio.iss
 _AF_INET6 = 23
 
 
@@ -168,6 +172,17 @@ class Win32System:
         present = wintypes.BOOL()
         code = platform_api.WHvGetCapability(0, ctypes.byref(present), ctypes.sizeof(present), None)
         return "whpx" if code == 0 and present.value else None
+
+    def start_with_session(self, wanted: bool) -> None:
+        # The person's own key: no administrator, and it runs as them.
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, _RUN_KEY) as key:
+            if wanted:
+                program = Path(sys.executable).with_name("pythonw.exe")
+                command = f'"{program}" -m kvmstudio --autostart'
+                winreg.SetValueEx(key, _RUN_NAME, 0, winreg.REG_SZ, command)
+            else:
+                with contextlib.suppress(FileNotFoundError):
+                    winreg.DeleteValue(key, _RUN_NAME)
 
     def enable_hypervisor(self) -> None:
         code = run_as_administrator(
