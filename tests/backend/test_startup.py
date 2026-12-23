@@ -48,6 +48,23 @@ def test_an_import_error_shows_the_traceback(
     assert shown[0].startswith("Traceback")
 
 
+def test_without_any_console_the_messages_are_shown(
+    shown: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A shortcut of Windows: no stderr at all, and its null file passes for a terminal."""
+    monkeypatch.setattr(sys, "stdout", None)
+    monkeypatch.setattr(sys, "stderr", None)
+    monkeypatch.setattr(startup, "_has_terminal", lambda: True)
+
+    def fails() -> int:
+        print("the backend did not start", file=sys.stderr)
+        return 1
+
+    monkeypatch.setattr(cli, "main", fails)
+    assert startup.run() == 1
+    assert shown == ["the backend did not start"]
+
+
 def test_a_normal_exit_shows_nothing(shown: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
     def warns() -> int:
         print("a warning only", file=sys.stderr)

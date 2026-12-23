@@ -52,9 +52,11 @@ def _has_display() -> bool:
 
 
 def run() -> int:
-    if sys.stderr is None:  # started from a shortcut of Windows: no console at all
+    hidden = sys.stderr is None  # started from a shortcut of Windows: no console at all
+    if hidden:
+        # Windows calls this file a terminal, which nobody reads.
         sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")  # noqa: SIM115
-    if _has_terminal() or not _has_display():
+    if not hidden and (_has_terminal() or not _has_display()):
         from .cli import main
 
         return main()
@@ -89,7 +91,11 @@ def _texts() -> tuple[str, str]:
 def show_error(details: str) -> None:
     """A message box with the messages unfolded on demand, when Qt is there."""
     title, text = _texts()
-    _qt_box(title, text, details)
+    if not _qt_box(title, text, details) and sys.platform == "win32":
+        import ctypes
+
+        message = f"{text}\n\n{details[-1500:]}"
+        ctypes.windll.user32.MessageBoxW(None, message, title, 0x10)  # an error icon
 
 
 def _qt_box(title: str, text: str, details: str) -> bool:

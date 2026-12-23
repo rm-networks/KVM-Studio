@@ -35,7 +35,7 @@ jobs:
       - name: Type check
         run: |
           .venv/bin/mypy
-          .venv/bin/mypy --platform win32 backend/kvmstudio/cli.py backend/kvmstudio/winapi.py backend/kvmstudio/tls_windows.py backend/kvmstudio/backend/windows
+          .venv/bin/mypy --platform win32 --follow-imports silent backend/kvmstudio/cli.py backend/kvmstudio/shell backend/kvmstudio/winapi.py backend/kvmstudio/tls_windows.py backend/kvmstudio/backend/windows
 
       - name: Tests (libvirt test:///default driver)
         run: .venv/bin/pytest --cov --cov-report=term-missing --cov-fail-under=70

@@ -122,12 +122,18 @@ class BackgroundServer:
         self._thread = threading.Thread(target=lambda: asyncio.run(self._serve()), daemon=True)
 
     async def _serve(self) -> None:
-        await asyncio.gather(
+        # Each to its end: an error of one while it stops does not cut the other.
+        ends = await asyncio.gather(
             *(
                 server.serve(sockets=[sock])
                 for server, sock in zip(self._servers, self._socks, strict=True)
-            )
+            ),
+            return_exceptions=True,
         )
+        for server, end in zip(self._servers, ends, strict=True):
+            # uvicorn fails on a page that is closing at the same moment.
+            if isinstance(end, BaseException) and not server.should_exit:
+                raise end
 
     def start(self, timeout: float = 10.0) -> None:
         self._thread.start()

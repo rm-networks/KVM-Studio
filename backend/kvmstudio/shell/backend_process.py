@@ -29,7 +29,9 @@ from .restart import RESTART_EXIT
 READY_PREFIX = "READY "
 # A console program started by a window must not open a console on Windows.
 NO_WINDOW: int = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-START_TIMEOUT = 30.0
+# Long: an antivirus reads every file of the program the first time. A process
+# that ends is noticed at once.
+START_TIMEOUT = 120.0
 TOKEN_ENV = "KVMSTUDIO_TOKEN"  # noqa: S105 (a variable name, not a secret)
 
 
