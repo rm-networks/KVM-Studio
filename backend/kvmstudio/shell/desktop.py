@@ -61,6 +61,16 @@ def _qt_environment() -> None:
     os.environ["QT_WAYLAND_RECONNECT"] = "0"
 
 
+def _small_screen(width: int, height: int) -> bool:
+    """Windows centres a window even when its title bar then leaves the screen."""
+    if sys.platform != "win32":
+        return False
+    from ..winapi import work_area
+
+    room = work_area()
+    return room[0] < width or room[1] < height
+
+
 def run(config: Config, config_path: Path | None = None, page: str | None = None) -> int:
     try:
         import webview
@@ -95,6 +105,7 @@ def run(config: Config, config_path: Path | None = None, page: str | None = None
             width=width,
             height=height,
             min_size=(700, 520) if page else (900, 600),
+            maximized=not page and _small_screen(width, height),
             js_api=api,
         )
         if window is None:

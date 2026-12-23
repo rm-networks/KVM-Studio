@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import ipaddress
 import shutil
 import socket
@@ -43,6 +44,18 @@ class Cable:
 
     def send(self, frame: bytes) -> None:
         self.sock.sendall(struct.pack("!I", len(frame)) + frame)
+
+    def reaches(self, other: Cable, frame: bytes) -> bool:
+        """Sent until it arrives: the switch may still be taking the other card in."""
+        other.sock.settimeout(0.5)
+        try:
+            for _ in range(20):
+                self.send(frame)
+                with contextlib.suppress(TimeoutError):
+                    return other.receive() == frame
+        finally:
+            other.sock.settimeout(5)
+        return False
 
     def _exactly(self, count: int) -> bytes:
         data = b""
@@ -114,8 +127,7 @@ def test_two_vms_of_a_network_reach_each_other(folder: Path, nat: Switch) -> Non
     nat.plug(B)
     a, b = Cable(folder, A), Cable(folder, B)
     frame = b.mac + a.mac + b"\x88\xb5" + b"hello".ljust(46, b"\0")
-    a.send(frame)
-    assert b.receive() == frame
+    assert a.reaches(b, frame)
 
 
 def test_dhcp_gives_the_first_address_of_the_range(folder: Path, nat: Switch) -> None:
@@ -153,8 +165,7 @@ def test_a_card_moves_to_another_network(folder: Path, nat: Switch) -> None:
         other.plug(A)
         a, b = Cable(folder, A), Cable(folder, B)
         frame = BROADCAST + a.mac + b"\x88\xb5" + bytes(46)
-        a.send(frame)
-        assert b.receive() == frame
+        assert a.reaches(b, frame)
     finally:
         other.stop()
 

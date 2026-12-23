@@ -125,3 +125,11 @@ def connection_owner(client: tuple[bytes, int], server: tuple[bytes, int]) -> in
 def set_application_id(name: str) -> None:
     """What the taskbar groups our windows under, instead of "Python"."""
     _shell32.SetCurrentProcessExplicitAppUserModelID(ctypes.c_wchar_p(name))
+
+
+def work_area() -> tuple[int, int]:
+    """The width and height of the main screen, without the task bar."""
+    area = wintypes.RECT()
+    if not ctypes.windll.user32.SystemParametersInfoW(0x30, 0, ctypes.byref(area), 0):
+        return sys.maxsize, sys.maxsize
+    return area.right - area.left, area.bottom - area.top

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kvm-studio"
-version = "1.1.7"
-description = "Virtual machine manager for Linux, built on libvirt"
+version = "1.1.8"
+description = "Virtual machine manager for Linux and Windows, built on QEMU"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.11"
 # libvirt-python comes from the distribution (python3-libvirt), so it is not
