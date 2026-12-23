@@ -15,7 +15,7 @@ MIB = 1024**2
 GIB = 1024**3
 
 State = Literal["running", "paused", "suspended", "shutoff", "unknown"]
-Power = Literal["start", "shutdown", "reboot", "reset", "poweroff", "resume"]
+Power = Literal["start", "shutdown", "reboot", "reset", "poweroff", "pause", "suspend", "resume"]
 Bus = Literal["scsi", "virtio", "sata", "ide"]
 
 _POWER: dict[Power, str] = {
@@ -24,6 +24,8 @@ _POWER: dict[Power, str] = {
     "reboot": "reboot",
     "reset": "reset",
     "poweroff": "stop",
+    "pause": "suspend",
+    "suspend": "suspend",  # to disk
     "resume": "resume",
 }
 _STATES: dict[str, State] = {
@@ -99,6 +101,9 @@ class NodeResources:
     isos: list[str]
     cpus: int
     memory_mib: int
+    pools: list[str]
+    cpu_models: list[str]
+    next_id: int
 
 
 @dataclass(slots=True)
@@ -112,12 +117,28 @@ class NewRemoteVm:
     disk_gib: int
     bus: Bus
     bridge: str | None
-    nic_model: str
+    nic_model: Literal["virtio", "e1000", "e1000e", "rtl8139", "vmxnet3"]
     iso: str | None
     uefi: bool
     secure_boot: bool
     tpm: bool
     start: bool
+    # None: the next free number.
+    vmid: int | None = None
+    pool: str | None = None
+    sockets: int = 1
+    cpu: str = "x86-64-v2-AES"
+    machine: Literal["q35", "i440fx"] = "q35"
+    display: str = "std"
+    disk_format: Literal["raw", "qcow2"] | None = None
+    discard: bool = False
+    ssd: bool = False
+    vlan: int | None = None
+    firewall: bool = False
+    agent: bool = True
+    autostart: bool = False
+    tags: list[str] = field(default_factory=list)
+    notes: str = ""
 
 
 def check_id(value: str) -> str:
@@ -226,16 +247,10 @@ def config_of(client: PveClient, vm: RemoteVm) -> RemoteConfig:
 def power(client: PveClient, vm: RemoteVm, action: Power) -> Any:
     if vm.template:
         raise ApiException(409, "template.read_only", "A template can only be cloned")
-    return client.post(f"{path_of(vm)}/status/{_POWER[action]}")
-
-
-def change(
-    client: PveClient, vm: RemoteVm, *, name: str, memory_mib: int, cores: int, digest: str
-) -> None:
-    client.put(
-        f"{path_of(vm)}/config",
-        {"name": check_name(name), "memory": memory_mib, "cores": cores, "digest": digest},
-    )
+    if vm.state == "suspended" and action == "resume":
+        action = "start"
+    form = {"todisk": 1} if action == "suspend" else None
+    return client.post(f"{path_of(vm)}/status/{_POWER[action]}", form)
 
 
 def enable_clipboard(client: PveClient, vm: RemoteVm) -> None:
@@ -265,8 +280,10 @@ def make_template(client: PveClient, vm: RemoteVm) -> Any:
     return client.post(f"{path_of(vm)}/template")
 
 
-def clone(client: PveClient, vm: RemoteVm, name: str, *, full: bool) -> tuple[int, Any]:
-    vmid = next_id(client)
+def clone(
+    client: PveClient, vm: RemoteVm, name: str, *, full: bool, vmid: int | None = None
+) -> tuple[int, Any]:
+    vmid = vmid or next_id(client)
     form = {"newid": vmid, "name": check_name(name)}
     if vm.template:
         form["full"] = int(full)
@@ -308,23 +325,41 @@ def resources(client: PveClient, node: str) -> NodeResources:
         isos=sorted(isos),
         cpus=int(status["cpuinfo"]["cpus"]),
         memory_mib=int(status["memory"]["total"]) // MIB,
+        pools=sorted(str(p["poolid"]) for p in client.get("/pools") or []),
+        cpu_models=sorted(
+            str(c["name"]) for c in client.get(f"{base}/capabilities/qemu/cpu") or []
+        ),
+        next_id=next_id(client),
     )
 
 
 def definition(new: NewRemoteVm) -> dict[str, Any]:
     """The settings of a new VM, without its disks."""
+    from . import hardware
+
     form: dict[str, Any] = {
         "name": check_name(new.name),
         "ostype": new.ostype,
         "memory": new.memory_mib,
-        "sockets": 1,
+        "sockets": new.sockets,
         "cores": new.cores,
-        "cpu": "x86-64-v2-AES",
-        "machine": "q35",
+        "cpu": hardware.check_cpu(new.cpu),
         "scsihw": "virtio-scsi-single",
-        "agent": 1,
-        "vga": f"std,{CLIPBOARD}",
+        "agent": int(new.agent),
+        "vga": f"{new.display},{CLIPBOARD}",
     }
+    if new.machine == "q35":  # i440fx is what a VM has without saying it
+        form["machine"] = "q35"
+    if new.display not in ("std", "virtio", "vmware", "cirrus"):
+        raise ApiException(422, "pve.bad_value", f"unknown display: {new.display}")
+    if new.autostart:
+        form["onboot"] = 1
+    if new.tags:
+        form["tags"] = hardware.tag_list(new.tags)
+    if new.notes:
+        form["description"] = new.notes
+    if new.pool:
+        form["pool"] = check_id(new.pool)
     storage = check_id(new.storage)
     if new.uefi:
         form["bios"] = "ovmf"
@@ -332,14 +367,22 @@ def definition(new: NewRemoteVm) -> dict[str, Any]:
     if new.tpm:
         form["tpmstate0"] = f"{storage}:1,version=v2.0"
     if new.bridge:
-        form["net0"] = f"{new.nic_model},bridge={check_id(new.bridge)}"
+        form["net0"] = hardware.nic_text(
+            hardware.NicOptions(new.nic_model, new.bridge, new.vlan, new.firewall)
+        )
     return form
 
 
 def create(client: PveClient, new: NewRemoteVm) -> tuple[int, Any]:
+    from . import hardware
+
     form = definition(new)
     disk = f"{new.bus}0"
-    form[disk] = f"{new.storage}:{new.disk_gib}"
+    form[disk] = hardware.drive_text(
+        f"{new.storage}:{new.disk_gib}",
+        new.bus,
+        hardware.DriveOptions(new.disk_format, new.discard, new.ssd),
+    )
     order = [disk]
     if new.iso:
         if not _VOLID_RE.match(new.iso):
@@ -347,7 +390,7 @@ def create(client: PveClient, new: NewRemoteVm) -> tuple[int, Any]:
         form["ide2"] = f"{new.iso},media=cdrom"
         order.append("ide2")
     form["boot"] = f"order={';'.join(order)}"
-    vmid = next_id(client)
+    vmid = new.vmid or next_id(client)
     form["vmid"] = vmid
     if new.start:
         form["start"] = 1
@@ -360,6 +403,8 @@ class ConsoleTicket:
 
     path: str
     password: str
+    # Set for a terminal: who opens it.
+    user: str = ""
 
 
 class ConsoleTickets:
@@ -375,11 +420,22 @@ class ConsoleTickets:
         answer = client.post(f"{path_of(vm)}/vncproxy", {"websocket": 1, "generate-password": 1})
         query = f"port={int(answer['port'])}&vncticket={quote(str(answer['ticket']), safe='')}"
         ticket = ConsoleTicket(f"{path_of(vm)}/vncwebsocket?{query}", str(answer["password"]))
+        return self._keep(server_id, ticket), ticket.password
+
+    def open_terminal(self, client: PveClient, server_id: str, base: str) -> str:
+        """base: a node (its shell) or a VM (its serial console)."""
+        answer = client.post(f"{base}/termproxy", {})
+        secret = str(answer["ticket"])
+        query = f"port={int(answer['port'])}&vncticket={quote(secret, safe='')}"
+        path = f"{base}/vncwebsocket?{query}"
+        return self._keep(server_id, ConsoleTicket(path, secret, str(answer["user"])))
+
+    def _keep(self, server_id: str, ticket: ConsoleTicket) -> str:
         while len(self._tickets) >= self.MAX:
             self._tickets.pop(next(iter(self._tickets)))
         key = secrets.token_urlsafe(24)
         self._tickets[key] = (server_id, ticket)
-        return key, ticket.password
+        return key
 
     def take(self, key: str, server_id: str) -> ConsoleTicket | None:
         owner, ticket = self._tickets.pop(key, ("", None))

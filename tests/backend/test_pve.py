@@ -16,7 +16,7 @@ from kvmstudio.app import create_app
 from kvmstudio.backend.types import DiskRef
 from kvmstudio.config import Config
 from kvmstudio.pve import client as pve_client
-from kvmstudio.pve import ssh, transfer
+from kvmstudio.pve import ssh, upload
 from kvmstudio.pve import vms as remote
 from kvmstudio.pve.servers import servers_path
 
@@ -264,22 +264,22 @@ def test_an_upload_cut_on_the_way_starts_again(
 ) -> None:
     uuid = _local_vm(studio, library)
     base = studio.connect()
-    monkeypatch.setattr(transfer, "UPLOAD_PAUSES", [0])
+    monkeypatch.setattr(upload, "UPLOAD_PAUSES", [0])
     real = pve_client.PveClient.upload
     cuts: list[int] = []
 
-    def cut_once(self: pve_client.PveClient, *args: Any) -> Any:
+    def cut_once(self: pve_client.PveClient, *args: Any, **named: Any) -> Any:
         if not cuts:
             cuts.append(1)
             raise pve_client.unreachable("pve", 8006, BrokenPipeError())
-        return real(self, *args)
+        return real(self, *args, **named)
 
     monkeypatch.setattr(pve_client.PveClient, "upload", cut_once)
     body = {"uuid": uuid, "node": "pve", "storage": "local", "name": "Web"}
     task = studio.finish(studio.http.post(f"{base}/upload", json=body))
     assert task["state"] == "done", task
 
-    monkeypatch.setattr(transfer, "UPLOAD_PAUSES", [])
+    monkeypatch.setattr(upload, "UPLOAD_PAUSES", [])
     cuts.clear()
     task = studio.finish(studio.http.post(f"{base}/upload", json=body))
     assert (task["state"], task["error_code"]) == ("failed", "pve.upload_cut")

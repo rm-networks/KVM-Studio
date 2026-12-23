@@ -10,7 +10,6 @@ import contextlib
 import secrets
 import shutil
 import tempfile
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,6 +30,7 @@ from . import ssh
 from . import vms as remote
 from .client import PveClient
 from .servers import Server, Servers
+from .upload import send_file
 
 # Reported with the result, for the interface to say.
 NO_TPM = "tpm_not_copied"
@@ -44,9 +44,6 @@ _NIC_HERE: dict[str, NicModel] = {
     "virtio": "virtio", "e1000": "e1000e", "e1000e": "e1000e",
     "rtl8139": "rtl8139", "vmxnet3": "vmxnet3",
 }  # fmt: skip
-# The server hangs up after five seconds without data: a busy disk, here or
-# there, is enough. Seconds waited before each new attempt.
-UPLOAD_PAUSES = [5, 15, 30, 60]
 # Highest number of disks Proxmox VE takes on each bus.
 _SLOTS: dict[remote.Bus, int] = {"scsi": 31, "virtio": 16, "sata": 6, "ide": 4}
 
@@ -306,30 +303,8 @@ def prepare_upload(
             stem = f"kvmstudio-{secrets.token_hex(6)}"
 
             def send(file: Path, on_part: Callable[[float], None]) -> str:
-                size, done = file.stat().st_size or 1, 0
-
-                def on_sent(count: int) -> None:
-                    nonlocal done
-                    done += count
-                    on_part(min(1.0, done / size))
-
-                volume = f"{staging}:import/{file.name}"
-                sent.append(volume)
-                for pause in [*UPLOAD_PAUSES, None]:
-                    done = 0
-                    try:
-                        upid = client.upload(f"{base}/upload", {"content": "import"}, file, on_sent)
-                        break
-                    except ApiException as exc:
-                        if exc.code != "pve.unreachable":
-                            raise
-                        if pause is None:
-                            raise ApiException(503, "pve.upload_cut", exc.detail) from exc
-                    for _ in range(pause):
-                        task.report(task.progress)  # raises once cancelled
-                        time.sleep(1)
-                client.wait(upid, lambda: task.report(task.progress))
-                return volume
+                sent.append(f"{staging}:import/{file.name}")
+                return send_file(client, task, node, staging, "import", file, on_part)
 
             share = 0.9 / len(disks)
             for i, (slot, path, fmt) in enumerate(disks):

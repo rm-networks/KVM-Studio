@@ -29,6 +29,12 @@ class FakePve:
         self.uploads: dict[str, bytes] = {}
         self.content = "images,import,iso"
         self.task_result = "OK"
+        self.networks: dict[str, dict[str, Any]] = {
+            "vmbr0": {"type": "bridge", "cidr": "10.0.0.2/24", "bridge_ports": "eno1"},
+            "eno1": {"type": "eth"},
+        }
+        self.changes = ""
+        self.snapshots: list[dict[str, Any]] = [{"name": "current"}]
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(self.cert, key)
         server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
@@ -64,9 +70,28 @@ class FakePve:
         if path == "/nodes":
             return 200, [{"node": "pve", "status": "online"}]
         if path == "/nodes/pve/status":
-            return 200, {"cpuinfo": {"cpus": 8}, "memory": {"total": 16 * GIB}}
-        if path == "/nodes/pve/network":
-            return 200, [{"iface": "vmbr0"}]
+            return 200, {
+                "cpuinfo": {"cpus": 8, "model": "Xeon"},
+                "cpu": 0.25,
+                "memory": {"total": 16 * GIB, "used": 4 * GIB},
+                "rootfs": {"total": 90 * GIB, "used": 40 * GIB},
+                "pveversion": "pve-manager/9.1.2/abc",
+                "uptime": 60,
+            }
+        if path == "/pools":
+            return 200, [{"poolid": "lab"}]
+        if path == "/nodes/pve/capabilities/qemu/cpu":
+            return 200, [{"name": "host"}]
+        if path.startswith("/nodes/pve/network"):
+            return self._network(method, path.removeprefix("/nodes/pve/network").strip("/"), form)
+        if path in ("/nodes/pve/termproxy", "/nodes/pve/qemu/100/termproxy"):
+            return 200, {"port": "5901", "ticket": "PVEVNC:t", "user": "root@pam"}
+        if path == "/storage/local":
+            if method == "PUT":
+                self.content = form["content"]
+            return 200, {"content": self.content, "digest": "s1"}
+        if path.endswith("/download-url"):
+            return 200, UPID
         if path == "/nodes/pve/storage":
             return 200, [{"storage": "local", "content": self.content, "active": 1,
                           "avail": 50 * GIB, "total": 90 * GIB}]  # fmt: skip
@@ -93,6 +118,24 @@ class FakePve:
             return self._vm(method, int(match[1]), match[2] or "", form)
         return 501, None
 
+    def _network(self, method: str, name: str, form: dict[str, str]) -> tuple[int, Any]:
+        if method == "GET":
+            return 200, [
+                {"iface": i, "active": 1, "autostart": 1, **n}
+                for i, n in self.networks.items()
+                if form.get("type") != "any_bridge" or n["type"] == "bridge"
+            ]
+        self.changes = "" if not name and method != "POST" else "+changed"
+        if method == "POST":
+            self.networks[form.pop("iface")] = form
+        elif method == "DELETE" and name:
+            del self.networks[name]
+        elif name:
+            for key in form.pop("delete", "").split(","):
+                self.networks[name].pop(key, None)
+            self.networks[name].update(form)
+        return 200, None
+
     def _ticket(self, form: dict[str, str]) -> tuple[int, Any]:
         given = {"ticket": "PVE:root@pam:abc/+=", "CSRFPreventionToken": "csrf"}
         if "tfa-challenge" in form:
@@ -116,14 +159,37 @@ class FakePve:
         ]
         return 200, [{"volid": v, "format": "qcow2", "size": GIB, "used": 4096} for v in volumes]
 
+    @staticmethod
+    def _configure(config: dict[str, Any], form: dict[str, str]) -> None:
+        for key in filter(None, form.pop("delete", "").split(",")):
+            config.pop(key, None)
+        config.update(form)
+
+    def _snapshot(self, method: str, name: str, form: dict[str, str]) -> tuple[int, Any]:
+        if method == "GET":
+            return 200, self.snapshots
+        if method == "POST" and not name:
+            self.snapshots.insert(0, {"name": form["snapname"], "snaptime": 5, "vmstate": 0})
+            self.snapshots[-1]["parent"] = form["snapname"]
+        elif method == "DELETE":
+            self.snapshots = [r for r in self.snapshots if r["name"] != name]
+        return 200, UPID
+
     def _vm(self, method: str, vmid: int, rest: str, form: dict[str, str]) -> tuple[int, Any]:
         if rest == "/config" and method == "GET":
             return 200, self.vms[vmid]
         if rest == "/config":
             if form.pop("digest", "d1") != self.vms[vmid]["digest"]:
                 return 500, None
-            self.vms[vmid].update(form)
+            self._configure(self.vms[vmid], form)
             return 200, None
+        if rest == "/pending":
+            return 200, [{"key": "memory", "value": 1, "pending": 2}, {"key": "cores", "value": 1}]
+        if rest == "/unlink":
+            self._configure(self.vms[vmid], {"delete": form["idlist"]})
+            return 200, None
+        if rest.startswith("/snapshot"):
+            return self._snapshot(method, rest.removeprefix("/snapshot").strip("/"), form)
         if rest == "" and method == "DELETE":
             del self.vms[vmid]
         elif rest == "/template":
@@ -155,7 +221,8 @@ class FakePve:
                     parts = BytesParser().parsebytes(head + raw).get_payload()
                     name = parts[-1].get_filename()  # type: ignore[union-attr,index]
                     body = parts[-1].get_payload(decode=True)  # type: ignore[union-attr,index]
-                    fake.uploads[f"local:import/{name}"] = body  # type: ignore[assignment]
+                    content = parts[0].get_payload()  # type: ignore[union-attr,index]
+                    fake.uploads[f"local:{content}/{name}"] = body  # type: ignore[assignment]
                     form = {"filename": str(name)}
                     data = UPID
                 else:
@@ -171,7 +238,7 @@ class FakePve:
                     status = 401
                 elif data is None:
                     status, data = fake.answer(self.command, path, form)
-                answer = json.dumps({"data": data}).encode()
+                answer = json.dumps({"data": data, "changes": fake.changes}).encode()
                 self.send_response(status)
                 self.send_header("Content-Length", str(len(answer)))
                 self.end_headers()

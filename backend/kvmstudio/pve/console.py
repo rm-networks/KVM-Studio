@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 
 from fastapi import WebSocket
 from starlette.concurrency import run_in_threadpool
@@ -19,6 +20,24 @@ from ..console.vnc import ACCEPTED_PROTOCOL
 from ..errors import ApiException
 from .servers import Servers
 from .vms import ConsoleTickets
+
+# The server ends a terminal that stays silent for longer.
+_TERMINAL_PING_S = 30
+
+
+def _typed(data: bytes) -> bytes:
+    """What the terminal of the server reads: a kind, a length, then the keys."""
+    return b"0:%d:%s" % (len(data), data)
+
+
+def _resized(text: str) -> bytes | None:
+    """{"cols": 80, "rows": 24} as the server takes it."""
+    try:
+        size = json.loads(text)
+        cols, rows = int(size["cols"]), int(size["rows"])
+    except (ValueError, TypeError, KeyError):
+        return None
+    return b"1:%d:%d:" % (cols, rows) if 0 < cols < 1000 and 0 < rows < 1000 else None
 
 
 async def pve_console(websocket: WebSocket, server_id: str) -> None:
@@ -46,19 +65,39 @@ async def pve_console(websocket: WebSocket, server_id: str) -> None:
             max_size=None,
             proxy=None,
         ) as remote:
+            if ticket.user:
+                await remote.send(f"{ticket.user}:{ticket.password}\n".encode())
 
             async def to_vm() -> None:
                 while True:
                     message = await websocket.receive()
                     if message["type"] == "websocket.disconnect":
                         return
-                    await remote.send(message.get("bytes") or (message.get("text") or "").encode())
+                    data, text = message.get("bytes"), message.get("text")
+                    if not ticket.user:
+                        await remote.send(data or (text or "").encode())
+                    elif data:
+                        await remote.send(_typed(data))
+                    elif text and (size := _resized(text)):
+                        await remote.send(size)
+
+            async def ping() -> None:
+                while True:
+                    await asyncio.sleep(_TERMINAL_PING_S)
+                    await remote.send(b"2")
 
             async def to_browser() -> None:
-                async for data in remote:
-                    await websocket.send_bytes(data if isinstance(data, bytes) else data.encode())
+                greeting = bool(ticket.user)
+                async for message in remote:
+                    data = message if isinstance(message, bytes) else message.encode()
+                    if greeting:  # "OK", then the terminal
+                        greeting, data = False, data.removeprefix(b"OK")
+                    if data:
+                        await websocket.send_bytes(data)
 
             tasks = [asyncio.create_task(to_vm()), asyncio.create_task(to_browser())]
+            if ticket.user:
+                tasks.append(asyncio.create_task(ping()))
             _done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
             for task in pending:
                 task.cancel()

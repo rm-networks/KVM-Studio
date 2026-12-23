@@ -189,7 +189,16 @@ class PveClient:
     def _connection(self, timeout: float = TIMEOUT) -> http.client.HTTPSConnection:
         return http.client.HTTPSConnection(self.host, self.port, timeout=timeout, context=self.tls)
 
+    def answer(self, method: str, path: str) -> dict[str, Any]:
+        """The whole answer: some calls say more than their data."""
+        return self._exchange(method, path, {}, self.headers())
+
     def _call(self, method: str, path: str, params: Params, headers: dict[str, str]) -> Any:
+        return self._exchange(method, path, params, headers).get("data")
+
+    def _exchange(
+        self, method: str, path: str, params: Params, headers: dict[str, str]
+    ) -> dict[str, Any]:
         encoded = urlencode({k: v for k, v in params.items() if v is not None})
         url = f"/api2/json{path}"
         body = None
@@ -210,7 +219,7 @@ class PveClient:
             conn.close()
 
     @staticmethod
-    def _answer(response: http.client.HTTPResponse) -> Any:
+    def _answer(response: http.client.HTTPResponse) -> dict[str, Any]:
         raw = response.read(MAX_ANSWER)
         try:
             answer = json.loads(raw) if raw else {}
@@ -219,7 +228,7 @@ class PveClient:
         if response.status == 200:
             if not isinstance(answer, dict):
                 raise ApiException(502, "pve.bad_answer", "unexpected answer")
-            return answer.get("data")
+            return answer
         # The reason is in the status line, the fields at fault in "errors".
         detail = response.reason or f"HTTP {response.status}"
         errors = answer.get("errors") if isinstance(answer, dict) else None
@@ -231,7 +240,14 @@ class PveClient:
             raise ApiException(403, "pve.forbidden", detail)
         raise ApiException(409, "pve.refused", detail)
 
-    def upload(self, path: str, fields: Params, file: Path, on_sent: Callable[[int], None]) -> Any:
+    def upload(
+        self,
+        path: str,
+        fields: Params,
+        file: Path,
+        on_sent: Callable[[int], None],
+        name: str | None = None,
+    ) -> Any:
         """A form with a file, streamed; on_sent hears how many bytes went, and may raise."""
         boundary = f"kvmstudio-{secrets.token_hex(16)}"
         head = "".join(
@@ -240,7 +256,7 @@ class PveClient:
         )
         head += (
             f'--{boundary}\r\nContent-Disposition: form-data; name="filename"; '
-            f'filename="{file.name}"\r\nContent-Type: application/octet-stream\r\n\r\n'
+            f'filename="{name or file.name}"\r\nContent-Type: application/octet-stream\r\n\r\n'
         )
         tail = f"\r\n--{boundary}--\r\n"
 
@@ -266,7 +282,7 @@ class PveClient:
                     "Content-Length": str(size),
                 },
             )
-            return self._answer(conn.getresponse())
+            return self._answer(conn.getresponse()).get("data")
         except (OSError, http.client.HTTPException) as exc:
             raise unreachable(self.host, self.port, exc) from exc
         finally:

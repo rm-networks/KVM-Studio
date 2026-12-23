@@ -73,6 +73,9 @@ class PveNode(BaseModel):
     isos: list[str]
     cpus: int
     memory_mib: int
+    pools: list[str]
+    cpu_models: list[str]
+    next_id: int
 
 
 class ConnectRequest(BaseModel):
@@ -89,16 +92,10 @@ class PowerRequest(BaseModel):
     action: remote.Power
 
 
-class ChangeRequest(BaseModel):
-    name: str
-    memory_mib: int = Field(ge=16)
-    cores: int = Field(ge=1, le=512)
-    digest: str
-
-
 class PveCloneRequest(BaseModel):
     name: str
     full: bool = True
+    vmid: int | None = Field(default=None, ge=100, le=999999999)
 
 
 class CreateRequest(BaseModel):
@@ -117,6 +114,22 @@ class CreateRequest(BaseModel):
     secure_boot: bool = False
     tpm: bool = False
     start: bool = False
+    # None: the next free number.
+    vmid: int | None = Field(default=None, ge=100, le=999999999)
+    pool: str | None = None
+    sockets: int = Field(default=1, ge=1, le=16)
+    cpu: str = "x86-64-v2-AES"
+    machine: Literal["q35", "i440fx"] = "q35"
+    display: str = "std"
+    disk_format: Literal["raw", "qcow2"] | None = None
+    discard: bool = False
+    ssd: bool = False
+    vlan: int | None = Field(default=None, ge=1, le=4094)
+    firewall: bool = False
+    agent: bool = True
+    autostart: bool = False
+    tags: list[str] = Field(default_factory=list)
+    notes: str = Field(default="", max_length=8192)
 
 
 class DownloadRequest(BaseModel):
@@ -224,6 +237,9 @@ def node_resources(request: Request, server_id: str, node: str) -> PveNode:
         isos=found.isos,
         cpus=found.cpus,
         memory_mib=found.memory_mib,
+        pools=found.pools,
+        cpu_models=found.cpu_models,
+        next_id=found.next_id,
     )
 
 
@@ -253,20 +269,6 @@ def vm_details(request: Request, server_id: str, vmid: int) -> PveVmDetails:
         disks=[PveDisk(key=d.key, volume=d.volume, size=d.size) for d in config.disks],
         bridges=[bridge for _model, bridge in config.nics],
     )
-
-
-@router.put("/servers/{server_id}/vms/{vmid}", status_code=204)
-def change_vm(request: Request, server_id: str, vmid: int, body: ChangeRequest) -> Response:
-    client = _servers(request).client(server_id)
-    remote.change(
-        client,
-        remote.find(client, vmid),
-        name=body.name,
-        memory_mib=body.memory_mib,
-        cores=body.cores,
-        digest=body.digest,
-    )
-    return Response(status_code=204)
 
 
 @router.delete("/servers/{server_id}/vms/{vmid}", status_code=204)
@@ -302,7 +304,9 @@ def make_template(request: Request, server_id: str, vmid: int) -> Response:
 @router.post("/servers/{server_id}/vms/{vmid}/clone", status_code=202)
 def clone_vm(request: Request, server_id: str, vmid: int, body: PveCloneRequest) -> TaskInfo:
     client = _servers(request).client(server_id)
-    new, upid = remote.clone(client, remote.find(client, vmid), body.name, full=body.full)
+    new, upid = remote.clone(
+        client, remote.find(client, vmid), body.name, full=body.full, vmid=body.vmid
+    )
 
     def job(_task: object) -> dict[str, object]:
         client.wait(upid)

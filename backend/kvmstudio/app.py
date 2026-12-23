@@ -31,6 +31,8 @@ from .api import (
     options,
     preferences,
     pve,
+    pve_hardware,
+    pve_node,
     scan,
     session,
     setup,
@@ -191,6 +193,8 @@ def create_app(
     private.include_router(networks.router)
     private.include_router(preferences.router)
     private.include_router(pve.router)
+    private.include_router(pve_node.router)
+    private.include_router(pve_hardware.router)
     private.include_router(display.router)
     private.include_router(hardware.router)
     private.include_router(options.router)
