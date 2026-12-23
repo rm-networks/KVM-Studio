@@ -18,6 +18,8 @@ from typing import Any
 from . import local_socket
 
 TIMEOUT = 30.0
+# QEMU greets a new client at once, unless it already serves another one.
+GREETING_TIMEOUT = 5.0
 
 Event = Callable[[str, dict[str, Any]], None]
 
@@ -34,6 +36,10 @@ class QmpClosed(Exception):
     """The process is gone, or no longer answers."""
 
 
+class QmpBusy(Exception):
+    """The process runs, but another client holds its control channel."""
+
+
 class _Waiting:
     def __init__(self) -> None:
         self.done = threading.Event()
@@ -44,7 +50,11 @@ class Qmp:
     def __init__(
         self, path: Path, on_event: Event | None = None, on_close: Callable[[], None] | None = None
     ) -> None:
-        """Connect to the process listening at path; QmpClosed when there is none."""
+        """Connect to the process listening at path.
+
+        QmpClosed when there is none, QmpBusy when it serves another client: the
+        two must never be confused, a VM taken for stopped would be started twice.
+        """
         self._on_event = on_event
         self._on_close = on_close
         self._ids = itertools.count(1)
@@ -52,12 +62,15 @@ class Qmp:
         self._lock = threading.Lock()
         self._closed = False
         try:
-            self._sock = local_socket.connect(path, timeout=TIMEOUT)
+            self._sock = local_socket.connect(path, timeout=GREETING_TIMEOUT)
         except OSError as exc:
             raise QmpClosed(str(exc)) from exc
         self._file = self._sock.makefile("rb")
         try:
             greeting = json.loads(self._file.readline() or b"null")
+        except TimeoutError as exc:
+            self._release()
+            raise QmpBusy(f"another program controls {path}") from exc
         except (OSError, ValueError) as exc:
             self._release()
             raise QmpClosed(str(exc)) from exc
@@ -76,7 +89,7 @@ class Qmp:
     def closed(self) -> bool:
         return self._closed
 
-    def execute(self, command: str, timeout: float = TIMEOUT, **arguments: Any) -> Any:
+    def execute(self, command: str, /, **arguments: Any) -> Any:
         """Run a command and return its result. Argument names use "_" for "-"."""
         number = next(self._ids)
         message: dict[str, Any] = {"execute": command, "id": number}
@@ -92,10 +105,10 @@ class Qmp:
             except OSError as exc:
                 del self._waiting[number]
                 raise QmpClosed(str(exc)) from exc
-        if not waiting.done.wait(timeout):
+        if not waiting.done.wait(TIMEOUT):
             with self._lock:
                 self._waiting.pop(number, None)
-            raise QmpClosed(f"no answer to {command} after {timeout:.0f} s")
+            raise QmpClosed(f"no answer to {command} after {TIMEOUT:.0f} s")
         reply = waiting.reply
         if reply is None:
             raise QmpClosed("the process has ended")

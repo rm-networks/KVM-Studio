@@ -72,7 +72,10 @@ def _reason(log: Path) -> str:
 def attach(
     control: Path, on_event: Event | None = None, on_close: Callable[[], None] | None = None
 ) -> Qmp | None:
-    """The control channel of a process already running, None when it is gone."""
+    """The control channel of a process already running, None when it is gone.
+
+    QmpBusy when it runs under the control of another KVM Studio.
+    """
     try:
         return Qmp(control, on_event, on_close)
     except QmpClosed:
