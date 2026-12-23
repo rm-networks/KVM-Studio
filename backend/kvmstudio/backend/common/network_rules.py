@@ -6,10 +6,19 @@ import ipaddress
 import re
 
 from ..errors import Invalid
-from ..types import DhcpRange, NetworkSpec, default_gateway
+from ..types import DhcpRange, HostCard, NetworkSpec, default_gateway
 
-RESERVED_NUMBERS = {0}  # kvmnet0 is kept for bridged networking (V2)
+RESERVED_NUMBERS = {0}  # kvmnet0 is the bridged network, which has no bridge of its own
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,49}$")
+
+
+def check_card(name: str, cards: list[HostCard]) -> None:
+    """A bridged network joins a wired card of this computer."""
+    card = next((c for c in cards if c.name == name), None)
+    if card is None:
+        raise Invalid("net.no_card", f"no network card {name}")
+    if card.wireless:
+        raise Invalid("net.wireless_card", f"{name} is a Wi-Fi card")
 
 
 def fit_range(spec: NetworkSpec) -> NetworkSpec:

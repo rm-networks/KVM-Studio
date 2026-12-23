@@ -224,7 +224,11 @@ class FakePve:
             if data is None:
                 return 596, None
             at, count = int(form["offset"]), int(form["count"])
-            block = base64.b64encode(data[at : at + count]).decode()
+            # As the real one: each MiB encoded on its own.
+            parts = range(at, min(at + count, len(data)), 2**20)
+            block = "".join(
+                base64.b64encode(data[i : min(i + 2**20, at + count)]).decode() for i in parts
+            )
             return 200, {"content": block, "truncated": int(at + count < len(data))}
         elif command == "exec":
             path, place = form["command"][-2:]

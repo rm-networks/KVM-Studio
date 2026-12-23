@@ -17,7 +17,9 @@ from ..services.guest_files import PIECE, refusal
 from .client import PveClient
 from .vms import RemoteVm, path_of
 
-READ_BLOCK = 8 * 1024 * 1024
+# The server reads by this much and sticks the base64 of each part together,
+# padding included: asking for more gives something that cannot be decoded.
+READ_BLOCK = 1024 * 1024
 # Pieces sent at once: each one is a command started in the guest.
 AT_ONCE = 6
 COMMAND_TIMEOUT = 60.0
@@ -58,7 +60,7 @@ class RemoteFiles:
         answer = self._call(
             "GET", "file-read", {"file": path, "offset": offset, "count": count, "decode": 0}
         )
-        return base64.b64decode(answer["content"]), bool(answer.get("truncated"))
+        return base64.b64decode(answer["content"], validate=True), bool(answer.get("truncated"))
 
     def exists(self, path: str) -> bool:
         try:

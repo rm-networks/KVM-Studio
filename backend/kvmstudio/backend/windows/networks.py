@@ -32,6 +32,7 @@ from ..types import (
     MAX_NUMBER,
     DhcpRange,
     EditableKind,
+    HostCard,
     NetworkInfo,
     NetworkSpec,
     UpdatePlan,
@@ -250,6 +251,12 @@ class Networks:
             if switch is not None and network.uplink() != before:
                 switch.set_uplink(network.uplink())
                 self._open_ports(switch, network)
+
+    def host_cards(self) -> list[HostCard]:
+        return []
+
+    def set_bridged(self, name: str, card: str) -> None:
+        raise Unsupported("net.no_bridged", "No bridged network on this system")
 
     def rename(self, name: str, new_name: str) -> None:
         if not NAME_RE.match(new_name):

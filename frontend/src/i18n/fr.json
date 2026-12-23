@@ -252,7 +252,10 @@
       "forward_failed": "Le port n'a pas pu être ouvert : un autre programme l'utilise peut-être.",
       "gateway_fixed": "La passerelle d'un réseau ne peut pas être changée sur ce système.",
       "nat_needs_dhcp": "Un réseau NAT donne toujours les adresses par DHCP sur ce système.",
-      "not_nat": "Seuls les réseaux NAT redirigent des ports."
+      "not_nat": "Seuls les réseaux NAT redirigent des ports.",
+      "no_card": "Cette carte réseau n'est plus là.",
+      "wireless_card": "Les points d'accès Wi-Fi refusent les machines pontées : choisissez une carte filaire, ou le NAT.",
+      "no_bridged": "Pas de réseau ponté sur ce système."
     },
     "library": {
       "no_location": "Aucun emplacement des machines virtuelles n'est configuré.",
@@ -431,7 +434,8 @@
       "not_editable": "Seuls les ponts se modifient d'ici.",
       "no_device": "Ce périphérique n'est plus là.",
       "bad_snapshot_name": "De 2 à 40 lettres, chiffres, tirets ou tirets bas, en commençant par une lettre.",
-      "too_old_for_files": "Ce serveur est trop ancien pour copier des fichiers depuis ses machines virtuelles."
+      "too_old_for_files": "Ce serveur est trop ancien pour copier des fichiers depuis ses machines virtuelles.",
+      "no_space_there": "Pas assez de place sur le serveur pour la copie : elle passe par son stockage d'import."
     },
     "options": {
       "no_folder": "Le dossier de cette machine virtuelle est introuvable."
@@ -584,7 +588,8 @@
     "kind": {
       "host_only": "Host-only",
       "nat": "NAT",
-      "other": "Autre ({{mode}})"
+      "other": "Autre ({{mode}})",
+      "bridged": "Pont"
     },
     "connected": "Connecté",
     "enabled": "Activé",
@@ -594,7 +599,6 @@
     "rename": "Renommer le réseau",
     "newName": "Nouveau nom",
     "info": "Réseau {{name}}",
-    "bridged": "Bridged (relié directement au réseau externe)",
     "natLabel": "NAT (partage l'adresse IP de l'hôte avec les machines virtuelles)",
     "hostOnlyLabel": "Host-only (réseau privé entre les machines virtuelles)",
     "hostAdapter": "Connecter une carte virtuelle de l'hôte à ce réseau",
@@ -658,7 +662,20 @@
     "portInUse": "Le port {{proto}} {{port}} est déjà utilisé sur l'hôte.",
     "forwardFailed": "Impossible de modifier la redirection de ports de {{name}}",
     "forwardAdd": "Ajouter…",
-    "forwardRemove": "Retirer"
+    "forwardRemove": "Retirer",
+    "addBridged": "Ajouter un pont…",
+    "bridged": {
+      "title": "Réseau ponté, {{name}}",
+      "intro": "Les machines virtuelles rejoignent le même réseau que cet ordinateur : elles reçoivent leur adresse de votre routeur et les autres machines peuvent les joindre.",
+      "card": "Carte réseau de cet ordinateur",
+      "wireless": "(Wi-Fi : les points d'accès refusent les machines pontées)",
+      "unplugged": "(non connectée)",
+      "usual": "(utilisée par cet ordinateur)",
+      "none": "Aucune carte réseau filaire trouvée.",
+      "hostHint": "Les réglages de cet ordinateur ne changent pas. Cet ordinateur lui-même ne peut pas joindre les machines virtuelles par ce réseau : ajoutez-leur pour cela une deuxième carte, privée (host-only).",
+      "joins": "Les machines virtuelles rejoignent le réseau par {{card}}.",
+      "change": "Changer…"
+    }
   },
   "prefs": {
     "title": "Préférences",
@@ -1604,7 +1621,7 @@
     "guestFile": "Fichier de la machine virtuelle",
     "copy": "Copier",
     "replace": "Remplacer",
-    "hint": "Passe par l'agent invité QEMU, pas par le réseau : il doit tourner dans la machine virtuelle (VM > Installer les outils invités). Il agit en administrateur de l'invité.",
+    "hint": "Passe par l'agent invité QEMU, pas par le réseau : il doit tourner dans la machine virtuelle (VM > Installer les outils invités). Il agit en administrateur de l'invité. Fait pour des documents, pas pour de très gros fichiers.",
     "task": "Copie de {{file}} ({{name}})",
     "sent": "{{file}} est dans {{name}}",
     "fetched": "{{file}} a été copié depuis {{name}}"

@@ -3,6 +3,7 @@ from __future__ import annotations
 import ipaddress
 import uuid as uuidlib
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import libvirt
@@ -12,6 +13,7 @@ from lxml import etree
 
 from kvmstudio.backend.linux import networks as net
 from kvmstudio.backend.linux.connection import LibvirtConnection
+from kvmstudio.backend.types import HostCard
 
 from .helpers import AUTH
 
@@ -432,3 +434,70 @@ def test_listening_ports(tmp_path: Any) -> None:
     )
     (tmp_path / "udp6").write_text(header + "   0: 00000000000000000000000000000000:0035 0 07\n")
     assert net.listening_ports(str(tmp_path)) == {"tcp": [8080], "udp": [53]}
+
+
+def _card(name: str, **values: bool) -> HostCard:
+    flags = {"wireless": False, "connected": True, "default": False, **values}
+    return HostCard(name=name, description="", **flags)
+
+
+def test_bridged_network(
+    client: TestClient, conn: LibvirtConnection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cards = [_card("enp3s0", default=True), _card("enp4s0"), _card("wlan0", wireless=True)]
+    monkeypatch.setattr(net, "host_cards", lambda: cards)
+
+    def put(card: str, name: str = "kvmnet0") -> Any:
+        return client.put(f"/api/networks/{name}/bridged", json={"interface": card}, headers=AUTH)
+
+    assert put("wlan0").json()["error"]["code"] == "net.wireless_card"
+    assert put("lo").json()["error"]["code"] == "net.no_card"
+    assert put("enp3s0").status_code == 204
+    found = networks(client)["kvmnet0"]
+    assert (found["kind"], found["interface"], found["active"]) == ("bridged", "enp3s0", True)
+    assert found["autostart"] is True
+    # Nothing of the host is described: no bridge, no address.
+    xml = network_xml(conn, "kvmnet0")
+    assert xml.find("bridge") is None
+    assert xml.find("ip") is None
+    uuid = xml.findtext("uuid")
+
+    dom = add_vm(conn, "kvmnet0", start=True)
+    assert put("enp4s0").json()["error"]["code"] == "net.in_use"
+    dom.destroy()
+    assert put("enp4s0").status_code == 204
+    xml = network_xml(conn, "kvmnet0")
+    assert xml.find("forward/interface").get("dev") == "enp4s0"  # type: ignore[union-attr]
+    assert xml.findtext("uuid") == uuid
+    # It is not turned into another kind, nor another into it.
+    r = client.put("/api/networks/kvmnet0", json=host_only(), headers=AUTH)
+    assert r.json()["error"]["code"] == "net.not_editable"
+    assert put("enp3s0", "default").json()["error"]["code"] == "net.exists"
+    # Tied to this computer: not in an export.
+    exported = client.get("/api/networks/export", headers=AUTH).json()["networks"]
+    assert "kvmnet0" not in {n["name"] for n in exported}
+
+
+def test_cards_a_bridged_network_can_join(tmp_path: Path) -> None:
+    sys_net, proc = tmp_path / "net", tmp_path / "proc"
+    for path in (
+        "enp3s0/device", "enp4s0/device", "wlan0/device", "wlan0/wireless", "lo", "virbr0/bridge",
+        "enp5s0/device", "enp5s0/brport", "bond0/bonding", "ks-12ab34-0",
+    ):  # fmt: skip
+        (sys_net / path).mkdir(parents=True)
+    for name in ("enp4s0", "wlan0"):
+        (sys_net / name / "operstate").write_text("up\n")
+    proc.mkdir()
+    (proc / "route").write_text(
+        "Iface Destination Gateway Flags RefCnt Use Metric Mask MTU Window IRTT\n"
+        "wlan0 00000000 0101A8C0 0003 0 0 600 00000000 0 0 0\n"
+        "enp4s0 00000000 0101A8C0 0003 0 0 100 00000000 0 0 0\n"
+        "enp3s0 0001A8C0 00000000 0001 0 0 100 00FFFFFF 0 0 0\n"
+    )
+    cards = net.host_cards(sys_net, str(proc))
+    assert [(c.name, c.default, c.connected, c.wireless) for c in cards] == [
+        ("enp4s0", True, True, False),
+        ("bond0", False, False, False),
+        ("enp3s0", False, False, False),
+        ("wlan0", False, True, True),
+    ]

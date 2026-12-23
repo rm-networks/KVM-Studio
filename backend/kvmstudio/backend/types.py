@@ -316,7 +316,7 @@ class Limits:
     tpm: bool
 
 
-NetworkKind = Literal["host_only", "nat", "other"]
+NetworkKind = Literal["host_only", "nat", "bridged", "other"]
 
 
 EditableKind = Literal["host_only", "nat"]
@@ -333,6 +333,8 @@ def default_gateway(kind: str) -> GatewayMode:
 
 
 BRIDGE_PREFIX = "kvmnet"
+# The usual name of the bridged network.
+BRIDGED_NAME = "kvmnet0"
 
 
 MAX_NUMBER = 99
@@ -394,10 +396,25 @@ class NetworkInfo:
     used_by: tuple[str, ...] = field(default=())
     gateway: GatewayMode = "host"
     gateway_ip: str | None = None
+    # Bridged only: the card of this computer it joins.
+    interface: str | None = None
 
     @property
     def managed(self) -> bool:
         return bool(self.bridge and self.bridge.startswith(BRIDGE_PREFIX))
+
+
+@dataclass(frozen=True, slots=True)
+class HostCard:
+    """A network card of this computer a bridged network can join."""
+
+    name: str
+    description: str
+    # Access points drop what comes from another address than the card's own.
+    wireless: bool
+    connected: bool
+    # The one this computer reaches the outside with.
+    default: bool
 
 
 def default_dhcp(subnet: ipaddress.IPv4Network) -> DhcpRange:

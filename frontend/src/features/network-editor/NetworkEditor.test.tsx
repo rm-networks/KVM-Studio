@@ -21,7 +21,7 @@ const kvmnet8: Network = {
   gateway: "host",
   gateway_ip: null,
 };
-const bridged: Network = {
+const other: Network = {
   ...kvmnet8,
   name: "br-lan",
   kind: "other",
@@ -44,7 +44,7 @@ function mockApi(plan = { restart: false, running: [] as string[] }) {
       calls.push({ method, path, body: init?.body ? JSON.parse(init.body as string) : null });
       const body =
         method === "GET" && path === "/api/networks"
-          ? [kvmnet8, bridged]
+          ? [kvmnet8, other]
           : path.endsWith("/plan")
             ? plan
             : path.endsWith("/export")

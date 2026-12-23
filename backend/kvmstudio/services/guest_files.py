@@ -77,7 +77,7 @@ class AgentFiles:
             while True:
                 answer = self._ask("guest-file-read", {"handle": handle, "count": BLOCK})
                 if answer.get("count"):
-                    yield base64.b64decode(answer["buf-b64"])
+                    yield base64.b64decode(answer["buf-b64"], validate=True)
                 if answer.get("eof") or not answer.get("count"):
                     return
         finally:

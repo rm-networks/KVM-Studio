@@ -15,6 +15,7 @@ const windows: Features = {
   suspend: false,
   snapshots_with_memory: false,
   network_addressing: false,
+  bridged_network: false,
   remote_disk_copy: false,
 };
 

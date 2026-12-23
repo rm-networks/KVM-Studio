@@ -252,7 +252,10 @@
       "forward_failed": "The port could not be opened: another program may be using it.",
       "gateway_fixed": "The gateway of a network cannot be changed on this system.",
       "nat_needs_dhcp": "A NAT network always gives addresses by DHCP on this system.",
-      "not_nat": "Only NAT networks forward ports."
+      "not_nat": "Only NAT networks forward ports.",
+      "no_card": "This network card is not there any more.",
+      "wireless_card": "Wi-Fi access points refuse bridged machines: choose a wired card, or use NAT.",
+      "no_bridged": "No bridged network on this system."
     },
     "library": {
       "no_location": "No virtual machine location is configured.",
@@ -431,7 +434,8 @@
       "not_editable": "Only bridges can be changed from here.",
       "no_device": "This device is no longer there.",
       "bad_snapshot_name": "2 to 40 letters, digits, hyphens or underscores, starting with a letter.",
-      "too_old_for_files": "This server is too old to copy files from its virtual machines."
+      "too_old_for_files": "This server is too old to copy files from its virtual machines.",
+      "no_space_there": "Not enough room on the server for the copy: it goes through its import storage."
     },
     "options": {
       "no_folder": "The folder of this virtual machine is missing."
@@ -584,7 +588,8 @@
     "kind": {
       "host_only": "Host-only",
       "nat": "NAT",
-      "other": "Other ({{mode}})"
+      "other": "Other ({{mode}})",
+      "bridged": "Bridged"
     },
     "connected": "Connected",
     "enabled": "Enabled",
@@ -594,7 +599,6 @@
     "rename": "Rename Network",
     "newName": "New name",
     "info": "Network {{name}}",
-    "bridged": "Bridged (connect VMs directly to the external network)",
     "natLabel": "NAT (shares the host's IP address with the VMs)",
     "hostOnlyLabel": "Host-only (private network between the VMs)",
     "hostAdapter": "Connect a host virtual adapter to this network",
@@ -658,7 +662,20 @@
     "portInUse": "{{proto}} port {{port}} is already used on the host.",
     "forwardFailed": "Could not change the port forwarding of {{name}}",
     "forwardAdd": "Add…",
-    "forwardRemove": "Remove"
+    "forwardRemove": "Remove",
+    "addBridged": "Add Bridged…",
+    "bridged": {
+      "title": "Bridged Network, {{name}}",
+      "intro": "The virtual machines join the same network as this computer: they get their address from your router and other machines can reach them.",
+      "card": "Network card of this computer",
+      "wireless": "(Wi-Fi: access points refuse bridged machines)",
+      "unplugged": "(not connected)",
+      "usual": "(used by this computer)",
+      "none": "No wired network card was found.",
+      "hostHint": "The settings of this computer do not change. This computer itself cannot reach the virtual machines through this network: add them a second, host-only card for that.",
+      "joins": "The virtual machines join the network through {{card}}.",
+      "change": "Change…"
+    }
   },
   "prefs": {
     "title": "Preferences",
@@ -1604,7 +1621,7 @@
     "guestFile": "File of the virtual machine",
     "copy": "Copy",
     "replace": "Replace",
-    "hint": "Goes through the QEMU guest agent, not the network: it must run in the virtual machine (VM > Install Guest Tools). It works as the administrator of the guest.",
+    "hint": "Goes through the QEMU guest agent, not the network: it must run in the virtual machine (VM > Install Guest Tools). It works as the administrator of the guest. Made for documents, not for very large files.",
     "task": "Copy of {{file}} ({{name}})",
     "sent": "{{file}} is in {{name}}",
     "fetched": "{{file}} was copied from {{name}}"

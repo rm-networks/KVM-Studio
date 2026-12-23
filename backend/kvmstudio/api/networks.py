@@ -44,6 +44,20 @@ class Network(BaseModel):
     dhcp: Dhcp | None
     gateway: GatewayMode = "host"
     gateway_ip: str | None = None
+    interface: str | None = None
+
+
+class HostCard(BaseModel):
+    name: str
+    description: str
+    wireless: bool
+    connected: bool
+    default: bool
+
+
+class BridgedNetwork(BaseModel):
+    # The card of this computer it joins.
+    interface: str
 
 
 class NetworkSettings(BaseModel):
@@ -151,6 +165,7 @@ def _model(info: NetworkInfo) -> Network:
         dhcp=Dhcp(start=info.dhcp.start, end=info.dhcp.end) if info.dhcp else None,
         gateway=info.gateway,
         gateway_ip=info.gateway_ip,
+        interface=info.interface,
     )
 
 
@@ -200,6 +215,28 @@ async def update(ctx: Context, name: str, body: NetworkUpdate) -> Response:
     await run_in_threadpool(
         lambda: ctx.backend.networks.update(name, body.to_spec(), stop_vms=body.stop_vms)
     )
+    return Response(status_code=204)
+
+
+@router.get("/host/cards")
+def host_cards(ctx: Context) -> list[HostCard]:
+    """Cards of this computer a bridged network can join, the usual one first."""
+    return [
+        HostCard(
+            name=c.name,
+            description=c.description,
+            wireless=c.wireless,
+            connected=c.connected,
+            default=c.default,
+        )
+        for c in ctx.backend.networks.host_cards()
+    ]
+
+
+@router.put("/{name}/bridged", status_code=204)
+def set_bridged(ctx: Context, name: str, body: BridgedNetwork) -> Response:
+    """Make the bridged network, or have it join another card."""
+    ctx.backend.networks.set_bridged(name, body.interface)
     return Response(status_code=204)
 
 
@@ -263,7 +300,7 @@ async def export(ctx: Context) -> NetworkExport:
     networks = await run_in_threadpool(ctx.backend.networks.all)
     exported = []
     for n in networks:
-        if n.kind == "other" or not n.managed or n.bridge is None:
+        if n.kind == "other" or n.kind == "bridged" or not n.managed or n.bridge is None:
             continue
         exported.append(
             NetworkCreate(

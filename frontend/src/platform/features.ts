@@ -11,6 +11,7 @@ let known: Features = {
   suspend: true,
   snapshots_with_memory: true,
   network_addressing: true,
+  bridged_network: true,
   remote_disk_copy: true,
 };
 

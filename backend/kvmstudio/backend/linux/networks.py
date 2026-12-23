@@ -2,24 +2,28 @@
 
 KVM Studio creates its own networks with a bridge named kvmnetN, which the
 packaged NetworkManager rule hides from the desktop. Host-only networks have
-no <forward>; NAT networks use <forward mode='nat'/>. libvirt's DHCP server
+no <forward>; NAT networks use <forward mode='nat'/>. The bridged network
+gives each VM card a macvtap over a card of the host, whose own settings are
+not touched. libvirt's DHCP server
 needs an address on the bridge, so DHCP implies the host adapter.
 """
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import ipaddress
 import socket
 import struct
 import time
 from collections.abc import Iterable
+from pathlib import Path
 from typing import Literal
 
 import libvirt
 from lxml import etree
 
-from ..common.network_rules import NAME_RE, RESERVED_NUMBERS, check_spec, fit_range
+from ..common.network_rules import NAME_RE, RESERVED_NUMBERS, check_card, check_spec, fit_range
 from ..errors import Conflict, Invalid
 from ..types import (
     BRIDGE_PREFIX,
@@ -28,6 +32,7 @@ from ..types import (
     MAX_NUMBER,
     DhcpRange,
     GatewayMode,
+    HostCard,
     NetworkInfo,
     NetworkSpec,
     UpdatePlan,
@@ -40,6 +45,7 @@ from .connection import LibvirtConnection
 DNSMASQ_NS = "http://libvirt.org/schemas/network/dnsmasq/1.0"
 # Clean shutdown of the VMs of a network about to restart.
 SHUTDOWN_WAIT_S = 60
+DEFAULT_KINDS = ("host_only", "nat")
 
 
 _PARSER = etree.XMLParser(resolve_entities=False, remove_blank_text=True)
@@ -75,6 +81,12 @@ def parse(
     forward = root.find("forward")
     mode = forward.get("mode", "nat") if forward is not None else None
     kind: Kind = "host_only" if mode is None else "nat" if mode == "nat" else "other"
+    if (
+        mode == "bridge"
+        and root.find("bridge") is None
+        and root.find("forward/interface") is not None
+    ):
+        kind = "bridged"
     bridge = root.find("bridge")
     ip = _ipv4_element(root)
     iface = _interface(ip) if ip is not None else None
@@ -89,6 +101,21 @@ def parse(
         iface,
         dhcp,
     )
+
+
+def bridged_card(xml: str) -> str | None:
+    card = etree.fromstring(xml.encode(), parser=_PARSER).find("forward/interface")
+    return card.get("dev") if card is not None else None
+
+
+def bridged_xml(name: str, card: str, uuid: str | None = None) -> str:
+    root = etree.Element("network")
+    etree.SubElement(root, "name").text = name
+    if uuid:
+        etree.SubElement(root, "uuid").text = uuid
+    forward = etree.SubElement(root, "forward", mode="bridge")
+    etree.SubElement(forward, "interface", dev=card)
+    return etree.tostring(root, pretty_print=True).decode()
 
 
 def _router_option(value: str | None) -> tuple[GatewayMode, str | None] | None:
@@ -182,6 +209,35 @@ def apply_spec(xml: str | None, name: str, bridge: str, spec: NetworkSpec) -> st
 
 
 # Host side
+
+
+def host_cards(sys_net: Path = Path("/sys/class/net"), proc: str = "/proc/net") -> list[HostCard]:
+    """Real cards, bonds and VLANs; not what a bridge already holds, nor virtual ones."""
+    default = None
+    with contextlib.suppress(OSError):
+        routes = [line.split() for line in Path(f"{proc}/route").read_text().splitlines()[1:]]
+        defaults = [(int(r[6]), r[0]) for r in routes if len(r) > 7 and r[1] == r[7] == "00000000"]
+        default = min(defaults)[1] if defaults else None
+    cards = []
+    for path in sorted(sys_net.iterdir()):
+        kind = next((k for k in ("bonding", "bridge") if (path / k).is_dir()), None)
+        vlan = Path(proc, "vlan", path.name).exists()
+        real = (path / "device").exists() or kind == "bonding" or vlan
+        if not real or (path / "brport").exists() or (path / "master").exists():
+            continue
+        state = ""
+        with contextlib.suppress(OSError):
+            state = (path / "operstate").read_text().strip()
+        cards.append(
+            HostCard(
+                name=path.name,
+                description="",
+                wireless=(path / "wireless").exists() or (path / "phy80211").exists(),
+                connected=state == "up",
+                default=path.name == default,
+            )
+        )
+    return sorted(cards, key=lambda c: (not c.default, c.wireless, not c.connected, c.name))
 
 
 def host_subnets() -> list[tuple[str, ipaddress.IPv4Network]]:
@@ -304,6 +360,7 @@ def list_networks(conn: LibvirtConnection) -> list[NetworkInfo]:
                     used_by=tuple(sorted(usage.get(net.name(), ()))),
                     gateway=gateway,
                     gateway_ip=gateway_ip,
+                    interface=bridged_card(xml) if kind == "bridged" else None,
                 )
             )
         return sorted(result, key=lambda n: n.name.casefold())
@@ -421,7 +478,7 @@ def _prepare(
 
     xml, active = conn.run(current)
     _uuid, kind, _mode, bridge, _iface, _dhcp = parse(xml)
-    if kind == "other":
+    if kind in ("other", "bridged"):
         raise Conflict("net.not_editable", f"{name} is not a host-only or NAT network")
     _check_overlap(conn, spec.subnet, name, host_subnets() if host is None else host)
     return spec, xml, apply_spec(xml, name, bridge or name, spec), active, _needs_restart(xml, spec)
@@ -518,6 +575,35 @@ def update_network(
         conn.run(restart_vms)
 
 
+def set_bridged(
+    conn: LibvirtConnection, name: str, card: str, *, cards: list[HostCard] | None = None
+) -> None:
+    """Make the bridged network, or have it join another card."""
+    if not NAME_RE.match(name):
+        raise Invalid("net.bad_name", f"invalid network name: {name}")
+    check_card(card, host_cards() if cards is None else cards)
+
+    def op(c: libvirt.virConnect) -> None:
+        existing = next((n for n in c.listAllNetworks() if n.name() == name), None)
+        if existing is None:
+            net = c.networkDefineXML(bridged_xml(name, card))
+            net.setAutostart(1)
+            net.create()
+            return
+        uuid, kind, *_rest = parse(existing.XMLDesc(0))
+        if kind != "bridged":
+            raise Conflict("net.exists", f"{name} already exists")
+        if running := _running_users(c, name):
+            raise Conflict("net.in_use", "Power off the VMs using it first: " + ", ".join(running))
+        if active := existing.isActive():
+            existing.destroy()
+        net = c.networkDefineXML(bridged_xml(name, card, uuid))
+        if active:
+            net.create()
+
+    conn.run(op)
+
+
 def rename_network(conn: LibvirtConnection, name: str, new_name: str) -> None:
     if not NAME_RE.match(new_name):
         raise Invalid("net.bad_name", f"invalid network name: {new_name}")
@@ -599,7 +685,7 @@ def restore_defaults(
         spec = NetworkSpec(kind, subnet, True, default_dhcp(subnet))
         if existing is None:
             create_network(conn, name, number, spec, host=host)
-        elif existing.kind != "other":
+        elif existing.kind in DEFAULT_KINDS:
             update_network(conn, name, spec, host=host)
         else:
             continue

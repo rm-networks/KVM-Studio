@@ -15,12 +15,15 @@ import { PromptDialog } from "../../components/PromptDialog";
 import { saveTextFile } from "../../platform/files";
 import { features } from "../../platform/features";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
+import { BridgedDialog } from "./BridgedDialog";
 import { DhcpSettingsDialog } from "./DhcpSettingsDialog";
 import { NatSettingsDialog } from "./NatSettingsDialog";
 import { type Draft, draftFrom, firstHost, fittedRange, sameDraft, settingsFrom } from "./draft";
 import { defaultDhcp, joinCidr } from "./subnet";
 import "./NetworkEditor.css";
 
+/** Its usual name: number 0 is kept for it. */
+const BRIDGED_NAME = "kvmnet0";
 const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,49}$/;
 
 type Pending =
@@ -29,6 +32,7 @@ type Pending =
   | { kind: "defaults" }
   | { kind: "dhcp"; network: Network }
   | { kind: "nat"; network: Network }
+  | { kind: "bridged"; name: string; card: string | null }
   // The network must restart while VMs use it: they are stopped, then started again.
   | { kind: "stop"; name: string; settings: NetworkSettings; running: string[]; force: boolean }
   | null;
@@ -195,7 +199,11 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
   };
 
   const kindLabel = (n: Network, d: Draft | null) =>
-    d ? t(`networks.kind.${d.kind}`) : t("networks.kind.other", { mode: n.forward_mode ?? "?" });
+    d
+      ? t(`networks.kind.${d.kind}`)
+      : n.kind === "bridged"
+        ? t("networks.kind.bridged")
+        : t("networks.kind.other", { mode: n.forward_mode ?? "?" });
 
   const cidr = draft ? joinCidr(draft.ip, draft.mask) : null;
   // Without a choice of addressing, every network has its own DHCP server and
@@ -302,9 +310,11 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
                     <td>
                       {(d?.kind ?? n.forward_mode) === "nat"
                         ? "NAT"
-                        : n.kind === "other"
-                          ? n.forward_mode
-                          : "-"}
+                        : n.kind === "bridged"
+                          ? n.interface
+                          : n.kind === "other"
+                            ? n.forward_mode
+                            : "-"}
                     </td>
                     <td>{adapter && addressing ? t("networks.connected") : "-"}</td>
                     <td>
@@ -323,6 +333,16 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
           <button type="button" className="button" disabled={busy} onClick={() => void add()}>
             {t("networks.add")}
           </button>
+          {features().bridged_network && (
+            <button
+              type="button"
+              className="button"
+              disabled={busy || !networks || networks.some((n) => n.kind === "bridged")}
+              onClick={() => setPending({ kind: "bridged", name: BRIDGED_NAME, card: null })}
+            >
+              {t("networks.addBridged")}
+            </button>
+          )}
           <button
             type="button"
             className="button"
@@ -344,7 +364,28 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
         {network && (
           <fieldset className="group net-panel">
             <legend>{t("networks.info", { name: network.name })}</legend>
-            {!draft ? (
+            {network.kind === "bridged" ? (
+              <>
+                <p>
+                  {t("networks.bridged.joins", { card: network.interface })}{" "}
+                  <button
+                    type="button"
+                    className="button net-inline-button"
+                    disabled={busy}
+                    onClick={() =>
+                      setPending({
+                        kind: "bridged",
+                        name: network.name,
+                        card: network.interface ?? null,
+                      })
+                    }
+                  >
+                    {t("networks.bridged.change")}
+                  </button>
+                </p>
+                <p className="muted">{t("networks.bridged.hostHint")}</p>
+              </>
+            ) : !draft ? (
               <p className="muted">{t("networks.notEditable", { mode: network.forward_mode })}</p>
             ) : (
               <>
@@ -535,6 +576,18 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
         )}
       </Dialog>
 
+      {pending?.kind === "bridged" && (
+        <BridgedDialog
+          name={pending.name}
+          card={pending.card}
+          onDone={() => {
+            setSelected(pending.name);
+            setPending(null);
+            void load();
+          }}
+          onClose={() => setPending(null)}
+        />
+      )}
       {pending?.kind === "nat" && (
         <NatSettingsDialog network={pending.network} onClose={() => setPending(null)} />
       )}

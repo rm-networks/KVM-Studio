@@ -11,7 +11,7 @@ from typing import Any, Literal
 import libvirt
 
 from ...config import Config
-from ..types import EnvironmentCheck, HostUsage, NetworkInfo, NetworkSpec, UpdatePlan
+from ..types import EnvironmentCheck, HostCard, HostUsage, NetworkInfo, NetworkSpec, UpdatePlan
 from . import helper_client, usage
 from . import networks as net
 from .connection import LibvirtConnection
@@ -59,6 +59,12 @@ class Networks:
         stop_vms: Literal["shutdown", "poweroff"] | None = None,
     ) -> None:
         net.update_network(self._conn, name, spec, stop_vms=stop_vms)
+
+    def host_cards(self) -> list[HostCard]:
+        return net.host_cards()
+
+    def set_bridged(self, name: str, card: str) -> None:
+        net.set_bridged(self._conn, name, card)
 
     def rename(self, name: str, new_name: str) -> None:
         net.rename_network(self._conn, name, new_name)

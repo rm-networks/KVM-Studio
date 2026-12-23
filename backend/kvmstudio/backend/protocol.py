@@ -37,6 +37,7 @@ from .types import (
     GuestFamily,
     GuestToolsState,
     Hardware,
+    HostCard,
     HostHardware,
     HostInfo,
     HostUsage,
@@ -326,6 +327,12 @@ class NetworksFacet(Protocol):
         *,
         stop_vms: Literal["shutdown", "poweroff"] | None = None,
     ) -> None: ...
+
+    def host_cards(self) -> list[HostCard]:
+        """The cards of this computer a bridged network can join, the usual one first."""
+
+    def set_bridged(self, name: str, card: str) -> None:
+        """Make the bridged network, or have it join another card."""
 
     def rename(self, name: str, new_name: str) -> None: ...
 

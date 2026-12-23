@@ -46,6 +46,7 @@ from kvmstudio.backend.types import (
     GuestFamily,
     GuestToolsState,
     Hardware,
+    HostCard,
     HostHardware,
     HostInfo,
     HostUsage,
@@ -672,6 +673,12 @@ class FakeNetworks:
         used = {n.info.subnet for n in self._state.networks.values()}
         third = next(i for i in range(start, 255) if f"192.168.{i}.0/24" not in used)
         return ipaddress.IPv4Network(f"192.168.{third}.0/24")
+
+    def host_cards(self) -> list[HostCard]:
+        return []
+
+    def set_bridged(self, name: str, card: str) -> None:
+        raise Unsupported("net.no_bridged", "no bridged network")
 
     def create(self, name: str, number: int, spec: NetworkSpec, *, autostart: bool = True) -> str:
         if name in self._state.networks:

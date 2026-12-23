@@ -50,6 +50,7 @@ class Features(BaseModel):
     suspend: bool
     snapshots_with_memory: bool
     network_addressing: bool
+    bridged_network: bool
     remote_disk_copy: bool
 
 
@@ -88,6 +89,7 @@ def info(ctx: Context, request: Request) -> AppInfo:
             suspend=able.suspend,
             snapshots_with_memory=able.snapshots_with_memory,
             network_addressing=able.network_addressing,
+            bridged_network=able.bridged_network,
             remote_disk_copy=able.remote_disk_copy,
         ),
         ui=UiPreferences(

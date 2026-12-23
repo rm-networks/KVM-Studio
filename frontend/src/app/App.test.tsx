@@ -14,6 +14,7 @@ const info = {
     suspend: true,
     snapshots_with_memory: true,
     network_addressing: true,
+    bridged_network: true,
     remote_disk_copy: true,
   },
   version: "0.1.0.dev0",

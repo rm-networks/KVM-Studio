@@ -17,7 +17,7 @@ export interface Draft {
 }
 
 export function draftFrom(network: Network): Draft | null {
-  if (network.kind === "other") return null;
+  if (network.kind === "other" || network.kind === "bridged") return null;
   const { ip, mask } = splitCidr(network.subnet);
   return {
     kind: network.kind,

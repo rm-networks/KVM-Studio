@@ -38,6 +38,7 @@ CAPABILITIES = Capabilities(
     package_removal=True,
     suspend=True,
     network_addressing=True,
+    bridged_network=True,
     remote_disk_copy=True,
 )
 

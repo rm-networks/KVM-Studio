@@ -213,14 +213,14 @@ def prepare_download(
     return job
 
 
-def import_storage(client: PveClient, node: str) -> str:
+def import_storage(client: PveClient, node: str) -> remote.Storage:
     """The storage of the node that takes uploaded disks, the one with the most room."""
     found = [s for s in remote.storages(client, node) if "import" in s.content]
     if not found:
         raise ApiException(
             409, "pve.no_import_storage", f"No storage of {node} takes the content type Import"
         )
-    return max(found, key=lambda s: s.free).name
+    return max(found, key=lambda s: s.free)
 
 
 def prepare_upload(
@@ -261,7 +261,7 @@ def prepare_upload(
         disks.append((f"{bus}{slot}", Path(disk.path), disk.format))
     if not disks:
         raise ApiException(409, "pve.no_disk", "The virtual machine has no disk to copy")
-    staging = import_storage(client, node)
+    staging = import_storage(client, node).name
     root = library_root(config)
     space = root if root is not None and root.is_dir() else disks[0][1].parent
     uefi = options.firmware == "uefi"
@@ -317,6 +317,11 @@ def prepare_upload(
                     task.report(share * (i + 0.4 + 0.6 * part), name)
 
                 backend.storage.copy_with_progress(path, fmt, image, "qcow2", converted)
+                # It goes through this storage, often the system disk of the server.
+                size, free = image.stat().st_size, import_storage(client, node).free
+                if size > free:
+                    detail = f"{size} bytes to copy, {free} bytes free on {staging}"
+                    raise ApiException(409, "pve.no_space_there", detail)
                 form[slot] = f"{storage}:0,import-from={send(image, uploaded)}"
                 image.unlink()
             if uefi:

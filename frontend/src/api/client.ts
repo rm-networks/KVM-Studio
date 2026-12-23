@@ -26,6 +26,7 @@ export type ScanChoice = components["schemas"]["ScanChoice"];
 export type ScanResult = components["schemas"]["ScanResult"];
 export type Drift = VmSummary["drift"][number];
 export type Network = components["schemas"]["Network"];
+export type HostCard = components["schemas"]["HostCard"];
 // Fields with a default on the server stay optional here.
 type Defaulted<T> = Omit<T, "gateway"> & Partial<Pick<T & { gateway: unknown }, "gateway">>;
 export type NetworkSettings = Defaulted<components["schemas"]["NetworkSettings"]>;
@@ -439,6 +440,9 @@ export const api = {
   ) => request<TaskInfo>("POST", `${pvePath(server)}/upload`, body),
   networks: () => request<Network[]>("GET", "/api/networks"),
   networkSuggestion: () => request<NetworkSuggestion>("GET", "/api/networks/suggestion"),
+  hostCards: () => request<HostCard[]>("GET", "/api/networks/host/cards"),
+  setBridged: (name: string, card: string) =>
+    request<undefined>("PUT", `/api/networks/${encodeURIComponent(name)}/bridged`, { interface: card }),
   createNetwork: (body: NetworkCreate) => request<Network>("POST", "/api/networks", body),
   updateNetwork: (name: string, body: NetworkSettings, stopVms?: "shutdown" | "poweroff") =>
     request<undefined>("PUT", `/api/networks/${encodeURIComponent(name)}`, {

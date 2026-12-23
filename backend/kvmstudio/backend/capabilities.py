@@ -33,6 +33,8 @@ class Capabilities:
     suspend: bool = False
     # Network details to choose: the gateway, the host adapter, a NAT without DHCP.
     network_addressing: bool = False
+    # A network joining a card of this computer: the VMs are on its local network.
+    bridged_network: bool = False
     # Disks of a Proxmox VE server copied to this computer (over SSH).
     remote_disk_copy: bool = False
     # A package manager the uninstall assistant can call.
