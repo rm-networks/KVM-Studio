@@ -79,7 +79,7 @@
   "close.title_quit": "Quitter {app}",
   "close.title_switch": "Passer en mode fenêtre",
   "close.still_running": "Machines virtuelles encore allumées ({count}) :",
-  "close.why": "Elles continuent de tourner après la fermeture de {app} : c'est libvirt et QEMU qui les font tourner, pas {app}. Vous les retrouvez au prochain lancement.",
+  "close.why": "Elles continuent de tourner après la fermeture de {app} : c'est QEMU qui les fait tourner, pas {app}. Vous les retrouvez au prochain lancement.",
   "close.quit": "Quitter",
   "close.restart": "Redémarrer",
   "close.cancel": "Annuler",

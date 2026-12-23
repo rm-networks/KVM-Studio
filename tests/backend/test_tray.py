@@ -80,8 +80,11 @@ class FakeClient:
     def running(self) -> list[str]:
         return ["test-vm"]
 
+    def can_suspend(self) -> bool:
+        return self.policy != "ask-windows"
+
     def workspace(self) -> dict[str, Any]:
-        return {"on_close": self.policy, "close_reminder": True}
+        return {"on_close": self.policy.removesuffix("-windows"), "close_reminder": True}
 
     def act(self, _action: str) -> list[str]:
         return []
@@ -91,7 +94,7 @@ class FakeClient:
 
 
 @pytest.mark.parametrize("language", i18n.LANGUAGES)
-@pytest.mark.parametrize("policy", ["keep", "ask"])
+@pytest.mark.parametrize("policy", ["keep", "ask", "ask-windows"])
 @pytest.mark.parametrize("reason", ["quit", "switch"])
 def test_confirm_close_with_running_vms(language: i18n.Language, policy: str, reason: str) -> None:
     FakeBox.shown = []

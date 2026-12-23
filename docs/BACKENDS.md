@@ -84,7 +84,7 @@ mypy checks that a class implements the whole protocol when it is used as a
 
 ## Validating a backend
 
-`tests/backend/contract/test_contract.py` holds the checks every backend must
+`tests/contract/test_contract.py` holds the checks every backend must
 pass: VMs created and listed, a missing VM `NotFound`, a name taken and a
 repeated power action a `Conflict`, renames, KVM Studio's fields kept,
 hardware changes, snapshots, networks, a VM forgotten, events reported.
@@ -99,7 +99,7 @@ A new backend gets an entry in `BACKENDS` in that file. To check the Linux
 backend on a real hypervisor without touching the system's VMs:
 
 ```bash
-KVMSTUDIO_CONTRACT_URI=qemu:///session .venv/bin/pytest tests/backend/contract --basetemp=/tmp/q
+KVMSTUDIO_CONTRACT_URI=qemu:///session .venv/bin/pytest tests/contract --basetemp=/tmp/q
 ```
 
 What the tests create there is named `test-contract-...` and removed at the

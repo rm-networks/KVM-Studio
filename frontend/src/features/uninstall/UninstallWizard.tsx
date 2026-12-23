@@ -5,10 +5,11 @@ import { useTranslation } from "react-i18next";
 import { api, ApiError, type UninstallPlan, type UninstallReport } from "../../api/client";
 import { Wizard } from "../../components/Wizard";
 import { ErrorMessage } from "../../components/ErrorMessage";
+import { features } from "../../platform/features";
 import "../first-run/FirstRunWizard.css";
 import "./UninstallWizard.css";
 
-const STEPS = [
+const ALL_STEPS = [
   "welcome",
   "vms",
   "networks",
@@ -18,7 +19,7 @@ const STEPS = [
   "progress",
   "done",
 ] as const;
-type Step = (typeof STEPS)[number];
+type Step = (typeof ALL_STEPS)[number];
 type Task = "vms" | "networks" | "rights" | "settings" | "package";
 type TaskState = "pending" | "running" | "done" | "skipped" | "failed";
 
@@ -61,6 +62,9 @@ function Choice({
 
 export function UninstallWizard() {
   const { t } = useTranslation();
+  // Windows removes the application itself, and no right was given to anyone.
+  const windows = features().engine === "qemu";
+  const STEPS = ALL_STEPS.filter((s) => !(windows && s === "rights"));
   const [step, setStep] = useState<Step>("welcome");
   const [plan, setPlan] = useState<UninstallPlan | null>(null);
   const [error, setFailure] = useState<ApiError | null>(null);
@@ -401,25 +405,32 @@ export function UninstallWizard() {
               <td>{t("uninstall.step.networks")}</td>
               <td>{plan.networks.length ? choice(deleteNetworks) : "-"}</td>
             </tr>
-            <tr>
-              <td>{t("uninstall.step.rights")}</td>
-              <td>{rights ? choice(removeRights) : "-"}</td>
-            </tr>
+            {!windows && (
+              <tr>
+                <td>{t("uninstall.step.rights")}</td>
+                <td>{rights ? choice(removeRights) : "-"}</td>
+              </tr>
+            )}
             <tr>
               <td>{t("uninstall.step.settings")}</td>
               <td>{plan.settings.length ? choice(deleteSettings) : "-"}</td>
             </tr>
-            <tr>
-              <td>{t("uninstall.task.package")}</td>
-              <td>{plan.packaged ? t("uninstall.packageRemove") : t("uninstall.notPackaged")}</td>
-            </tr>
+            {!windows && (
+              <tr>
+                <td>{t("uninstall.task.package")}</td>
+                <td>{plan.packaged ? t("uninstall.packageRemove") : t("uninstall.notPackaged")}</td>
+              </tr>
+            )}
           </tbody>
         </table>
       )}
 
       {(step === "progress" || step === "done") && (
         <ul className="checklist">
-          {(["vms", "networks", "rights", "settings", "package"] as const).map((task) => (
+          {(windows
+            ? (["vms", "networks", "settings"] as const)
+            : (["vms", "networks", "rights", "settings", "package"] as const)
+          ).map((task) => (
             <li key={task} className={`checklist-${tasks[task]}`}>
               {TASK_ICON[tasks[task]] ?? <span className="checklist-blank" />}
               <span>

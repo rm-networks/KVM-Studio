@@ -963,7 +963,11 @@ class FakeUninstall:
 
 class FakeBackend:
     capabilities = Capabilities(
-        name="fake", virtual_networks=True, snapshots=True, linked_clones=True
+        name="fake",
+        virtual_networks=True,
+        snapshots=True,
+        linked_clones=True,
+        remote_disk_copy=True,
     )
 
     def __init__(self) -> None:

@@ -52,8 +52,8 @@ async def limits(ctx: Context, uuid: str) -> SnapshotLimits:
 
 @router.post("/{uuid}/snapshots", status_code=202)
 async def take(ctx: Context, request: Request, uuid: str, body: SnapshotCreate) -> TaskInfo:
-    await run_in_threadpool(refuse_template, ctx.backend, uuid)
     """Checks the request, then snapshots in the background: follow /tasks/{id}."""
+    await run_in_threadpool(refuse_template, ctx.backend, uuid)
     name = await run_in_threadpool(
         ctx.backend.snapshots.check_new, uuid, body.name, body.description, body.memory
     )

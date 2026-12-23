@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { UninstallPlan } from "../../api/client";
 import { NotificationProvider } from "../../components/Notifications";
+import { features, setFeatures } from "../../platform/features";
 import { UninstallWizard } from "./UninstallWizard";
 
 const plan: UninstallPlan = {
@@ -129,5 +130,22 @@ describe("UninstallWizard", () => {
     expect((screen.getByRole("button", { name: "Suivant >" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
+  });
+
+  it("leaves the application itself and access rights to Windows", async () => {
+    mockApi();
+    setFeatures({ ...features(), engine: "qemu" });
+    render(
+      <NotificationProvider>
+        <UninstallWizard />
+      </NotificationProvider>,
+    );
+    const next = () => screen.getByRole("button", { name: "Suivant >" }) as HTMLButtonElement;
+    await waitFor(() => expect(next().disabled).toBe(false));
+    for (let i = 0; i < 4; i++) fireEvent.click(next());
+    expect(screen.queryByText("Droits d'accès")).toBeNull();
+    expect(screen.queryByText(/lancé depuis les sources/)).toBeNull();
+    click("Effacer");
+    expect(await screen.findByText(/ouvrez les Paramètres de Windows/)).toBeTruthy();
   });
 });

@@ -86,5 +86,16 @@
     "locations": {
       "absolute": "Indiquez un chemin complet (par exemple D:\\ISO)."
     }
+  },
+  "uninstall": {
+    "title": "Effacer les données de {{app}}",
+    "welcome": {
+      "intro": "Cet assistant efface ce que {{app}} a créé pour votre compte."
+    },
+    "step": {
+      "progress": "Effacement"
+    },
+    "run": "Effacer",
+    "finished": "C'est terminé. Pour retirer {{app}} lui-même, ouvrez les Paramètres de Windows, rubrique Applications."
   }
 }

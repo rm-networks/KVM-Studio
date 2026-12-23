@@ -6,6 +6,7 @@ import ipaddress
 import shutil
 import socket
 import struct
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -29,7 +30,16 @@ class Cable:
 
     def __init__(self, folder: Path, mac: str) -> None:
         self.mac = bytes.fromhex(mac.replace(":", ""))
-        self.sock = local_socket.connect(Sockets(folder, "").card(mac), timeout=5)
+        # QEMU starts to listen a little after it says so; a VM tries again too.
+        deadline = time.monotonic() + 5
+        while True:
+            try:
+                self.sock = local_socket.connect(Sockets(folder, "").card(mac), timeout=5)
+                break
+            except OSError:
+                if time.monotonic() > deadline:
+                    raise
+                time.sleep(0.05)
 
     def send(self, frame: bytes) -> None:
         self.sock.sendall(struct.pack("!I", len(frame)) + frame)
@@ -170,5 +180,5 @@ def test_a_forwarded_port_opens_and_closes(nat: Switch) -> None:
     with pytest.raises(Conflict):
         nat.forward(rule)
     nat.unforward(rule)
-    with pytest.raises(OSError, match="refused"):
+    with pytest.raises((ConnectionRefusedError, FileNotFoundError)):
         socket.create_connection(("127.0.0.1", port), timeout=5)

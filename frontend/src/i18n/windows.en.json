@@ -86,5 +86,16 @@
     "locations": {
       "absolute": "Give a full path (such as D:\\ISO)."
     }
+  },
+  "uninstall": {
+    "title": "Erase the data of {{app}}",
+    "welcome": {
+      "intro": "This assistant erases what {{app}} created for your account."
+    },
+    "step": {
+      "progress": "Erasing"
+    },
+    "run": "Erase",
+    "finished": "Done. To remove {{app}} itself, open the Settings of Windows, under Apps."
   }
 }

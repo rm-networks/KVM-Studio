@@ -79,7 +79,7 @@
   "close.title_quit": "Quit {app}",
   "close.title_switch": "Switch to window mode",
   "close.still_running": "Virtual machines still running ({count}):",
-  "close.why": "They keep running after {app} closes: libvirt and QEMU run them, not {app}. You find them again the next time it starts.",
+  "close.why": "They keep running after {app} closes: QEMU runs them, not {app}. You find them again the next time it starts.",
   "close.quit": "Quit",
   "close.restart": "Restart",
   "close.cancel": "Cancel",

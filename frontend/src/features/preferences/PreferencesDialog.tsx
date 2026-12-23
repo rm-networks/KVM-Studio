@@ -233,18 +233,20 @@ export function PreferencesDialog({ onClose, onSaved, onScan }: Props) {
     >
       <div className="prefs">
         <ul className="list prefs-sections" role="tablist" aria-orientation="vertical">
-          {SECTIONS.map(({ id, icon: Icon }) => (
-            <li
-              key={id}
-              role="tab"
-              aria-selected={section === id}
-              className="list-row"
-              onClick={() => setSection(id)}
-            >
-              <Icon aria-hidden />
-              {t(`prefs.section.${id}`)}
-            </li>
-          ))}
+          {SECTIONS.filter((s) => s.id !== "advanced" || features().engine !== "qemu").map(
+            ({ id, icon: Icon }) => (
+              <li
+                key={id}
+                role="tab"
+                aria-selected={section === id}
+                className="list-row"
+                onClick={() => setSection(id)}
+              >
+                <Icon aria-hidden />
+                {t(`prefs.section.${id}`)}
+              </li>
+            ),
+          )}
         </ul>
         <div className="prefs-panel">
           {!config && <p className="prefs-muted">{t("library.loading")}</p>}

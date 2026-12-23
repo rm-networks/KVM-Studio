@@ -153,6 +153,9 @@
    },
    "AppInfo": {
     "properties": {
+     "features": {
+      "$ref": "#/components/schemas/Features"
+     },
      "kvm": {
       "anyOf": [
        {
@@ -195,6 +198,7 @@
      "version",
      "mode",
      "libvirt",
+     "features",
      "ui"
     ],
     "title": "AppInfo",
@@ -1140,6 +1144,45 @@
      "detail"
     ],
     "title": "Failure",
+    "type": "object"
+   },
+   "Features": {
+    "description": "What the hypervisor of this computer offers: the interface hides the rest.",
+    "properties": {
+     "engine": {
+      "title": "Engine",
+      "type": "string"
+     },
+     "network_addressing": {
+      "title": "Network Addressing",
+      "type": "boolean"
+     },
+     "remote_disk_copy": {
+      "title": "Remote Disk Copy",
+      "type": "boolean"
+     },
+     "snapshots_with_memory": {
+      "title": "Snapshots With Memory",
+      "type": "boolean"
+     },
+     "suspend": {
+      "title": "Suspend",
+      "type": "boolean"
+     },
+     "usb": {
+      "title": "Usb",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "engine",
+     "usb",
+     "suspend",
+     "snapshots_with_memory",
+     "network_addressing",
+     "remote_disk_copy"
+    ],
+    "title": "Features",
     "type": "object"
    },
    "FileEntry": {

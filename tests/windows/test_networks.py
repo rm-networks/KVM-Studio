@@ -178,7 +178,7 @@ def test_the_switch_lives_as_long_as_its_cards(lab: Lab) -> None:
     assert len(lab.switches()) == 1
     Cable(lab.folder, B.mac)
     lab.nets.unplug(B)
-    with pytest.raises(OSError, match=r"refused|No such"):
+    with pytest.raises((ConnectionRefusedError, FileNotFoundError)):
         Cable(lab.folder, B.mac)
 
 
@@ -202,7 +202,7 @@ def test_rules_apply_to_a_running_network(lab: Lab) -> None:
     socket.create_connection(("127.0.0.1", first), timeout=5).close()
     lab.nets.set_port_forwards("lab", [rule(second)])
     socket.create_connection(("127.0.0.1", second), timeout=5).close()
-    with pytest.raises(OSError, match="refused"):
+    with pytest.raises((ConnectionRefusedError, FileNotFoundError)):
         socket.create_connection(("127.0.0.1", first), timeout=5)
     with socket.socket() as taken:
         taken.bind(("127.0.0.1", 0))

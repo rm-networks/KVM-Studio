@@ -17,7 +17,7 @@ from kvmstudio.config import Config
 from .lab import FakeSystem, open_backend, programs
 
 pytestmark = pytest.mark.skipif(
-    shutil.which("qemu-system-x86_64") is None and not Path("C:/").exists(),
+    shutil.which("qemu-system-x86_64") is None,
     reason="needs QEMU",
 )
 

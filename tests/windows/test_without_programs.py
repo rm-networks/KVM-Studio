@@ -5,9 +5,13 @@ from __future__ import annotations
 import shutil
 import ssl
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
+
+pytest.importorskip("cryptography", minversion="42")
+pytest.importorskip("pycdlib")
 
 from kvmstudio import tls, tls_windows
 from kvmstudio.backend.common import cd_image
@@ -16,6 +20,7 @@ from kvmstudio.backend.errors import Failed
 ADDRESSES = ["192.168.1.20", "10.0.0.5"]
 
 
+@pytest.mark.skipif(shutil.which("openssl") is None, reason="needs openssl")
 def test_openssl_reads_our_certificate(tmp_path: Path) -> None:
     cert, key = tls.paths(tmp_path)
     tls_windows.make("workshop", ADDRESSES, cert, key)
@@ -24,7 +29,8 @@ def test_openssl_reads_our_certificate(tmp_path: Path) -> None:
     assert ours == tls.describe(cert)
     assert ours[2] == tls.wanted_names(ADDRESSES)
     assert not tls.needs_renewal(cert, ADDRESSES)
-    assert key.stat().st_mode & 0o777 == 0o600
+    if sys.platform != "win32":  # where the folder decides
+        assert key.stat().st_mode & 0o777 == 0o600
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(cert, key)
 

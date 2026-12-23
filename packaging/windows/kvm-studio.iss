@@ -39,8 +39,10 @@ en.HypervisorStatus=Turning on the hypervisor of Windows...
 fr.HypervisorStatus=Activation de l'hyperviseur de Windows...
 en.StillRunning=%1 or a virtual machine is running. Shut the virtual machines down and close %1, then try again.
 fr.StillRunning=%1 ou une machine virtuelle est en cours d'exécution. Éteignez les machines virtuelles et fermez %1, puis réessayez.
-en.Kept=The virtual machines and the settings are kept. To delete them, use Edit > Uninstall in %1 before removing it.%n%nRemove %1?
-fr.Kept=Les machines virtuelles et les réglages sont conservés. Pour les effacer, passez par la désinstallation de %1 (menu Édition) avant de le retirer.%n%nRetirer %1 ?
+en.EraseData=Erase the data of %1
+fr.EraseData=Effacer les données de %1
+en.Kept=The virtual machines and the settings are kept. To delete them, use "Erase the data of %1" in the Start menu first.%n%nRemove %1?
+fr.Kept=Les machines virtuelles et les réglages sont conservés. Pour les supprimer, utilisez d'abord « Effacer les données de %1 » dans le menu Démarrer.%n%nRetirer %1 ?
 
 [Tasks]
 Name: "hypervisor"; Description: "{cm:Hypervisor}"; Check: HypervisorOff
@@ -56,6 +58,7 @@ Source: "{#Stage}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs i
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m kvmstudio"; WorkingDir: "{app}"; IconFilename: "{app}\kvm-studio.ico"; AppUserModelID: "kvm-studio"
+Name: "{group}\{cm:EraseData,{#AppName}}"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m kvmstudio --uninstall-wizard"; WorkingDir: "{app}"; IconFilename: "{app}\kvm-studio.ico"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m kvmstudio"; WorkingDir: "{app}"; IconFilename: "{app}\kvm-studio.ico"; AppUserModelID: "kvm-studio"; Tasks: desktopicon
 
 [Run]

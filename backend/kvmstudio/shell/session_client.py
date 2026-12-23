@@ -40,6 +40,9 @@ class SessionClient:
         config = self._call("GET", "/preferences")["config"]
         return dict(config.get("workspace", {}))
 
+    def can_suspend(self) -> bool:
+        return bool(self._call("GET", "/info")["features"]["suspend"])
+
     def link(self, purpose: str = "open") -> str:
         """The page's address with a fresh single-use code (without, if the backend is silent).
 

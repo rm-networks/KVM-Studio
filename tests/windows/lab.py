@@ -10,6 +10,12 @@ from pathlib import Path
 from kvmstudio.backend.windows import WindowsBackend
 from kvmstudio.backend.windows.programs import Programs, find_programs
 
+# Fedora, then Debian and Ubuntu.
+FIRMWARE = [
+    Path("/usr/share/edk2/ovmf/OVMF_CODE.fd"),
+    Path("/usr/share/OVMF/OVMF_CODE_4M.fd"),
+]
+
 
 class FakeSystem:
     """A Linux host answering as Windows would."""
@@ -54,7 +60,7 @@ def programs() -> Programs:
     if sys.platform == "win32":
         return find_programs()
     qemu, qemu_img = shutil.which("qemu-system-x86_64"), shutil.which("qemu-img")
-    return Programs(Path(str(qemu)), Path(str(qemu_img)), Path("/usr/share/edk2/ovmf/OVMF_CODE.fd"))
+    return Programs(Path(str(qemu)), Path(str(qemu_img)), next(f for f in FIRMWARE if f.exists()))
 
 
 def open_backend(folder: Path, system: FakeSystem | None = None) -> WindowsBackend:

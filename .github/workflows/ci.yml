@@ -18,7 +18,7 @@ jobs:
     container: fedora@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e # fedora:44
     steps:
       - name: Install system packages
-        run: dnf install -y --setopt=install_weak_deps=False git python3 python3-pip python3-libvirt qemu-img xorriso openssl openssh-clients libvirt-client python3-pyqt6-webengine python3-QtPy
+        run: dnf install -y --setopt=install_weak_deps=False git python3 python3-pip python3-libvirt qemu-img qemu-system-x86-core edk2-ovmf seabios-bin seavgabios-bin ipxe-roms-qemu xorriso openssl openssh-clients libvirt-client python3-pyqt6-webengine python3-QtPy
 
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
@@ -230,9 +230,69 @@ jobs:
           test ! -e /etc/kvm-studio
           test ! -e /var/lib/kvm-studio
 
+  windows:
+    # The backend against real QEMU processes, then the installer: built,
+    # installed, used and removed.
+    runs-on: windows-2025
+    env:
+      INNO_VERSION: 7.1.1
+      INNO_SHA256: 8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548 # v6.1.0
+        with:
+          # The version packaging/windows/build.py puts in the installer.
+          python-version: 3.14.11
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build the frontend
+        working-directory: frontend
+        run: npm ci && npm run build
+
+      - name: Install Inno Setup
+        run: |
+          $setup = "$env:RUNNER_TEMP\inno.exe"
+          Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/is-$($env:INNO_VERSION -replace '\.', '_')/innosetup-$env:INNO_VERSION-x64.exe" -OutFile $setup
+          if ((Get-FileHash $setup).Hash -ne $env:INNO_SHA256) { throw "not the expected Inno Setup" }
+          Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+
+      - name: Build the installer
+        run: python packaging/windows/build.py --installer
+
+      - name: Tests with real QEMU processes
+        run: |
+          python -m venv --without-pip $env:RUNNER_TEMP\venv
+          $python = "$env:RUNNER_TEMP\venv\Scripts\python.exe"
+          python -m pip --python $python install --quiet pytest
+          python -m pip --python $python install --quiet --no-deps --require-hashes -r packaging/windows/requirements.txt
+          $env:PYTHONPATH = "backend"
+          $env:KVMSTUDIO_QEMU = "$PWD\build\windows\qemu"
+          $env:PATH = "$env:KVMSTUDIO_QEMU;$env:PATH"
+          # A short folder: the path of a local socket holds 107 bytes.
+          & $python -m pytest -p no:cacheprovider --basetemp=C:\t tests/windows tests/contract
+          exit $LASTEXITCODE
+
+      - name: Install, use and remove
+        run: .github/scripts/windows-package.ps1
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kvm-studio-windows
+          path: dist/*.exe
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [package, deb]
+    needs: [package, deb, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -247,9 +307,14 @@ jobs:
           name: kvm-studio-deb
           path: dist
 
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: kvm-studio-windows
+          path: dist
+
       - name: Checksums
         working-directory: dist
-        run: sha256sum *.rpm *.deb > SHA256SUMS && cat SHA256SUMS
+        run: sha256sum *.rpm *.deb *.exe > SHA256SUMS && cat SHA256SUMS
 
       - name: Publish the release
         env:
@@ -258,7 +323,7 @@ jobs:
         run: |
           sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)
           gh api "repos/$GITHUB_REPOSITORY/git/tags/$sha" --jq .message > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/*.rpm dist/*.deb dist/SHA256SUMS \
+          gh release create "$GITHUB_REF_NAME" dist/*.rpm dist/*.deb dist/*.exe dist/SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" \
             --title "KVM Studio ${GITHUB_REF_NAME#v}" \
             --notes-file notes.md

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -23,12 +24,10 @@ import pytest
 from kvmstudio.backend import Backend, Conflict, NotFound
 from kvmstudio.backend.capabilities import Capabilities
 from kvmstudio.backend.events import VmEvent
-from kvmstudio.backend.linux import LinuxBackend
 from kvmstudio.backend.types import NetworkSpec, NewVm, default_dhcp
 from kvmstudio.config import Config, LibvirtSettings, StorageSettings
 
-from ..characterization.recorder import NODE_XML
-from ..fake_backend import FakeBackend
+from ..backend.fake_backend import FakeBackend
 
 REAL_URI = os.environ.get("KVMSTUDIO_CONTRACT_URI", "")
 HAS_QEMU = shutil.which("qemu-system-x86_64") is not None
@@ -42,12 +41,18 @@ def _fake(_tmp: Path) -> tuple[Backend, str]:
 
 
 def _libvirt_test(tmp: Path) -> tuple[Backend, str]:
+    from kvmstudio.backend.linux import LinuxBackend
+
+    from ..backend.characterization.recorder import NODE_XML
+
     node = tmp / "node.xml"
     node.write_bytes(NODE_XML.read_bytes())
     return LinuxBackend.open(f"test://{node}"), "default"
 
 
 def _libvirt_real(_tmp: Path) -> tuple[Backend, str]:
+    from kvmstudio.backend.linux import LinuxBackend
+
     backend = LinuxBackend.open(REAL_URI)
     networks = backend.networks.all()
     # A session connection has no network of its own: those tests are skipped.
@@ -76,6 +81,8 @@ def subject(
 ) -> Iterator[tuple[Backend, Config, str]]:
     if request.param == "libvirt" and not REAL_URI:
         pytest.skip("set KVMSTUDIO_CONTRACT_URI to check a real libvirt")
+    if request.param == "libvirt-test" and sys.platform == "win32":
+        pytest.skip("no libvirt on Windows")
     if request.param == "windows" and not HAS_QEMU:
         pytest.skip("QEMU is not installed")
     backend, network = BACKENDS[request.param](tmp_path)

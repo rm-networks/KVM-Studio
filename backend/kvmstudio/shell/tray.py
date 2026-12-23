@@ -38,6 +38,7 @@ def confirm_close(
     try:
         names = client.running()
         workspace = client.workspace()
+        suspends = client.can_suspend()
     except (OSError, ValueError, KeyError):
         return True  # no backend to ask: nothing to protect
     if not names:
@@ -77,20 +78,23 @@ def confirm_close(
                 client.hide_reminder()
         return True
     if policy == "ask":
+        offered = ["keep_running", "suspend", "shutdown"]
+        if not suspends:
+            offered.remove("suspend")
+        roles = box.ButtonRole
         choice = ask(
             [
-                (t("close.keep_running", lang), box.ButtonRole.AcceptRole),
-                (t("close.suspend", lang), box.ButtonRole.ActionRole),
-                (t("close.shutdown", lang), box.ButtonRole.ActionRole),
-                cancel,
-            ],
+                (t(f"close.{o}", lang), roles.ActionRole if i else roles.AcceptRole)
+                for i, o in enumerate(offered)
+            ]
+            + [cancel],
             why,
         )
-        if choice == 3:
+        if choice == len(offered):
             return False
         if choice == 0:
             return True
-        policy = "suspend" if choice == 1 else "shutdown"
+        policy = offered[choice]
     try:
         left = client.act(policy)
     except (OSError, ValueError, KeyError):
