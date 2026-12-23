@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import ssl
 import threading
 import xml.etree.ElementTree as ET
@@ -32,6 +33,16 @@ class Fault(Exception):
         self.kind = kind
 
 
+def _renamed(args: ET.Element) -> ET.Element:
+    """An import as a creation: the same specification under another name."""
+    spec = args.find("spec/configSpec")
+    assert spec is not None
+    spec.tag = "config"
+    creation = ET.Element("CreateVM_Task")
+    creation.append(spec)
+    return creation
+
+
 class FakeEsxi:
     def __init__(self, folder: Path) -> None:
         from kvmstudio.tls import ensure_certificate
@@ -44,6 +55,12 @@ class FakeEsxi:
         self.faults: dict[str, str] = {}
         self.vms: dict[int, dict[str, Any]] = {}
         self.files: dict[str, bytes] = {}
+        # Disks of the VMs by the path they are read or written at.
+        self.disks: dict[str, bytes] = {}
+        # Leases by identifier: the VM, "open", "complete" or "aborted", and what it imports.
+        self.leases: dict[str, dict[str, Any]] = {}
+        # Says another checksum than the one of what went through.
+        self.wrong_sum = False
         self.groups: dict[str, tuple[str, int]] = {
             "Management Network": ("vSwitch0", 0),
             "VM Network": ("vSwitch0", 0),
@@ -65,7 +82,8 @@ class FakeEsxi:
 
     def add(self, vmid: int, name: str, state: str = "poweredOff") -> None:
         self.vms[vmid] = {"name": name, "state": state, "cpus": 2, "cores": 1, "memory": 1024,
-                          "notes": "", "version": "v1", "devices": [], "snapshots": []}  # fmt: skip
+                          "notes": "", "guest": "", "firmware": "efi",
+                          "version": "v1", "devices": [], "snapshots": []}  # fmt: skip
 
     # What each method answers: the inside of <Response>.
 
@@ -90,6 +108,27 @@ class FakeEsxi:
             return "<returnval><ticket>t1</ticket></returnval>"
         elif method == "RetrievePropertiesEx":
             return self._read(args)
+        elif method in ("ExportVm", "ImportVApp"):
+            made = method == "ImportVApp"
+            if made:
+                self._task("CreateVM_Task", "", _renamed(args))
+            vmid = max(self.vms) if made else int(target)
+            lease = f"lease-{len(self.leases)}"
+            self.leases[lease] = {"vmid": vmid, "state": "open", "made": made}
+            return f"<returnval>{lease}</returnval>"
+        elif method == "HttpNfcLeaseGetManifest":
+            vmid = self.leases[target]["vmid"]
+            return "".join(
+                f"<returnval><key>{key}</key><sha1>{self._sum(path)}</sha1></returnval>"
+                for key, path in self._urls(vmid)
+                if path in self.disks
+            )
+        elif method == "HttpNfcLeaseAbort":
+            self.leases[target]["state"] = "aborted"
+            if self.leases[target]["made"]:  # as the real one does
+                del self.vms[self.leases[target]["vmid"]]
+        elif method == "HttpNfcLeaseComplete":
+            self.leases[target]["state"] = "complete"
         elif method.endswith("_Task"):
             try:
                 self._results.append((self._task(method, target, args), ""))
@@ -97,6 +136,23 @@ class FakeEsxi:
                 self._results.append(("", exc.kind))
             return f'<returnval type="Task">task-{len(self._results) - 1}</returnval>'
         return ""
+
+    def _urls(self, vmid: int) -> list[tuple[str, str]]:
+        """Key and path of each disk of a VM."""
+        found, controllers = [], {}
+        for device in self.vms[vmid]["devices"]:
+            kind = device.get("xsi:type", "")
+            if kind.endswith("Controller"):
+                controllers[device.findtext("key")] = f"{kind}{device.findtext('busNumber')}"
+            elif kind == "VirtualDisk":
+                at = controllers[device.findtext("controllerKey")]
+                unit = device.findtext("unitNumber")
+                found.append((f"/{vmid}/{at}:{unit}", f"/ha-nfc/{vmid}/disk-{unit}.vmdk"))
+        return found
+
+    def _sum(self, path: str) -> str:
+        data = b"another" if self.wrong_sum else self.disks[path]
+        return hashlib.sha1(data, usedforsecurity=False).hexdigest()
 
     def _task(self, method: str, target: str, args: ET.Element) -> str:
         if method == "CreateVM_Task":
@@ -140,7 +196,12 @@ class FakeEsxi:
 
     def _reconfigure(self, vm: dict[str, Any], spec: ET.Element | None) -> None:
         assert spec is not None
-        for key, tag in (("name", "name"), ("notes", "annotation")):
+        for key, tag in (
+            ("name", "name"),
+            ("notes", "annotation"),
+            ("guest", "guestId"),
+            ("firmware", "firmware"),
+        ):
             vm[key] = spec.findtext(tag, vm[key])
         sizes = {"cpus": "numCPUs", "cores": "numCoresPerSocket", "memory": "memoryMB"}
         for key, tag in sizes.items():
@@ -191,6 +252,13 @@ class FakeEsxi:
             rows = {"ds-1": {"summary": summary}}
         elif kind == "Datastore":
             rows = {target: {"browser": "browser-1"}}
+        elif kind == "HttpNfcLease":
+            vmid = self.leases[target]["vmid"]
+            urls = "".join(
+                f"<deviceUrl><key>{key}</key><url>https://*{path}</url><disk>true</disk></deviceUrl>"
+                for key, path in self._urls(vmid)
+            )
+            rows = {target: {"state": "ready", "info": f"<entity>{vmid}</entity>{urls}"}}
         elif kind == "Task":
             result, fault = self._results[int(target.removeprefix("task-"))]
             error = f'<error><fault xsi:type="{fault}"/></error>'
@@ -228,7 +296,7 @@ class FakeEsxi:
         devices = "".join(ET.tostring(d, encoding="unicode") for d in vm["devices"])
         config = (
             f"<changeVersion>{vm['version']}</changeVersion><annotation>{vm['notes']}</annotation>"
-            f"<firmware>efi</firmware><hardware><numCPU>{vm['cpus']}</numCPU>"
+            f"<guestId>{vm['guest']}</guestId><firmware>{vm['firmware']}</firmware><hardware><numCPU>{vm['cpus']}</numCPU>"
             f"<numCoresPerSocket>{vm['cores']}</numCoresPerSocket>"
             f"<memoryMB>{vm['memory']}</memoryMB>{devices}</hardware>"
         )
@@ -262,6 +330,11 @@ class FakeEsxi:
 
             def do_POST(self) -> None:
                 raw = self.rfile.read(int(self.headers["Content-Length"]))
+                if self.path.startswith("/ha-nfc/"):
+                    known = self.headers.get("Cookie") in fake.sessions
+                    fake.disks[self.path] = raw
+                    self._reply(201 if known else 401, "")
+                    return
                 root = ET.fromstring(raw)  # noqa: S314
                 for node in root.iter():
                     node.tag = node.tag.rpartition("}")[2]
@@ -300,6 +373,16 @@ class FakeEsxi:
                 xmlns = 'xmlns="urn:vim25"'
                 body = f"<{method}Response {xmlns}>{inside}</{method}Response>"
                 self._reply(200, _ENVELOPE % body, cookie)
+
+            def do_GET(self) -> None:
+                data = fake.disks.get(self.path)
+                if data is None or self.headers.get("Cookie") not in fake.sessions:
+                    self._reply(404, "")
+                    return
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
 
             def do_PUT(self) -> None:
                 data = self.rfile.read(int(self.headers["Content-Length"]))

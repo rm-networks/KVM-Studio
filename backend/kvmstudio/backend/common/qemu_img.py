@@ -23,6 +23,11 @@ MAX_CHAIN = 64
 # "-p" prints "    (12.50/100%)" and rewrites it with carriage returns.
 _PERCENT = re.compile(rb"\((\d+(?:\.\d+)?)/100%\)")
 
+_STREAM = "subformat=streamOptimized,adapter_type=lsilogic,compat6"
+SECTOR = 512
+# Place of the size of what precedes the data, in the header of a VMDK.
+_OVERHEAD_AT = 64
+
 
 class QemuImgError(Exception):
     pass
@@ -188,6 +193,30 @@ def convert_progress(
     if proc.returncode != 0:
         error = proc.stderr.read().decode(errors="replace").strip() if proc.stderr else ""
         raise QemuImgError(error or f"qemu-img convert ended with {proc.returncode}")
+
+
+def convert_to_stream(
+    src: Path | str, src_fmt: str | None, dest: Path, on_progress: Callable[[float], None]
+) -> None:
+    """A VMDK read from one end to the other, the only kind every importer takes.
+
+    qemu-img leaves out the empty marker that ends the stream, or pads the file
+    with many. ESXi reads past the end in the first case and refuses the disk,
+    and only counts the first one in its checksum in the second.
+    """
+    convert_progress(src, src_fmt, dest, "vmdk", on_progress, options=_STREAM)
+    with dest.open("r+b") as file:
+        file.seek(_OVERHEAD_AT)
+        first = int.from_bytes(file.read(8), "little") * SECTOR  # where the data starts
+        end = max(first, file.seek(0, 2) // SECTOR * SECTOR)
+        while end > first:
+            file.seek(end - SECTOR)
+            if any(file.read(SECTOR)):
+                break
+            end -= SECTOR
+        file.truncate(end)
+        file.seek(end)
+        file.write(bytes(SECTOR))
 
 
 def create_overlay(dest: Path, backing: Path, backing_format: str) -> None:

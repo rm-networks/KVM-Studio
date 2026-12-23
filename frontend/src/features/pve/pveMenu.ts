@@ -3,9 +3,8 @@ import type { TFunction } from "i18next";
 import { isEsxiId, type PowerAction, type PveServer } from "../../api/client";
 import { type MenuEntry, item, sep, sub } from "../../components/menuModel";
 import { openLink } from "../../platform/links";
-import { features } from "../../platform/features";
 import { powerActions, powerAllowed } from "../vm/power";
-import { copies, type PveActions, type RemoteVm, webAddress } from "./pveContext";
+import { copiesFrom, type PveActions, type RemoteVm, webAddress } from "./pveContext";
 
 /** A template never starts, there as here. */
 export function remoteAllows({ vm }: RemoteVm, action: PowerAction): boolean {
@@ -53,12 +52,10 @@ export function remoteMenu(remote: RemoteVm, pve: PveActions, t: TFunction): Men
           ),
         ]),
     sep,
-    ...(features().remote_disk_copy && !esxi
+    ...(copiesFrom(server)
       ? [item(t("pve.download"), undefined, off ? () => pve.download(remote) : undefined)]
       : []),
-    ...(features().remote_disk_copy &&
-    !esxi &&
-    pve.servers.some((s) => copies(s) && s.id !== server.id)
+    ...(copiesFrom(server) && pve.servers.some((s) => s.connected && s.id !== server.id)
       ? [item(t("pve.transfer"), undefined, off ? () => pve.copyTo({ remote }) : undefined)]
       : []),
     sub(t("menu.manage"), [

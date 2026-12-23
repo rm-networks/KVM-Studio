@@ -12,21 +12,27 @@ from pathlib import Path
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
+from ..context import Context
 from ..esxi import devices, host, vms
 from ..esxi.client import DEFAULT_PORT, EsxiClient, EsxiServers
 from ..pve.hardware import NicOptions, OptionsChange
 from ..pve.vms import ConsoleTickets, NewRemoteVm, RemoteVm
 from ..services import activity
+from ..services.copies import from_computer, to_computer
 from ..services.tasks import Task, TaskRegistry
+from . import copies
 from .clone import TaskInfo, task_info
 from .pve import (
     ConnectRequest,
     ConsoleKey,
     CreateRequest,
+    DownloadRequest,
     PowerRequest,
     PveNode,
     PveServer,
     PveVm,
+    TransferRequest,
+    UploadRequest,
     shown_server,
 )
 from .pve_hardware import (
@@ -332,3 +338,38 @@ def delete_snapshot(request: Request, server_id: str, vmid: int, name: str) -> T
         return {"name": name}
 
     return _task(request, "pve_snapshot", job)
+
+
+# Copies
+
+
+@router.post("/{server_id}/vms/{vmid}/download", status_code=202)
+def download(
+    ctx: Context, request: Request, server_id: str, vmid: int, body: DownloadRequest
+) -> TaskInfo:
+    """Copy a VM of the server to this computer: follow /tasks/{id}."""
+    source = copies.from_server(ctx, request, server_id, vmid, body.accepted_key)
+    job = to_computer(
+        source, ctx.backend, ctx.config, name=body.name, folder=body.folder, network=body.network
+    )
+    return copies.start(request, "pve_download", job)
+
+
+@router.post("/{server_id}/vms/{vmid}/transfer", status_code=202)
+def transfer_vm(
+    ctx: Context, request: Request, server_id: str, vmid: int, body: TransferRequest
+) -> TaskInfo:
+    """Copy a VM of the server to another server: follow /tasks/{id}."""
+    source = copies.from_server(ctx, request, server_id, vmid, body.accepted_key)
+    there = body.model_dump(include={"node", "storage", "bridge", "name"})
+    job = copies.into_server(ctx, request, source, body.server, **there)
+    return copies.start(request, "pve_transfer", job)
+
+
+@router.post("/{server_id}/upload", status_code=202)
+def upload(ctx: Context, request: Request, server_id: str, body: UploadRequest) -> TaskInfo:
+    """Copy a VM of this computer to the server: follow /tasks/{id}."""
+    source = from_computer(ctx.backend, body.uuid)
+    there = body.model_dump(include={"node", "storage", "bridge", "name"})
+    job = copies.into_server(ctx, request, source, server_id, **there)
+    return copies.start(request, "pve_upload", job)

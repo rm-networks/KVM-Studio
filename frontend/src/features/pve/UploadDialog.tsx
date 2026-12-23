@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ApiError, api, type PveServer } from "../../api/client";
+import { ApiError, api, isEsxiId, type PveServer } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { useTasks } from "../../components/taskContext";
@@ -10,7 +10,7 @@ import type { CopySource } from "./pveContext";
 import { type UnknownKey, unknownKey } from "./sshKey";
 import { SshKeyNote } from "./SshKeyNote";
 import { useWarnings } from "./useWarnings";
-import { asRemoteName, diskStorages, isRemoteName, useNode } from "./useNode";
+import { asRemoteName, diskStorages, isEsxiName, isRemoteName, useNode } from "./useNode";
 
 interface Props {
   source: CopySource;
@@ -34,7 +34,11 @@ export function UploadDialog({ source, servers, initial, onDone, onClose }: Prop
   const [unknown, setUnknown] = useState<UnknownKey | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const choice = useNode(serverId);
-  const [name, setName] = useState(asRemoteName(vm.name));
+  const esxi = isEsxiId(serverId);
+  // Until it is typed, the closest name the chosen server takes.
+  const [typed, setName] = useState<string>();
+  const name = typed ?? (esxi ? vm.name : asRemoteName(vm.name));
+  const named = esxi ? isEsxiName(name) : isRemoteName(name);
   const [storage, setStorage] = useState<string>();
   const [bridge, setBridge] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -42,8 +46,8 @@ export function UploadDialog({ source, servers, initial, onDone, onClose }: Prop
   const storages = diskStorages(resources);
   const into = storages.find((s) => s.name === storage)?.name ?? storages[0]?.name ?? "";
   const plug = bridge ?? resources?.bridges[0] ?? "";
-  const staging = resources?.storages.some((s) => s.content.includes("import")) ?? true;
-  const ready = resources && into && staging && isRemoteName(name) && !busy;
+  const staging = esxi || (resources?.storages.some((s) => s.content.includes("import")) ?? true);
+  const ready = resources && into && staging && named && !busy;
 
   const submit = () => {
     setBusy(true);
@@ -147,7 +151,12 @@ export function UploadDialog({ source, servers, initial, onDone, onClose }: Prop
               onBridge={setBridge}
             />
           </div>
-          {!isRemoteName(name) && <p className="field-error">{t("errors.pve.bad_name")}</p>}
+          {!named && (
+            <p className="field-error">
+              {t(esxi ? "errors.esxi.bad_name" : "errors.pve.bad_name")}
+            </p>
+          )}
+          {esxi && <p className="muted">{t("esxi.copyHint")}</p>}
         </>
       )}
     </Dialog>

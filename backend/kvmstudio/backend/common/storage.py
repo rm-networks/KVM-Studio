@@ -66,6 +66,9 @@ class Storage:
         src: Path | str, src_fmt: str, dest: Path, fmt: str, on_progress: Callable[[float], None]
     ) -> None:
         try:
-            qemu_img.convert_progress(src, src_fmt, dest, fmt, on_progress)
+            if fmt == "vmdk":
+                qemu_img.convert_to_stream(src, src_fmt, dest, on_progress)
+            else:
+                qemu_img.convert_progress(src, src_fmt, dest, fmt, on_progress)
         except (qemu_img.QemuImgError, OSError) as exc:
             raise Failed("storage.failed", str(exc)) from exc

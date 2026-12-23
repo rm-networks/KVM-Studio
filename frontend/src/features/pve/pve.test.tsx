@@ -19,7 +19,7 @@ import { PveTree } from "./PveTree";
 import {
   type PveActions,
   PveContext,
-  copies,
+  copiesFrom,
   findRemote,
   isServerTab,
   remoteTab,
@@ -126,15 +126,21 @@ describe("an ESXi server", () => {
 
   it("offers only what it can do", () => {
     const shown = labels("shutoff");
-    expect(shown).toEqual(expect.arrayContaining(["pve.delete", "menu.snapshotManager"]));
-    for (const absent of ["pve.download", "pve.transfer", "menu.clone", "menu.files"])
-      expect(shown).not.toContain(absent);
+    expect(shown).toEqual(
+      expect.arrayContaining([
+        "pve.delete",
+        "menu.snapshotManager",
+        "pve.download",
+        "pve.transfer",
+      ]),
+    );
+    for (const absent of ["menu.clone", "menu.files"]) expect(shown).not.toContain(absent);
     expect(labels("running")).not.toContain("power.pause");
   });
 
-  it("is never where a VM is copied", () => {
-    expect(copies(esxi)).toBe(false);
-    expect(copies(server)).toBe(true);
+  it("gives its VMs without the tools Proxmox VE takes", () => {
+    expect(copiesFrom(esxi)).toBe(true);
+    expect(copiesFrom({ ...esxi, connected: false })).toBe(false);
     expect(webAddress(esxi, 3)).toBe("https://pve.lan:443/ui/#/host/vms/3");
   });
 });

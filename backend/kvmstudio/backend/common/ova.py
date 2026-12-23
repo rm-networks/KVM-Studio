@@ -26,7 +26,6 @@ from ..errors import Conflict, Denied, Failed
 from . import ovf, qemu_img
 
 CHUNK = 1024 * 1024
-VMDK_OPTIONS = "subformat=streamOptimized,adapter_type=lsilogic,compat6"
 # Beyond, the sizes no longer fit the plain tar header the OVF standard asks for.
 USTAR_LIMIT = 8 * 1024**3
 # Share of the work spent converting the disks; packing them is the rest.
@@ -98,9 +97,7 @@ def write(
                 task.report((start + part * share) * CONVERTING, dest.name)
 
             progress(0)
-            qemu_img.convert_progress(
-                source.path, source.format, target, "vmdk", progress, options=VMDK_OPTIONS
-            )
+            qemu_img.convert_to_stream(source.path, source.format, target, progress)
             before += source.capacity
 
         # Every disk is read twice: for its digest, then into the archive.

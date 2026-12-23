@@ -1,0 +1,263 @@
+"""Copies of a VM between two places: this computer, a Proxmox VE or an ESXi server.
+
+Where it comes from gives a `Source`: what the VM is, and how to get its disks.
+Where it goes makes a VM of it, whatever the source: `to_computer` here, and
+`to_server` in pve.transfer and esxi.transfer. The source is never changed nor
+removed. The VM must be powered off, and what was made is removed when the copy
+fails or is cancelled.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import shutil
+import tempfile
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Literal, cast
+
+from ..backend import Backend
+from ..backend.profiles import DiskBus, NicModel
+from ..backend.types import NewVm, NicChoice
+from ..config import Config
+from ..errors import ApiException
+from ..paths import library_root
+from .library import check_folder
+from .tasks import Task
+from .templates import is_template
+
+# Reported with the result, for the interface to say.
+NO_TPM = "tpm_not_copied"
+NO_FIRMWARE = "firmware_not_copied"
+
+_PROFILE_OF = {"l24": "linux", "l26": "linux", "win11": "windows11", "win10": "windows10",
+               "win8": "windows10", "win7": "windows10"}  # fmt: skip
+_OSTYPE_OF = {"windows11": "win11", "windows10": "win10", "windows-server": "win11",
+              "linux": "l26", "nested": "l26"}  # fmt: skip
+NIC_HERE: dict[str, NicModel] = {
+    "virtio": "virtio", "e1000": "e1000e", "e1000e": "e1000e",
+    "rtl8139": "rtl8139", "vmxnet3": "vmxnet3",
+}  # fmt: skip
+
+# What a disk is written as on the way: qcow2, or VMDK as ESXi takes it.
+Written = Literal["qcow2", "vmdk"]
+Tell = Callable[[float], None]
+
+
+@dataclass(frozen=True, slots=True)
+class SourceDisk:
+    bus: DiskBus
+    # Bytes the VM sees.
+    size: int
+    # Writes the disk to the file, in this format, telling how far it is (0 to 1).
+    write: Callable[[Task, Path, Written, Tell], None]
+    # Its place in the VM, when the source is a Proxmox VE server.
+    key: str | None = None
+
+
+@dataclass(slots=True)
+class Source:
+    # The server it is on; "" for this computer.
+    host: str
+    name: str
+    # The guest system, by its Proxmox VE name.
+    ostype: str
+    memory_mib: int
+    sockets: int
+    cores: int
+    uefi: bool
+    secure_boot: bool
+    tpm: bool
+    notes: str
+    # Models of the network cards.
+    nics: list[str]
+    disks: list[SourceDisk]
+    template: bool = False
+    # Bytes written in the disks, when the server says it.
+    used: int = 0
+    # Room the copy takes here on the way, besides the disks themselves.
+    passing: int = 0
+    # Writes the UEFI boot entries; None when they cannot be taken elsewhere.
+    firmware: Callable[[Path], bool | None] | None = None
+    # Last check before the copy: may ask the person to accept a key.
+    unlock: Callable[[], None] = field(default=lambda: None)
+
+
+def powered_off(state: str) -> None:
+    if state != "shutoff":
+        raise ApiException(409, "vm.not_shut_off", "Power the virtual machine off first")
+
+
+def with_disks(disks: list[SourceDisk]) -> list[SourceDisk]:
+    if not disks:
+        raise ApiException(409, "pve.no_disk", "The virtual machine has no disk to copy")
+    return disks
+
+
+def working_space(config: Config, source: Source) -> Path:
+    """The folder where disks wait on their way to a server."""
+    root = library_root(config)
+    space = root if root is not None and root.is_dir() else Path(tempfile.gettempdir())
+    enough_here(space, source.used + source.passing)
+    return space
+
+
+def enough_here(folder: Path, needed: int) -> None:
+    free = shutil.disk_usage(folder).free
+    if needed > free:
+        raise ApiException(409, "pve.no_space", f"{needed} bytes to copy, {free} bytes free")
+
+
+def from_computer(backend: Backend, uuid: str) -> Source:
+    record = backend.vms.record(uuid)
+    powered_off("active" if record.active else record.summary.state)
+    hardware, options = backend.hardware.get(uuid), backend.options.get(uuid)
+    paths = {d.target: d for d in record.disks if d.device == "disk" and d.path}
+    disks = []
+    for drive in hardware.disks:
+        disk = paths.get(drive.target)
+        if disk is None or disk.path is None:
+            continue
+        if disk.source_type != "file":
+            raise ApiException(422, "clone.unsupported_disk", f"{disk.target} is not a file")
+        info = backend.storage.image_info(Path(disk.path), disk.format)
+        if info is None:
+            raise ApiException(403, "clone.unreadable_disk", f"Cannot read {disk.path}")
+        size = int(info.get("virtual-size") or 0)
+        disks.append(
+            SourceDisk(
+                cast(DiskBus, drive.bus),
+                size,
+                _convert(backend, Path(disk.path), disk.format, size),
+            )
+        )
+    return Source(
+        host="",
+        name=record.summary.name,
+        ostype=_OSTYPE_OF.get(options.profile or "", "other"),
+        memory_mib=hardware.memory_mib,
+        sockets=1,
+        cores=hardware.vcpus,
+        uefi=options.firmware == "uefi",
+        secure_boot=options.secure_boot,
+        tpm=options.tpm,
+        notes=options.notes,
+        nics=[n.model if n.model in NIC_HERE else "virtio" for n in hardware.nics],
+        disks=with_disks(disks),
+        template=is_template(record.metadata),
+        firmware=lambda file: backend.vms.firmware_variables(uuid, file),
+    )
+
+
+def _convert(
+    backend: Backend, path: Path, fmt: str, size: int
+) -> Callable[[Task, Path, Written, Tell], None]:
+    def write(task: Task, dest: Path, written: Written, tell: Tell) -> None:
+        def step(part: float) -> None:
+            task.measure("converting", int(part * size), size)
+            tell(part)
+
+        backend.storage.copy_with_progress(path, fmt, dest, written, step)
+
+    return write
+
+
+def to_computer(
+    source: Source,
+    backend: Backend,
+    config: Config,
+    *,
+    name: str,
+    folder: str,
+    network: str | None,
+) -> Callable[[Task], dict[str, Any]]:
+    """Check a copy to the library of this computer; the job makes it."""
+    root = library_root(config)
+    if root is None:
+        raise ApiException(409, "library.no_location", "No VM location is configured")
+    folder = check_folder(folder)
+    parent = root / folder if folder else root
+    if not parent.is_dir():
+        raise ApiException(404, "library.no_folder", f"{folder or root} does not exist")
+    vm_dir = parent / name
+    if any(v.name == name for v in backend.vms.summaries()):
+        raise ApiException(409, "vm.exists", f"{name} already exists")
+    if vm_dir.exists():
+        raise ApiException(409, "library.exists", f"{vm_dir} already exists")
+    enough_here(parent, source.used + source.passing)
+    source.unlock()
+
+    def job(task: Task) -> dict[str, Any]:
+        warnings = []
+        task.source, task.destination = source.host, str(parent)
+        task.leftovers.add_folder(vm_dir)
+        vm_dir.mkdir()
+        uuid = None
+        try:
+            total, done = sum(d.size for d in source.disks) or 1, 0
+            files = []
+            for i, disk in enumerate(source.disks):
+                dest = vm_dir / (f"{name}-{i + 1}.qcow2" if i else f"{name}.qcow2")
+                files.append(dest)
+
+                def tell(part: float, done: int = done, size: int = disk.size) -> None:
+                    task.report(0.97 * (done + part * size) / total, name)
+
+                tell(0)
+                disk.write(task, dest, "qcow2", tell)
+                done += disk.size
+            task.enter("creating")
+            uuid = backend.creation.create(
+                config,
+                NewVm(
+                    name=name,
+                    folder=folder,
+                    profile=_PROFILE_OF.get(source.ostype, "other"),
+                    iso=None,
+                    existing_disk=str(files[0]),
+                    extra_disks=[str(f) for f in files[1:]],
+                    existing_mode="in_place",
+                    disk_gib=0,
+                    disk_bus=source.disks[0].bus,
+                    disk_format="qcow2",
+                    preallocate=False,
+                    memory_mib=source.memory_mib,
+                    vcpus=source.sockets * source.cores,
+                    nics=[
+                        NicChoice(network, NIC_HERE.get(model, "virtio"))
+                        for model in source.nics
+                        if network
+                    ],
+                    uefi=source.uefi,
+                    secure_boot=source.uefi and source.secure_boot,
+                    tpm=source.tpm,
+                ),
+            )
+            if source.notes:
+                backend.hardware.set_notes(uuid, source.notes)
+            if source.tpm:
+                warnings.append(NO_TPM)
+            if source.uefi and not _firmware_here(uuid):
+                warnings.append(NO_FIRMWARE)
+        except BaseException:
+            if uuid is not None:
+                with contextlib.suppress(Exception):
+                    backend.vms.undefine(uuid, delete_nvram=True)
+            shutil.rmtree(vm_dir, ignore_errors=True)
+            raise
+        return {"uuid": uuid, "name": name, "warnings": warnings}
+
+    def _firmware_here(uuid: str) -> bool:
+        """The UEFI boot entries: without them some systems are not found at start."""
+        if source.firmware is None:
+            return False
+        dump = vm_dir / ".efivars.raw"
+        try:
+            return bool(source.firmware(dump)) and backend.vms.set_firmware_variables(uuid, dump)
+        except ApiException:
+            return False
+        finally:
+            dump.unlink(missing_ok=True)
+
+    return job

@@ -44,7 +44,6 @@ import {
   findServer,
   isRemoteTab,
   isServerTab,
-  copies,
 } from "../features/pve/pveContext";
 import { remoteAllows, remoteMenu } from "../features/pve/pveMenu";
 import { ServerTab } from "../features/pve/ServerTab";
@@ -406,7 +405,7 @@ function MainWindow() {
   };
   // A LAN guest keeps the default list: Preferences belong to the owner.
   const hotkeys = (!guest && info?.ui.hotkeys) || DEFAULT_HOTKEYS;
-  const canCopy = pve?.servers.some(copies) ?? false;
+  const canCopy = pve?.servers.some((s) => s.connected) ?? false;
   const vmCommands: VmCommands = {
     openTab: (vm) => openVm(vm.uuid, vm.name),
     settings: (vm) => setSettingsFor(vm.uuid),

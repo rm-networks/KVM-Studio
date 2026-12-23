@@ -20,7 +20,6 @@ import { ConnectDialog } from "./ConnectDialog";
 import { CreateDialog } from "./CreateDialog";
 import { DownloadDialog } from "./DownloadDialog";
 import {
-  copies,
   type CopySource,
   type PveActions,
   type RemoteVm,
@@ -246,7 +245,7 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
       <UploadDialog
         source={source}
         servers={servers.filter(
-          (s) => copies(s) && !("remote" in source && source.remote.server.id === s.id),
+          (s) => s.connected && !("remote" in source && source.remote.server.id === s.id),
         )}
         initial={server}
         onDone={refresh}

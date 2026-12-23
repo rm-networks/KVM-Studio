@@ -130,7 +130,10 @@ class Plan:
         self.changes.append(_change("add", controller))
         return number(controller, "key"), 0
 
-    def add_disk(self, bus: str, datastore: str, size_gib: int) -> None:
+    def add_disk(
+        self, bus: str, datastore: str, size_gib: int = 0, *, size: int | None = None
+    ) -> None:
+        """A new disk, its size in GiB or, for the copy of another one, in bytes."""
         if bus not in _NEW:
             raise _bad(f"no {bus} bus on this server")
         controller, unit = self._slot(bus)
@@ -146,7 +149,8 @@ class Plan:
             ),
             el("controllerKey", controller),
             el("unitNumber", unit),
-            el("capacityInKB", size_gib * GIB_KIB),
+            el("capacityInKB", size_gib * GIB_KIB if size is None else -(-size // 1024)),
+            el("capacityInBytes", size) if size is not None else None,
             kind="VirtualDisk",
         )
         self.devices.append(disk)
@@ -203,6 +207,24 @@ def _places(devices: list[ET.Element]) -> dict[str, ET.Element]:
         elif _is_nic(device):
             found[f"net{number(device, 'key') - FIRST_NIC}"] = device
     return found
+
+
+def exported_disks(config: ET.Element) -> list[tuple[str, int]]:
+    """Its disks: the key an export gives each one, and its size in bytes."""
+    found = config.findall("hardware/device")
+    controllers = {
+        number(d, "key"): f"{kind_of(d)}{number(d, 'busNumber')}"
+        for d in found
+        if kind_of(d) in _BUSES
+    }
+    return [
+        (
+            f"{controllers.get(_on(d) or 0, '?')}:{number(d, 'unitNumber')}",
+            number(d, "capacityInKB") * 1024,
+        )
+        for d in found
+        if kind_of(d) == "VirtualDisk"
+    ]
 
 
 def _drive(key: str, device: ET.Element) -> RemoteDrive:

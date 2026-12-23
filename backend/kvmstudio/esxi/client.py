@@ -5,6 +5,7 @@ As for the other servers, nothing is sent before its certificate is accepted.
 
 from __future__ import annotations
 
+import contextlib
 import http.client
 import ssl
 import threading
@@ -262,30 +263,56 @@ class EsxiClient:
 
     def put(self, datastore: str, path: str, file: Path, on_sent: Callable[[int], None]) -> None:
         """Send a file, streamed; on_sent hears how many bytes went, and may raise."""
+        query = urlencode({"dcPath": DATACENTER, "dsName": datastore})
+        where = f"/folder/{quote(path)}?{query}"
+        self.send("PUT", where, file, lambda chunk: on_sent(len(chunk)))
 
+    def send(
+        self,
+        method: str,
+        where: str,
+        file: Path,
+        on_sent: Callable[[bytes], None],
+        kind: str = "application/octet-stream",
+    ) -> None:
         def body() -> Iterator[bytes]:
             with file.open("rb") as f:
                 while chunk := f.read(CHUNK):
                     yield chunk
-                    on_sent(len(chunk))
+                    on_sent(chunk)
 
-        query = urlencode({"dcPath": DATACENTER, "dsName": datastore})
+        length = {"Content-Length": str(file.stat().st_size), "Content-Type": kind}
+        with self._answer(method, where, body(), length) as response:
+            response.read(MAX_ANSWER)
+
+    def fetch(self, where: str, dest: Path, on_read: Callable[[bytes], None]) -> None:
+        """Write a file of the server here; on_read hears each part, and may raise."""
+        with self._answer("GET", where) as response, dest.open("wb") as f:
+            while chunk := response.read(CHUNK):
+                f.write(chunk)
+                on_read(chunk)
+
+    @contextlib.contextmanager
+    def _answer(
+        self,
+        method: str,
+        where: str,
+        body: Iterator[bytes] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> Iterator[http.client.HTTPResponse]:
         conn = self._connection(timeout=600)
         try:
-            conn.request(
-                "PUT",
-                f"/folder/{quote(path)}?{query}",
-                body(),
-                {**self.headers(), "Content-Length": str(file.stat().st_size)},
-            )
+            conn.request(method, where, body, {**self.headers(), **(headers or {})})
             response = conn.getresponse()
-            response.read(MAX_ANSWER)
+            if response.status not in (200, 201):
+                said = " ".join(response.read(2000).decode(errors="replace").split())
+                reason = f"HTTP {response.status} {said or response.reason}"
+                raise ApiException(409, "pve.refused", reason)
+            yield response
         except (OSError, http.client.HTTPException) as exc:
             raise unreachable(self.host, self.port, exc) from exc
         finally:
             conn.close()
-        if response.status not in (200, 201):
-            raise ApiException(409, "pve.refused", f"HTTP {response.status} {response.reason}")
 
 
 class EsxiServers(Connections[EsxiClient]):

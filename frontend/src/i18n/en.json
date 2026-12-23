@@ -438,7 +438,7 @@
       "no_device": "This device is no longer there.",
       "bad_snapshot_name": "2 to 40 letters, digits, hyphens or underscores, starting with a letter.",
       "too_old_for_files": "This server is too old to copy files from its virtual machines.",
-      "no_space_there": "Not enough room on the server for the copy: it goes through its import storage."
+      "no_space_there": "Not enough room on the server for the copy."
     },
     "options": {
       "no_folder": "The folder of this virtual machine is missing."
@@ -473,7 +473,9 @@
       "image_exists": "The server already has an image with this name.",
       "network_exists": "A network already has this name.",
       "no_network": "This network no longer exists.",
-      "management_network": "The server itself uses this network: it cannot be changed from here."
+      "management_network": "The server itself uses this network: it cannot be changed from here.",
+      "damaged": "A disk arrived damaged: the copy was removed. Try again.",
+      "no_datastore": "This datastore no longer exists."
     },
     "import": {
       "no_file": "This file does not exist any more.",
@@ -1704,7 +1706,9 @@
     "editNetwork": "Edit Network",
     "deleteNetwork": "Delete Network",
     "deleteNetworkConfirm": "Delete the network {{name}} of {{host}}?",
-    "certificateHint": "Compare this SHA-256 fingerprint with that of the certificate a browser shows on the web interface of the server, from a computer you trust. It is remembered once accepted."
+    "certificateHint": "Compare this SHA-256 fingerprint with that of the certificate a browser shows on the web interface of the server, from a computer you trust. It is remembered once accepted.",
+    "downloadIntro": "The disks are read from {{host}} over HTTPS. The virtual machine stays on the server.",
+    "copyHint": "The disks are placed on a SATA controller, which every system can read. UEFI boot entries and the TPM are not copied."
   },
   "activity": {
     "title": "Activity",

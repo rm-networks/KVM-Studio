@@ -16,7 +16,9 @@ from ..pve import transfer
 from ..pve import vms as remote
 from ..pve.servers import Connections, Server, Servers
 from ..services import activity
+from ..services.copies import from_computer, to_computer
 from ..services.tasks import TaskRegistry
+from . import copies
 from .clone import TaskInfo, task_info
 from .vms import VmName
 
@@ -362,20 +364,11 @@ def download(
     ctx: Context, request: Request, server_id: str, vmid: int, body: DownloadRequest
 ) -> TaskInfo:
     """Copy a VM of the server to this computer: follow /tasks/{id}."""
-    servers = _servers(request)
-    job = transfer.prepare_download(
-        servers,
-        servers.server(server_id),
-        ctx.backend,
-        ctx.config,
-        vmid,
-        name=body.name,
-        folder=body.folder,
-        network=body.network,
-        accepted_key=body.accepted_key,
+    source = copies.from_server(ctx, request, server_id, vmid, body.accepted_key)
+    job = to_computer(
+        source, ctx.backend, ctx.config, name=body.name, folder=body.folder, network=body.network
     )
-    registry: TaskRegistry = request.app.state.tasks
-    return task_info(registry.start("pve_download", job))
+    return copies.start(request, "pve_download", job)
 
 
 @router.post("/servers/{server_id}/vms/{vmid}/transfer", status_code=202)
@@ -383,36 +376,16 @@ def transfer_vm(
     ctx: Context, request: Request, server_id: str, vmid: int, body: TransferRequest
 ) -> TaskInfo:
     """Copy a VM of the server to another server: follow /tasks/{id}."""
-    servers = _servers(request)
-    job = transfer.prepare_transfer(
-        servers,
-        servers.server(server_id),
-        servers.client(body.server),
-        ctx.backend,
-        ctx.config,
-        vmid,
-        node=body.node,
-        storage=body.storage,
-        bridge=body.bridge,
-        name=body.name,
-        accepted_key=body.accepted_key,
-    )
-    registry: TaskRegistry = request.app.state.tasks
-    return task_info(registry.start("pve_transfer", job))
+    source = copies.from_server(ctx, request, server_id, vmid, body.accepted_key)
+    there = body.model_dump(include={"node", "storage", "bridge", "name"})
+    job = copies.into_server(ctx, request, source, body.server, **there)
+    return copies.start(request, "pve_transfer", job)
 
 
 @router.post("/servers/{server_id}/upload", status_code=202)
 def upload(ctx: Context, request: Request, server_id: str, body: UploadRequest) -> TaskInfo:
     """Copy a VM of this computer to the server: follow /tasks/{id}."""
-    job = transfer.prepare_upload(
-        _servers(request).client(server_id),
-        ctx.backend,
-        ctx.config,
-        body.uuid,
-        node=body.node,
-        storage=body.storage,
-        bridge=body.bridge,
-        name=body.name,
-    )
-    registry: TaskRegistry = request.app.state.tasks
-    return task_info(registry.start("pve_upload", job))
+    source = from_computer(ctx.backend, body.uuid)
+    there = body.model_dump(include={"node", "storage", "bridge", "name"})
+    job = copies.into_server(ctx, request, source, server_id, **there)
+    return copies.start(request, "pve_upload", job)

@@ -8,6 +8,7 @@ import {
   type VmSummary,
 } from "../../api/client";
 
+import { features } from "../../platform/features";
 import type { Away } from "./away";
 
 /** A VM of a server, with the server it is on. */
@@ -73,8 +74,9 @@ export function findRemote(pve: PveActions | null, tab: string): RemoteVm | null
   return server && vm ? { server, vm } : null;
 }
 
-/** Whether VMs can be copied to this server and from it. */
-export const copies = (server: PveServer) => server.connected && !isEsxiId(server.id);
+/** Whether the disks of its VMs can be read: from Proxmox VE, it takes tools this system may lack. */
+export const copiesFrom = (server: PveServer) =>
+  server.connected && (isEsxiId(server.id) || features().remote_disk_copy);
 
 /** The address of the web interface of a server. */
 export function webAddress(server: PveServer, vmid?: number): string {

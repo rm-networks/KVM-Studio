@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ApiError, api, type LibraryInfo, type Network } from "../../api/client";
+import { ApiError, api, isEsxiId, type LibraryInfo, type Network } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { useTasks } from "../../components/taskContext";
@@ -110,7 +110,11 @@ export function DownloadDialog({ remote, initialFolder = "", library, taken, onC
       ) : (
         <>
           {error && <ErrorMessage error={error} />}
-          <p>{t("pve.downloadIntro", { host: server.host })}</p>
+          <p>
+            {t(isEsxiId(server.id) ? "esxi.downloadIntro" : "pve.downloadIntro", {
+              host: server.host,
+            })}
+          </p>
           <div className="form">
             <label htmlFor="pve-local-name">{t("pve.name")}</label>
             <input

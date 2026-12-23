@@ -27,7 +27,7 @@ _POWER: dict[Power, tuple[str, bool]] = {
     "shutdown": ("ShutdownGuest", False),
     "reboot": ("RebootGuest", False),
 }
-_GUESTS = {
+GUESTS = {
     "l26": "other6xLinux64Guest",
     "win11": "windows11_64Guest",
     "win10": "windows9_64Guest",
@@ -100,7 +100,7 @@ def create(client: EsxiClient, new: NewRemoteVm) -> RemoteVm:
     spec = el(
         "config",
         el("name", check_name(new.name)),
-        el("guestId", _GUESTS[new.ostype]),
+        el("guestId", GUESTS[new.ostype]),
         el("annotation", new.notes) if new.notes else None,
         el("files", el("vmPathName", f"[{devices.check_datastore(new.storage)}]")),
         el("numCPUs", new.cores * new.sockets),

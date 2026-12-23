@@ -438,7 +438,7 @@
       "no_device": "Ce périphérique n'est plus là.",
       "bad_snapshot_name": "De 2 à 40 lettres, chiffres, tirets ou tirets bas, en commençant par une lettre.",
       "too_old_for_files": "Ce serveur est trop ancien pour copier des fichiers depuis ses machines virtuelles.",
-      "no_space_there": "Pas assez de place sur le serveur pour la copie : elle passe par son stockage d'import."
+      "no_space_there": "Pas assez de place sur le serveur pour la copie."
     },
     "options": {
       "no_folder": "Le dossier de cette machine virtuelle est introuvable."
@@ -473,7 +473,9 @@
       "image_exists": "Le serveur a déjà une image de ce nom.",
       "network_exists": "Un réseau porte déjà ce nom.",
       "no_network": "Ce réseau n'existe plus.",
-      "management_network": "Le serveur lui-même utilise ce réseau : il ne se modifie pas d'ici."
+      "management_network": "Le serveur lui-même utilise ce réseau : il ne se modifie pas d'ici.",
+      "damaged": "Un disque est arrivé abîmé : la copie a été supprimée. Réessayez.",
+      "no_datastore": "Cette banque de données n'existe plus."
     },
     "import": {
       "no_file": "Ce fichier n'existe plus.",
@@ -1704,7 +1706,9 @@
     "editNetwork": "Modifier le réseau",
     "deleteNetwork": "Supprimer le réseau",
     "deleteNetworkConfirm": "Supprimer le réseau {{name}} de {{host}} ?",
-    "certificateHint": "Comparez cette empreinte SHA-256 avec celle du certificat que montre un navigateur sur l'interface web du serveur, depuis un ordinateur de confiance. Elle est retenue une fois acceptée."
+    "certificateHint": "Comparez cette empreinte SHA-256 avec celle du certificat que montre un navigateur sur l'interface web du serveur, depuis un ordinateur de confiance. Elle est retenue une fois acceptée.",
+    "downloadIntro": "Les disques sont lus sur {{host}} par HTTPS. La machine virtuelle reste sur le serveur.",
+    "copyHint": "Les disques sont placés sur un contrôleur SATA, que tous les systèmes savent lire. Les entrées de démarrage UEFI et le TPM ne sont pas copiés."
   },
   "activity": {
     "title": "Activité",
