@@ -22,6 +22,7 @@ _kernel32.OpenProcess.restype = wintypes.HANDLE
 _kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
 _kernel32.GetCurrentProcess.restype = wintypes.HANDLE
 _kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+_kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
 _advapi32.OpenProcessToken.argtypes = [
     wintypes.HANDLE,
     wintypes.DWORD,
@@ -38,6 +39,7 @@ _advapi32.GetLengthSid.argtypes = [ctypes.c_void_p]
 _advapi32.GetLengthSid.restype = wintypes.DWORD
 
 QUERY_LIMITED_INFORMATION = 0x1000
+_SYNCHRONIZE = 0x100000
 _ERROR_ACCESS_DENIED = 5
 _ERROR_INSUFFICIENT_BUFFER = 122
 _TOKEN_QUERY = 8
@@ -73,6 +75,14 @@ def process(pid: int) -> Iterator[int | None]:
     finally:
         if handle:
             _kernel32.CloseHandle(handle)
+
+
+def wait_process(pid: int, seconds: float) -> None:
+    """Return once a process is gone, or after this delay."""
+    handle = _kernel32.OpenProcess(_SYNCHRONIZE, False, pid)
+    if handle:
+        _kernel32.WaitForSingleObject(handle, int(seconds * 1000))
+        _kernel32.CloseHandle(handle)
 
 
 def _account(handle: int) -> bytes | None:

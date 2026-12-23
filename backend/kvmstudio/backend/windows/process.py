@@ -57,10 +57,21 @@ def launch(
             time.sleep(0.05)
         else:
             qmp.pid = proc.pid
+            if sys.platform == "win32":
+                # It outlives us: Python must not go on watching it.
+                proc.returncode = 0
             return qmp
     proc.kill()
     proc.wait()
     raise Failed("libvirt.error", _reason(log) or "QEMU does not answer")
+
+
+def wait_gone(pid: int, seconds: float) -> None:
+    """Windows keeps the files of a process from being deleted until it is gone."""
+    if sys.platform == "win32" and pid:
+        from ...winapi import wait_process
+
+        wait_process(pid, seconds)
 
 
 def _reason(log: Path) -> str:

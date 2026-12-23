@@ -98,6 +98,16 @@ def test_a_snapshot_gives_back_the_disks_and_the_hardware(
     assert backend.snapshots.all(uuid) == []
 
 
+def test_the_files_of_a_vm_go_as_soon_as_it_is_off(backend: WindowsBackend, config: Config) -> None:
+    for turn in range(3):
+        uuid = backend.creation.create(config, new_vm(f"vm {turn}"))
+        backend.vms.power(uuid, "start")
+        backend.vms.power(uuid, "poweroff")
+        machine = backend.store.get(uuid)
+        Path(str(machine.drives("disk")[0].path)).unlink()
+        Path(str(machine.nvram)).unlink()
+
+
 def test_a_running_vm_takes_no_snapshot(backend: WindowsBackend, config: Config) -> None:
     uuid = backend.creation.create(config, new_vm("busy"))
     backend.vms.power(uuid, "start")

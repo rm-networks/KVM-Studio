@@ -125,6 +125,10 @@ class Runtime:
             live.qmp.execute("cont")
 
     def _on_close(self, uuid: str) -> None:
+        # Off only once its disks can be copied, changed or deleted.
+        closing = self._live.get(uuid)
+        if closing is not None:
+            process.wait_gone(closing.qmp.pid, STOP_TIMEOUT / 2)
         with self._lock:
             live = self._live.pop(uuid, None)
             ended = self._ended.pop(uuid, None)
