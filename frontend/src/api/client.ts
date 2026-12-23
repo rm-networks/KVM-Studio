@@ -77,6 +77,7 @@ export type UninstallPlan = components["schemas"]["UninstallPlan"];
 export type UninstallRequest = components["schemas"]["UninstallRequest"];
 export type UninstallReport = components["schemas"]["UninstallReport"];
 export type CloneRequest = components["schemas"]["CloneRequest"];
+export type ActivityEntry = components["schemas"]["ActivityEntry"];
 export type TaskInfo = components["schemas"]["TaskInfo"];
 export type PveServer = components["schemas"]["PveServer"];
 export type PveVm = components["schemas"]["PveVm"];
@@ -229,6 +230,9 @@ export const api = {
   linkedClones: (uuid: string) =>
     request<{ names: string[] }>("GET", `${vmPath(uuid)}/linked-clones`),
   task: (id: string) => task(request<TaskInfo>("GET", taskPath(id)), id),
+  /** Every operation of this computer under way. */
+  tasks: () => request<TaskInfo[]>("GET", "/api/tasks"),
+  activity: () => request<ActivityEntry[]>("GET", "/api/activity"),
   cancelTask: (id: string) => task(request<TaskInfo>("POST", `${taskPath(id)}/cancel`), id),
   rename: (uuid: string, name: string) => request<undefined>("PATCH", vmPath(uuid), { name }),
   setNotes: (uuid: string, notes: string) =>

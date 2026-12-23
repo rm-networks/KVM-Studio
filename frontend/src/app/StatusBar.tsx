@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { AppInfo, VmSummary } from "../api/client";
 import { useTasks } from "../components/taskContext";
+import { progressText } from "../features/activity/progress";
 import type { ConsoleHandle } from "../features/console/consoleRegistry";
 import "./StatusBar.css";
 
@@ -11,9 +12,11 @@ interface Props {
   vms: VmSummary[] | null;
   libvirtLost: boolean;
   vmConsole: ConsoleHandle | null;
+  /** Opens the details of what is under way. */
+  onActivity?: () => void;
 }
 
-export function StatusBar({ info, vms, libvirtLost, vmConsole }: Props) {
+export function StatusBar({ info, vms, libvirtLost, vmConsole, onActivity }: Props) {
   const { t } = useTranslation();
   const { tasks, cancel } = useTasks();
   const running = vms?.filter((vm) => vm.state === "running").length ?? 0;
@@ -54,15 +57,25 @@ export function StatusBar({ info, vms, libvirtLost, vmConsole }: Props) {
       {tasks.map(({ info, label, cancelling }) => {
         // No percentage when libvirt gives none (internal snapshots): a moving bar.
         const known = info.progress > 0;
+        const text = cancelling
+          ? t("tasks.cancelling", { label })
+          : known
+            ? t("tasks.progress", { label, percent: Math.round(info.progress * 100) })
+            : label;
         return (
           <span key={info.id} className="statusbar-task">
-            <span>
-              {cancelling
-                ? t("tasks.cancelling", { label })
-                : known
-                  ? t("tasks.progress", { label, percent: Math.round(info.progress * 100) })
-                  : label}
-            </span>
+            {onActivity ? (
+              <button
+                type="button"
+                className="statusbar-details"
+                title={progressText(info, t)}
+                onClick={onActivity}
+              >
+                {text}
+              </button>
+            ) : (
+              <span>{text}</span>
+            )}
             <span
               className={known ? "statusbar-meter" : "statusbar-meter statusbar-meter-busy"}
               role="progressbar"

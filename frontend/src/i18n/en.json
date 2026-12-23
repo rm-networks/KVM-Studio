@@ -56,7 +56,8 @@
     "export": "Export to OVA…",
     "connect": "Connect to Server…",
     "toServer": "Copy to a Server…",
-    "files": "Copy Files…"
+    "files": "Copy Files…",
+    "activity": "Activity…"
   },
   "toolbar": {
     "start": "Start",
@@ -332,7 +333,8 @@
     },
     "task": {
       "failed": "The operation failed.",
-      "not_found": "This operation is no longer known."
+      "not_found": "This operation is no longer known.",
+      "cancelled": "The operation was cancelled."
     },
     "snapshot": {
       "bad_name": "Snapshot names only take letters without accents, digits, hyphens, underscores and dots.",
@@ -1683,5 +1685,93 @@
     "deleteNetwork": "Delete Network",
     "deleteNetworkConfirm": "Delete the network {{name}} of {{host}}?",
     "certificateHint": "Compare this SHA-256 fingerprint with that of the certificate a browser shows on the web interface of the server, from a computer you trust. It is remembered once accepted."
+  },
+  "activity": {
+    "title": "Activity",
+    "running": "Under way",
+    "thisComputer": "this computer",
+    "route": "From {{from}} to {{to}}",
+    "cancelling": "Cancelling…",
+    "of": "{{done}} of {{total}}",
+    "speed": "{{size}}/s",
+    "left": "{{time}} left",
+    "seconds_one": "{{count}} s",
+    "seconds_other": "{{count}} s",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "hours": "{{hours}} h {{minutes}} min",
+    "phaseWith": "{{phase}}: {{rest}}",
+    "phase": {
+      "checking": "Checking",
+      "converting": "Preparing the disk",
+      "sending": "Sending",
+      "receiving": "Receiving",
+      "creating": "Creating the virtual machine"
+    },
+    "failedOnly": "Failures only",
+    "when": "Date",
+    "action": "Action",
+    "target": "On",
+    "who": "By",
+    "result": "Result",
+    "owner": "You",
+    "done": "Done",
+    "empty": "Nothing to show.",
+    "withDetail": "{{name}}: {{detail}}",
+    "hint": "Passwords and the contents of files and virtual machines are never written in this list.",
+    "kind": {
+      "login": "Sign-in",
+      "logout": "Sign-out",
+      "cleanup": "Leftovers of an interrupted copy removed",
+      "preferences": "Preferences changed",
+      "privileged": "Administrator operation",
+      "uninstall": "Uninstallation",
+      "vm": {
+        "create": "Virtual machine created",
+        "delete": "Virtual machine deleted",
+        "rename": "Virtual machine renamed",
+        "power": "Power",
+        "clone": "Virtual machine cloned",
+        "template": "Template",
+        "move": "Virtual machine moved",
+        "export": "Export to OVA",
+        "copy": "Virtual machine copied",
+        "hardware": "Settings changed",
+        "stop_all": "All virtual machines",
+        "scan": "Virtual machines imported"
+      },
+      "snapshot": {
+        "take": "Snapshot taken",
+        "revert": "Snapshot restored",
+        "delete": "Snapshot deleted"
+      },
+      "files": {
+        "send": "File sent",
+        "fetch": "File received"
+      },
+      "folder": {
+        "delete": "Folder deleted"
+      },
+      "network": {
+        "create": "Network created",
+        "edit": "Network changed",
+        "delete": "Network deleted"
+      },
+      "sharing": {
+        "password": "Guest password changed"
+      },
+      "server": {
+        "connect": "Server connected",
+        "disconnect": "Server disconnected",
+        "forget": "Server removed from the library",
+        "power": "Server restarted or shut down",
+        "shell": "Shell opened",
+        "storage": "Storage changed"
+      },
+      "image": {
+        "add": "Disc image added",
+        "delete": "Disc image deleted"
+      }
+    }
   }
 }

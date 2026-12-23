@@ -56,6 +56,7 @@ import { useVmActions } from "../features/vm/vmActionsContext";
 import { VmTab } from "../features/vm/VmTab";
 import { storeGuestLanguage } from "../i18n";
 import { filePicker } from "../platform/folders";
+import { ActivityDialog } from "../features/activity/ActivityDialog";
 import { AboutDialog } from "./AboutDialog";
 import { MenuBar } from "./MenuBar";
 import { StatusBar } from "./StatusBar";
@@ -95,6 +96,7 @@ function MainWindow() {
     useAppData();
   const [layout, setLayout] = useState<Layout>({ library: true, toolbar: true, statusBar: true });
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
+  const [activityOpen, setActivityOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [networkEditorOpen, setNetworkEditorOpen] = useState(false);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
@@ -412,6 +414,7 @@ function MainWindow() {
                     layout={layout}
                     onToggle={toggle}
                     onAbout={() => setAboutOpen(true)}
+                    onActivity={guest ? undefined : () => setActivityOpen(true)}
                     onNetworkEditor={guest ? undefined : () => setNetworkEditorOpen(true)}
                     onPreferences={guest ? undefined : () => setPreferencesOpen(true)}
                     onFirstRun={guest ? undefined : () => setFirstRunOpen(true)}
@@ -538,8 +541,10 @@ function MainWindow() {
                       vms={vms}
                       libvirtLost={libvirtLost}
                       vmConsole={activeTab !== HOME_TAB ? vmConsole : null}
+                      onActivity={guest ? undefined : () => setActivityOpen(true)}
                     />
                   )}
+                  {activityOpen && <ActivityDialog onClose={() => setActivityOpen(false)} />}
                   {consoleFullscreen && powerTarget && (
                     <FullscreenBar
                       vm={powerTarget}

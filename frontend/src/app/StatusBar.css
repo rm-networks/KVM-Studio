@@ -94,3 +94,15 @@
   width: 12px;
   height: 12px;
 }
+
+.statusbar-details {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.statusbar-details:hover {
+  text-decoration: underline;
+}

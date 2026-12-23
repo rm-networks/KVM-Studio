@@ -56,7 +56,8 @@
     "export": "Exporter en OVA…",
     "connect": "Se connecter à un serveur…",
     "toServer": "Copier vers un serveur…",
-    "files": "Copier des fichiers…"
+    "files": "Copier des fichiers…",
+    "activity": "Activité…"
   },
   "toolbar": {
     "start": "Démarrer",
@@ -332,7 +333,8 @@
     },
     "task": {
       "failed": "L'opération a échoué.",
-      "not_found": "Cette opération n'est plus connue."
+      "not_found": "Cette opération n'est plus connue.",
+      "cancelled": "L'opération a été annulée."
     },
     "snapshot": {
       "bad_name": "Un nom d'instantané ne prend que des lettres sans accent, des chiffres, des tirets, des tirets bas et des points.",
@@ -1683,5 +1685,93 @@
     "deleteNetwork": "Supprimer le réseau",
     "deleteNetworkConfirm": "Supprimer le réseau {{name}} de {{host}} ?",
     "certificateHint": "Comparez cette empreinte SHA-256 avec celle du certificat que montre un navigateur sur l'interface web du serveur, depuis un ordinateur de confiance. Elle est retenue une fois acceptée."
+  },
+  "activity": {
+    "title": "Activité",
+    "running": "En cours",
+    "thisComputer": "cet ordinateur",
+    "route": "De {{from}} vers {{to}}",
+    "cancelling": "Annulation…",
+    "of": "{{done}} sur {{total}}",
+    "speed": "{{size}}/s",
+    "left": "reste {{time}}",
+    "seconds_one": "{{count}} s",
+    "seconds_other": "{{count}} s",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "hours": "{{hours}} h {{minutes}} min",
+    "phaseWith": "{{phase}} : {{rest}}",
+    "phase": {
+      "checking": "Vérification",
+      "converting": "Préparation du disque",
+      "sending": "Envoi",
+      "receiving": "Réception",
+      "creating": "Création de la machine virtuelle"
+    },
+    "failedOnly": "Échecs seulement",
+    "when": "Date",
+    "action": "Action",
+    "target": "Sur",
+    "who": "Par",
+    "result": "Résultat",
+    "owner": "Vous",
+    "done": "Réussi",
+    "empty": "Rien à afficher.",
+    "withDetail": "{{name}} : {{detail}}",
+    "hint": "Les mots de passe et le contenu des fichiers et des machines virtuelles ne sont jamais écrits dans cette liste.",
+    "kind": {
+      "login": "Connexion",
+      "logout": "Déconnexion",
+      "cleanup": "Restes d'une copie interrompue supprimés",
+      "preferences": "Préférences modifiées",
+      "privileged": "Opération administrateur",
+      "uninstall": "Désinstallation",
+      "vm": {
+        "create": "Machine virtuelle créée",
+        "delete": "Machine virtuelle supprimée",
+        "rename": "Machine virtuelle renommée",
+        "power": "Alimentation",
+        "clone": "Machine virtuelle clonée",
+        "template": "Modèle",
+        "move": "Machine virtuelle déplacée",
+        "export": "Export en OVA",
+        "copy": "Machine virtuelle copiée",
+        "hardware": "Paramètres modifiés",
+        "stop_all": "Toutes les machines virtuelles",
+        "scan": "Machines virtuelles importées"
+      },
+      "snapshot": {
+        "take": "Instantané pris",
+        "revert": "Instantané restauré",
+        "delete": "Instantané supprimé"
+      },
+      "files": {
+        "send": "Fichier envoyé",
+        "fetch": "Fichier reçu"
+      },
+      "folder": {
+        "delete": "Dossier supprimé"
+      },
+      "network": {
+        "create": "Réseau créé",
+        "edit": "Réseau modifié",
+        "delete": "Réseau supprimé"
+      },
+      "sharing": {
+        "password": "Mot de passe invité modifié"
+      },
+      "server": {
+        "connect": "Serveur connecté",
+        "disconnect": "Serveur déconnecté",
+        "forget": "Serveur retiré de la bibliothèque",
+        "power": "Serveur redémarré ou éteint",
+        "shell": "Shell ouvert",
+        "storage": "Stockage modifié"
+      },
+      "image": {
+        "add": "Image disque ajoutée",
+        "delete": "Image disque supprimée"
+      }
+    }
   }
 }

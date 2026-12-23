@@ -17,6 +17,8 @@ interface Props {
   layout: Layout;
   onToggle: (key: keyof Layout) => void;
   onAbout: () => void;
+  /** What was done, and what is under way: the owner's. */
+  onActivity?: () => void;
   /** Host settings: none for a guest of LAN sharing. */
   onNetworkEditor?: () => void;
   onPreferences?: () => void;
@@ -58,6 +60,7 @@ export function MenuBar({
   layout,
   onToggle,
   onAbout,
+  onActivity,
   onNetworkEditor,
   onPreferences,
   onFirstRun,
@@ -174,6 +177,7 @@ export function MenuBar({
       "help",
       [
         item(m("documentation"), undefined, () => openLink(DOCS_URL)),
+        ...(onActivity ? [item(m("activity"), undefined, onActivity)] : []),
         ...(onFirstRun ? [item(m("firstRun"), undefined, onFirstRun)] : []),
         sep,
         item(m("about"), undefined, onAbout),

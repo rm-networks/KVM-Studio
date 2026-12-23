@@ -16,6 +16,9 @@ const running: TaskInfo = {
   result: { vm: "u1" },
   error_code: null,
   error_detail: null,
+  source: "",
+  destination: "",
+  phase: "",
 };
 
 function Start({ onEnd }: { onEnd: () => void }) {
