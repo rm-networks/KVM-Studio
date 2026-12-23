@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next";
 
 import type { ConsoleHandle } from "../features/console/consoleRegistry";
 import { SendKeyItems } from "../features/console/SendKeyItems";
-import { POWER_ACTIONS, type PowerTarget } from "../features/vm/power";
+import { powerActions, type PowerTarget } from "../features/vm/power";
 import type { SnapshotKind } from "../features/snapshots/SnapshotRequest";
 
 import "./Toolbar.css";
@@ -81,7 +81,7 @@ export function Toolbar({
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content className="menu" align="start" sideOffset={2}>
-            {POWER_ACTIONS.map((action) => (
+            {powerActions((a) => vm?.allows(a) ?? false).map((action) => (
               <DropdownMenu.Item
                 key={action}
                 className="menu-item"

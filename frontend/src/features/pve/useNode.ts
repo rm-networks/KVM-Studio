@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { ApiError, api, type PveNode } from "../../api/client";
 
-const asError = (err: unknown) =>
+export const asError = (err: unknown) =>
   err instanceof ApiError ? err : new ApiError(0, "http.error", String(err));
 
 export interface NodeChoice {
@@ -63,6 +63,12 @@ export function useNode(server: string | undefined): NodeChoice {
     error,
   };
 }
+
+export const NIC_MODELS = ["virtio", "e1000", "e1000e", "rtl8139", "vmxnet3"] as const;
+export const BUSES = ["scsi", "virtio", "sata"] as const;
+export const DISPLAYS = ["std", "virtio", "vmware", "cirrus"] as const;
+/** The models worth a look first; the server knows many more. */
+export const CPU_MODELS = ["x86-64-v2-AES", "x86-64-v3", "x86-64-v4", "host"] as const;
 
 /** Storages of a node that take the disks of a VM, the one with the most room first. */
 export function diskStorages(resources: PveNode | null): PveNode["storages"] {

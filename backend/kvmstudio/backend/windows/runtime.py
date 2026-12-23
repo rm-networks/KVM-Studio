@@ -236,6 +236,10 @@ class Runtime:
             self._reboot(uuid)
         elif action == "reset":
             self.execute(uuid, "system_reset")
+        elif action == "pause":
+            self.execute(uuid, "stop")
+        elif action == "resume":
+            self.execute(uuid, "cont")
         else:
             self.stop(uuid)
 

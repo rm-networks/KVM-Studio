@@ -1,13 +1,22 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, api, type PveServer, type PveVm } from "../../api/client";
+import { ApiError, api, type PveHardware, type PveServer, type PveVm } from "../../api/client";
 import "../../i18n";
 import { splitAddress } from "./address";
 import { ConnectDialog } from "./ConnectDialog";
+import { SettingsDialog } from "./SettingsDialog";
 import { CreateDialog } from "./CreateDialog";
 import { PveTree } from "./PveTree";
-import { type PveActions, PveContext, findRemote, remoteTab, webAddress } from "./pveContext";
+import {
+  type PveActions,
+  PveContext,
+  findRemote,
+  isServerTab,
+  remoteTab,
+  serverTab,
+  webAddress,
+} from "./pveContext";
 import { remoteAllows, remoteMenu } from "./pveMenu";
 import { asRemoteName, isRemoteName } from "./useNode";
 
@@ -79,6 +88,15 @@ describe("the menu of a remote VM", () => {
     }
   });
 
+  it("resumes what is paused or saved to disk", () => {
+    expect(enabled({ state: "running" })).toEqual(
+      expect.arrayContaining(["power.pause", "pve.suspend"]),
+    );
+    expect(enabled({ state: "paused" })).toContain("power.resume");
+    expect(enabled({ state: "paused" })).not.toContain("power.pause");
+    expect(enabled({ state: "suspended" })).toContain("power.start");
+  });
+
   it("never starts a template", () => {
     expect(remoteAllows({ server, vm: vm({ template: true }) }, "start")).toBe(false);
     expect(enabled({ template: true })).not.toContain("power.start");
@@ -107,11 +125,19 @@ describe("the servers in the library", () => {
     expect(screen.queryByText("web")).toBeNull();
   });
 
+  it("opens the page of a connected server", () => {
+    const pve = { ...actions([vm()]), openServer: vi.fn() };
+    show(pve);
+    fireEvent.click(screen.getByText("pve.lan"));
+    expect(pve.openServer).toHaveBeenCalledWith(server);
+    expect(isServerTab(serverTab("s1")) && !isServerTab(remoteTab("s1", 100))).toBe(true);
+  });
+
   it("asks to connect when a disconnected server is opened, and shows nothing to a guest", () => {
     const away = { ...server, connected: false };
     const pve = actions([], [away]);
     const { unmount } = show(pve);
-    fireEvent.doubleClick(screen.getByText(/pve\.lan/));
+    fireEvent.click(screen.getByText(/pve\.lan/));
     expect(pve.connect).toHaveBeenCalledWith(away);
     unmount();
     const { container } = render(<PveTree active="" query="" runningOnly={false} />);
@@ -161,6 +187,9 @@ describe("CreateDialog", () => {
       isos: ["local:iso/win.iso"],
       cpus: 8,
       memory_mib: 16384,
+      pools: ["lab"],
+      cpu_models: [],
+      next_id: 104,
     });
     const create = vi.spyOn(api, "pveCreate").mockResolvedValue(vm());
     const done = vi.fn();
@@ -168,6 +197,8 @@ describe("CreateDialog", () => {
     await screen.findByText("win.iso");
     fireEvent.change(screen.getByLabelText("Nom"), { target: { value: "win" } });
     fireEvent.change(screen.getByLabelText("Système invité"), { target: { value: "win11" } });
+    fireEvent.change(screen.getByLabelText("Numéro de VM (VMID)"), { target: { value: "300" } });
+    fireEvent.change(screen.getByLabelText("Pool"), { target: { value: "lab" } });
     fireEvent.click(screen.getByRole("button", { name: "Créer" }));
     await waitFor(() => expect(done).toHaveBeenCalled());
     expect(create.mock.calls[0]?.[1]).toMatchObject({
@@ -177,6 +208,90 @@ describe("CreateDialog", () => {
       uefi: true,
       secure_boot: true,
       tpm: true,
+      vmid: 300,
+      pool: "lab",
     });
+  });
+});
+
+describe("SettingsDialog", () => {
+  const hardware: PveHardware = {
+    digest: "d1",
+    memory_mib: 2048,
+    sockets: 1,
+    cores: 2,
+    cpu: "host",
+    display: "std",
+    ostype: "l26",
+    uefi: false,
+    tpm: false,
+    clipboard: true,
+    agent: true,
+    autostart: false,
+    protection: false,
+    notes: "",
+    tags: [],
+    boot: ["scsi0"],
+    drives: [
+      { key: "scsi0", kind: "disk", bus: "scsi", volume: "local:vm-100-disk-0", size: "8G" },
+    ],
+    nics: [
+      {
+        key: "net0",
+        model: "virtio",
+        mac: "BC:24:11:00:00:01",
+        bridge: "vmbr0",
+        vlan: null,
+        firewall: false,
+        connected: true,
+      },
+    ],
+    pending: [],
+  };
+  const open = async () => {
+    vi.spyOn(api, "pveHardware").mockResolvedValue(hardware);
+    vi.spyOn(api, "pveNode").mockResolvedValue({
+      storages: [],
+      bridges: ["vmbr0", "vmbr1"],
+      isos: [],
+      cpus: 8,
+      memory_mib: 16384,
+      pools: [],
+      cpu_models: [],
+      next_id: 101,
+    });
+    const saved = vi.fn();
+    render(<SettingsDialog remote={{ server, vm: vm() }} onSaved={saved} onClose={() => {}} />);
+    await screen.findByText("Disque scsi0");
+    return saved;
+  };
+
+  it("sends only what changed", async () => {
+    const change = vi.spyOn(api, "pveChange").mockResolvedValue(undefined);
+    const nic = vi.spyOn(api, "pveChangeNic").mockResolvedValue(undefined);
+    const saved = await open();
+    fireEvent.click(screen.getByText("Carte réseau 0"));
+    fireEvent.change(screen.getByLabelText("VLAN"), { target: { value: "12" } });
+    fireEvent.click(screen.getByRole("tab", { name: "Options" }));
+    fireEvent.change(screen.getByLabelText("Étiquettes"), { target: { value: "Lab, web" } });
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    await waitFor(() => expect(saved).toHaveBeenCalled());
+    expect(change).toHaveBeenCalledWith("s1", 100, { digest: "d1", tags: ["lab", "web"] });
+    expect(nic.mock.calls[0]?.[3]).toMatchObject({ digest: "d1", vlan: 12, bridge: "vmbr0" });
+  });
+
+  it("keeps the data of a removed disk unless asked otherwise", async () => {
+    const remove = vi.spyOn(api, "pveRemoveDrive").mockResolvedValue(undefined);
+    await open();
+    for (const erase of [false, true]) {
+      fireEvent.click(screen.getByText("Disque scsi0"));
+      const button = screen.getByRole("button", { name: "Retirer" });
+      await waitFor(() => expect(button).toHaveProperty("disabled", false));
+      fireEvent.click(button);
+      if (erase) fireEvent.click(await screen.findByLabelText(/Effacer aussi/));
+      const all = await screen.findAllByRole("button", { name: erase ? "Effacer" : "Retirer" });
+      fireEvent.click(all[all.length - 1] as HTMLElement);
+      await waitFor(() => expect(remove).toHaveBeenLastCalledWith("s1", 100, "scsi0", "d1", erase));
+    }
   });
 });

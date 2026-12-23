@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import "../../i18n";
 import { HomeTab } from "./HomeTab";
-import { usageLevel } from "./usageLevel";
+import { usageLevel } from "../../components/usageLevel";
 
 afterEach(() => vi.unstubAllGlobals());
 

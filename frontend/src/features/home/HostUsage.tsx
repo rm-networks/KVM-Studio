@@ -1,57 +1,17 @@
-import { Cpu, HardDrive, MemoryStick, type LucideIcon } from "lucide-react";
+import { Cpu, HardDrive, MemoryStick } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, type HostUsage as Usage } from "../../api/client";
-import { usageLevel } from "./usageLevel";
-import "./HostUsage.css";
+import { Meter } from "../../components/Meter";
+import { useSizeOf } from "../../components/useSizeOf";
 
 const REFRESH_MS = 3000;
-const GIB = 1024 ** 3;
-
-function Meter({
-  icon: Icon,
-  label,
-  percent,
-  detail,
-}: {
-  icon: LucideIcon;
-  label: string;
-  percent: number;
-  detail?: string;
-}) {
-  const { t } = useTranslation();
-  const value = Math.round(percent);
-  return (
-    <div className="usage-row">
-      <span className="usage-label">
-        <Icon aria-hidden />
-        {label}
-      </span>
-      <div
-        className={`usage-bar usage-${usageLevel(value)}`}
-        role="meter"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={value}
-      >
-        <span style={{ width: `${Math.min(100, value)}%` }} />
-      </div>
-      <span className="usage-value">{t("home.percent", { value })}</span>
-      <span className="usage-detail">{detail}</span>
-    </div>
-  );
-}
 
 /** Processors, memory and disk of the host, read again while Home is in sight. */
 export function HostUsage() {
-  const { t, i18n } = useTranslation();
-  const inGib = (bytes: number) =>
-    (bytes / GIB).toLocaleString(i18n.language, {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    });
+  const { t } = useTranslation();
+  const size = useSizeOf();
   const [usage, setUsage] = useState<Usage | null>(null);
 
   useEffect(() => {
@@ -73,11 +33,6 @@ export function HostUsage() {
   }, []);
 
   if (!usage) return null;
-  const size = (used: number, total: number) =>
-    t("home.usedOf", {
-      used: inGib(used),
-      total: inGib(total),
-    });
   return (
     <section className="usage" aria-label={t("home.host")}>
       <h2 className="usage-title">{t("home.host")}</h2>

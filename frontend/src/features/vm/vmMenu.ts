@@ -8,7 +8,7 @@ import { useConsole } from "../console/consoleRegistry";
 import { hotkeyKeys, hotkeyLabel, useHotkeys } from "../console/hotkeys";
 import { formatSize } from "../iso-picker/isoTree";
 import { useLibraryActions } from "../library/libraryActionsContext";
-import { POWER_ACTIONS, vmAllows } from "./power";
+import { powerActions, vmAllows } from "./power";
 import { useVmActions } from "./vmActionsContext";
 
 /** What the VM menu does that lives in the main window (dialogs, tabs). */
@@ -47,7 +47,7 @@ export function useVmMenu(
   const m = (key: string) => t(`menu.${key}`);
   const on = (run: (vm: VmSummary) => void) => (vm ? () => run(vm) : undefined);
 
-  const power = POWER_ACTIONS.map((action) =>
+  const power = powerActions((a) => vm !== null && vmAllows(vm, a)).map((action) =>
     item(
       t(`power.${action}`),
       undefined,

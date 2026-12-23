@@ -1,13 +1,16 @@
-import type { Snapshot } from "../../api/client";
+interface Node {
+  name: string;
+  parent: string | null;
+}
 
-export interface Row {
-  snap: Snapshot;
+export interface Row<S extends Node> {
+  snap: S;
   depth: number;
 }
 
 /** Snapshots in tree order: each one followed by its children, oldest first. */
-export function treeRows(snaps: Snapshot[]): Row[] {
-  const rows: Row[] = [];
+export function treeRows<S extends Node>(snaps: S[]): Row<S>[] {
+  const rows: Row<S>[] = [];
   const walk = (parent: string | null, depth: number) => {
     for (const snap of snaps.filter((s) => s.parent === parent)) {
       rows.push({ snap, depth });

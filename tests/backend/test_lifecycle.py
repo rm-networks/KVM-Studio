@@ -27,6 +27,9 @@ def test_power_cycle_of_the_test_domain(lib_client: TestClient, conn: LibvirtCon
         assert conn.domain_summary(uuid).state == "running"
         assert lib_client.post(f"/api/vms/{uuid}/power/reboot", headers=AUTH).status_code == 204
         assert lib_client.post(f"/api/vms/{uuid}/power/reset", headers=AUTH).status_code == 204
+        for action, state in (("pause", "paused"), ("resume", "running")):
+            assert lib_client.post(f"/api/vms/{uuid}/power/{action}", headers=AUTH).is_success
+            assert conn.domain_summary(uuid).state == state
     finally:
         dom = conn.run(lambda c: c.lookupByUUIDString(uuid))
         if not dom.isActive():

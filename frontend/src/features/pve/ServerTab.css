@@ -1,0 +1,76 @@
+.server-tab {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: var(--space-3) var(--space-4) 0 24px;
+}
+
+.server-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.server-head h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.server-head .server-buttons {
+  margin-left: auto;
+}
+
+.server-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.server-body {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: var(--space-4);
+  overflow: auto;
+}
+
+.server-shell {
+  display: flex;
+  flex-direction: column;
+}
+
+.server-shell > .serial-console {
+  flex: 1;
+}
+
+.server-body .usage {
+  width: min(680px, 100%);
+  margin: 0 0 var(--space-4);
+}
+
+.server-body .usage-row {
+  grid-template-columns: 170px 1fr 44px 150px;
+}
+
+.server-body .table {
+  margin-top: var(--space-3);
+}
+
+.server-body .table td {
+  overflow-wrap: anywhere;
+}
+
+.server-body .facts {
+  max-width: 680px;
+}
+
+.pve-more {
+  margin-top: var(--space-2);
+}
+
+.pve-more > summary {
+  margin-bottom: var(--space-2);
+  cursor: pointer;
+}

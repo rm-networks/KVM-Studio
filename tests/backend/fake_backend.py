@@ -279,6 +279,8 @@ class FakeVms:
             vm.state = "running"
         elif action in ("shutdown", "poweroff"):
             vm.state = "shutoff"
+        elif action in ("pause", "resume"):
+            vm.state = "paused" if action == "pause" else "running"
         self._state.tell(uuid, "rebooted" if action == "reboot" else "changed")
 
     def rename(self, uuid: str, name: str) -> None:

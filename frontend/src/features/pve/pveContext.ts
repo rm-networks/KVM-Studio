@@ -18,8 +18,11 @@ export interface PveActions {
   forget: (server: PveServer) => void;
   create: (server: PveServer) => void;
   openTab: (remote: RemoteVm) => void;
+  /** The page of the server itself. */
+  openServer: (server: PveServer) => void;
   power: (remote: RemoteVm, action: PvePower) => void;
   settings: (remote: RemoteVm) => void;
+  snapshots: (remote: RemoteVm) => void;
   clone: (remote: RemoteVm) => void;
   toTemplate: (remote: RemoteVm) => void;
   remove: (remote: RemoteVm) => void;
@@ -35,7 +38,15 @@ export const usePve = () => useContext(PveContext);
 /** The tab of a remote VM: "pve:<server>:<vmid>", never a UUID. */
 export const remoteTab = (server: string, vmid: number) => `pve:${server}:${vmid}`;
 
+/** The tab of a server itself. */
+export const serverTab = (server: string) => `pve:${server}`;
+
+export const isServerTab = (id: string) => /^pve:[^:]+$/.test(id);
+
 export const isRemoteTab = (id: string) => id.startsWith("pve:");
+
+export const findServer = (pve: PveActions | null, tab: string): PveServer | null =>
+  pve?.servers.find((s) => serverTab(s.id) === tab) ?? null;
 
 export function findRemote(pve: PveActions | null, tab: string): RemoteVm | null {
   if (!pve || !isRemoteTab(tab)) return null;

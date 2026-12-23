@@ -7,7 +7,15 @@ import { ErrorMessage } from "../../components/ErrorMessage";
 import { MemoryField } from "../../components/MemoryField";
 import { useNotifier } from "../../components/notifier";
 import { NodeFields } from "./NodeFields";
-import { diskStorages, isRemoteName, useNode } from "./useNode";
+import {
+  BUSES,
+  CPU_MODELS,
+  DISPLAYS,
+  NIC_MODELS,
+  diskStorages,
+  isRemoteName,
+  useNode,
+} from "./useNode";
 
 type OsType = NonNullable<PveCreate["ostype"]>;
 
@@ -43,6 +51,27 @@ const PRESETS: Record<OsType, Preset> = {
 };
 const SYSTEMS: OsType[] = ["l26", "win11", "win10", "win7", "other"];
 
+/** What a VM is fine without: null leaves it to the preset or to the server. */
+const ADVANCED = {
+  vmid: null as number | null,
+  pool: "",
+  sockets: 1,
+  cpu: "x86-64-v2-AES",
+  machine: "q35" as PveCreate["machine"],
+  display: "std",
+  bus: null as PveCreate["bus"] | null,
+  nic: null as PveCreate["nic_model"] | null,
+  vlan: null as number | null,
+  firewall: false,
+  discard: true,
+  ssd: false,
+  agent: true,
+  autostart: false,
+  tags: "",
+  notes: "",
+};
+type Advanced = typeof ADVANCED;
+
 interface Props {
   server: PveServer;
   onCreated: (vm: PveVm) => void;
@@ -66,6 +95,7 @@ export function CreateDialog({ server, onCreated, onClose }: Props) {
   const [start, setStart] = useState(true);
   const [storage, setStorage] = useState<string>();
   const [bridge, setBridge] = useState<string>();
+  const [more, setMore] = useState<Advanced>(ADVANCED);
   const [busy, setBusy] = useState(false);
   const storages = diskStorages(resources);
   const into = storages.find((s) => s.name === storage)?.name ?? storages[0]?.name ?? "";
@@ -93,20 +123,80 @@ export function CreateDialog({ server, onCreated, onClose }: Props) {
         cores,
         storage: into,
         disk_gib: disk,
-        bus: PRESETS[ostype].bus,
+        bus: more.bus ?? PRESETS[ostype].bus,
         bridge: plug || null,
-        nic_model: PRESETS[ostype].nic,
+        nic_model: more.nic ?? PRESETS[ostype].nic,
         iso: iso || null,
         uefi,
         secure_boot: uefi && secure,
         tpm: uefi && secure,
         start,
+        vmid: more.vmid,
+        pool: more.pool || null,
+        sockets: more.sockets,
+        cpu: more.cpu,
+        machine: more.machine,
+        display: more.display,
+        disk_format: null,
+        discard: more.discard,
+        ssd: more.ssd,
+        vlan: more.vlan,
+        firewall: more.firewall,
+        agent: more.agent,
+        autostart: more.autostart,
+        tags: more.tags
+          .toLowerCase()
+          .split(/[\s,;]+/)
+          .filter(Boolean),
+        notes: more.notes,
       })
       .then(onCreated, (err: unknown) => {
         setBusy(false);
         notifyError(t("pve.createTitle", { host: server.host }), err);
       });
   };
+
+  const set = (values: Partial<Advanced>) => setMore({ ...more, ...values });
+  const pick = (
+    key: "pool" | "machine" | "display" | "bus" | "nic",
+    label: string,
+    value: string,
+    options: [string, string][],
+  ) => (
+    <>
+      <label htmlFor={`pve-more-${key}`}>{label}</label>
+      <select id={`pve-more-${key}`} value={value} onChange={(e) => set({ [key]: e.target.value })}>
+        {options.map(([id, text]) => (
+          <option key={id} value={id}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </>
+  );
+  const number = (key: "vmid" | "vlan" | "sockets", label: string, hint?: string) => (
+    <>
+      <label htmlFor={`pve-more-${key}`}>{label}</label>
+      <input
+        id={`pve-more-${key}`}
+        type="number"
+        min={key === "vmid" ? 100 : 1}
+        value={more[key] ?? ""}
+        placeholder={hint}
+        onChange={(e) => set({ [key]: Number(e.target.value) || (key === "sockets" ? 1 : null) })}
+      />
+    </>
+  );
+  const flag = (key: "discard" | "ssd" | "firewall" | "agent" | "autostart", label: string) => (
+    <label className="check">
+      <input
+        type="checkbox"
+        checked={more[key]}
+        onChange={(e) => set({ [key]: e.target.checked })}
+      />
+      {label}
+    </label>
+  );
 
   return (
     <Dialog
@@ -211,6 +301,74 @@ export function CreateDialog({ server, onCreated, onClose }: Props) {
         <input type="checkbox" checked={start} onChange={(e) => setStart(e.target.checked)} />
         {t("pve.startAfter")}
       </label>
+      <details className="pve-more">
+        <summary>{t("pve.advanced")}</summary>
+        <div className="form">
+          {number("vmid", t("pve.vmid"), resources ? String(resources.next_id) : undefined)}
+          {resources && resources.pools.length > 0
+            ? pick("pool", t("pve.pool"), more.pool, [
+                ["", t("pve.noPool")],
+                ...resources.pools.map((p): [string, string] => [p, p]),
+              ])
+            : null}
+          {number("sockets", t("pve.sockets"))}
+          <label htmlFor="pve-more-cpu">{t("pve.cpuType")}</label>
+          <input
+            id="pve-more-cpu"
+            type="text"
+            list="pve-more-cpus"
+            value={more.cpu}
+            onChange={(e) => set({ cpu: e.target.value })}
+          />
+          <datalist id="pve-more-cpus">
+            {[...CPU_MODELS, ...(resources?.cpu_models ?? [])].map((m) => (
+              <option key={m} value={m} />
+            ))}
+          </datalist>
+          {pick("machine", t("pve.machine"), more.machine, [
+            ["q35", "q35"],
+            ["i440fx", "i440fx"],
+          ])}
+          {pick(
+            "display",
+            t("pve.display"),
+            more.display,
+            DISPLAYS.map((d) => [d, t(`pve.displays.${d}`)]),
+          )}
+          {pick(
+            "bus",
+            t("pve.bus"),
+            more.bus ?? PRESETS[ostype].bus,
+            BUSES.map((b) => [b, t(`wizard.bus.${b}`)]),
+          )}
+          {pick(
+            "nic",
+            t("settings.model"),
+            more.nic ?? PRESETS[ostype].nic,
+            NIC_MODELS.map((m) => [m, m]),
+          )}
+          {number("vlan", t("pve.vlan"), t("pve.noVlan"))}
+          <label htmlFor="pve-more-tags">{t("pve.tags")}</label>
+          <input
+            id="pve-more-tags"
+            type="text"
+            value={more.tags}
+            onChange={(e) => set({ tags: e.target.value })}
+          />
+          <label htmlFor="pve-more-notes">{t("pve.notes")}</label>
+          <input
+            id="pve-more-notes"
+            type="text"
+            value={more.notes}
+            onChange={(e) => set({ notes: e.target.value })}
+          />
+        </div>
+        {flag("discard", t("pve.discard"))}
+        {flag("ssd", t("pve.ssd"))}
+        {flag("firewall", t("pve.firewall"))}
+        {flag("agent", t("pve.option.agent"))}
+        {flag("autostart", t("pve.option.autostart"))}
+      </details>
       {name !== "" && !isRemoteName(name) && (
         <p className="field-error">{t("errors.pve.bad_name")}</p>
       )}

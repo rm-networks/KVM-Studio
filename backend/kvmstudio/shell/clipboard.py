@@ -24,7 +24,11 @@ class HostClipboard(Protocol):
 
 
 # Same suffixes as services.browse.DISK_SUFFIXES.
-DISK_FILE_TYPES = "Disk images (*.qcow2;*.raw;*.img)"
+FILE_TYPES = {
+    "disk": ("Disk images (*.qcow2;*.raw;*.img)", "All files (*.*)"),
+    "image": ("Disc images (*.iso;*.img)", "All files (*.*)"),
+    "file": ("All files (*.*)",),
+}
 
 
 class DesktopApi:
@@ -96,18 +100,18 @@ class DesktopApi:
         result = self._window.create_file_dialog(folder_kind, directory=start or "")
         return str(Path(result[0])) if result else None
 
-    def choose_disk(self, start: str | None = None) -> str | None:
-        """Native file picker for a disk image (File > Open, existing disk)."""
-        if self._window is None:
+    def choose_file(self, kind: str, start: str | None = None) -> str | None:
+        """Native file picker: a disk image, a disc image, or any file."""
+        if self._window is None or kind not in FILE_TYPES:
             return None
         import webview
 
-        kind = getattr(webview, "FileDialog", None)
-        open_kind = kind.OPEN if kind is not None else webview.OPEN_DIALOG
+        dialogs = getattr(webview, "FileDialog", None)
+        open_kind = dialogs.OPEN if dialogs is not None else webview.OPEN_DIALOG
         result = self._window.create_file_dialog(
             open_kind,
             directory=start or "",
-            file_types=(DISK_FILE_TYPES, "All files (*.*)"),
+            file_types=FILE_TYPES[kind],
         )
         return str(Path(result[0])) if result else None
 

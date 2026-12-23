@@ -5,11 +5,12 @@ import { useTranslation } from "react-i18next";
 import { ApiError, api, type FileListing } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
+import type { FileKind } from "../../platform/hostClipboard";
 import { folderOf } from "../../platform/paths";
 import { formatSize } from "../iso-picker/isoTree";
 import "./PathPicker.css";
 
-export type PathKind = "disk" | "folder";
+export type PathKind = FileKind | "folder";
 
 interface Props {
   kind: PathKind;
@@ -55,7 +56,7 @@ export function PathPicker({ kind, title, start, onChoose, onClose }: Props) {
 
   useEffect(() => {
     // A file path starts in its folder.
-    load(start && kind === "disk" ? folderOf(start) : start, true);
+    load(start && kind !== "folder" ? folderOf(start) : start, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, from where it starts
   }, []);
 
@@ -117,7 +118,15 @@ export function PathPicker({ kind, title, start, onChoose, onClose }: Props) {
         <div className="list path-entries">
           {error && <ErrorMessage error={error} />}
           {listing && listing.entries.length === 0 && (
-            <p className="path-empty">{t(kind === "disk" ? "files.noDisk" : "files.noFolder")}</p>
+            <p className="path-empty">
+              {t(
+                kind === "folder"
+                  ? "files.noFolder"
+                  : kind === "disk"
+                    ? "files.noDisk"
+                    : "files.noFile",
+              )}
+            </p>
           )}
           <ul role="listbox" aria-label={listing?.path ?? ""}>
             {listing?.entries.map((entry) => {
@@ -129,7 +138,7 @@ export function PathPicker({ kind, title, start, onChoose, onClose }: Props) {
                   className="list-row"
                   aria-selected={selected === entry.path}
                   onClick={() =>
-                    entry.folder && kind === "disk" ? open(entry.path) : setSelected(entry.path)
+                    entry.folder && kind !== "folder" ? open(entry.path) : setSelected(entry.path)
                   }
                   onDoubleClick={() => (entry.folder ? open(entry.path) : onChoose(entry.path))}
                 >

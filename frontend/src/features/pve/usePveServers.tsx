@@ -16,7 +16,8 @@ import { CloneDialog } from "./CloneDialog";
 import { ConnectDialog } from "./ConnectDialog";
 import { CreateDialog } from "./CreateDialog";
 import { DownloadDialog } from "./DownloadDialog";
-import { type PveActions, type RemoteVm, remoteTab } from "./pveContext";
+import { type PveActions, type RemoteVm, remoteTab, serverTab } from "./pveContext";
+import { RemoteSnapshots } from "./RemoteSnapshots";
 import { SettingsDialog } from "./SettingsDialog";
 
 const POLL_MS = 5000;
@@ -26,7 +27,10 @@ type Pending =
   | { kind: "create"; server: PveServer }
   | { kind: "forget"; server: PveServer }
   | { kind: "power"; remote: RemoteVm; action: "poweroff" | "reset" }
-  | { kind: "settings" | "clone" | "template" | "delete" | "download"; remote: RemoteVm }
+  | {
+      kind: "settings" | "snapshots" | "clone" | "template" | "delete" | "download";
+      remote: RemoteVm;
+    }
   | null;
 
 interface Options {
@@ -103,7 +107,7 @@ export function usePveServers({ enabled, library, localVms, openTab }: Options):
   );
   const runPower = useCallback(
     ({ server, vm }: RemoteVm, action: PvePower) => {
-      const label = t(action === "resume" ? "pve.resume" : `power.${action}`);
+      const label = t(action === "suspend" ? "pve.suspend" : `power.${action}`);
       run(
         t("actions.failed", { action: label, name: vm.name }),
         api.pvePower(server.id, vm.vmid, action),
@@ -125,12 +129,14 @@ export function usePveServers({ enabled, library, localVms, openTab }: Options):
             forget: (server) => setPending({ kind: "forget", server }),
             create: (server) => setPending({ kind: "create", server }),
             openTab: ({ server, vm }) => openTabRef.current(remoteTab(server.id, vm.vmid), vm.name),
+            openServer: (server) => openTabRef.current(serverTab(server.id), server.host),
             power: (remote, action) => {
               if (action === "poweroff" || action === "reset")
                 setPending({ kind: "power", remote, action });
               else runPower(remote, action);
             },
             settings: (remote) => setPending({ kind: "settings", remote }),
+            snapshots: (remote) => setPending({ kind: "snapshots", remote }),
             clone: (remote) => setPending({ kind: "clone", remote }),
             toTemplate: (remote) => setPending({ kind: "template", remote }),
             remove: (remote) => setPending({ kind: "delete", remote }),
@@ -182,6 +188,8 @@ export function usePveServers({ enabled, library, localVms, openTab }: Options):
         onClose={close}
       />
     );
+  } else if (pending?.kind === "snapshots") {
+    dialogs = <RemoteSnapshots remote={pending.remote} onChanged={refresh} onClose={close} />;
   } else if (pending?.kind === "clone") {
     dialogs = <CloneDialog remote={pending.remote} onDone={refresh} onClose={close} />;
   } else if (pending?.kind === "download") {

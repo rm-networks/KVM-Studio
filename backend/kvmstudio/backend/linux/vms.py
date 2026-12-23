@@ -251,6 +251,10 @@ class Vms:
                 dom.reboot(0)
             elif action == "reset":
                 dom.reset(0)
+            elif action == "pause":
+                dom.suspend()
+            elif action == "resume":
+                dom.resume()
             else:
                 dom.destroy()
 

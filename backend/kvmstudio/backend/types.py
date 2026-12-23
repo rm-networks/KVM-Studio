@@ -13,7 +13,7 @@ from .profiles import DiskBus, NicModel
 # A full copy of every disk, or overlays reading the source's disks.
 CloneKind = Literal["full", "linked"]
 
-PowerAction = Literal["start", "shutdown", "reboot", "reset", "poweroff"]
+PowerAction = Literal["start", "shutdown", "reboot", "reset", "poweroff", "pause", "resume"]
 # What to do with the running VMs when KVM Studio closes.
 CloseAction = Literal["suspend", "shutdown", "poweroff"]
 

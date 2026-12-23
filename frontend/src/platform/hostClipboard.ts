@@ -2,11 +2,13 @@
 // embedded engine blocks navigator.clipboard); browsers use the standard API,
 // available on 127.0.0.1 and HTTPS.
 
+export type FileKind = "disk" | "image" | "file";
+
 interface DesktopApi {
   read_clipboard(): Promise<string>;
   write_clipboard(text: string): Promise<void>;
   choose_folder(start: string | null): Promise<string | null>;
-  choose_disk(start: string | null): Promise<string | null>;
+  choose_file(kind: FileKind, start: string | null): Promise<string | null>;
   save_file(name: string, text: string): Promise<boolean>;
   close_window(): Promise<void>;
   guard_close(on: boolean): Promise<void>;

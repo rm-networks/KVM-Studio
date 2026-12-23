@@ -35,8 +35,15 @@ import {
   setFullscreen,
   toggleFullscreen,
 } from "../platform/fullscreen";
-import { PveContext, findRemote, isRemoteTab } from "../features/pve/pveContext";
+import {
+  PveContext,
+  findRemote,
+  findServer,
+  isRemoteTab,
+  isServerTab,
+} from "../features/pve/pveContext";
 import { remoteAllows, remoteMenu } from "../features/pve/pveMenu";
+import { ServerTab } from "../features/pve/ServerTab";
 import { PveVmTab } from "../features/pve/PveVmTab";
 import { UploadDialog } from "../features/pve/UploadDialog";
 import { usePveServers } from "../features/pve/usePveServers";
@@ -44,7 +51,7 @@ import { type PowerTarget, vmAllows } from "../features/vm/power";
 import { useVmActions } from "../features/vm/vmActionsContext";
 import { VmTab } from "../features/vm/VmTab";
 import { storeGuestLanguage } from "../i18n";
-import { diskPicker } from "../platform/folders";
+import { filePicker } from "../platform/folders";
 import { AboutDialog } from "./AboutDialog";
 import { MenuBar } from "./MenuBar";
 import { StatusBar } from "./StatusBar";
@@ -301,7 +308,7 @@ function MainWindow() {
     setWizardOpen(true);
   };
   const openDisk = () => {
-    const native = diskPicker();
+    const native = filePicker("disk");
     if (native) void native(library?.root ?? null).then((path) => path && startFromDisk(path));
     else setPickingDisk(true);
   };
@@ -486,7 +493,9 @@ function MainWindow() {
                       }
                       hidden={activeTab !== uuid}
                     >
-                      {isRemoteTab(uuid) ? (
+                      {isServerTab(uuid) ? (
+                        <ServerTab server={findServer(pve, uuid)} active={uuid === activeTab} />
+                      ) : isRemoteTab(uuid) ? (
                         <PveVmTab remote={findRemote(pve, uuid)} />
                       ) : (
                         <VmTab vm={vmByUuid.get(uuid)} onSettings={() => setSettingsFor(uuid)} />

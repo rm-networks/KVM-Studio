@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VmSummary } from "../../api/client";
 import { NotificationProvider } from "../../components/Notifications";
 import { makeVm } from "../../test/fixtures";
-import { powerAllowed } from "./power";
+import { powerActions, powerAllowed } from "./power";
 import { SHUTDOWN_PATIENCE_MS, VmActionsProvider } from "./VmActions";
 import { useVmActions } from "./vmActionsContext";
 
@@ -63,6 +63,9 @@ describe("powerAllowed", () => {
     expect(powerAllowed("paused", "reset")).toBe(true);
     expect(powerAllowed("paused", "reboot")).toBe(false);
     expect(powerAllowed("crashed", "start")).toBe(true);
+    expect(powerActions((a) => powerAllowed("running", a))).toContain("pause");
+    expect(powerActions((a) => powerAllowed("paused", a))).toContain("resume");
+    expect(powerActions((a) => powerAllowed("paused", a))).not.toContain("pause");
   });
 });
 

@@ -4,11 +4,13 @@ import type { PowerAction, PveServer } from "../../api/client";
 import { type MenuEntry, item, sep, sub } from "../../components/menuModel";
 import { openLink } from "../../platform/links";
 import { features } from "../../platform/features";
-import { POWER_ACTIONS, powerAllowed } from "../vm/power";
+import { powerActions, powerAllowed } from "../vm/power";
 import { type PveActions, type RemoteVm, webAddress } from "./pveContext";
 
 /** A template never starts, there as here. */
 export function remoteAllows({ vm }: RemoteVm, action: PowerAction): boolean {
+  // Saved to disk by the server: starting it brings it back where it was.
+  if (vm.state === "suspended") return action === "start";
   return !vm.template && powerAllowed(vm.state, action);
 }
 
@@ -20,17 +22,24 @@ export function remoteMenu(remote: RemoteVm, pve: PveActions, t: TFunction): Men
     item(t("menu.openTab"), undefined, () => pve.openTab(remote)),
     sep,
     sub(t("menu.power"), [
-      ...POWER_ACTIONS.map((action) =>
+      ...powerActions((a) => remoteAllows(remote, a)).map((action) =>
         item(
           t(`power.${action}`),
           undefined,
           remoteAllows(remote, action) ? () => pve.power(remote, action) : undefined,
         ),
       ),
-      ...(vm.state === "paused"
-        ? [item(t("pve.resume"), undefined, () => pve.power(remote, "resume"))]
-        : []),
+      item(
+        t("pve.suspend"),
+        undefined,
+        vm.state === "running" ? () => pve.power(remote, "suspend") : undefined,
+      ),
     ]),
+    item(
+      t("menu.snapshotManager"),
+      undefined,
+      vm.template ? undefined : () => pve.snapshots(remote),
+    ),
     sep,
     ...(features().remote_disk_copy
       ? [item(t("pve.download"), undefined, off ? () => pve.download(remote) : undefined)]
@@ -53,6 +62,7 @@ export function serverMenu(server: PveServer, pve: PveActions, t: TFunction): Me
   return [
     ...(server.connected
       ? [
+          item(t("menu.openTab"), undefined, () => pve.openServer(server)),
           item(t("menu.newVm"), undefined, () => pve.create(server)),
           sep,
           item(t("pve.disconnect"), undefined, () => pve.disconnect(server)),

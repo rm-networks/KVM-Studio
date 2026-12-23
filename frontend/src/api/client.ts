@@ -1,4 +1,5 @@
 import type { components } from "./schema";
+import type { FileKind } from "../platform/hostClipboard";
 import { getToken } from "./token";
 
 export type AppInfo = components["schemas"]["AppInfo"];
@@ -12,7 +13,8 @@ export type VmState = VmSummary["state"];
 export type DeletionPlan = components["schemas"]["DeletionPlan"];
 export type DeletionResult = components["schemas"]["DeletionResult"];
 export type KeepReason = components["schemas"]["KeptFile"]["reason"];
-export type PowerAction = "start" | "shutdown" | "reboot" | "reset" | "poweroff";
+export type PowerAction =
+  "start" | "shutdown" | "reboot" | "reset" | "poweroff" | "pause" | "resume";
 export type LibraryInfo = components["schemas"]["LibraryInfo"];
 export type FolderDeletionPlan = components["schemas"]["FolderDeletionPlan"];
 export type FolderMovePlan = components["schemas"]["FolderMovePlan"];
@@ -76,6 +78,19 @@ export type PveNode = components["schemas"]["PveNode"];
 export type PveConnect = components["schemas"]["ConnectRequest"];
 export type PveCreate = components["schemas"]["CreateRequest"];
 export type PvePower = components["schemas"]["PowerRequest"]["action"];
+export type PveUsage = components["schemas"]["PveUsage"];
+export type PveImage = components["schemas"]["PveImage"];
+export type PveNetwork = components["schemas"]["PveNetwork"];
+export type PveNetworks = components["schemas"]["PveNetworks"];
+export type PveNetworkChange = components["schemas"]["PveNetworkChange"];
+export type PveTask = components["schemas"]["PveTask"];
+export type PveHardware = components["schemas"]["PveHardware"];
+export type PveDrive = components["schemas"]["PveDrive"];
+export type PveNic = components["schemas"]["PveNic"];
+export type PveNicChange = components["schemas"]["PveNicChange"];
+export type PveOptionsChange = components["schemas"]["PveOptionsChange"];
+export type PveDiskCreate = components["schemas"]["PveDiskCreate"];
+export type PveSnapshot = components["schemas"]["PveSnapshot"];
 export type PackageState = components["schemas"]["PackageState"];
 type ApiErrorBody = components["schemas"]["ApiError"];
 
@@ -131,6 +146,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 const vmPath = (uuid: string) => `/api/vms/${encodeURIComponent(uuid)}`;
 const pvePath = (server: string) => `/api/pve/servers/${encodeURIComponent(server)}`;
+const pveNodePath = (server: string, node: string) =>
+  `${pvePath(server)}/nodes/${encodeURIComponent(node)}`;
 const pveVmPath = (server: string, vmid: number) => `${pvePath(server)}/vms/${vmid}`;
 
 export const api = {
@@ -173,7 +190,7 @@ export const api = {
     request<{ moves: [string, string][] }>("POST", "/api/scan/plan", { path, choices }),
   scanImport: (path: string, choices: ScanChoice[]) =>
     request<ScanResult>("POST", "/api/scan/import", { path, choices }),
-  listFiles: (path: string | null, kind: "disk" | "folder") =>
+  listFiles: (path: string | null, kind: FileKind | "folder") =>
     request<FileListing>(
       "GET",
       `/api/files?kind=${kind}${path ? `&path=${encodeURIComponent(path)}` : ""}`,
@@ -294,16 +311,100 @@ export const api = {
   pveForget: (server: string) => request<undefined>("DELETE", pvePath(server)),
   pveVms: (server: string) => request<PveVm[]>("GET", `${pvePath(server)}/vms`),
   pveNodes: (server: string) => request<string[]>("GET", `${pvePath(server)}/nodes`),
-  pveNode: (server: string, node: string) =>
-    request<PveNode>("GET", `${pvePath(server)}/nodes/${encodeURIComponent(node)}`),
+  pveNode: (server: string, node: string) => request<PveNode>("GET", pveNodePath(server, node)),
+  pveUsage: (server: string, node: string) =>
+    request<PveUsage>("GET", `${pveNodePath(server, node)}/usage`),
+  pveImages: (server: string, node: string) =>
+    request<PveImage[]>("GET", `${pveNodePath(server, node)}/images`),
+  pveSendImage: (server: string, node: string, storage: string, path: string) =>
+    request<TaskInfo>("POST", `${pveNodePath(server, node)}/images`, { storage, path }),
+  pveFetchImage: (
+    server: string,
+    node: string,
+    body: { storage: string; url: string; name: string; sha256: string },
+  ) => request<TaskInfo>("POST", `${pveNodePath(server, node)}/images/url`, body),
+  pveDeleteImage: (server: string, node: string, volume: string) =>
+    request<undefined>(
+      "DELETE",
+      `${pveNodePath(server, node)}/images?volume=${encodeURIComponent(volume)}`,
+    ),
+  pveAcceptImports: (server: string, storage: string) =>
+    request<undefined>(
+      "POST",
+      `${pvePath(server)}/storages/${encodeURIComponent(storage)}/imports`,
+    ),
+  pveNetworks: (server: string, node: string) =>
+    request<PveNetworks>("GET", `${pveNodePath(server, node)}/networks`),
+  pveCreateNetwork: (server: string, node: string, name: string, body: PveNetworkChange) =>
+    request<undefined>("POST", `${pveNodePath(server, node)}/networks`, { name, ...body }),
+  pveChangeNetwork: (server: string, node: string, name: string, body: PveNetworkChange) =>
+    request<undefined>(
+      "PUT",
+      `${pveNodePath(server, node)}/networks/${encodeURIComponent(name)}`,
+      body,
+    ),
+  pveDeleteNetwork: (server: string, node: string, name: string) =>
+    request<undefined>(
+      "DELETE",
+      `${pveNodePath(server, node)}/networks/${encodeURIComponent(name)}`,
+    ),
+  pveApplyNetworks: (server: string, node: string) =>
+    request<undefined>("POST", `${pveNodePath(server, node)}/apply-networks`),
+  pveDiscardNetworks: (server: string, node: string) =>
+    request<undefined>("POST", `${pveNodePath(server, node)}/discard-networks`),
+  pveTasks: (server: string, node: string) =>
+    request<PveTask[]>("GET", `${pveNodePath(server, node)}/tasks`),
+  pveNodePower: (server: string, node: string, action: "reboot" | "shutdown") =>
+    request<undefined>("POST", `${pveNodePath(server, node)}/power`, { action }),
+  pveShell: (server: string, node: string) =>
+    request<{ key: string }>("POST", `${pveNodePath(server, node)}/shell`),
+  pveTerminal: (server: string, vmid: number) =>
+    request<{ key: string }>("POST", `${pveVmPath(server, vmid)}/terminal`),
+  pveHardware: (server: string, vmid: number) =>
+    request<PveHardware>("GET", `${pveVmPath(server, vmid)}/hardware`),
+  pveAddDisk: (server: string, vmid: number, body: PveDiskCreate) =>
+    request<{ key: string }>("POST", `${pveVmPath(server, vmid)}/disks`, body),
+  pveAttachDisk: (server: string, vmid: number, key: string, digest: string, bus: string) =>
+    request<{ key: string }>("POST", `${pveVmPath(server, vmid)}/disks/${key}/attach`, {
+      digest,
+      bus,
+    }),
+  pveResizeDisk: (server: string, vmid: number, key: string, digest: string, size_gib: number) =>
+    request<undefined>("PUT", `${pveVmPath(server, vmid)}/disks/${key}/size`, {
+      digest,
+      size_gib,
+    }),
+  pveRemoveDrive: (server: string, vmid: number, key: string, digest: string, erase: boolean) =>
+    request<undefined>(
+      "DELETE",
+      `${pveVmPath(server, vmid)}/drives/${key}?digest=${digest}&erase=${erase}`,
+    ),
+  pveAddCdrom: (server: string, vmid: number, digest: string, volume: string | null) =>
+    request<{ key: string }>("POST", `${pveVmPath(server, vmid)}/cdroms`, { digest, volume }),
+  pveSetMedia: (server: string, vmid: number, key: string, digest: string, volume: string | null) =>
+    request<undefined>("PUT", `${pveVmPath(server, vmid)}/cdroms/${key}`, { digest, volume }),
+  pveAddNic: (server: string, vmid: number, body: PveNicChange) =>
+    request<{ key: string }>("POST", `${pveVmPath(server, vmid)}/nics`, body),
+  pveChangeNic: (server: string, vmid: number, key: string, body: PveNicChange) =>
+    request<undefined>("PUT", `${pveVmPath(server, vmid)}/nics/${key}`, body),
+  pveRemoveNic: (server: string, vmid: number, key: string, digest: string) =>
+    request<undefined>("DELETE", `${pveVmPath(server, vmid)}/nics/${key}?digest=${digest}`),
+  pveSnapshots: (server: string, vmid: number) =>
+    request<PveSnapshot[]>("GET", `${pveVmPath(server, vmid)}/snapshots`),
+  pveTakeSnapshot: (
+    server: string,
+    vmid: number,
+    body: { name: string; description: string; memory: boolean },
+  ) => request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/snapshots`, body),
+  pveRevertSnapshot: (server: string, vmid: number, name: string) =>
+    request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/snapshots/${name}/revert`),
+  pveDeleteSnapshot: (server: string, vmid: number, name: string) =>
+    request<TaskInfo>("DELETE", `${pveVmPath(server, vmid)}/snapshots/${name}`),
   pveCreate: (server: string, body: PveCreate) =>
     request<PveVm>("POST", `${pvePath(server)}/vms`, body),
   pveVm: (server: string, vmid: number) => request<PveVmDetails>("GET", pveVmPath(server, vmid)),
-  pveChange: (
-    server: string,
-    vmid: number,
-    body: { name: string; memory_mib: number; cores: number; digest: string },
-  ) => request<undefined>("PUT", pveVmPath(server, vmid), body),
+  pveChange: (server: string, vmid: number, body: PveOptionsChange) =>
+    request<undefined>("PUT", pveVmPath(server, vmid), body),
   pveDelete: (server: string, vmid: number) =>
     request<undefined>("DELETE", pveVmPath(server, vmid)),
   pvePower: (server: string, vmid: number, action: PvePower) =>
@@ -312,8 +413,8 @@ export const api = {
     request<undefined>("POST", `${pveVmPath(server, vmid)}/clipboard`),
   pveTemplate: (server: string, vmid: number) =>
     request<undefined>("POST", `${pveVmPath(server, vmid)}/template`),
-  pveClone: (server: string, vmid: number, name: string, full: boolean) =>
-    request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/clone`, { name, full }),
+  pveClone: (server: string, vmid: number, body: { name: string; full: boolean; vmid?: number }) =>
+    request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/clone`, body),
   pveConsole: (server: string, vmid: number) =>
     request<{ key: string; password: string }>("POST", `${pveVmPath(server, vmid)}/console`),
   pveDownload: (

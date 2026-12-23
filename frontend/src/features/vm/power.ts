@@ -1,6 +1,20 @@
 import type { PowerAction, VmState, VmSummary } from "../../api/client";
 
-export const POWER_ACTIONS: PowerAction[] = ["start", "shutdown", "reboot", "poweroff", "reset"];
+const POWER_ACTIONS: PowerAction[] = [
+  "start",
+  "shutdown",
+  "reboot",
+  "pause",
+  "resume",
+  "poweroff",
+  "reset",
+];
+
+/** The entries of a power menu: Resume takes the place of Pause on a paused VM. */
+export function powerActions(allows: (action: PowerAction) => boolean): PowerAction[] {
+  const hidden = allows("resume") ? "pause" : "resume";
+  return POWER_ACTIONS.filter((action) => action !== hidden);
+}
 
 /** Which power actions make sense in a given state. */
 export function powerAllowed(state: VmState, action: PowerAction): boolean {
@@ -10,7 +24,10 @@ export function powerAllowed(state: VmState, action: PowerAction): boolean {
       return !active;
     case "shutdown":
     case "reboot":
+    case "pause":
       return state === "running";
+    case "resume":
+      return state === "paused";
     case "reset":
       return state === "running" || state === "paused";
     case "poweroff":

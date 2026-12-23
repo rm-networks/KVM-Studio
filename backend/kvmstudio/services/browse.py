@@ -20,9 +20,12 @@ from ..errors import ApiException
 from ..paths import is_within, iso_roots, library_root, resolve
 
 DISK_SUFFIXES = (".qcow2", ".raw", ".img")
+IMAGE_SUFFIXES = (".iso", ".img")
 MAX_ENTRIES = 2000
 
-Kind = Literal["disk", "folder"]
+# "file": any of them, to copy one to a VM.
+Kind = Literal["disk", "image", "file", "folder"]
+_SUFFIXES: dict[str, tuple[str, ...]] = {"disk": DISK_SUFFIXES, "image": IMAGE_SUFFIXES}
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,13 +111,15 @@ def listing(config: Config, path: str | None, kind: Kind, *, confined: bool) -> 
             if _hidden(child):
                 continue
             is_dir = child.is_dir()
-            is_disk = (
-                kind == "disk" and child.is_file() and child.name.lower().endswith(DISK_SUFFIXES)
+            is_file = (
+                kind != "folder"
+                and child.is_file()
+                and child.name.lower().endswith(_SUFFIXES.get(kind, ("",)))
             )
-            size = child.stat().st_size if is_disk else 0
+            size = child.stat().st_size if is_file else 0
         except OSError:
             continue
-        if is_dir or is_disk:
+        if is_dir or is_file:
             if len(result.entries) >= MAX_ENTRIES:
                 result.truncated = True
                 break

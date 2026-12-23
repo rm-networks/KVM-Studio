@@ -3,7 +3,7 @@ import { ChevronDown, Keyboard, Minimize, Power } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { POWER_ACTIONS, type PowerTarget } from "../vm/power";
+import { powerActions, type PowerTarget } from "../vm/power";
 import type { ConsoleHandle } from "./consoleRegistry";
 import { SendKeyItems } from "./SendKeyItems";
 import "./FullscreenBar.css";
@@ -73,7 +73,7 @@ export function FullscreenBar({ vm, vmConsole, onExit }: Props) {
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content className="menu fullscreen-bar-menu" align="center" sideOffset={2}>
-            {POWER_ACTIONS.map((action) => (
+            {powerActions(vm.allows).map((action) => (
               <DropdownMenu.Item
                 key={action}
                 className="menu-item"

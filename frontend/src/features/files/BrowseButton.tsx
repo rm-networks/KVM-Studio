@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { diskPicker, folderPicker } from "../../platform/folders";
+import { filePicker, folderPicker } from "../../platform/folders";
 import { PathPicker, type PathKind } from "./PathPicker";
 
 interface Props {
@@ -10,25 +10,29 @@ interface Props {
   start: string | null;
   title: string;
   onPick: (path: string) => void;
+  /** Instead of "Browse…". */
+  label?: string;
+  disabled?: boolean;
 }
 
 /** "Browse…": the window's own dialog, or the backend's listing in a browser. */
-export function BrowseButton({ kind, start, title, onPick }: Props) {
+export function BrowseButton({ kind, start, title, onPick, label, disabled }: Props) {
   const { t } = useTranslation();
   const [listing, setListing] = useState(false);
-  const native = kind === "disk" ? diskPicker() : folderPicker();
+  const native = kind === "folder" ? folderPicker() : filePicker(kind);
 
   return (
     <>
       <button
         type="button"
         className="button"
+        disabled={disabled}
         onClick={() => {
           if (native) void native(start).then((path) => path && onPick(path));
           else setListing(true);
         }}
       >
-        {t("files.browse")}
+        {label ?? t("files.browse")}
       </button>
       {listing && (
         <PathPicker

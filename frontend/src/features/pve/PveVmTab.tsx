@@ -1,4 +1,4 @@
-import { Copy, Cpu, Download, MemoryStick, Play, Server, Settings2 } from "lucide-react";
+import { Camera, Copy, Cpu, Download, MemoryStick, Play, Server, Settings2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -106,6 +106,12 @@ export function PveVmTab({ remote }: { remote: RemoteVm | null }) {
         <Settings2 />
         {t("summary.settings")}
       </button>
+      {!vm.template && (
+        <button type="button" className="vm-summary-action" onClick={() => pve.snapshots(remote)}>
+          <Camera />
+          {t("menu.snapshotManager")}
+        </button>
+      )}
       {vm.state === "shutoff" && features().remote_disk_copy && (
         <button type="button" className="vm-summary-action" onClick={() => pve.download(remote)}>
           <Download />

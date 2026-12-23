@@ -37,7 +37,7 @@ def test_only_intended_methods_are_public() -> None:
     # pywebview exposes every public method to the page.
     public = [name for name in dir(DesktopApi) if not name.startswith("_")]
     assert public == [
-        "choose_disk",
+        "choose_file",
         "choose_folder",
         "close_answered",
         "close_window",
@@ -76,7 +76,7 @@ def test_save_file_writes_where_the_dialog_says(tmp_path: Path) -> None:
     assert asked == ["networks.json"]
 
 
-def test_choose_disk_offers_disk_images(tmp_path: Path) -> None:
+def test_choose_file_offers_what_is_asked(tmp_path: Path) -> None:
     asked: list[tuple[str, tuple[str, ...]]] = []
 
     class Window:
@@ -88,10 +88,11 @@ def test_choose_disk_offers_disk_images(tmp_path: Path) -> None:
 
     api = DesktopApi(FakeClipboard())
     api._attach(Window())
-    assert api.choose_disk(str(tmp_path)) == str(tmp_path / "appliance.qcow2")
+    assert api.choose_file("disk", str(tmp_path)) == str(tmp_path / "appliance.qcow2")
     assert asked[0][0] == str(tmp_path)
     assert "*.qcow2" in asked[0][1][0]
-    assert DesktopApi(FakeClipboard()).choose_disk() is None
+    assert DesktopApi(FakeClipboard()).choose_file("disk") is None
+    assert api.choose_file("other") is None
 
 
 def test_desktop_api_opens_only_https_links(monkeypatch: pytest.MonkeyPatch) -> None:

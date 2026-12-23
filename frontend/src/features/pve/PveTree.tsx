@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { MenuEntries } from "../../components/MenuEntries";
 import type { MenuEntry } from "../../components/menuModel";
 import { StateDot } from "../library/StateDot";
-import { remoteTab, usePve } from "./pveContext";
+import { remoteTab, serverTab, usePve } from "./pveContext";
 import { remoteMenu, serverMenu } from "./pveMenu";
 
 interface Props {
@@ -68,23 +68,31 @@ export function PveTree({ active, query, runningOnly }: Props) {
           if (!next.delete(server.id)) next.add(server.id);
           setClosed(next);
         };
+        const here = serverTab(server.id) === active;
+        const show = () => (server.connected ? pve.openServer(server) : pve.connect(server));
         const state = server.connected ? "" : ` (${t("pve.disconnected")})`;
         return (
           <li key={server.id} role="none">
             <RowMenu entries={serverMenu(server, pve, t)}>
               <div
-                className="tree-row"
+                className={here ? "tree-row selected" : "tree-row"}
                 role="treeitem"
                 aria-level={1}
                 aria-expanded={open}
-                aria-selected={false}
+                aria-selected={here}
                 tabIndex={0}
                 style={{ paddingLeft: 4 }}
                 title={`${server.username} @ ${server.host}:${server.port}${state}`}
-                onDoubleClick={toggle}
-                onKeyDown={(e) => onRowKey(e, toggle)}
+                onClick={show}
+                onKeyDown={(e) => onRowKey(e, show)}
               >
-                <span className="tree-twisty" onClick={toggle}>
+                <span
+                  className="tree-twisty"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggle();
+                  }}
+                >
                   {open ? <ChevronDown /> : <ChevronRight />}
                 </span>
                 <Server className="tree-icon" />

@@ -26,7 +26,7 @@ export function CloneDialog({ remote, onDone, onClose }: Props) {
 
   const submit = () => {
     setBusy(true);
-    api.pveClone(server.id, vm.vmid, name, full).then(
+    api.pveClone(server.id, vm.vmid, { name, full }).then(
       (task) => {
         track(task, t("pve.cloneTask", { name: vm.name }), t("pve.cloneDone", { name }), onDone);
         onClose();
