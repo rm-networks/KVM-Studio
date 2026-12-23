@@ -270,14 +270,12 @@ class FakePve:
                     body = parts[-1].get_payload(decode=True)  # type: ignore[union-attr,index]
                     content = parts[0].get_payload()  # type: ignore[union-attr,index]
                     fields = {
-                        p.get_param("name", header="content-disposition"): p.get_payload()  # type: ignore[union-attr]
+                        str(p.get_param("name", header="content-disposition")): str(p.get_payload())  # type: ignore[union-attr]
                         for p in parts[:-1]  # type: ignore[index]
                     }
                     assert list(fields) == ["content", "checksum-algorithm", "checksum"]
-                    assert (
-                        fields["checksum"]
-                        == hashlib.new(fields["checksum-algorithm"], body).hexdigest()
-                    )  # type: ignore[arg-type]
+                    made = hashlib.new(fields["checksum-algorithm"], bytes(body)).hexdigest()
+                    assert fields["checksum"] == made
                     fake.uploads[f"local:{content}/{name}"] = body  # type: ignore[assignment]
                     form = {"filename": str(name)}
                     data = UPID
