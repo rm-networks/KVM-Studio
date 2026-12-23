@@ -190,6 +190,10 @@ export const api = {
     request<{ moves: [string, string][] }>("POST", "/api/scan/plan", { path, choices }),
   scanImport: (path: string, choices: ScanChoice[]) =>
     request<ScanResult>("POST", "/api/scan/import", { path, choices }),
+  sendFile: (uuid: string, body: { path: string; folder: string; replace: boolean }) =>
+    request<TaskInfo>("POST", `${vmPath(uuid)}/files/send`, body),
+  fetchFile: (uuid: string, body: { path: string; folder: string }) =>
+    request<TaskInfo>("POST", `${vmPath(uuid)}/files/fetch`, body),
   listFiles: (path: string | null, kind: FileKind | "folder") =>
     request<FileListing>(
       "GET",
@@ -389,6 +393,13 @@ export const api = {
     request<undefined>("PUT", `${pveVmPath(server, vmid)}/nics/${key}`, body),
   pveRemoveNic: (server: string, vmid: number, key: string, digest: string) =>
     request<undefined>("DELETE", `${pveVmPath(server, vmid)}/nics/${key}?digest=${digest}`),
+  pveSendFile: (
+    server: string,
+    vmid: number,
+    body: { path: string; folder: string; replace: boolean },
+  ) => request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/files/send`, body),
+  pveFetchFile: (server: string, vmid: number, body: { path: string; folder: string }) =>
+    request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/files/fetch`, body),
   pveSnapshots: (server: string, vmid: number) =>
     request<PveSnapshot[]>("GET", `${pveVmPath(server, vmid)}/snapshots`),
   pveTakeSnapshot: (

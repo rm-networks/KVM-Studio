@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
 from ..pve import hardware, snapshots
 from ..pve import vms as remote
 from ..pve.client import PveClient
+from ..pve.guest_files import RemoteFiles
+from ..services import guest_files
 from ..services.tasks import Task, TaskRegistry
 from .clone import TaskInfo, task_info
+from .guest import FetchFile, SendFile
 from .pve_node import TerminalKey
 
 router = APIRouter(prefix="/pve/servers/{server_id}/vms/{vmid}", tags=["pve"])
@@ -215,6 +220,26 @@ def update_nic(
 def remove_nic(request: Request, server_id: str, vmid: int, key: str, digest: str) -> Response:
     hardware.remove_nic(*_vm(request, server_id, vmid), digest, key)
     return Response(status_code=204)
+
+
+@router.post("/files/send", status_code=202)
+def send_file(request: Request, server_id: str, vmid: int, body: SendFile) -> TaskInfo:
+    """Copy a file of this computer into the guest: follow /tasks/{id}."""
+    files = RemoteFiles(*_vm(request, server_id, vmid))
+    job = guest_files.prepare_send(
+        files, Path(body.path).expanduser(), body.folder, replace=body.replace
+    )
+    registry: TaskRegistry = request.app.state.tasks
+    return task_info(registry.start("guest_files", job))
+
+
+@router.post("/files/fetch", status_code=202)
+def fetch_file(request: Request, server_id: str, vmid: int, body: FetchFile) -> TaskInfo:
+    """Copy a file of the guest to this computer: follow /tasks/{id}."""
+    files = RemoteFiles(*_vm(request, server_id, vmid))
+    job = guest_files.prepare_fetch(files, body.path, Path(body.folder).expanduser())
+    registry: TaskRegistry = request.app.state.tasks
+    return task_info(registry.start("guest_files", job))
 
 
 @router.post("/terminal")

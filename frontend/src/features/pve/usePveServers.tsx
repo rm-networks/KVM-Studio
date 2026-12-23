@@ -12,6 +12,7 @@ import {
 } from "../../api/client";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { useNotifier } from "../../components/notifier";
+import { GuestFilesDialog } from "../files/GuestFilesDialog";
 import { CloneDialog } from "./CloneDialog";
 import { ConnectDialog } from "./ConnectDialog";
 import { CreateDialog } from "./CreateDialog";
@@ -28,7 +29,7 @@ type Pending =
   | { kind: "forget"; server: PveServer }
   | { kind: "power"; remote: RemoteVm; action: "poweroff" | "reset" }
   | {
-      kind: "settings" | "snapshots" | "clone" | "template" | "delete" | "download";
+      kind: "settings" | "snapshots" | "files" | "clone" | "template" | "delete" | "download";
       remote: RemoteVm;
     }
   | null;
@@ -137,6 +138,7 @@ export function usePveServers({ enabled, library, localVms, openTab }: Options):
             },
             settings: (remote) => setPending({ kind: "settings", remote }),
             snapshots: (remote) => setPending({ kind: "snapshots", remote }),
+            files: (remote) => setPending({ kind: "files", remote }),
             clone: (remote) => setPending({ kind: "clone", remote }),
             toTemplate: (remote) => setPending({ kind: "template", remote }),
             remove: (remote) => setPending({ kind: "delete", remote }),
@@ -190,6 +192,19 @@ export function usePveServers({ enabled, library, localVms, openTab }: Options):
     );
   } else if (pending?.kind === "snapshots") {
     dialogs = <RemoteSnapshots remote={pending.remote} onChanged={refresh} onClose={close} />;
+  } else if (pending?.kind === "files") {
+    const { server, vm } = pending.remote;
+    dialogs = (
+      <GuestFilesDialog
+        name={vm.name}
+        access={{
+          send: (path, folder, replace) =>
+            api.pveSendFile(server.id, vm.vmid, { path, folder, replace }),
+          fetch: (path, folder) => api.pveFetchFile(server.id, vm.vmid, { path, folder }),
+        }}
+        onClose={close}
+      />
+    );
   } else if (pending?.kind === "clone") {
     dialogs = <CloneDialog remote={pending.remote} onDone={refresh} onClose={close} />;
   } else if (pending?.kind === "download") {

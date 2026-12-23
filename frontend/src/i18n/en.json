@@ -55,7 +55,8 @@
     "toVm": "Convert to Virtual Machine…",
     "export": "Export to OVA…",
     "connect": "Connect to Server…",
-    "toServer": "Copy to a Server…"
+    "toServer": "Copy to a Server…",
+    "files": "Copy Files…"
   },
   "toolbar": {
     "start": "Start",
@@ -312,7 +313,14 @@
       "unsupported": "No automatic guest tools for this system.",
       "virtio_missing": "The virtio-win ISO set in Preferences does not exist.",
       "virtio_outside": "The virtio-win ISO set in Preferences is not in an ISO library.",
-      "no_installer": "This ISO has no virtio-win-guest-tools.exe at its root: it is not a virtio-win ISO, or a very old one."
+      "no_installer": "This ISO has no virtio-win-guest-tools.exe at its root: it is not a virtio-win ISO, or a very old one.",
+      "no_agent": "The QEMU guest agent does not answer in this virtual machine. Install it, then start the virtual machine again.",
+      "files_disabled": "The guest agent of this system does not allow file copies. On Fedora, RHEL and the like, allow the guest-file commands in /etc/sysconfig/qemu-ga, then restart qemu-guest-agent.",
+      "no_file": "This file or folder does not exist in the virtual machine.",
+      "agent_refused": "The guest agent refused.",
+      "refused": "The guest agent refused.",
+      "bad_path": "Give a full path of the virtual machine: /home/me or C:\\Users\\me.",
+      "file_exists": "A file with this name is already there. Replace it?"
     },
     "clone": {
       "unreadable_disk": "A disk of the source cannot be read by your account.",
@@ -363,7 +371,9 @@
     "files": {
       "not_absolute": "Give a full path, starting with /.",
       "no_folder": "This folder does not exist.",
-      "unreadable": "This folder cannot be read."
+      "unreadable": "This folder cannot be read.",
+      "no_file": "This file does not exist.",
+      "disk_full": "The disk of this computer is almost full: the copy was stopped."
     },
     "scan": {
       "gone": "This virtual machine is no longer in the folder: scan again.",
@@ -420,7 +430,8 @@
       "bad_address": "Invalid address. Example: 10.10.0.1/24.",
       "not_editable": "Only bridges can be changed from here.",
       "no_device": "This device is no longer there.",
-      "bad_snapshot_name": "2 to 40 letters, digits, hyphens or underscores, starting with a letter."
+      "bad_snapshot_name": "2 to 40 letters, digits, hyphens or underscores, starting with a letter.",
+      "too_old_for_files": "This server is too old to copy files from its virtual machines."
     },
     "options": {
       "no_folder": "The folder of this virtual machine is missing."
@@ -1582,5 +1593,20 @@
     "snapshotDeleted": "Snapshot {{name}} deleted",
     "versionValue": "Proxmox VE {{version}}",
     "displayHint": "With VirtIO-GPU, the pointer follows the mouse without delay (Linux, or Windows with the virtio drivers)."
+  },
+  "guestFiles": {
+    "title": "Copy Files, {{name}}",
+    "send": "From this computer to the virtual machine",
+    "fetch": "From the virtual machine to this computer",
+    "file": "File of this computer",
+    "folder": "Folder of this computer",
+    "guestFolder": "Folder of the virtual machine",
+    "guestFile": "File of the virtual machine",
+    "copy": "Copy",
+    "replace": "Replace",
+    "hint": "Goes through the QEMU guest agent, not the network: it must run in the virtual machine (VM > Install Guest Tools). It works as the administrator of the guest.",
+    "task": "Copy of {{file}} ({{name}})",
+    "sent": "{{file}} is in {{name}}",
+    "fetched": "{{file}} was copied from {{name}}"
   }
 }

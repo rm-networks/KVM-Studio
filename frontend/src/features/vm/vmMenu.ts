@@ -22,6 +22,8 @@ export interface VmCommands {
   usb: (vm: VmSummary, device: UsbDevice, connect: boolean) => void;
   /** Writes on the host: absent for a guest of LAN sharing. */
   exportVm?: (vm: VmSummary) => void;
+  /** Files of the host: absent for a guest of LAN sharing. */
+  files?: (vm: VmSummary) => void;
   /** Copies to a Proxmox VE server: only while connected to one. */
   toServer?: (vm: VmSummary) => void;
 }
@@ -170,6 +172,9 @@ export function useVmMenu(
       vm?.template ? undefined : on((v) => commands?.snapshots(v)),
     ),
     sub(m("manage"), vm ? manage : undefined),
+    ...(commands?.files
+      ? [item(m("files"), undefined, vm?.state === "running" ? on(commands.files) : undefined)]
+      : []),
     item(
       m("guestTools"),
       undefined,

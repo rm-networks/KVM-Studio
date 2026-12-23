@@ -23,6 +23,7 @@ export interface PveActions {
   power: (remote: RemoteVm, action: PvePower) => void;
   settings: (remote: RemoteVm) => void;
   snapshots: (remote: RemoteVm) => void;
+  files: (remote: RemoteVm) => void;
   clone: (remote: RemoteVm) => void;
   toTemplate: (remote: RemoteVm) => void;
   remove: (remote: RemoteVm) => void;

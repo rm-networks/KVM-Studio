@@ -18,6 +18,7 @@ written in the VM <metadata> and put back on eject.
 from __future__ import annotations
 
 import json
+from typing import Any
 
 import libvirt
 from lxml import etree
@@ -25,6 +26,7 @@ from lxml import etree
 from ...config import Config
 from ...errors import ApiException
 from ..common.tools_cd import LINUX_COMMAND, build_iso, checked_virtio_iso, tools_dir, virtio_iso
+from ..errors import Conflict
 from ..types import GuestFamily as Family
 from ..types import GuestToolsState
 from . import hardware
@@ -34,6 +36,12 @@ from .metadata import metadata_values, set_metadata
 
 LIBOSINFO_NS = "http://libosinfo.org/xmlns/libvirt/domain/1.0"
 AGENT_CHANNEL = "org.qemu.guest_agent.0"
+AGENT_TIMEOUT = 30
+NO_AGENT = (
+    libvirt.VIR_ERR_AGENT_UNRESPONSIVE,
+    libvirt.VIR_ERR_ARGUMENT_UNSUPPORTED,  # no channel for it
+    libvirt.VIR_ERR_OPERATION_INVALID,  # powered off
+)
 _PARSER = etree.XMLParser(resolve_entities=False)
 
 
@@ -223,3 +231,19 @@ class GuestTools:
             return bool(dom.isActive()) and agent_responds(dom)
 
         return self._conn.run(op)
+
+    def ask_agent(self, uuid: str, command: str, arguments: dict[str, Any]) -> Any:
+        import libvirt_qemu
+
+        text = json.dumps({"execute": command, "arguments": arguments})
+
+        def op(c: libvirt.virConnect) -> str:
+            dom = c.lookupByUUIDString(uuid)
+            try:
+                return str(libvirt_qemu.qemuAgentCommand(dom, text, AGENT_TIMEOUT, 0))
+            except libvirt.libvirtError as exc:
+                if exc.get_error_code() in NO_AGENT:
+                    raise Conflict("guest.no_agent", str(exc)) from exc
+                raise Conflict("guest.refused", str(exc)) from exc
+
+        return json.loads(self._conn.run(op)).get("return")

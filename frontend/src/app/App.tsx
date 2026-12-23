@@ -19,6 +19,7 @@ import { IsoPicker } from "../features/iso-picker/IsoPicker";
 import { GuestToolsDialog } from "../features/guest-tools/GuestToolsDialog";
 import { VmSettings } from "../features/vm-settings/VmSettings";
 import { PathPicker } from "../features/files/PathPicker";
+import { GuestFilesDialog } from "../features/files/GuestFilesDialog";
 import { ScanDialog } from "../features/scan/ScanDialog";
 import { NewVmWizard } from "../features/wizard/NewVmWizard";
 import { FullscreenBar } from "../features/console/FullscreenBar";
@@ -105,6 +106,7 @@ function MainWindow() {
   const [pickingDisk, setPickingDisk] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [exportFor, setExportFor] = useState<string | null>(null);
+  const [filesFor, setFilesFor] = useState<string | null>(null);
   const [uploadFor, setUploadFor] = useState<string | null>(null);
   const [settingsFor, setSettingsFor] = useState<string | null>(null);
   const [guestToolsFor, setGuestToolsFor] = useState<string | null>(null);
@@ -364,6 +366,7 @@ function MainWindow() {
     eject: (vm, target) => setMedia(vm, target, null),
     usb: toggleUsb,
     exportVm: guest ? undefined : (vm) => setExportFor(vm.uuid),
+    files: guest ? undefined : (vm) => setFilesFor(vm.uuid),
     toServer: connected.length ? (vm) => setUploadFor(vm.uuid) : undefined,
   };
 
@@ -538,6 +541,17 @@ function MainWindow() {
                     vm={vmByUuid.get(exportFor) as VmSummary}
                     start={library?.root ?? null}
                     onClose={() => setExportFor(null)}
+                  />
+                )}
+                {filesFor && vmByUuid.get(filesFor) && (
+                  <GuestFilesDialog
+                    name={vmByUuid.get(filesFor)?.name ?? ""}
+                    access={{
+                      send: (path, folder, replace) =>
+                        api.sendFile(filesFor, { path, folder, replace }),
+                      fetch: (path, folder) => api.fetchFile(filesFor, { path, folder }),
+                    }}
+                    onClose={() => setFilesFor(null)}
                   />
                 )}
                 {uploadFor && vmByUuid.get(uploadFor) && connected.length > 0 && (

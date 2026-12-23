@@ -131,6 +131,10 @@ class FakeNetwork:
     forwards: list[dict[str, Any]] = field(default_factory=list)
 
 
+def _no_agent(_command: str, _arguments: dict[str, Any]) -> Any:
+    raise Conflict("guest.no_agent", "no agent")
+
+
 class State:
     """Everything the fake hypervisor knows, shared by its facets."""
 
@@ -142,6 +146,7 @@ class State:
         self._ids = itertools.count(1)
         self.reachable = True
         self.usb: list[UsbStorage] = []
+        self.agent: Callable[[str, dict[str, Any]], Any] = _no_agent
 
     def new_uuid(self) -> str:
         return f"00000000-0000-4000-8000-{next(self._ids):012x}"
@@ -892,6 +897,11 @@ class FakeGuestTools:
     def agent_responds(self, uuid: str) -> bool:
         self._state.vm(uuid)
         return False
+
+    def ask_agent(self, uuid: str, command: str, arguments: dict[str, Any]) -> Any:
+        if not self._state.vm(uuid).active:
+            raise Conflict("guest.no_agent", "not running")
+        return self._state.agent(command, arguments)
 
 
 class FakeEvents:

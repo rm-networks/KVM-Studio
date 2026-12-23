@@ -16,7 +16,13 @@ class AgentError(Exception):
     """No agent answers, or it refused."""
 
 
-def ask(path: Path, command: str, *, answer: bool = True, **arguments: Any) -> Any:
+class AgentRefused(AgentError):
+    """The agent answered no."""
+
+
+def ask(
+    path: Path, command: str, *, answer: bool = True, timeout: float = TIMEOUT, **arguments: Any
+) -> Any:
     """Run a command of the agent; AgentError when the guest has none."""
     try:
         with local_socket.connect(path, timeout=TIMEOUT) as sock, sock.makefile("rb") as replies:
@@ -25,6 +31,7 @@ def ask(path: Path, command: str, *, answer: bool = True, **arguments: Any) -> A
             sock.sendall(_line("guest-sync", {"id": token}))
             while json.loads(replies.readline() or b"null").get("return") != token:
                 pass
+            sock.settimeout(timeout)
             sock.sendall(_line(command, arguments))
             if not answer:
                 return None
@@ -32,7 +39,8 @@ def ask(path: Path, command: str, *, answer: bool = True, **arguments: Any) -> A
     except (OSError, ValueError, AttributeError) as exc:
         raise AgentError(str(exc)) from exc
     if not isinstance(reply, dict) or "return" not in reply:
-        raise AgentError(str(reply))
+        error = reply.get("error") if isinstance(reply, dict) else None
+        raise AgentRefused(str(error.get("desc") if isinstance(error, dict) else reply))
     return reply["return"]
 
 

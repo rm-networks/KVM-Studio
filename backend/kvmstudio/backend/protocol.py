@@ -409,6 +409,9 @@ class GuestToolsFacet(Protocol):
 
     def agent_responds(self, uuid: str) -> bool: ...
 
+    def ask_agent(self, uuid: str, command: str, arguments: dict[str, Any]) -> Any:
+        """A command of its agent; guest.no_agent without one, guest.refused if it says no."""
+
 
 class SetupFacet(Protocol):
     def account(self) -> str:

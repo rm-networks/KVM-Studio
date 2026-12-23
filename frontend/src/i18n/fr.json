@@ -55,7 +55,8 @@
     "toVm": "Convertir en machine virtuelle…",
     "export": "Exporter en OVA…",
     "connect": "Se connecter à un serveur…",
-    "toServer": "Copier vers un serveur…"
+    "toServer": "Copier vers un serveur…",
+    "files": "Copier des fichiers…"
   },
   "toolbar": {
     "start": "Démarrer",
@@ -312,7 +313,14 @@
       "unsupported": "Pas d'outils invités automatiques pour ce système.",
       "virtio_missing": "L'ISO virtio-win configurée dans les Préférences n'existe pas.",
       "virtio_outside": "L'ISO virtio-win configurée dans les Préférences n'est pas dans une bibliothèque ISO.",
-      "no_installer": "Cette ISO n'a pas de virtio-win-guest-tools.exe à sa racine : ce n'est pas une ISO virtio-win, ou une version très ancienne."
+      "no_installer": "Cette ISO n'a pas de virtio-win-guest-tools.exe à sa racine : ce n'est pas une ISO virtio-win, ou une version très ancienne.",
+      "no_agent": "L'agent invité QEMU ne répond pas dans cette machine virtuelle. Installez-le, puis redémarrez la machine virtuelle.",
+      "files_disabled": "L'agent invité de ce système n'autorise pas la copie de fichiers. Sur Fedora, RHEL et proches, autorisez les commandes guest-file dans /etc/sysconfig/qemu-ga, puis redémarrez qemu-guest-agent.",
+      "no_file": "Ce fichier ou ce dossier n'existe pas dans la machine virtuelle.",
+      "agent_refused": "L'agent invité a refusé.",
+      "refused": "L'agent invité a refusé.",
+      "bad_path": "Donnez un chemin complet de la machine virtuelle : /home/moi ou C:\\Users\\moi.",
+      "file_exists": "Un fichier de ce nom y est déjà. Le remplacer ?"
     },
     "clone": {
       "unreadable_disk": "Un disque de la source n'est pas lisible par votre compte.",
@@ -363,7 +371,9 @@
     "files": {
       "not_absolute": "Donnez un chemin complet, commençant par /.",
       "no_folder": "Ce dossier n'existe pas.",
-      "unreadable": "Ce dossier ne peut pas être lu."
+      "unreadable": "Ce dossier ne peut pas être lu.",
+      "no_file": "Ce fichier n'existe pas.",
+      "disk_full": "Le disque de cet ordinateur est presque plein : la copie a été arrêtée."
     },
     "scan": {
       "gone": "Cette machine virtuelle n'est plus dans le dossier : relancez la recherche.",
@@ -420,7 +430,8 @@
       "bad_address": "Adresse invalide. Exemple : 10.10.0.1/24.",
       "not_editable": "Seuls les ponts se modifient d'ici.",
       "no_device": "Ce périphérique n'est plus là.",
-      "bad_snapshot_name": "De 2 à 40 lettres, chiffres, tirets ou tirets bas, en commençant par une lettre."
+      "bad_snapshot_name": "De 2 à 40 lettres, chiffres, tirets ou tirets bas, en commençant par une lettre.",
+      "too_old_for_files": "Ce serveur est trop ancien pour copier des fichiers depuis ses machines virtuelles."
     },
     "options": {
       "no_folder": "Le dossier de cette machine virtuelle est introuvable."
@@ -1582,5 +1593,20 @@
     "snapshotDeleted": "Instantané {{name}} supprimé",
     "versionValue": "Proxmox VE {{version}}",
     "displayHint": "Avec VirtIO-GPU, le pointeur suit la souris sans délai (Linux, ou Windows avec les pilotes virtio)."
+  },
+  "guestFiles": {
+    "title": "Copier des fichiers, {{name}}",
+    "send": "De cet ordinateur vers la machine virtuelle",
+    "fetch": "De la machine virtuelle vers cet ordinateur",
+    "file": "Fichier de cet ordinateur",
+    "folder": "Dossier de cet ordinateur",
+    "guestFolder": "Dossier de la machine virtuelle",
+    "guestFile": "Fichier de la machine virtuelle",
+    "copy": "Copier",
+    "replace": "Remplacer",
+    "hint": "Passe par l'agent invité QEMU, pas par le réseau : il doit tourner dans la machine virtuelle (VM > Installer les outils invités). Il agit en administrateur de l'invité.",
+    "task": "Copie de {{file}} ({{name}})",
+    "sent": "{{file}} est dans {{name}}",
+    "fetched": "{{file}} a été copié depuis {{name}}"
   }
 }

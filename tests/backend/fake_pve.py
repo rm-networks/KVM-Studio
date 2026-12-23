@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 import ssl
@@ -15,6 +16,13 @@ from urllib.parse import parse_qs, unquote, urlsplit
 GIB = 1024**3
 PASSWORD = "lab secret"
 UPID = "UPID:pve:0001:0002:0003:job:100:root@pam:"
+
+
+# The server gives its reasons in the status line.
+REASONS = {
+    595: "QEMU guest agent is not running",
+    596: "Agent error: failed to open file (mode: 'rb'): No such file or directory",
+}
 
 
 class FakePve:
@@ -34,6 +42,8 @@ class FakePve:
             "eno1": {"type": "eth"},
         }
         self.changes = ""
+        self.lock = threading.Lock()
+        self.guest_files: dict[str, bytes] = {}
         self.snapshots: list[dict[str, Any]] = [{"name": "current"}]
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(self.cert, key)
@@ -183,6 +193,8 @@ class FakePve:
                 return 500, None
             self._configure(self.vms[vmid], form)
             return 200, None
+        if rest.startswith("/agent/"):
+            return self._agent(rest.removeprefix("/agent/"), form)
         if rest == "/pending":
             return 200, [{"key": "memory", "value": 1, "pending": 2}, {"key": "cores", "value": 1}]
         if rest == "/unlink":
@@ -201,6 +213,28 @@ class FakePve:
         elif rest == "/vncproxy":
             return 200, {"port": "5900", "ticket": "PVEVNC:x/+", "password": "once"}
         return 200, UPID
+
+    def _agent(self, command: str, form: dict[str, Any]) -> tuple[int, Any]:
+        if self.guest_files is None:
+            return 595, None
+        if command == "file-write":
+            self.guest_files[form["file"]] = form["content"].encode()
+        elif command == "file-read":
+            data = self.guest_files.get(form["file"])
+            if data is None:
+                return 596, None
+            at, count = int(form["offset"]), int(form["count"])
+            block = base64.b64encode(data[at : at + count]).decode()
+            return 200, {"content": block, "truncated": int(at + count < len(data))}
+        elif command == "exec":
+            path, place = form["command"][-2:]
+            data, at = self.guest_files[path], int(place) * 49152
+            piece = base64.b64decode(form["input-data"])
+            with self.lock:
+                data = self.guest_files[path].ljust(at, b"\0")
+                self.guest_files[path] = data[:at] + piece + data[at + len(piece) :]
+            return 200, {"pid": 7}
+        return 200, {"exited": 1, "exitcode": 0}
 
     def _handler(self) -> type[BaseHTTPRequestHandler]:
         fake = self
@@ -226,7 +260,10 @@ class FakePve:
                     form = {"filename": str(name)}
                     data = UPID
                 else:
-                    form = {k: v[0] for k, v in parse_qs(query or raw.decode()).items()}
+                    form = {
+                        k: v if k == "command" and len(v) > 1 else v[0]  # type: ignore[misc]
+                        for k, v in parse_qs(query or raw.decode(), keep_blank_values=True).items()
+                    }
                 fake.requests.append((self.command, path, form))
                 signed = self.headers.get("Cookie") == (
                     "PVEAuthCookie=PVE%3Aroot%40pam%3Aabc%2F%2B%3D"
@@ -239,7 +276,7 @@ class FakePve:
                 elif data is None:
                     status, data = fake.answer(self.command, path, form)
                 answer = json.dumps({"data": data, "changes": fake.changes}).encode()
-                self.send_response(status)
+                self.send_response(status, REASONS.get(status))
                 self.send_header("Content-Length", str(len(answer)))
                 self.end_headers()
                 self.wfile.write(answer)

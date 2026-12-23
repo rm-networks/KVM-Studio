@@ -1,11 +1,18 @@
 from __future__ import annotations
 
-from fastapi import APIRouter
-from pydantic import BaseModel
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, Request
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from ..backend import BackendError
 from ..backend.types import WINDOWS_INSTALLER, GuestFamily, VirtioState
-from ..context import Context
+from ..context import AppContext, Context
+from ..services import guest_files
+from ..services.tasks import TaskRegistry
+from .clone import TaskInfo, task_info
 
 router = APIRouter(prefix="/vms", tags=["guest"])
 
@@ -37,6 +44,19 @@ class InsertResult(BaseModel):
 
 class EjectResult(BaseModel):
     drives: list[str]
+
+
+class SendFile(BaseModel):
+    # A file of this computer, and a folder of the guest.
+    path: str = Field(max_length=4096)
+    folder: str = Field(max_length=1024)
+    replace: bool = False
+
+
+class FetchFile(BaseModel):
+    # A file of the guest, and a folder of this computer.
+    path: str = Field(max_length=1024)
+    folder: str = Field(max_length=4096)
 
 
 class AgentStatus(BaseModel):
@@ -75,3 +95,33 @@ async def eject(ctx: Context, uuid: str) -> EjectResult:
 async def agent(ctx: Context, uuid: str) -> AgentStatus:
     responding = await run_in_threadpool(ctx.backend.guest_tools.agent_responds, uuid)
     return AgentStatus(responding=responding)
+
+
+def _files(ctx: AppContext, uuid: str) -> guest_files.AgentFiles:
+    def ask(command: str, arguments: dict[str, Any]) -> Any:
+        try:
+            return ctx.backend.guest_tools.ask_agent(uuid, command, arguments)
+        except BackendError as exc:
+            if exc.code != "guest.refused":
+                raise
+            raise guest_files.refusal(exc.detail) from exc
+
+    return guest_files.AgentFiles(ask)
+
+
+@router.post("/{uuid}/files/send", status_code=202)
+def send_file(ctx: Context, request: Request, uuid: str, body: SendFile) -> TaskInfo:
+    """Copy a file of this computer into the guest: follow /tasks/{id}."""
+    job = guest_files.prepare_send(
+        _files(ctx, uuid), Path(body.path).expanduser(), body.folder, replace=body.replace
+    )
+    registry: TaskRegistry = request.app.state.tasks
+    return task_info(registry.start("guest_files", job))
+
+
+@router.post("/{uuid}/files/fetch", status_code=202)
+def fetch_file(ctx: Context, request: Request, uuid: str, body: FetchFile) -> TaskInfo:
+    """Copy a file of the guest to this computer: follow /tasks/{id}."""
+    job = guest_files.prepare_fetch(_files(ctx, uuid), body.path, Path(body.folder).expanduser())
+    registry: TaskRegistry = request.app.state.tasks
+    return task_info(registry.start("guest_files", job))

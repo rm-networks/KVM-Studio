@@ -199,7 +199,7 @@ class PveClient:
     def _exchange(
         self, method: str, path: str, params: Params, headers: dict[str, str]
     ) -> dict[str, Any]:
-        encoded = urlencode({k: v for k, v in params.items() if v is not None})
+        encoded = urlencode({k: v for k, v in params.items() if v is not None}, doseq=True)
         url = f"/api2/json{path}"
         body = None
         if method in ("POST", "PUT"):

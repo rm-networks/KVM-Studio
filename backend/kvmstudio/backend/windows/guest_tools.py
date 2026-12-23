@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 import json
+from typing import Any
 
 from ...config import Config
 from ...errors import ApiException
 from ..common.tools_cd import LINUX_COMMAND, build_iso, checked_virtio_iso, tools_dir, virtio_iso
+from ..errors import Conflict
 from ..profiles import PROFILES
 from ..types import GuestFamily, GuestToolsState
-from .agent import AgentError, ask
+from .agent import AgentError, AgentRefused, ask
 from .hardware import HardwareOf
 from .runtime import Runtime
 from .store import Machine, Store
 
+AGENT_TIMEOUT = 30.0
 FAMILIES: tuple[GuestFamily, ...] = ("windows", "linux", "bsd", "other")
 
 
@@ -44,6 +47,18 @@ class GuestTools:
         except AgentError:
             return False
         return True
+
+    def ask_agent(self, uuid: str, command: str, arguments: dict[str, Any]) -> Any:
+        self._store.get(uuid)
+        if not self._runtime.active(uuid):
+            raise Conflict("guest.no_agent", "The virtual machine is not running")
+        try:
+            path = self._runtime.sockets(uuid).agent
+            return ask(path, command, timeout=AGENT_TIMEOUT, **arguments)
+        except AgentRefused as exc:
+            raise Conflict("guest.refused", str(exc)) from exc
+        except AgentError as exc:
+            raise Conflict("guest.no_agent", str(exc)) from exc
 
     def state(self, config: Config, uuid: str) -> GuestToolsState:
         machine = self._store.get(uuid)

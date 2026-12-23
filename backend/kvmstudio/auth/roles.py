@@ -49,6 +49,8 @@ GUEST_FORBIDDEN: list[tuple[frozenset[str] | None, re.Pattern[str]]] = [
     # Host USB devices: the owner connects them, a guest uses what is connected.
     (None, re.compile(r"^/api/usb$")),
     (None, re.compile(r"^/api/vms/[^/]+/usb(/.*)?$")),
+    # Files between a VM and the disks of the host.
+    (None, re.compile(r"^/api/vms/[^/]+/files(/.*)?$")),
     # An export writes anywhere on the host.
     (None, re.compile(r"^/api/vms/[^/]+/export$")),
     # Proxmox VE servers: the owner's accounts on other computers.

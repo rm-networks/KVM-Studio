@@ -40,6 +40,7 @@ export function remoteMenu(remote: RemoteVm, pve: PveActions, t: TFunction): Men
       undefined,
       vm.template ? undefined : () => pve.snapshots(remote),
     ),
+    item(t("menu.files"), undefined, vm.state === "running" ? () => pve.files(remote) : undefined),
     sep,
     ...(features().remote_disk_copy
       ? [item(t("pve.download"), undefined, off ? () => pve.download(remote) : undefined)]
