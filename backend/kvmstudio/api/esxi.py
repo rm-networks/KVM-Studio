@@ -16,6 +16,7 @@ from ..esxi import devices, host, vms
 from ..esxi.client import DEFAULT_PORT, EsxiClient, EsxiServers
 from ..pve.hardware import NicOptions, OptionsChange
 from ..pve.vms import ConsoleTickets, NewRemoteVm, RemoteVm
+from ..services import activity
 from ..services.tasks import Task, TaskRegistry
 from .clone import TaskInfo, task_info
 from .pve import (
@@ -100,6 +101,7 @@ def list_servers(request: Request) -> list[PveServer]:
 @router.post("", status_code=201)
 def connect(request: Request, body: EsxiConnect) -> PveServer:
     servers = _servers(request)
+    activity.about(body.host)
     server = servers.connect(
         body.host, body.port, body.username, body.password, accepted=body.accepted_fingerprint
     )

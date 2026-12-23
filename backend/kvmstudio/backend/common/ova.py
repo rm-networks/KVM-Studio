@@ -80,6 +80,7 @@ def write(
     except OSError as exc:
         raise Denied("export.unwritable", f"{dest.parent}: {exc.strerror}") from exc
     try:
+        task.leftovers.add_folder(work)
         files: list[Path] = []
         before = 0
         for i, source in enumerate(sources, 1):
@@ -87,7 +88,13 @@ def write(
             files.append(target)
             start, share = before / total, source.capacity / total
 
-            def progress(part: float, start: float = start, share: float = share) -> None:
+            def progress(
+                part: float,
+                start: float = start,
+                share: float = share,
+                size: int = source.capacity,
+            ) -> None:
+                task.measure("converting", int(part * size), size)
                 task.report((start + part * share) * CONVERTING, dest.name)
 
             progress(0)

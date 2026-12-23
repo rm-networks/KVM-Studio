@@ -9,7 +9,7 @@ from starlette.concurrency import run_in_threadpool
 
 from ..context import Context
 from ..events import EventHub
-from ..services.tasks import Task, TaskRegistry
+from ..services.tasks import Phase, Task, TaskRegistry
 
 router = APIRouter(tags=["clone"])
 
@@ -29,6 +29,15 @@ class TaskInfo(BaseModel):
     result: dict[str, Any]
     error_code: str | None
     error_detail: str | None
+    source: str = ""
+    destination: str = ""
+    # What a copy is doing, and how far this phase is.
+    phase: Phase = ""
+    done_bytes: int | None = None
+    total_bytes: int | None = None
+    # Bytes a second, and seconds left in this phase.
+    speed: int | None = None
+    seconds_left: int | None = None
 
 
 class LinkedClones(BaseModel):
@@ -50,6 +59,13 @@ def task_info(task: Task) -> TaskInfo:
         result=task.result,
         error_code=task.error_code,
         error_detail=task.error_detail,
+        source=task.source,
+        destination=task.destination,
+        phase=task.phase,
+        done_bytes=task.done_bytes,
+        total_bytes=task.total_bytes,
+        speed=task.speed,
+        seconds_left=task.seconds_left,
     )
 
 

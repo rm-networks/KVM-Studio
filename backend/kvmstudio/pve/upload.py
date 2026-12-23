@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 import time
 from collections.abc import Callable
@@ -23,6 +24,17 @@ def stored_name(name: str) -> str:
     return re.sub(r"[^-A-Za-z0-9_.]", "_", name)
 
 
+def sha256(file: Path, task: Task) -> str:
+    digest, done, size = hashlib.sha256(), 0, file.stat().st_size
+    with file.open("rb") as stream:
+        while chunk := stream.read(4 * 1024 * 1024):
+            digest.update(chunk)
+            done += len(chunk)
+            task.measure("checking", done, size)
+            task.report(task.progress)
+    return digest.hexdigest()
+
+
 def send_file(
     client: PveClient,
     task: Task,
@@ -38,14 +50,21 @@ def send_file(
     def on_sent(count: int) -> None:
         nonlocal done
         done += count
+        task.measure("sending", done, size)
         on_part(min(1.0, done / size))
 
     name = stored_name(file.name)
     path = f"/nodes/{node}/storage/{storage}/upload"
+    # The server reads the file again once written and refuses it if it differs.
+    fields = {
+        "content": content,
+        "checksum": sha256(file, task),
+        "checksum-algorithm": "sha256",
+    }
     for pause in [*UPLOAD_PAUSES, None]:
         done = 0
         try:
-            upid = client.upload(path, {"content": content}, file, on_sent, name=name)
+            upid = client.upload(path, fields, file, on_sent, name=name)
             break
         except ApiException as exc:
             if exc.code != "pve.unreachable":
@@ -55,5 +74,6 @@ def send_file(
         for _ in range(pause):
             task.report(task.progress)  # raises once cancelled
             time.sleep(1)
+    task.enter("checking")
     client.wait(upid, lambda: task.report(task.progress))
     return f"{storage}:{content}/{name}"

@@ -23,9 +23,11 @@ from ..backend.types import NewVm, NicChoice
 from ..config import Config
 from ..errors import ApiException
 from ..paths import library_root
+from ..services import unfinished
 from ..services.library import check_folder
 from ..services.tasks import Task
 from ..services.templates import is_template
+from ..services.unfinished import Sent
 from . import ssh
 from . import vms as remote
 from .client import PveClient
@@ -172,6 +174,8 @@ def prepare_download(
 
     def job(task: Task) -> dict[str, Any]:
         warnings = []
+        task.source, task.destination = server.host, str(parent)
+        task.leftovers.add_folder(vm_dir)
         vm_dir.mkdir()
         uuid = None
         try:
@@ -182,11 +186,13 @@ def prepare_download(
                 files.append(dest)
 
                 def tell(part: float, done: int = done, size: int = volume.size) -> None:
+                    task.measure("receiving", int(part * size), size)
                     task.report(0.97 * (done + part * size) / total, name)
 
                 tell(0)
                 copy(volume.disk.volume, volume.format, dest, "qcow2", tell)
                 done += volume.size
+            task.enter("creating")
             uuid = backend.creation.create(
                 config,
                 NewVm(
@@ -245,7 +251,7 @@ def prepare_download(
 
 
 # Writes one disk as a qcow2 image: the file, and how far it is.
-_Produce = Callable[[Path, Callable[[float], None]], None]
+_Produce = Callable[[Task, Path, Callable[[float], None]], None]
 
 
 def import_storage(client: PveClient, node: str) -> remote.Storage:
@@ -330,13 +336,22 @@ def prepare_upload(
     form["boot"] = f"order={disks[0][0]}"
 
     def convert(path: Path, fmt: str) -> _Produce:
-        return lambda image, tell: backend.storage.copy_with_progress(
-            path, fmt, image, "qcow2", tell
-        )
+        info = backend.storage.image_info(path, fmt) or {}
+        size = int(info.get("virtual-size") or 0)
+
+        def produce(task: Task, image: Path, tell: Callable[[float], None]) -> None:
+            def step(part: float) -> None:
+                task.measure("converting", int(part * size), size)
+                tell(part)
+
+            backend.storage.copy_with_progress(path, fmt, image, "qcow2", step)
+
+        return produce
 
     return _import_job(
         client,
         form,
+        source="",
         node=node,
         staging=staging,
         storage=storage,
@@ -353,6 +368,7 @@ def _import_job(
     client: PveClient,
     form: dict[str, Any],
     *,
+    source: str,
     node: str,
     staging: str,
     storage: str,
@@ -370,11 +386,15 @@ def _import_job(
         sent: list[str] = []
         base = f"/nodes/{node}/storage/{staging}"
         work = Path(tempfile.mkdtemp(prefix=".transfer-", dir=space))
+        task.leftovers.add_folder(work)
+        task.source, task.destination = source, client.host
         try:
             stem = f"kvmstudio-{secrets.token_hex(6)}"
 
             def send(file: Path, on_part: Callable[[float], None]) -> str:
-                sent.append(f"{staging}:import/{file.name}")
+                volume = f"{staging}:import/{file.name}"
+                sent.append(volume)
+                task.leftovers.add_sent(Sent(client.host, client.port, node, volume))
                 return send_file(client, task, node, staging, "import", file, on_part)
 
             share = 0.9 / len(disks)
@@ -388,7 +408,7 @@ def _import_job(
                     task.report(share * (i + 0.4 + 0.6 * part), name)
 
                 converted(0)
-                produce(image, converted)
+                produce(task, image, converted)
                 # It goes through this storage, often the system disk of the server.
                 size, free = image.stat().st_size, import_storage(client, node).free
                 if size > free:
@@ -406,10 +426,9 @@ def _import_job(
                 elif given is False:
                     told.append(NO_FIRMWARE)
             task.report(0.92, name)
-            vmid = remote.next_id(client)
-            form["vmid"] = vmid
+            task.enter("creating")
             # Not cancelled halfway: the server removes what it made if it fails.
-            client.wait(client.post(f"/nodes/{node}/qemu", form))
+            vmid = _create_there(client, node, form)
             if template:
                 client.wait(client.post(f"/nodes/{node}/qemu/{vmid}/template"))
         finally:
@@ -417,9 +436,38 @@ def _import_job(
             for volume in sent:
                 with contextlib.suppress(ApiException):
                     client.wait(client.delete(f"{base}/content/{quote(volume, safe='')}"))
+                    task.leftovers.removed(volume)
         return {"vmid": vmid, "name": name, "warnings": told}
 
     return job
+
+
+def _create_there(client: PveClient, node: str, form: dict[str, Any]) -> int:
+    """Under the next free number, or the one after when someone takes it first."""
+    for last in (False, False, True):
+        vmid = remote.next_id(client)
+        try:
+            client.wait(client.post(f"/nodes/{node}/qemu", {**form, "vmid": vmid}))
+            return vmid
+        except ApiException as exc:
+            if last or "already exists" not in exc.detail:
+                raise
+    raise AssertionError  # the last attempt returns or raises
+
+
+def clean(client: PveClient) -> list[str]:
+    """Remove what copies that were cut left on the server."""
+
+    def delete(node: str, volume: str) -> None:
+        storage = volume.partition(":")[0]
+        path = f"/nodes/{node}/storage/{storage}/content/{quote(volume, safe='')}"
+        try:
+            client.wait(client.delete(path))
+        except ApiException as exc:
+            if exc.code == "pve.unreachable":
+                raise OSError(exc.detail) from exc  # kept for the next connection
+
+    return unfinished.clean_there(client.host, client.port, delete)
 
 
 def prepare_transfer(
@@ -482,7 +530,14 @@ def prepare_transfer(
     form["boot"] = f"order={volumes[0].disk.key}"
 
     def fetch(volume: _Volume) -> _Produce:
-        return lambda image, tell: read(volume.disk.volume, volume.format, image, "qcow2", tell)
+        def produce(task: Task, image: Path, tell: Callable[[float], None]) -> None:
+            def step(part: float) -> None:
+                task.measure("receiving", int(part * volume.size), volume.size)
+                tell(part)
+
+            read(volume.disk.volume, volume.format, image, "qcow2", step)
+
+        return produce
 
     def firmware(file: Path) -> bool:
         if source.efi_volume is None:
@@ -497,6 +552,7 @@ def prepare_transfer(
     return _import_job(
         target,
         form,
+        source=server.host,
         node=node,
         staging=staging,
         storage=storage,

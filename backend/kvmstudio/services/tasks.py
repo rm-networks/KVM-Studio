@@ -3,17 +3,25 @@
 from __future__ import annotations
 
 import threading
+import time
 import uuid as uuidlib
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from ..backend import BackendError
 from ..errors import ApiException
+from . import activity
+from .unfinished import Leftovers
 
+# What a copy is doing. "" when the operation has a single one.
+Phase = Literal["", "checking", "converting", "sending", "receiving", "creating"]
 State = Literal["running", "done", "failed", "cancelled"]
 # Finished tasks are kept a while for the client to read their outcome.
 KEEP_FINISHED = 20
+# The speed told is the one of the last seconds, not since the start.
+SPEED_WINDOW_S = 8.0
 
 
 class Cancelled(Exception):
@@ -31,6 +39,15 @@ class Task:
     error_code: str | None = None
     error_detail: str | None = None
     cancel: threading.Event = field(default_factory=threading.Event)
+    # A copy between two places, both named for the person following it.
+    source: str = ""
+    destination: str = ""
+    phase: Phase = ""
+    # Bytes of the current phase; None when they are not known.
+    done_bytes: int | None = None
+    total_bytes: int | None = None
+    _leftovers: Leftovers | None = None
+    _marks: deque[tuple[float, int]] = field(default_factory=deque)
 
     def report(self, progress: float, step: str | None = None) -> None:
         """Called by the work itself; stops it when the user cancelled."""
@@ -40,12 +57,58 @@ class Task:
         if step is not None:
             self.step = step
 
+    def measure(self, phase: Phase, done: int, total: int | None = None) -> None:
+        """How many bytes of this phase are done, from which the speed is worked out."""
+        now = time.monotonic()
+        marks = self._marks
+        if phase != self.phase or total != self.total_bytes or (marks and done < marks[-1][1]):
+            marks.clear()
+        self.phase, self.done_bytes, self.total_bytes = phase, done, total
+        # A few marks a second are enough, whatever the size of the blocks.
+        if len(marks) > 1 and now - marks[-2][0] < 0.25:
+            marks[-1] = (now, done)
+        else:
+            marks.append((now, done))
+        while len(marks) > 2 and now - marks[0][0] > SPEED_WINDOW_S:
+            marks.popleft()
+
+    def enter(self, phase: Phase) -> None:
+        """A phase whose size is not known."""
+        self.phase, self.done_bytes, self.total_bytes = phase, None, None
+        self._marks.clear()
+
+    @property
+    def leftovers(self) -> Leftovers:
+        """Where to note what is made on the way, removed at next start if this is cut."""
+        if self._leftovers is None:
+            self._leftovers = Leftovers(self.id)
+        return self._leftovers
+
+    @property
+    def speed(self) -> int | None:
+        """Bytes a second over the last seconds; None until it means something."""
+        marks = list(self._marks)
+        if self.done_bytes is None or len(marks) < 2:
+            return None
+        # A copy that stalls slows down in what is told, instead of keeping its last speed.
+        elapsed = time.monotonic() - marks[0][0]
+        return int((marks[-1][1] - marks[0][1]) / elapsed) if elapsed >= 1 else None
+
+    @property
+    def seconds_left(self) -> int | None:
+        """For the current phase alone: the next ones have a speed of their own."""
+        speed = self.speed
+        if not speed or self.total_bytes is None or self.done_bytes is None:
+            return None
+        return max(0, round((self.total_bytes - self.done_bytes) / speed))
+
 
 Work = Callable[[Task], dict[str, Any]]
 
 
 class TaskRegistry:
-    def __init__(self) -> None:
+    def __init__(self, log: activity.Activity | None = None) -> None:
+        self._log = log
         self._tasks: dict[str, Task] = {}
         self._lock = threading.Lock()
 
@@ -56,6 +119,8 @@ class TaskRegistry:
             for old in finished[:-KEEP_FINISHED]:
                 del self._tasks[old.id]
             self._tasks[task.id] = task
+
+        entry = activity.defer()
 
         def run() -> None:
             try:
@@ -70,9 +135,18 @@ class TaskRegistry:
             except Exception as exc:  # reported to the client as is
                 task.error_code, task.error_detail = "task.failed", str(exc)
                 task.state = "failed"
+            task.leftovers.close()
+            task._marks.clear()  # no speed once it is over
+            if entry is not None and self._log is not None:
+                entry.error = "task.cancelled" if task.state == "cancelled" else task.error_code
+                self._log.add(entry)
 
         threading.Thread(target=run, name=f"task-{kind}", daemon=True).start()
         return task
+
+    def running(self) -> list[Task]:
+        with self._lock:
+            return [t for t in self._tasks.values() if t.state == "running"]
 
     def get(self, task_id: str) -> Task:
         task = self._tasks.get(task_id)

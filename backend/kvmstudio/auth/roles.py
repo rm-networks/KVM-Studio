@@ -57,6 +57,9 @@ GUEST_FORBIDDEN: list[tuple[frozenset[str] | None, re.Pattern[str]]] = [
     (None, re.compile(r"^/api/(pve|esxi)(/.*)?$")),
     # Other KVM Studio, for the same reason: a guest does not hop through this one.
     (None, re.compile(r"^/api/peers(/.*)?$")),
+    # What everyone did, and the operations of everyone.
+    (None, re.compile(r"^/api/activity$")),
+    (None, re.compile(r"^/api/tasks$")),
     # How busy the host is.
     (None, re.compile(r"^/api/host/usage$")),
     # The host's file manager, on the host's screen.

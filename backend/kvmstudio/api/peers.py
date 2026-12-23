@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from ..auth.guest import MAX_PASSWORD
 from ..errors import ApiException
 from ..peers.peers import DEFAULT_PORT, Peer, Peers
+from ..services import activity
 
 router = APIRouter(prefix="/peers", tags=["peers"])
 
@@ -55,6 +56,7 @@ def known(request: Request) -> list[PeerInfo]:
 @router.post("", status_code=201)
 def connect(request: Request, body: PeerConnect) -> PeerInfo:
     peers = _peers(request)
+    activity.about(body.host)
     return _info(
         peers, peers.connect(body.host, body.port, body.password, body.accepted_fingerprint)
     )

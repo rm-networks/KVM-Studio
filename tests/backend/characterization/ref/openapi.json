@@ -108,6 +108,51 @@
     "title": "ActionResult",
     "type": "object"
    },
+   "ActivityEntry": {
+    "properties": {
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "target": {
+      "title": "Target",
+      "type": "string"
+     },
+     "time": {
+      "title": "Time",
+      "type": "number"
+     },
+     "who": {
+      "title": "Who",
+      "type": "string"
+     }
+    },
+    "required": [
+     "time",
+     "kind",
+     "who",
+     "target",
+     "detail",
+     "error"
+    ],
+    "title": "ActivityEntry",
+    "type": "object"
+   },
    "AddedDisk": {
     "properties": {
      "path": {
@@ -5963,6 +6008,22 @@
    },
    "TaskInfo": {
     "properties": {
+     "destination": {
+      "default": "",
+      "title": "Destination",
+      "type": "string"
+     },
+     "done_bytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Done Bytes"
+     },
      "error_code": {
       "anyOf": [
        {
@@ -5993,6 +6054,19 @@
       "title": "Kind",
       "type": "string"
      },
+     "phase": {
+      "default": "",
+      "enum": [
+       "",
+       "checking",
+       "converting",
+       "sending",
+       "receiving",
+       "creating"
+      ],
+      "title": "Phase",
+      "type": "string"
+     },
      "progress": {
       "title": "Progress",
       "type": "number"
@@ -6001,6 +6075,33 @@
       "additionalProperties": true,
       "title": "Result",
       "type": "object"
+     },
+     "seconds_left": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seconds Left"
+     },
+     "source": {
+      "default": "",
+      "title": "Source",
+      "type": "string"
+     },
+     "speed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Speed"
      },
      "state": {
       "enum": [
@@ -6015,6 +6116,17 @@
      "step": {
       "title": "Step",
       "type": "string"
+     },
+     "total_bytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total Bytes"
      }
     },
     "required": [
@@ -6844,6 +6956,115 @@
  },
  "openapi": "3.1.0",
  "paths": {
+  "/api/activity": {
+   "get": {
+    "operationId": "latest_api_activity_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 500,
+       "maximum": 2000,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ActivityEntry"
+         },
+         "title": "Response Latest Api Activity Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Latest",
+    "tags": [
+     "activity"
+    ]
+   }
+  },
   "/api/auth/link": {
    "post": {
     "description": "A single-use code for a link to this page (the owner only).",
@@ -21649,6 +21870,92 @@
     "summary": "Set Password",
     "tags": [
      "sharing"
+    ]
+   }
+  },
+  "/api/tasks": {
+   "get": {
+    "description": "Every operation under way: a window opened again finds them.",
+    "operationId": "tasks_api_tasks_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TaskInfo"
+         },
+         "title": "Response Tasks Api Tasks Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Tasks",
+    "tags": [
+     "activity"
     ]
    }
   },

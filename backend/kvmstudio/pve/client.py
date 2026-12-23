@@ -164,9 +164,9 @@ class PveClient:
                     form = {"username": self.username, "password": self._ticket}
                     self._keep(self._sign_in(form))
                 except ApiException as exc:
-                    if exc.code == "pve.login_failed":
-                        raise ApiException(409, "pve.signed_out", exc.detail) from exc
-                    raise
+                    if exc.code != "pve.login_failed":
+                        raise
+                    # Expired meanwhile: the call is refused, then signs in again.
             return {
                 "Cookie": f"PVEAuthCookie={quote(self._ticket, safe='')}",
                 "CSRFPreventionToken": self._csrf,
@@ -175,23 +175,53 @@ class PveClient:
     # Calls
 
     def get(self, path: str, **params: Any) -> Any:
-        return self._call("GET", path, params, self.headers())
+        return self._signed_call("GET", path, params).get("data")
 
     def post(self, path: str, params: Params | None = None) -> Any:
-        return self._call("POST", path, params or {}, self.headers())
+        return self._signed_call("POST", path, params or {}).get("data")
 
     def put(self, path: str, params: Params) -> Any:
-        return self._call("PUT", path, params, self.headers())
+        return self._signed_call("PUT", path, params).get("data")
 
     def delete(self, path: str, **params: Any) -> Any:
-        return self._call("DELETE", path, params, self.headers())
+        return self._signed_call("DELETE", path, params).get("data")
 
     def _connection(self, timeout: float = TIMEOUT) -> http.client.HTTPSConnection:
         return http.client.HTTPSConnection(self.host, self.port, timeout=timeout, context=self.tls)
 
     def answer(self, method: str, path: str) -> dict[str, Any]:
         """The whole answer: some calls say more than their data."""
-        return self._exchange(method, path, {}, self.headers())
+        return self._signed_call(method, path, {})
+
+    def _signed_call(self, method: str, path: str, params: Params) -> dict[str, Any]:
+        """A call as the user, signing in again once if the server forgot them.
+
+        A computer that slept for hours wakes up with a ticket that expired:
+        the clock this process counts with stopped meanwhile.
+        """
+        headers, used = self.headers(), self._ticket
+        try:
+            return self._exchange(method, path, params, headers)
+        except ApiException as exc:
+            # Nothing was done: the server refuses before it looks at the request.
+            if exc.code != "pve.signed_out" or used is None:
+                raise
+            self._sign_in_again(used, exc)
+        return self._exchange(method, path, params, self.headers())
+
+    def _sign_in_again(self, used: str, cause: ApiException) -> None:
+        with self._lock:
+            if self._ticket != used:
+                return  # another thread did it
+            try:
+                answer = self._sign_in({"username": self.username, "password": self.secret})
+            except ApiException as exc:
+                if exc.code == "pve.login_failed":
+                    raise ApiException(409, "pve.signed_out", exc.detail) from cause
+                raise
+            if answer.get("NeedTFA"):
+                raise cause  # only the person has the code
+            self._keep(answer)
 
     def _call(self, method: str, path: str, params: Params, headers: dict[str, str]) -> Any:
         return self._exchange(method, path, params, headers).get("data")

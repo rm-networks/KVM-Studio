@@ -95,9 +95,10 @@ class GuestSessions:
             session.seen = now
             return True
 
-    def close(self, sid: str | None) -> None:
+    def close(self, sid: str | None) -> bool:
+        """False when there was no such session."""
         with self._lock:
-            self._sessions.pop(sid or "", None)
+            return self._sessions.pop(sid or "", None) is not None
 
     def close_all(self) -> None:
         with self._lock:

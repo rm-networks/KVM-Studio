@@ -120,6 +120,7 @@ def prepare_send(
             def blocks() -> Iterator[bytes]:
                 nonlocal done
                 while block := stream.read(BLOCK):
+                    task.measure("sending", done, size)
                     task.report(done / size, source.name)
                     yield block
                     done += len(block)
@@ -160,7 +161,8 @@ def prepare_fetch(files: GuestFiles, path: str, folder: Path) -> Callable[[Task]
                 for block in files.read(path):
                     # The size is not known before the end: only the amount is told.
                     done += len(block)
-                    task.report(task.progress, f"{name}, {done // 1_000_000} MB")
+                    task.measure("receiving", done)
+                    task.report(task.progress, name)
                     if shutil.disk_usage(folder).free < KEEP_FREE + len(block):
                         raise ApiException(409, "files.disk_full", f"{folder} is almost full")
                     stream.write(block)

@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+import contextlib
+import threading
+import time
 from typing import Any, Literal
 
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
 from ..context import Context
+from ..errors import ApiException
 from ..pve import transfer
 from ..pve import vms as remote
 from ..pve.servers import Connections, Server, Servers
+from ..services import activity
 from ..services.tasks import TaskRegistry
 from .clone import TaskInfo, task_info
 from .vms import VmName
@@ -203,6 +208,7 @@ def list_servers(request: Request) -> list[PveServer]:
 @router.post("/servers", status_code=201)
 def connect(request: Request, body: ConnectRequest) -> PveServer:
     servers = _servers(request)
+    activity.about(body.host)
     server = servers.connect(
         body.host,
         body.port,
@@ -211,6 +217,15 @@ def connect(request: Request, body: ConnectRequest) -> PveServer:
         otp=body.otp,
         accepted=body.accepted_fingerprint,
     )
+    client, log = servers.client(server.id), request.app.state.activity
+
+    def clean_up() -> None:
+        with contextlib.suppress(ApiException, OSError):
+            for volume in transfer.clean(client):
+                log.add(activity.Entry(time.time(), "cleanup", target=f"{server.host}, {volume}"))
+
+    # The person does not wait for what a copy cut last time left there.
+    threading.Thread(target=clean_up, name="pve-cleanup", daemon=True).start()
     return shown_server(servers, server)
 
 

@@ -131,7 +131,7 @@ def test_what_is_refused(
     monkeypatch.setattr(guest_files, "KEEP_FREE", 2**60)
     task = _end(http, http.post(f"{url}/fetch", json={**gone, "path": "/etc/motd"}))
     assert (task["state"], task["error_code"]) == ("failed", "files.disk_full")
-    assert list(tmp_path.iterdir()) == []
+    assert [f.name for f in tmp_path.iterdir() if f.name != "state"] == []
     agent.disabled = True
     answer = http.post(f"{url}/fetch", json={**gone, "path": "/etc/motd"})
     assert code(answer) == "guest.files_disabled"

@@ -2758,27 +2758,41 @@ answer: {
 request: {"memory": true, "name": "with-memory"}
 status: 202
 answer: {
+ "destination": "<LIVE>",
+ "done_bytes": "<LIVE>",
  "error_code": "<LIVE>",
  "error_detail": "<LIVE>",
  "id": "0cb1e29c-658c-4a14-95e6-0af593bd04cf",
  "kind": "snapshot",
+ "phase": "<LIVE>",
  "progress": "<LIVE>",
  "result": "<LIVE>",
+ "seconds_left": "<LIVE>",
+ "source": "<LIVE>",
+ "speed": "<LIVE>",
  "state": "<LIVE>",
- "step": "<LIVE>"
+ "step": "<LIVE>",
+ "total_bytes": "<LIVE>"
 }
 task: {
+ "destination": "",
+ "done_bytes": null,
  "error_code": null,
  "error_detail": null,
  "id": "0cb1e29c-658c-4a14-95e6-0af593bd04cf",
  "kind": "snapshot",
+ "phase": "",
  "progress": 1.0,
  "result": {
   "name": "with-memory",
   "vm": "6513270e-269e-4d37-b2a7-4de452e6b438"
  },
+ "seconds_left": null,
+ "source": "",
+ "speed": null,
  "state": "done",
- "step": ""
+ "step": "",
+ "total_bytes": null
 }
 libvirt: virDomain.snapshotCreateXML[Debian](
 <domainsnapshot><name>with-memory</name></domainsnapshot>
@@ -2793,27 +2807,41 @@ libvirt: virDomain.destroy[Debian]()
 request: {"description": "clean", "memory": false, "name": "before"}
 status: 202
 answer: {
+ "destination": "<LIVE>",
+ "done_bytes": "<LIVE>",
  "error_code": "<LIVE>",
  "error_detail": "<LIVE>",
  "id": "8e81973e-0bec-47b0-b898-d190f9ebdacc",
  "kind": "snapshot",
+ "phase": "<LIVE>",
  "progress": "<LIVE>",
  "result": "<LIVE>",
+ "seconds_left": "<LIVE>",
+ "source": "<LIVE>",
+ "speed": "<LIVE>",
  "state": "<LIVE>",
- "step": "<LIVE>"
+ "step": "<LIVE>",
+ "total_bytes": "<LIVE>"
 }
 task: {
+ "destination": "",
+ "done_bytes": null,
  "error_code": null,
  "error_detail": null,
  "id": "8e81973e-0bec-47b0-b898-d190f9ebdacc",
  "kind": "snapshot",
+ "phase": "",
  "progress": 1.0,
  "result": {
   "name": "before",
   "vm": "6513270e-269e-4d37-b2a7-4de452e6b438"
  },
+ "seconds_left": null,
+ "source": "",
+ "speed": null,
  "state": "done",
- "step": ""
+ "step": "",
+ "total_bytes": null
 }
 libvirt: virDomain.snapshotCreateXML[Debian](
 <domainsnapshot><name>before</name><description>clean</description></domainsnapshot>
@@ -2886,24 +2914,38 @@ answer: {
 request: {"folder": "Servers", "kind": "full", "name": "Debian full"}
 status: 202
 answer: {
+ "destination": "<LIVE>",
+ "done_bytes": "<LIVE>",
  "error_code": "<LIVE>",
  "error_detail": "<LIVE>",
  "id": "92276658-1e27-41c0-8a6a-63ec24ede6a4",
  "kind": "clone",
+ "phase": "<LIVE>",
  "progress": "<LIVE>",
  "result": "<LIVE>",
+ "seconds_left": "<LIVE>",
+ "source": "<LIVE>",
+ "speed": "<LIVE>",
  "state": "<LIVE>",
- "step": "<LIVE>"
+ "step": "<LIVE>",
+ "total_bytes": "<LIVE>"
 }
 task: {
+ "destination": "",
+ "done_bytes": 4294967296,
  "error_code": "task.failed",
  "error_detail": "no loader path specified and firmware auto selection disabled",
  "id": "92276658-1e27-41c0-8a6a-63ec24ede6a4",
  "kind": "clone",
+ "phase": "converting",
  "progress": 0.95,
  "result": {},
+ "seconds_left": null,
+ "source": "",
+ "speed": null,
  "state": "failed",
- "step": "Debian full"
+ "step": "Debian full",
+ "total_bytes": 4294967296
 }
 host: /usr/bin/qemu-img convert -p -f qcow2 -O qcow2 <TMP>/data/KVM-Studio/VM/Lab/Debian/Debian.qcow2 <TMP>/data/KVM-Studio/VM/Servers/Debian full/Debian full.qcow2
 host: /usr/bin/qemu-img convert -p -f qcow2 -O qcow2 <TMP>/data/KVM-Studio/VM/Lab/Debian/Debian-1.qcow2 <TMP>/data/KVM-Studio/VM/Servers/Debian full/Debian full-2.qcow2
@@ -3023,24 +3065,38 @@ libvirt: virConnect.defineXML[](
 request: {"folder": "Servers", "kind": "linked", "name": "Debian linked"}
 status: 202
 answer: {
+ "destination": "<LIVE>",
+ "done_bytes": "<LIVE>",
  "error_code": "<LIVE>",
  "error_detail": "<LIVE>",
  "id": "923a7369-94e3-4f91-9a61-dbe22e44158b",
  "kind": "clone",
+ "phase": "<LIVE>",
  "progress": "<LIVE>",
  "result": "<LIVE>",
+ "seconds_left": "<LIVE>",
+ "source": "<LIVE>",
+ "speed": "<LIVE>",
  "state": "<LIVE>",
- "step": "<LIVE>"
+ "step": "<LIVE>",
+ "total_bytes": "<LIVE>"
 }
 task: {
+ "destination": "",
+ "done_bytes": null,
  "error_code": "task.failed",
  "error_detail": "no loader path specified and firmware auto selection disabled",
  "id": "923a7369-94e3-4f91-9a61-dbe22e44158b",
  "kind": "clone",
+ "phase": "",
  "progress": 0.95,
  "result": {},
+ "seconds_left": null,
+ "source": "",
+ "speed": null,
  "state": "failed",
- "step": "Debian linked"
+ "step": "Debian linked",
+ "total_bytes": null
 }
 host: /usr/bin/qemu-img create -q -f qcow2 -b <TMP>/data/KVM-Studio/VM/Lab/Debian/Debian.qcow2 -F qcow2 <TMP>/data/KVM-Studio/VM/Servers/Debian linked/Debian linked.qcow2
 host: /usr/bin/qemu-img create -q -f qcow2 -b <TMP>/data/KVM-Studio/VM/Lab/Debian/Debian-1.qcow2 -F qcow2 <TMP>/data/KVM-Studio/VM/Servers/Debian linked/Debian linked-2.qcow2

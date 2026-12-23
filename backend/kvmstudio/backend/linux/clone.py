@@ -225,6 +225,7 @@ def _set_metadata(root: etree._Element, plan: ClonePlan) -> None:
 def run(conn: LibvirtConnection, plan: ClonePlan, task: Task) -> dict[str, Any]:
     created: list[Path] = []
     defined = False
+    task.leftovers.add_folder(plan.vm_dir)
     plan.vm_dir.mkdir()
     try:
         total = sum(max(d.size, 1) for d in plan.disks) or 1
@@ -237,7 +238,10 @@ def run(conn: LibvirtConnection, plan: ClonePlan, task: Task) -> dict[str, Any]:
             else:
                 start, share = done / total, max(disk.size, 1) / total
 
-                def progress(part: float, start: float = start, share: float = share) -> None:
+                def progress(
+                    part: float, start: float = start, share: float = share, size: int = disk.size
+                ) -> None:
+                    task.measure("converting", int(part * size), size)
                     task.report((start + part * share) * 0.95)
 
                 qemu_img.convert_progress(

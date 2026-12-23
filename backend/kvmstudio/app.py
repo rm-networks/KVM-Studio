@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import functools
 import os
+import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -14,8 +16,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
+from starlette.routing import BaseRoute
 
 from . import APP_NAME, __version__
+from .activity_log import ActivityLog
+from .api import (
+    activity as activity_api,
+)
 from .api import (
     auth,
     clone,
@@ -73,7 +80,8 @@ from .pve.console import esxi_console, pve_console
 from .pve.servers import Servers
 from .pve.vms import ConsoleTickets
 from .security_headers import SecurityHeaders
-from .services import memory_watch, vm_view
+from .services import memory_watch, unfinished, vm_view
+from .services.activity import Activity, Entry
 from .services.tasks import TaskRegistry
 
 # Only loopback names are accepted, which defeats DNS rebinding.
@@ -85,6 +93,53 @@ _ERROR_RESPONSES: dict[int | str, dict[str, object]] = {
     500: {"model": ApiError},
     503: {"model": ApiError},
 }
+
+
+@functools.cache
+def _routes() -> list[BaseRoute]:
+    """The JSON API. Its models are worked out once, which takes most of a second."""
+    public = APIRouter(prefix="/api")
+    public.add_api_route("/health", system.health, methods=["GET"], tags=["system"])
+    public.include_router(auth.router)
+
+    private = APIRouter(
+        prefix="/api", dependencies=[Depends(require_access)], responses=_ERROR_RESPONSES
+    )
+    private.add_api_route("/info", system.info, methods=["GET"], tags=["system"])
+    private.add_api_route(
+        "/restart", system.restart, methods=["POST"], status_code=202, tags=["system"]
+    )
+    private.include_router(activity_api.router)
+    private.include_router(create.router)
+    private.include_router(clone.router)
+    private.include_router(vms.router)
+    private.include_router(export.router)
+    private.include_router(library.router)
+    private.include_router(networks.router)
+    private.include_router(preferences.router)
+    private.include_router(peers.router)
+    private.include_router(pve.router)
+    private.include_router(esxi.router)
+    private.include_router(pve_node.router)
+    private.include_router(pve_hardware.router)
+    private.include_router(display.router)
+    private.include_router(hardware.router)
+    private.include_router(options.router)
+    private.include_router(session.router)
+    private.include_router(snapshots.router)
+    private.include_router(guest.router)
+    private.include_router(isos.router)
+    private.include_router(files.router)
+    private.include_router(scan.router)
+    private.include_router(setup.router)
+    private.include_router(sharing_api.router)
+    private.include_router(uninstall.router)
+    private.include_router(usb.router)
+
+    api = APIRouter()
+    api.include_router(public)
+    api.include_router(private)
+    return api.routes
 
 
 def create_app(
@@ -128,11 +183,18 @@ def create_app(
             if watch.check(used, limit):
                 hub.broadcast({"type": "memory.over", "used": used, "limit": limit})
 
+    def clean_up() -> None:
+        with contextlib.suppress(BackendError, OSError):
+            for path in unfinished.clean_here(backend):
+                app.state.activity.add(Entry(time.time(), "cleanup", target=str(path)))
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         await hub.start()
         memory = asyncio.create_task(watch_memory())
+        cleaning = asyncio.create_task(run_in_threadpool(clean_up))
         yield
+        await cleaning
         memory.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await memory
@@ -148,7 +210,8 @@ def create_app(
         lifespan=lifespan,
     )
     app.state.events = hub
-    app.state.tasks = TaskRegistry()
+    app.state.activity = Activity()
+    app.state.tasks = TaskRegistry(app.state.activity)
     app.state.pve_servers = Servers()
     app.state.esxi_servers = EsxiServers()
     app.state.pve_tickets = ConsoleTickets()
@@ -169,6 +232,7 @@ def create_app(
     )
     app.state.peers = Peers()
     app.state.link_codes = LinkCodes()
+    app.add_middleware(ActivityLog)
     app.add_middleware(SocketLimit)
     app.add_middleware(SocketOrigin)
     app.add_middleware(BodyLimit)
@@ -183,45 +247,7 @@ def create_app(
     app.add_exception_handler(ApiException, api_exception_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
 
-    public = APIRouter(prefix="/api")
-    public.add_api_route("/health", system.health, methods=["GET"], tags=["system"])
-    public.include_router(auth.router)
-
-    private = APIRouter(
-        prefix="/api", dependencies=[Depends(require_access)], responses=_ERROR_RESPONSES
-    )
-    private.add_api_route("/info", system.info, methods=["GET"], tags=["system"])
-    private.add_api_route(
-        "/restart", system.restart, methods=["POST"], status_code=202, tags=["system"]
-    )
-    private.include_router(create.router)
-    private.include_router(clone.router)
-    private.include_router(vms.router)
-    private.include_router(export.router)
-    private.include_router(library.router)
-    private.include_router(networks.router)
-    private.include_router(preferences.router)
-    private.include_router(peers.router)
-    private.include_router(pve.router)
-    private.include_router(esxi.router)
-    private.include_router(pve_node.router)
-    private.include_router(pve_hardware.router)
-    private.include_router(display.router)
-    private.include_router(hardware.router)
-    private.include_router(options.router)
-    private.include_router(session.router)
-    private.include_router(snapshots.router)
-    private.include_router(guest.router)
-    private.include_router(isos.router)
-    private.include_router(files.router)
-    private.include_router(scan.router)
-    private.include_router(setup.router)
-    private.include_router(sharing_api.router)
-    private.include_router(uninstall.router)
-    private.include_router(usb.router)
-
-    app.include_router(public)
-    app.include_router(private)
+    app.router.routes.extend(_routes())
     # WebSockets check the token themselves (see console.vnc).
     app.add_api_websocket_route("/api/vms/{uuid}/console", vnc_console)
     app.add_api_websocket_route("/api/vms/{uuid}/serial", serial_console)

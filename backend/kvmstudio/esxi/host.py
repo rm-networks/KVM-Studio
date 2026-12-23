@@ -155,6 +155,7 @@ def prepare_image(
         def on_sent(count: int) -> None:
             nonlocal done
             done += count
+            task.measure("sending", done, size)
             task.report(min(1.0, done / (size or 1)), name)
 
         try:

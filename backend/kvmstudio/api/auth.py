@@ -14,6 +14,7 @@ from ..auth.roles import bearer_ok, is_loopback, on_lan_listener, role_of
 from ..auth.token import LINK_COPY_S, LINK_OPEN_S, LinkCodes
 from ..context import Context
 from ..errors import ApiException
+from ..services import activity
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 # Password checks running at once, for every address together.
@@ -77,9 +78,11 @@ async def redeem(ctx: Context, request: Request, body: Redeem) -> Token:
 async def login(ctx: Context, request: Request, body: Login) -> Response:
     sharing = ctx.sharing
     if sharing is None or not on_lan_listener(request):
+        activity.drop()
         raise ApiException(404, "auth.no_sharing", "LAN sharing is off")
     address = request.client.host if request.client else "?"
     if wait := sharing.limiter.reserve(address):
+        activity.drop()  # the failures before it are told, not each new attempt
         raise ApiException(429, "auth.locked", f"Too many attempts: try again in {wait} s")
     async with CHECK_SLOTS:
         accepted = await run_in_threadpool(check_password, body.password)
@@ -101,8 +104,8 @@ async def login(ctx: Context, request: Request, body: Login) -> Response:
 
 @router.post("/logout", status_code=204)
 async def logout(ctx: Context, request: Request) -> Response:
-    if ctx.sharing is not None:
-        ctx.sharing.sessions.close(request.cookies.get(COOKIE))
+    if ctx.sharing is None or not ctx.sharing.sessions.close(request.cookies.get(COOKIE)):
+        activity.drop()
     response = Response(status_code=204)
     response.delete_cookie(COOKIE, path="/")
     return response

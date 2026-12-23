@@ -257,6 +257,7 @@ class Creation:
     ) -> dict[str, Any]:
         total = sum(size for *_rest, size in copies) or 1
         done = 0
+        task.leftovers.add_folder(vm_dir)
         vm_dir.mkdir()
         try:
             for path, fmt, disk, size in copies:
@@ -267,7 +268,10 @@ class Creation:
                 else:
                     start, share = done / total, size / total
 
-                    def progress(part: float, start: float = start, share: float = share) -> None:
+                    def progress(
+                        part: float, start: float = start, share: float = share, size: int = size
+                    ) -> None:
+                        task.measure("converting", int(part * size), size)
                         task.report((start + part * share) * 0.95)
 
                     qemu_img.convert_progress(path, fmt, dest, disk.format, progress)
