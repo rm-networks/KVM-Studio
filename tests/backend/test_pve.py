@@ -369,9 +369,17 @@ def test_the_export_of_a_volume_ends_with_the_connection(tmp_path: Path) -> None
     assert done.stdout == ssh.READY, done.stderr
     assert (tmp_path / "volume").read_text() == volume
     assert not folder.exists()
-    pid = Path("/proc") / (tmp_path / "pid").read_text().strip()
+    stat = Path("/proc") / (tmp_path / "pid").read_text().strip() / "stat"
+
+    def running() -> bool:
+        try:
+            # Killed but not reaped (Z) is ended too: a container may have no init.
+            return stat.read_text().rsplit(")", 1)[1].split()[0] != "Z"
+        except (FileNotFoundError, ProcessLookupError):
+            return False
+
     for _ in range(100):
-        if not pid.exists():
+        if not running():
             break
         time.sleep(0.02)
-    assert not pid.exists()
+    assert not running()

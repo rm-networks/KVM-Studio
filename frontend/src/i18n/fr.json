@@ -1370,7 +1370,7 @@
     "sshChanged": "La clé SSH de {{host}} n'est pas celle acceptée auparavant. Le serveur a été réinstallé, ou quelqu'un se fait passer pour lui. Rien n'a été envoyé.",
     "sshHint": "Comparez cette empreinte avec le résultat de ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub sur le serveur. Elle est retenue une fois acceptée.",
     "uploadTitle": "Copier {{name}} vers un serveur",
-    "uploadIntro": "Une copie est créée sur le serveur. La machine virtuelle reste sur cet ordinateur ; ses instantanés ne sont pas copiés.",
+    "uploadIntro": "Une copie est créée sur le serveur. La machine virtuelle reste sur cet ordinateur ; ses instantanés ne sont pas copiés.",
     "uploadTask": "Copie de {{name}} vers le serveur",
     "uploadDone": "{{name}} a été copiée vers le serveur",
     "copy": "Copier",
