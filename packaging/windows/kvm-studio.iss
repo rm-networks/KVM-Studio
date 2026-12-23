@@ -20,6 +20,8 @@ OutputBaseFilename=kvm-studio-{#AppVersion}-x64-setup
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
+; 64-bit as well, to ask the hypervisor's own library below.
+SetupArchitecture=x64
 ; Version 1903: programs may ask for UTF-8 (qemu\*.manifest).
 MinVersion=10.0.18362
 Compression=lzma2/max
@@ -74,10 +76,22 @@ Type: filesandordirs; Name: "{app}\qemu"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "kvm-studio"; Flags: uninsdeletevalue dontcreatekey
 
 [Code]
-// The library is there only once the feature is on.
+function WHvGetCapability(Code: Cardinal; var Present: Cardinal; Size: Cardinal; var Written: Cardinal): HResult;
+  external 'WHvGetCapability@{sys}\WinHvPlatform.dll stdcall delayload setuponly';
+
+// The same question as the application's (win32.py). The library alone says
+// nothing: Windows 10 ships it with the feature off.
 function HypervisorOff: Boolean;
+var
+  Present, Written: Cardinal;
 begin
-  Result := not FileExists(ExpandConstant('{sys}\WinHvPlatform.dll'));
+  Result := True;
+  Present := 0;
+  try
+    Result := (WHvGetCapability(0, Present, SizeOf(Present), Written) <> 0) or (Present = 0);
+  except
+    // No library: the feature was never there.
+  end;
 end;
 
 function NeedRestart: Boolean;
