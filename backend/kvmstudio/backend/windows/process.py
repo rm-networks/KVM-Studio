@@ -45,6 +45,9 @@ def launch(
             stdout=subprocess.DEVNULL,
             stderr=errors,
             close_fds=True,
+            # QEMU looks for its own files in the current folder first: never one
+            # that others write to, nor System32, whose "en-US" it takes for a keymap.
+            cwd=control.parent,
             **_detached(),
         )
     deadline = time.monotonic() + START_TIMEOUT

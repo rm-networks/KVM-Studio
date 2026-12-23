@@ -108,6 +108,17 @@ def test_the_files_of_a_vm_go_as_soon_as_it_is_off(backend: WindowsBackend, conf
         Path(str(machine.nvram)).unlink()
 
 
+def test_the_current_folder_does_not_matter(
+    backend: WindowsBackend, config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """System32 has a folder of this name, which QEMU took for its keymap."""
+    (tmp_path / "here" / "en-us").mkdir(parents=True)
+    monkeypatch.chdir(tmp_path / "here")
+    uuid = backend.creation.create(config, new_vm("anywhere"))
+    backend.vms.power(uuid, "start")
+    assert backend.vms.record(uuid).active
+
+
 def test_a_running_vm_takes_no_snapshot(backend: WindowsBackend, config: Config) -> None:
     uuid = backend.creation.create(config, new_vm("busy"))
     backend.vms.power(uuid, "start")
