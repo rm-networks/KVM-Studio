@@ -1619,7 +1619,9 @@
     "snapshotDeleted": "Instantané {{name}} supprimé",
     "versionValue": "Proxmox VE {{version}}",
     "displayHint": "Avec VirtIO-GPU, le pointeur suit la souris sans délai (Linux, ou Windows avec les pilotes virtio).",
-    "kind": "Serveur Proxmox VE"
+    "kind": "Serveur Proxmox VE",
+    "transfer": "Copier vers un autre serveur…",
+    "transferIntro": "La copie passe par cet ordinateur. La machine virtuelle reste sur son serveur."
   },
   "guestFiles": {
     "title": "Copier des fichiers, {{name}}",

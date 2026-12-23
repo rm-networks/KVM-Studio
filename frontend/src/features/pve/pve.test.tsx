@@ -1,8 +1,16 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, api, type PveHardware, type PveServer, type PveVm } from "../../api/client";
+import {
+  ApiError,
+  api,
+  type PveHardware,
+  type PveServer,
+  type PveVm,
+  type VmSummary,
+} from "../../api/client";
 import "../../i18n";
+import { DRAG_TYPE } from "../library/drag";
 import { splitAddress } from "./address";
 import { ConnectDialog } from "./ConnectDialog";
 import { SettingsDialog } from "./SettingsDialog";
@@ -107,7 +115,7 @@ describe("the servers in the library", () => {
   const show = (pve: PveActions, query = "") =>
     render(
       <PveContext.Provider value={pve}>
-        <PveTree active="" query={query} runningOnly={false} />
+        <PveTree localVms={null} active="" query={query} runningOnly={false} />
       </PveContext.Provider>,
     );
 
@@ -119,7 +127,7 @@ describe("the servers in the library", () => {
     expect(pve.openTab).toHaveBeenCalledWith({ server, vm: vm() });
     rerender(
       <PveContext.Provider value={pve}>
-        <PveTree active="" query="bas" runningOnly={false} />
+        <PveTree localVms={null} active="" query="bas" runningOnly={false} />
       </PveContext.Provider>,
     );
     expect(screen.queryByText("web")).toBeNull();
@@ -140,8 +148,43 @@ describe("the servers in the library", () => {
     fireEvent.click(screen.getByText(/pve\.lan/));
     expect(pve.connect).toHaveBeenCalledWith(away);
     unmount();
-    const { container } = render(<PveTree active="" query="" runningOnly={false} />);
+    const { container } = render(
+      <PveTree localVms={null} active="" query="" runningOnly={false} />,
+    );
     expect(container.innerHTML).toBe("");
+  });
+});
+
+describe("drag and drop", () => {
+  const other = { ...server, id: "s2", host: "backup.lan" };
+  const transfer = (data: Record<string, string>) => ({
+    dataTransfer: {
+      types: Object.keys(data),
+      getData: (type: string) => data[type] ?? "",
+      setData: (type: string, value: string) => (data[type] = value),
+    },
+  });
+  const here = { uuid: "u1", name: "local" } as VmSummary;
+  const row = (name: string) => screen.getByText(name).closest(".tree-row") as HTMLElement;
+
+  it("copies to a server what is dropped on it", () => {
+    const pve = { ...actions([vm()], [server, other]), copyTo: vi.fn() };
+    render(
+      <PveContext.Provider value={pve}>
+        <PveTree localVms={[here]} active="" query="" runningOnly={false} />
+      </PveContext.Provider>,
+    );
+    const dragged = {};
+    fireEvent.dragStart(row("web"), transfer(dragged));
+    fireEvent.dragOver(row("backup.lan"), transfer(dragged));
+    expect(row("backup.lan").className).toContain("drop-target");
+    fireEvent.drop(row("backup.lan"), transfer(dragged));
+    expect(pve.copyTo).toHaveBeenLastCalledWith({ remote: { server, vm: vm() } }, other);
+    // On its own server: nothing to do.
+    fireEvent.drop(row("pve.lan"), transfer(dragged));
+    expect(pve.copyTo).toHaveBeenCalledTimes(1);
+    fireEvent.drop(row("pve.lan"), transfer({ [DRAG_TYPE]: "u1" }));
+    expect(pve.copyTo).toHaveBeenLastCalledWith({ local: here }, server);
   });
 });
 

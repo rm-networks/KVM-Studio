@@ -45,6 +45,9 @@ export function remoteMenu(remote: RemoteVm, pve: PveActions, t: TFunction): Men
     ...(features().remote_disk_copy
       ? [item(t("pve.download"), undefined, off ? () => pve.download(remote) : undefined)]
       : []),
+    ...(features().remote_disk_copy && pve.servers.some((s) => s.connected && s.id !== server.id)
+      ? [item(t("pve.transfer"), undefined, off ? () => pve.copyTo({ remote }) : undefined)]
+      : []),
     sub(t("menu.manage"), [
       item(t("menu.clone"), undefined, () => pve.clone(remote)),
       ...(vm.template

@@ -18,9 +18,16 @@ import { CloneDialog } from "./CloneDialog";
 import { ConnectDialog } from "./ConnectDialog";
 import { CreateDialog } from "./CreateDialog";
 import { DownloadDialog } from "./DownloadDialog";
-import { type PveActions, type RemoteVm, remoteTab, serverTab } from "./pveContext";
+import {
+  type CopySource,
+  type PveActions,
+  type RemoteVm,
+  remoteTab,
+  serverTab,
+} from "./pveContext";
 import { RemoteSnapshots } from "./RemoteSnapshots";
 import { SettingsDialog } from "./SettingsDialog";
+import { UploadDialog } from "./UploadDialog";
 
 const POLL_MS = 5000;
 
@@ -30,9 +37,11 @@ type Pending =
   | { kind: "forget"; server: PveServer }
   | { kind: "power"; remote: RemoteVm; action: "poweroff" | "reset" }
   | {
-      kind: "settings" | "snapshots" | "files" | "clone" | "template" | "delete" | "download";
+      kind: "settings" | "snapshots" | "files" | "clone" | "template" | "delete";
       remote: RemoteVm;
     }
+  | { kind: "download"; remote: RemoteVm; folder?: string }
+  | { kind: "copy"; source: CopySource; server?: PveServer }
   | null;
 
 interface Options {
@@ -147,7 +156,8 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
             clone: (remote) => setPending({ kind: "clone", remote }),
             toTemplate: (remote) => setPending({ kind: "template", remote }),
             remove: (remote) => setPending({ kind: "delete", remote }),
-            download: (remote) => setPending({ kind: "download", remote }),
+            download: (remote, folder) => setPending({ kind: "download", remote, folder }),
+            copyTo: (source, server) => setPending({ kind: "copy", source, server }),
             refresh,
           }
         : null,
@@ -221,8 +231,22 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
     dialogs = (
       <DownloadDialog
         remote={pending.remote}
+        initialFolder={pending.folder}
         library={library}
         taken={(localVms ?? []).map((vm) => vm.name)}
+        onClose={close}
+      />
+    );
+  } else if (pending?.kind === "copy") {
+    const { source, server } = pending;
+    dialogs = (
+      <UploadDialog
+        source={source}
+        servers={servers.filter(
+          (s) => s.connected && !("remote" in source && source.remote.server.id === s.id),
+        )}
+        initial={server}
+        onDone={refresh}
         onClose={close}
       />
     );

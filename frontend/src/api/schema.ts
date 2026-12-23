@@ -1166,6 +1166,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/pve/servers/{server_id}/vms/{vmid}/transfer": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Transfer Vm
+     * @description Copy a VM of the server to another server: follow /tasks/{id}.
+     */
+    post: operations["transfer_vm_api_pve_servers__server_id__vms__vmid__transfer_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/pve/servers/{server_id}/upload": {
     parameters: {
       query?: never;
@@ -4664,6 +4684,21 @@ export interface components {
     Token: {
       /** Token */
       token: string;
+    };
+    /** TransferRequest */
+    TransferRequest: {
+      /** Server */
+      server: string;
+      /** Node */
+      node: string;
+      /** Storage */
+      storage: string;
+      /** Bridge */
+      bridge?: string | null;
+      /** Name */
+      name: string;
+      /** Accepted Key */
+      accepted_key?: string | null;
     };
     /** UiPreferences */
     UiPreferences: {
@@ -11033,6 +11068,96 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["DownloadRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TaskInfo"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  transfer_vm_api_pve_servers__server_id__vms__vmid__transfer_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        server_id: string;
+        vmid: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TransferRequest"];
       };
     };
     responses: {

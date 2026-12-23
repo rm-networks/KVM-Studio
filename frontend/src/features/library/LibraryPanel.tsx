@@ -146,7 +146,12 @@ export function LibraryPanel({
             vmsByUuid={vmsByUuid}
           />
         )}
-        <PveTree active={activeTab} query={query} runningOnly={filter === "running"} />
+        <PveTree
+          localVms={vms}
+          active={activeTab}
+          query={query}
+          runningOnly={filter === "running"}
+        />
         <PeerTree
           active={activeTab}
           query={query}

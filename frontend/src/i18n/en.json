@@ -1619,7 +1619,9 @@
     "snapshotDeleted": "Snapshot {{name}} deleted",
     "versionValue": "Proxmox VE {{version}}",
     "displayHint": "With VirtIO-GPU, the pointer follows the mouse without delay (Linux, or Windows with the virtio drivers).",
-    "kind": "Proxmox VE server"
+    "kind": "Proxmox VE server",
+    "transfer": "Copy to Another Server…",
+    "transferIntro": "The copy goes through this computer. The virtual machine stays on its server."
   },
   "guestFiles": {
     "title": "Copy Files, {{name}}",

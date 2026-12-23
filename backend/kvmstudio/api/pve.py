@@ -148,6 +148,17 @@ class UploadRequest(BaseModel):
     name: str
 
 
+class TransferRequest(BaseModel):
+    # The server it goes to, one we are connected to.
+    server: str
+    node: str
+    storage: str
+    bridge: str | None = None
+    name: str
+    # The SSH key of the server it comes from, shown and accepted.
+    accepted_key: str | None = None
+
+
 class ConsoleKey(BaseModel):
     key: str
     password: str
@@ -344,6 +355,29 @@ def download(
     )
     registry: TaskRegistry = request.app.state.tasks
     return task_info(registry.start("pve_download", job))
+
+
+@router.post("/servers/{server_id}/vms/{vmid}/transfer", status_code=202)
+def transfer_vm(
+    ctx: Context, request: Request, server_id: str, vmid: int, body: TransferRequest
+) -> TaskInfo:
+    """Copy a VM of the server to another server: follow /tasks/{id}."""
+    servers = _servers(request)
+    job = transfer.prepare_transfer(
+        servers,
+        servers.server(server_id),
+        servers.client(body.server),
+        ctx.backend,
+        ctx.config,
+        vmid,
+        node=body.node,
+        storage=body.storage,
+        bridge=body.bridge,
+        name=body.name,
+        accepted_key=body.accepted_key,
+    )
+    registry: TaskRegistry = request.app.state.tasks
+    return task_info(registry.start("pve_transfer", job))
 
 
 @router.post("/servers/{server_id}/upload", status_code=202)

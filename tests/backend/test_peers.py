@@ -99,7 +99,7 @@ def test_the_vms_of_a_colleague(http: TestClient, peer: int) -> None:
     # Why the console cannot open is the word of the peer.
     with (
         http.websocket_connect(
-            f"ws://127.0.0.1{base}/vms/{vm['uuid']}/console",subprotocols=["binary", "kvmstudio.t"]
+            f"ws://127.0.0.1{base}/vms/{vm['uuid']}/console", subprotocols=["binary", "kvmstudio.t"]
         ) as ws,
         pytest.raises(WebSocketDisconnect) as closed,
     ):

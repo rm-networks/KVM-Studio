@@ -54,9 +54,9 @@ class Studio:
                 "password": PASSWORD, **values}  # fmt: skip
         return self.http.post("/api/pve/servers", json=body)
 
-    def connect(self) -> str:
-        shown = self.sign_in().json()["error"]["detail"]
-        answer = self.sign_in(accepted_fingerprint=shown)
+    def connect(self, **values: Any) -> str:
+        shown = self.sign_in(**values).json()["error"]["detail"]
+        answer = self.sign_in(accepted_fingerprint=shown, **values)
         assert answer.status_code == 201, answer.text
         return f"/api/pve/servers/{answer.json()['id']}"
 
@@ -383,3 +383,35 @@ def test_the_export_of_a_volume_ends_with_the_connection(tmp_path: Path) -> None
             break
         time.sleep(0.02)
     assert not running()
+
+
+def test_a_vm_goes_from_a_server_to_another(
+    studio: Studio, pve: FakePve, tmp_path_factory: pytest.TempPathFactory,
+    served: list[tuple[str, ...]], library: Path,
+) -> None:  # fmt: skip
+    pve.add(100, name="web", ostype="win11", cores=2, sockets=2, memory=4096, bios="ovmf",
+            efidisk0="local:100/efi.raw,size=1M", virtio0="local:100/a.qcow2,size=1G",
+            net0="e1000=AA:BB:CC:DD:EE:FF,bridge=vmbr0")  # fmt: skip
+    other = FakePve(tmp_path_factory.mktemp("other-cert"))
+    try:
+        source = studio.connect()
+        target = studio.connect(port=other.port).rpartition("/")[2]
+        body = {"server": target, "node": "pve", "storage": "local", "bridge": "vmbr1",
+                "name": "web-2", "accepted_key": ssh.key_fingerprint(SSH_KEY)}  # fmt: skip
+        url = f"{source}/vms/100/transfer"
+        task = studio.finish(studio.http.post(url, json=body))
+        assert task["state"] == "done", task
+        assert [name for *_, name, _fmt in served] == ["local:100/a.qcow2", "local:100/efi.raw"]
+        form = other.called("POST", ".*/qemu")[0]
+        assert form["virtio0"].startswith("local:0,import-from=local:import/kvmstudio-")
+        assert (form["cores"], form["sockets"], form["ostype"]) == ("2", "2", "win11")
+        assert (form["net0"], form["boot"]) == ("e1000,bridge=vmbr1", "order=virtio0")
+        assert "import-from" in form["efidisk0"]
+        # Nothing is left behind: not here, not in the storage it went through.
+        assert other.uploads == {}
+        assert list(library.iterdir()) == []
+        assert 100 in pve.vms
+        pve.status[100] = "running"
+        assert code(studio.http.post(url, json=body)) == "vm.not_shut_off"
+    finally:
+        other.close()

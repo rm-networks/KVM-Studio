@@ -1,14 +1,18 @@
 import { ChevronDown, ChevronRight, LayoutTemplate, Monitor, Server } from "lucide-react";
-import { useState } from "react";
+import { type DragEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { PveServer, VmSummary } from "../../api/client";
+import { DRAG_TYPE, REMOTE_TYPE } from "../library/drag";
 import { StateDot } from "../library/StateDot";
 import { onRowKey } from "../library/treeKeys";
 import { RowMenu } from "../library/RowMenu";
-import { remoteTab, serverTab, usePve } from "./pveContext";
+import { findRemote, remoteTab, serverTab, usePve } from "./pveContext";
 import { remoteMenu, serverMenu } from "./pveMenu";
 
 interface Props {
+  /** VMs of this computer, which can be dropped on a server. */
+  localVms: VmSummary[] | null;
   /** Id of the active tab: its VM is the selected one. */
   active: string;
   query: string;
@@ -16,11 +20,31 @@ interface Props {
 }
 
 /** The Proxmox VE servers and their VMs, under this computer in the library. */
-export function PveTree({ active, query, runningOnly }: Props) {
+export function PveTree({ localVms, active, query, runningOnly }: Props) {
   const { t } = useTranslation();
   const pve = usePve();
+  const [dropOn, setDropOn] = useState<string | null>(null);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   if (!pve || pve.servers.length === 0) return null;
+  // A VM dropped on a server is copied there.
+  const dropProps = (server: PveServer) => ({
+    onDragOver: (e: DragEvent) => {
+      const { types } = e.dataTransfer;
+      if (!types.includes(DRAG_TYPE) && !types.includes(REMOTE_TYPE)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      setDropOn(server.id);
+    },
+    onDragLeave: () => setDropOn((id) => (id === server.id ? null : id)),
+    onDrop: (e: DragEvent) => {
+      e.preventDefault();
+      setDropOn(null);
+      const remote = findRemote(pve, e.dataTransfer.getData(REMOTE_TYPE));
+      const local = localVms?.find((vm) => vm.uuid === e.dataTransfer.getData(DRAG_TYPE));
+      if (remote && remote.server.id !== server.id) pve.copyTo({ remote }, server);
+      else if (local) pve.copyTo({ local }, server);
+    },
+  });
   const wanted = query.trim().toLowerCase();
 
   return (
@@ -49,7 +73,10 @@ export function PveTree({ active, query, runningOnly }: Props) {
           <li key={server.id} role="none">
             <RowMenu entries={serverMenu(server, pve, t)}>
               <div
-                className={here ? "tree-row selected" : "tree-row"}
+                className={["tree-row", here && "selected", dropOn === server.id && "drop-target"]
+                  .filter(Boolean)
+                  .join(" ")}
+                {...(server.connected ? dropProps(server) : {})}
                 role="treeitem"
                 aria-level={1}
                 aria-expanded={open}
@@ -91,6 +118,11 @@ export function PveTree({ active, query, runningOnly }: Props) {
                           aria-level={2}
                           aria-selected={id === active}
                           tabIndex={0}
+                          draggable
+                          onDragStart={(e) => {
+                            e.dataTransfer.setData(REMOTE_TYPE, id);
+                            e.dataTransfer.effectAllowed = "copy";
+                          }}
                           style={{ paddingLeft: 38 }}
                           title={`${vm.name}, VM ${vm.vmid}, ${vm.node} (${t(vm.template ? "template.label" : `state.${vm.state}`)})`}
                           onClick={show}

@@ -26,6 +26,7 @@ export type ScanChoice = components["schemas"]["ScanChoice"];
 export type ScanResult = components["schemas"]["ScanResult"];
 export type Drift = VmSummary["drift"][number];
 export type Network = components["schemas"]["Network"];
+export type PveTransfer = components["schemas"]["TransferRequest"];
 export type PeerInfo = components["schemas"]["PeerInfo"];
 export type PeerConnect = components["schemas"]["PeerConnect"];
 export type HostCard = components["schemas"]["HostCard"];
@@ -487,6 +488,8 @@ export const api = {
     vmid: number,
     body: { name: string; folder: string; network: string | null; accepted_key?: string },
   ) => request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/download`, body),
+  pveTransfer: (server: string, vmid: number, body: PveTransfer) =>
+    request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/transfer`, body),
   pveUpload: (
     server: string,
     body: { uuid: string; node: string; storage: string; bridge: string | null; name: string },

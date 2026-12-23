@@ -1,12 +1,15 @@
 import { createContext, useContext } from "react";
 
-import type { PvePower, PveServer, PveVm } from "../../api/client";
+import type { PvePower, PveServer, PveVm, VmSummary } from "../../api/client";
 
 /** A VM of a Proxmox VE server, with the server it is on. */
 export interface RemoteVm {
   server: PveServer;
   vm: PveVm;
 }
+
+/** What is copied to a server: a VM of this computer, or of another server. */
+export type CopySource = { local: VmSummary } | { remote: RemoteVm };
 
 export interface PveActions {
   servers: PveServer[];
@@ -27,7 +30,10 @@ export interface PveActions {
   clone: (remote: RemoteVm) => void;
   toTemplate: (remote: RemoteVm) => void;
   remove: (remote: RemoteVm) => void;
-  download: (remote: RemoteVm) => void;
+  /** To this computer, in a folder of the library. */
+  download: (remote: RemoteVm, folder?: string) => void;
+  /** To a server: the one given, or one to choose. */
+  copyTo: (source: CopySource, server?: PveServer) => void;
   refresh: () => void;
 }
 

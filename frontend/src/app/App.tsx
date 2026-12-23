@@ -47,7 +47,6 @@ import {
 import { remoteAllows, remoteMenu } from "../features/pve/pveMenu";
 import { ServerTab } from "../features/pve/ServerTab";
 import { PveVmTab } from "../features/pve/PveVmTab";
-import { UploadDialog } from "../features/pve/UploadDialog";
 import { usePveServers } from "../features/pve/usePveServers";
 import { PeersContext } from "../features/peers/peersContext";
 import { usePeers } from "../features/peers/usePeers";
@@ -109,7 +108,6 @@ function MainWindow() {
   const [scanOpen, setScanOpen] = useState(false);
   const [exportFor, setExportFor] = useState<string | null>(null);
   const [filesFor, setFilesFor] = useState<string | null>(null);
-  const [uploadFor, setUploadFor] = useState<string | null>(null);
   const [settingsFor, setSettingsFor] = useState<string | null>(null);
   const [guestToolsFor, setGuestToolsFor] = useState<string | null>(null);
   const [openVms, setOpenVms] = useState<string[]>([]);
@@ -371,7 +369,7 @@ function MainWindow() {
   };
   // A LAN guest keeps the default list: Preferences belong to the owner.
   const hotkeys = (!guest && info?.ui.hotkeys) || DEFAULT_HOTKEYS;
-  const connected = pve?.servers.filter((s) => s.connected) ?? [];
+  const canCopy = pve?.servers.some((s) => s.connected) ?? false;
   const vmCommands: VmCommands = {
     openTab: (vm) => openVm(vm.uuid, vm.name),
     settings: (vm) => setSettingsFor(vm.uuid),
@@ -382,7 +380,7 @@ function MainWindow() {
     usb: toggleUsb,
     exportVm: guest ? undefined : (vm) => setExportFor(vm.uuid),
     files: guest ? undefined : (vm) => setFilesFor(vm.uuid),
-    toServer: connected.length ? (vm) => setUploadFor(vm.uuid) : undefined,
+    toServer: canCopy ? (vm) => pve?.copyTo({ local: vm }) : undefined,
   };
 
   if (error?.code === "auth.invalid_token") {
@@ -578,14 +576,6 @@ function MainWindow() {
                         fetch: (path, folder) => api.fetchFile(filesFor, { path, folder }),
                       }}
                       onClose={() => setFilesFor(null)}
-                    />
-                  )}
-                  {uploadFor && vmByUuid.get(uploadFor) && connected.length > 0 && (
-                    <UploadDialog
-                      vm={vmByUuid.get(uploadFor) as VmSummary}
-                      servers={connected}
-                      onDone={() => pve?.refresh()}
-                      onClose={() => setUploadFor(null)}
                     />
                   )}
                   {pveDialogs}

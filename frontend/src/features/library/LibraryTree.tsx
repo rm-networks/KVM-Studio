@@ -20,13 +20,12 @@ import {
 import { useTranslation } from "react-i18next";
 
 import type { VmSummary } from "../../api/client";
+import { findRemote, usePve } from "../pve/pveContext";
+import { DRAG_TYPE, FOLDER_TYPE, REMOTE_TYPE } from "./drag";
 import { useLibraryActions } from "./libraryActionsContext";
 import { StateDot } from "./StateDot";
 import { type FolderNode, folderId, parentOf, ROOT_ID, visibleRows, vmId } from "./tree";
 import { VmContextMenu } from "./VmContextMenu";
-
-const DRAG_TYPE = "application/x-kvmstudio-vm";
-const FOLDER_TYPE = "application/x-kvmstudio-folder";
 
 type DropWhere = "into" | "before" | "after";
 
@@ -119,6 +118,7 @@ export function LibraryTree({
 }: Props) {
   const { t } = useTranslation();
   const actions = useLibraryActions();
+  const pve = usePve();
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set([""]));
   const [dropTarget, setDropTarget] = useState<{ path: string; where: DropWhere } | null>(null);
   // The folder being dragged: its path cannot be read from the event before the drop.
@@ -235,12 +235,13 @@ export function LibraryTree({
   const dropProps = (path: string) => ({
     onDragOver: (e: DragEvent) => {
       let where: DropWhere | null = null;
-      if (e.dataTransfer.types.includes(DRAG_TYPE)) where = "into";
+      const copied = pve !== null && e.dataTransfer.types.includes(REMOTE_TYPE);
+      if (copied || e.dataTransfer.types.includes(DRAG_TYPE)) where = "into";
       else if (e.dataTransfer.types.includes(FOLDER_TYPE))
         where = whereFor(e, path, draggedFolder.current);
       if (!where) return;
       e.preventDefault();
-      e.dataTransfer.dropEffect = "move";
+      e.dataTransfer.dropEffect = copied ? "copy" : "move";
       setDropTarget({ path, where });
     },
     onDragLeave: () => setDropTarget((d) => (d?.path === path ? null : d)),
@@ -252,6 +253,11 @@ export function LibraryTree({
       if (e.dataTransfer.types.includes(FOLDER_TYPE) && dragged !== null) {
         const where = whereFor(e, path, dragged);
         if (where) dropFolder(dragged, path, where);
+        return;
+      }
+      const remote = findRemote(pve, e.dataTransfer.getData(REMOTE_TYPE));
+      if (remote) {
+        pve?.download(remote, path);
         return;
       }
       const vm = vmsByUuid.get(e.dataTransfer.getData(DRAG_TYPE));
@@ -352,7 +358,8 @@ export function LibraryTree({
                 draggable={actions.available}
                 onDragStart={(e) => {
                   e.dataTransfer.setData(DRAG_TYPE, vm.uuid);
-                  e.dataTransfer.effectAllowed = "move";
+                  // Moved to a folder, copied to a server.
+                  e.dataTransfer.effectAllowed = "copyMove";
                 }}
                 onClick={() => {
                   // Like Workstation: one click shows the VM's tab, opening it if needed.

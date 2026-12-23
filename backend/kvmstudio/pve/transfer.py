@@ -74,6 +74,64 @@ def _volume(client: PveClient, vm: remote.RemoteVm, volid: str) -> dict[str, Any
     raise ApiException(409, "pve.unsupported_disk", f"{volid} cannot be read")
 
 
+def _source_client(servers: Servers, server: Server) -> PveClient:
+    client = servers.client(server.id)
+    if client.is_token or client.username != "root@pam":
+        raise ApiException(403, "pve.root_only", "Reading a disk takes the root@pam account")
+    return client
+
+
+def _source_volumes(
+    client: PveClient, vm: remote.RemoteVm, source: remote.RemoteConfig
+) -> tuple[list[_Volume], int]:
+    """Its disks, and what the server says is written in them, when it knows (thin volumes)."""
+    volumes: list[_Volume] = []
+    used = 0
+    for disk in source.disks:
+        if ":" not in disk.volume:
+            raise ApiException(409, "pve.unsupported_disk", f"{disk.volume} is a disk of the host")
+        row = _volume(client, vm, disk.volume)
+        volumes.append(_Volume(disk, str(row.get("format", "raw")), int(row.get("size") or 1)))
+        used += int(row.get("used") or 0)
+    if not volumes:
+        raise ApiException(409, "pve.no_disk", "The virtual machine has no disk to copy")
+    return volumes, used
+
+
+# volume, its format, the file to write and its format, how far it is.
+_Read = Callable[[str, str, Path, str, Callable[[float], None]], None]
+
+
+def _reader(
+    servers: Servers,
+    server: Server,
+    backend: Backend,
+    client: PveClient,
+    node: str,
+    accepted_key: str | None,
+) -> _Read:
+    """Reads volumes over SSH, once the key of the server is accepted."""
+    if not backend.capabilities.remote_disk_copy:
+        raise ApiException(409, "pve.no_copy_here", "Disks cannot be copied to this computer")
+    address = _address(client, node)
+    key = server.ssh_keys.get(address)
+    shown = ssh.host_key(address)
+    if shown != key:
+        print_ = ssh.key_fingerprint(shown)
+        if accepted_key != print_:
+            code = "pve.ssh_changed" if key else "pve.ssh_unknown"
+            raise ApiException(409, code, print_)
+        servers.accept_ssh_key(server.id, address, shown)
+
+    def copy(
+        volume: str, fmt: str, dest: Path, dest_fmt: str, tell: Callable[[float], None]
+    ) -> None:
+        with ssh.remote_volume(address, shown, client.secret, volume, fmt) as socket:
+            backend.storage.copy_from_socket(socket, dest, dest_fmt, tell)
+
+    return copy
+
+
 def prepare_download(
     servers: Servers,
     server: Server,
@@ -87,9 +145,7 @@ def prepare_download(
     accepted_key: str | None,
 ) -> Callable[[Task], dict[str, Any]]:
     """Check a copy of a remote VM to this computer; the job copies it."""
-    client = servers.client(server.id)
-    if client.is_token or client.username != "root@pam":
-        raise ApiException(403, "pve.root_only", "Reading a disk takes the root@pam account")
+    client = _source_client(servers, server)
     vm = remote.find(client, vmid)
     if vm.state != "shutoff":
         raise ApiException(409, "vm.not_shut_off", "Power the virtual machine off first")
@@ -106,38 +162,13 @@ def prepare_download(
     if vm_dir.exists():
         raise ApiException(409, "library.exists", f"{vm_dir} already exists")
 
-    if not backend.capabilities.remote_disk_copy:
-        raise ApiException(409, "pve.no_copy_here", "Disks cannot be copied to this computer")
     source = remote.config_of(client, vm)
-    volumes: list[_Volume] = []
-    used = 0  # what the server says is written, when it knows (thin volumes)
-    for disk in source.disks:
-        if ":" not in disk.volume:
-            raise ApiException(409, "pve.unsupported_disk", f"{disk.volume} is a disk of the host")
-        row = _volume(client, vm, disk.volume)
-        volumes.append(_Volume(disk, str(row.get("format", "raw")), int(row.get("size") or 1)))
-        used += int(row.get("used") or 0)
-    if not volumes:
-        raise ApiException(409, "pve.no_disk", "The virtual machine has no disk to copy")
+    volumes, used = _source_volumes(client, vm, source)
     free = shutil.disk_usage(parent).free
     if used > free:
         raise ApiException(409, "pve.no_space", f"{used} bytes to copy, {free} bytes free")
 
-    address = _address(client, vm.node)
-    key = server.ssh_keys.get(address)
-    shown = ssh.host_key(address)
-    if shown != key:
-        print_ = ssh.key_fingerprint(shown)
-        if accepted_key != print_:
-            code = "pve.ssh_changed" if key else "pve.ssh_unknown"
-            raise ApiException(409, code, print_)
-        servers.accept_ssh_key(server.id, address, shown)
-
-    def copy(
-        volume: str, fmt: str, dest: Path, dest_fmt: str, tell: Callable[[float], None]
-    ) -> None:
-        with ssh.remote_volume(address, shown, client.secret, volume, fmt) as socket:
-            backend.storage.copy_from_socket(socket, dest, dest_fmt, tell)
+    copy = _reader(servers, server, backend, client, vm.node, accepted_key)
 
     def job(task: Task) -> dict[str, Any]:
         warnings = []
@@ -211,6 +242,10 @@ def prepare_download(
             dump.unlink(missing_ok=True)
 
     return job
+
+
+# Writes one disk as a qcow2 image: the file, and how far it is.
+_Produce = Callable[[Path, Callable[[float], None]], None]
 
 
 def import_storage(client: PveClient, node: str) -> remote.Storage:
@@ -294,8 +329,44 @@ def prepare_upload(
             form[f"net{i}"] = f"{model},bridge={bridge}"
     form["boot"] = f"order={disks[0][0]}"
 
+    def convert(path: Path, fmt: str) -> _Produce:
+        return lambda image, tell: backend.storage.copy_with_progress(
+            path, fmt, image, "qcow2", tell
+        )
+
+    return _import_job(
+        client,
+        form,
+        node=node,
+        staging=staging,
+        storage=storage,
+        name=name,
+        space=space,
+        disks=[(slot, convert(path, fmt)) for slot, path, fmt in disks],
+        firmware=(lambda file: backend.vms.firmware_variables(uuid, file)) if uefi else None,
+        template=is_template(record.metadata),
+        warnings=[NO_TPM] if options.tpm else [],
+    )
+
+
+def _import_job(
+    client: PveClient,
+    form: dict[str, Any],
+    *,
+    node: str,
+    staging: str,
+    storage: str,
+    name: str,
+    space: Path,
+    disks: list[tuple[str, _Produce]],
+    firmware: Callable[[Path], bool | None] | None,
+    template: bool,
+    warnings: list[str],
+) -> Callable[[Task], dict[str, Any]]:
+    """Makes the VM of form on the server around disks written here, then sent one by one."""
+
     def job(task: Task) -> dict[str, Any]:
-        warnings = [NO_TPM] if options.tpm else []
+        told = list(warnings)
         sent: list[str] = []
         base = f"/nodes/{node}/storage/{staging}"
         work = Path(tempfile.mkdtemp(prefix=".transfer-", dir=space))
@@ -307,7 +378,7 @@ def prepare_upload(
                 return send_file(client, task, node, staging, "import", file, on_part)
 
             share = 0.9 / len(disks)
-            for i, (slot, path, fmt) in enumerate(disks):
+            for i, (slot, produce) in enumerate(disks):
                 image = work / f"{stem}-{i}.qcow2"
 
                 def converted(part: float, i: int = i) -> None:
@@ -316,7 +387,8 @@ def prepare_upload(
                 def uploaded(part: float, i: int = i) -> None:
                     task.report(share * (i + 0.4 + 0.6 * part), name)
 
-                backend.storage.copy_with_progress(path, fmt, image, "qcow2", converted)
+                converted(0)
+                produce(image, converted)
                 # It goes through this storage, often the system disk of the server.
                 size, free = image.stat().st_size, import_storage(client, node).free
                 if size > free:
@@ -324,30 +396,117 @@ def prepare_upload(
                     raise ApiException(409, "pve.no_space_there", detail)
                 form[slot] = f"{storage}:0,import-from={send(image, uploaded)}"
                 image.unlink()
-            if uefi:
+            if firmware is not None:
                 variables = work / f"{stem}-efi.raw"
-                given = backend.vms.firmware_variables(uuid, variables)
+                given = firmware(variables)
                 if given:
                     volume = send(variables, lambda _p: None)
                     form["efidisk0"] += f",import-from={volume}"
                     form["efidisk0"] = form["efidisk0"].replace(f"{storage}:1", f"{storage}:0")
                 elif given is False:
-                    warnings.append(NO_FIRMWARE)
+                    told.append(NO_FIRMWARE)
             task.report(0.92, name)
             vmid = remote.next_id(client)
             form["vmid"] = vmid
             # Not cancelled halfway: the server removes what it made if it fails.
             client.wait(client.post(f"/nodes/{node}/qemu", form))
-            if is_template(record.metadata):
+            if template:
                 client.wait(client.post(f"/nodes/{node}/qemu/{vmid}/template"))
         finally:
             shutil.rmtree(work, ignore_errors=True)
             for volume in sent:
                 with contextlib.suppress(ApiException):
                     client.wait(client.delete(f"{base}/content/{quote(volume, safe='')}"))
-        return {"vmid": vmid, "name": name, "warnings": warnings}
+        return {"vmid": vmid, "name": name, "warnings": told}
 
     return job
+
+
+def prepare_transfer(
+    servers: Servers,
+    server: Server,
+    target: PveClient,
+    backend: Backend,
+    config: Config,
+    vmid: int,
+    *,
+    node: str,
+    storage: str,
+    bridge: str | None,
+    name: str,
+    accepted_key: str | None,
+) -> Callable[[Task], dict[str, Any]]:
+    """Check a copy of a VM of a server to another; it goes through this computer."""
+    client = _source_client(servers, server)
+    vm = remote.find(client, vmid)
+    if vm.state != "shutoff":
+        raise ApiException(409, "vm.not_shut_off", "Power the virtual machine off first")
+    for value in (node, storage, *([bridge] if bridge else [])):
+        remote.check_id(value)
+    remote.check_name(name)
+    source = remote.config_of(client, vm)
+    volumes, used = _source_volumes(client, vm, source)
+    root = library_root(config)
+    space = root if root is not None and root.is_dir() else Path(tempfile.gettempdir())
+    free = shutil.disk_usage(space).free
+    if used > free:
+        raise ApiException(409, "pve.no_space", f"{used} bytes to copy, {free} bytes free")
+    staging = import_storage(target, node).name
+    read = _reader(servers, server, backend, client, vm.node, accepted_key)
+
+    form = remote.definition(
+        remote.NewRemoteVm(
+            node=node,
+            name=name,
+            ostype=source.ostype,
+            memory_mib=source.memory_mib,
+            cores=source.cores,
+            sockets=source.sockets,
+            storage=storage,
+            disk_gib=0,
+            bus="scsi",
+            bridge=None,
+            nic_model="virtio",
+            iso=None,
+            uefi=source.uefi,
+            secure_boot=source.secure_boot,
+            tpm=source.tpm,
+            start=False,
+        )
+    )
+    if source.notes:
+        form["description"] = source.notes
+    if bridge:
+        for i, (model, _bridge) in enumerate(source.nics):
+            form[f"net{i}"] = f"{model},bridge={bridge}"
+    form["boot"] = f"order={volumes[0].disk.key}"
+
+    def fetch(volume: _Volume) -> _Produce:
+        return lambda image, tell: read(volume.disk.volume, volume.format, image, "qcow2", tell)
+
+    def firmware(file: Path) -> bool:
+        if source.efi_volume is None:
+            return False
+        try:
+            row = _volume(client, vm, source.efi_volume)
+            read(source.efi_volume, str(row.get("format", "raw")), file, "raw", lambda _p: None)
+        except (ApiException, BackendError):
+            return False
+        return True
+
+    return _import_job(
+        target,
+        form,
+        node=node,
+        staging=staging,
+        storage=storage,
+        name=name,
+        space=space,
+        disks=[(v.disk.key, fetch(v)) for v in volumes],
+        firmware=firmware if source.uefi else None,
+        template=vm.template,
+        warnings=[NO_TPM] if source.tpm else [],
+    )
 
 
 def _bus_there(bus: str) -> remote.Bus:

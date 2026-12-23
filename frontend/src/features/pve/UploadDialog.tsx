@@ -1,30 +1,38 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, type PveServer, type VmSummary } from "../../api/client";
+import { ApiError, api, type PveServer } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
-import { useNotifier } from "../../components/notifier";
 import { useTasks } from "../../components/taskContext";
 import { NodeFields } from "./NodeFields";
+import type { CopySource } from "./pveContext";
+import { type UnknownKey, unknownKey } from "./sshKey";
+import { SshKeyNote } from "./SshKeyNote";
 import { useWarnings } from "./useWarnings";
 import { asRemoteName, diskStorages, isRemoteName, useNode } from "./useNode";
 
 interface Props {
-  vm: VmSummary;
-  /** Connected servers, at least one. */
+  source: CopySource;
+  /** Connected servers it can go to, at least one. */
   servers: PveServer[];
+  /** The one it was dropped on. */
+  initial?: PveServer;
   onDone: () => void;
   onClose: () => void;
 }
 
-/** VM > Manage > Copy to a Server: the VM stays here, a copy is made there. */
-export function UploadDialog({ vm, servers, onDone, onClose }: Props) {
+/** Copy a VM to a server, from this computer or from another server: the VM stays where it is. */
+export function UploadDialog({ source, servers, initial, onDone, onClose }: Props) {
   const { t } = useTranslation();
-  const { notifyError } = useNotifier();
   const { track } = useTasks();
   const warn = useWarnings();
-  const [serverId, setServerId] = useState(servers[0]?.id ?? "");
+  const [serverId, setServerId] = useState((initial ?? servers[0])?.id ?? "");
+  const remote = "remote" in source ? source.remote : null;
+  const vm = "remote" in source ? source.remote.vm : source.local;
+  // The SSH key of the server it comes from, when it was never seen or changed.
+  const [unknown, setUnknown] = useState<UnknownKey | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
   const choice = useNode(serverId);
   const [name, setName] = useState(asRemoteName(vm.name));
   const [storage, setStorage] = useState<string>();
@@ -39,32 +47,37 @@ export function UploadDialog({ vm, servers, onDone, onClose }: Props) {
 
   const submit = () => {
     setBusy(true);
-    api
-      .pveUpload(serverId, {
-        uuid: vm.uuid,
-        node: choice.node,
-        storage: into,
-        bridge: plug || null,
-        name,
-      })
-      .then(
-        (task) => {
-          track(
-            task,
-            t("pve.uploadTask", { name: vm.name }),
-            t("pve.uploadDone", { name }),
-            (end) => {
-              warn(name, end);
-              onDone();
-            },
-          );
-          onClose();
-        },
-        (err: unknown) => {
-          setBusy(false);
-          notifyError(t("pve.uploadTitle", { name: vm.name }), err);
-        },
-      );
+    setError(null);
+    const there = { node: choice.node, storage: into, bridge: plug || null, name };
+    ("remote" in source
+      ? api.pveTransfer(source.remote.server.id, source.remote.vm.vmid, {
+          ...there,
+          server: serverId,
+          accepted_key: unknown?.fingerprint ?? null,
+        })
+      : api.pveUpload(serverId, { ...there, uuid: source.local.uuid })
+    ).then(
+      (task) => {
+        track(
+          task,
+          t("pve.uploadTask", { name: vm.name }),
+          t("pve.uploadDone", { name }),
+          (end) => {
+            warn(name, end);
+            onDone();
+          },
+        );
+        onClose();
+      },
+      (err: unknown) => {
+        setBusy(false);
+        setUnknown(null);
+        const failure = err instanceof ApiError ? err : new ApiError(0, "http.error", String(err));
+        const key = unknownKey(failure);
+        if (key) setUnknown(key);
+        else setError(failure);
+      },
+    );
   };
 
   return (
@@ -77,11 +90,11 @@ export function UploadDialog({ vm, servers, onDone, onClose }: Props) {
         <>
           <button
             type="button"
-            className="button button-primary"
+            className={unknown?.changed ? "button button-danger" : "button button-primary"}
             disabled={!ready}
             onClick={submit}
           >
-            {t("pve.copy")}
+            {t(unknown ? "pve.trust" : "pve.copy")}
           </button>
           <button type="button" className="button" onClick={onClose}>
             {t("common.cancel")}
@@ -89,43 +102,54 @@ export function UploadDialog({ vm, servers, onDone, onClose }: Props) {
         </>
       }
     >
-      <p>{t("pve.uploadIntro")}</p>
-      {choice.error && <ErrorMessage error={choice.error} />}
-      {!staging && (
-        <div className="note note-warn">
-          <span>{t("errors.pve.no_import_storage")}</span>
-        </div>
+      {remote && unknown ? (
+        <SshKeyNote host={remote.server.host} unknown={unknown} />
+      ) : (
+        <>
+          {error && <ErrorMessage error={error} />}
+          <p>{t(remote ? "pve.transferIntro" : "pve.uploadIntro")}</p>
+          {choice.error && <ErrorMessage error={choice.error} />}
+          {!staging && (
+            <div className="note note-warn">
+              <span>{t("errors.pve.no_import_storage")}</span>
+            </div>
+          )}
+          <div className="form">
+            {servers.length > 1 && (
+              <>
+                <label htmlFor="pve-server">{t("pve.server")}</label>
+                <select
+                  id="pve-server"
+                  value={serverId}
+                  onChange={(e) => setServerId(e.target.value)}
+                >
+                  {servers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.host}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+            <label htmlFor="pve-name">{t("pve.name")}</label>
+            <input
+              id="pve-name"
+              type="text"
+              value={name}
+              maxLength={255}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <NodeFields
+              choice={choice}
+              storage={into}
+              onStorage={setStorage}
+              bridge={plug}
+              onBridge={setBridge}
+            />
+          </div>
+          {!isRemoteName(name) && <p className="field-error">{t("errors.pve.bad_name")}</p>}
+        </>
       )}
-      <div className="form">
-        {servers.length > 1 && (
-          <>
-            <label htmlFor="pve-server">{t("pve.server")}</label>
-            <select id="pve-server" value={serverId} onChange={(e) => setServerId(e.target.value)}>
-              {servers.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.host}
-                </option>
-              ))}
-            </select>
-          </>
-        )}
-        <label htmlFor="pve-name">{t("pve.name")}</label>
-        <input
-          id="pve-name"
-          type="text"
-          value={name}
-          maxLength={255}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <NodeFields
-          choice={choice}
-          storage={into}
-          onStorage={setStorage}
-          bridge={plug}
-          onBridge={setBridge}
-        />
-      </div>
-      {!isRemoteName(name) && <p className="field-error">{t("errors.pve.bad_name")}</p>}
     </Dialog>
   );
 }

@@ -1,4 +1,3 @@
-import { ShieldAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -8,10 +7,14 @@ import { ErrorMessage } from "../../components/ErrorMessage";
 import { useTasks } from "../../components/taskContext";
 import { isValidName } from "../library/names";
 import type { RemoteVm } from "./pveContext";
+import { type UnknownKey, unknownKey } from "./sshKey";
+import { SshKeyNote } from "./SshKeyNote";
 import { useWarnings } from "./useWarnings";
 
 interface Props {
   remote: RemoteVm;
+  /** The folder it was dropped on. */
+  initialFolder?: string;
   library: LibraryInfo | null;
   /** Names already taken on this computer. */
   taken: string[];
@@ -19,17 +22,17 @@ interface Props {
 }
 
 /** Copy a VM of a server to this computer: it stays on the server. */
-export function DownloadDialog({ remote, library, taken, onClose }: Props) {
+export function DownloadDialog({ remote, initialFolder = "", library, taken, onClose }: Props) {
   const { t } = useTranslation();
   const { track } = useTasks();
   const warn = useWarnings();
   const { server, vm } = remote;
   const [name, setName] = useState(vm.name);
-  const [folder, setFolder] = useState("");
+  const [folder, setFolder] = useState(initialFolder);
   const [networks, setNetworks] = useState<Network[]>([]);
   const [network, setNetwork] = useState<string>();
   // The SSH key of the server, when it was never seen or is not the same any more.
-  const [unknown, setUnknown] = useState<{ fingerprint: string; changed: boolean } | null>(null);
+  const [unknown, setUnknown] = useState<UnknownKey | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const plug =
@@ -73,11 +76,8 @@ export function DownloadDialog({ remote, library, taken, onClose }: Props) {
           setUnknown(null);
           const failure =
             err instanceof ApiError ? err : new ApiError(0, "http.error", String(err));
-          if (failure.code === "pve.ssh_unknown" || failure.code === "pve.ssh_changed")
-            setUnknown({
-              fingerprint: failure.detail,
-              changed: failure.code === "pve.ssh_changed",
-            });
+          const key = unknownKey(failure);
+          if (key) setUnknown(key);
           else setError(failure);
         },
       );
@@ -106,16 +106,7 @@ export function DownloadDialog({ remote, library, taken, onClose }: Props) {
       }
     >
       {unknown ? (
-        <>
-          <div className={unknown.changed ? "note note-error" : "note note-warn"} role="alert">
-            <ShieldAlert aria-hidden />
-            <span>
-              {t(unknown.changed ? "pve.sshChanged" : "pve.sshUnknown", { host: server.host })}
-            </span>
-          </div>
-          <p className="mono">{unknown.fingerprint}</p>
-          <p className="muted">{t("pve.sshHint")}</p>
-        </>
+        <SshKeyNote host={server.host} unknown={unknown} />
       ) : (
         <>
           {error && <ErrorMessage error={error} />}
