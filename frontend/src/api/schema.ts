@@ -493,6 +493,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/import/plan": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Plan
+     * @description Reads the file; nothing is made.
+     */
+    post: operations["plan_api_import_plan_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/import": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Start
+     * @description Checks the request, then makes the VM in the background: follow /tasks/{id}.
+     */
+    post: operations["start_api_import_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/library": {
     parameters: {
       query?: never;
@@ -3813,6 +3853,52 @@ export interface components {
       /** Path */
       path: string;
     };
+    /** ImportDisk */
+    ImportDisk: {
+      /** Name */
+      name: string;
+      /** Size */
+      size: number;
+      /** Capacity */
+      capacity: number;
+    };
+    /** ImportNic */
+    ImportNic: {
+      /** Network */
+      network: string;
+      /** Model */
+      model: string;
+    };
+    /**
+     * ImportPlan
+     * @description What the file describes, for the person to keep or change.
+     */
+    ImportPlan: {
+      /** Name */
+      name: string;
+      /** Profile */
+      profile: string;
+      /** System */
+      system: string;
+      /** Memory Mib */
+      memory_mib: number;
+      /** Vcpus */
+      vcpus: number;
+      /** Uefi */
+      uefi: boolean;
+      /** Secure Boot */
+      secure_boot: boolean;
+      /** Disks */
+      disks: components["schemas"]["ImportDisk"][];
+      /** Nics */
+      nics: components["schemas"]["ImportNic"][];
+      /** Notes */
+      notes: string;
+      /** Warnings */
+      warnings: string[];
+      /** Ignored */
+      ignored: string[];
+    };
     /** ImportReport */
     ImportReport: {
       /** Created */
@@ -3820,12 +3906,53 @@ export interface components {
       /** Skipped */
       skipped: string[];
     };
+    /** ImportRequest */
+    ImportRequest: {
+      /** Path */
+      path: string;
+      /** Name */
+      name: string;
+      /**
+       * Folder
+       * @default
+       */
+      folder: string;
+      /** Profile */
+      profile: string;
+      /** Memory Mib */
+      memory_mib: number;
+      /** Vcpus */
+      vcpus: number;
+      /** Uefi */
+      uefi: boolean;
+      /**
+       * Secure Boot
+       * @default false
+       */
+      secure_boot: boolean;
+      /**
+       * Disk Bus
+       * @default sata
+       * @enum {string}
+       */
+      disk_bus: "virtio" | "scsi" | "sata" | "nvme" | "ide";
+      /**
+       * Nics
+       * @default []
+       */
+      nics: components["schemas"]["NicChoice"][];
+    };
     /** ImportResult */
     ImportResult: {
       /** Copied */
       copied: string[];
       /** Originals */
       originals: string[];
+    };
+    /** ImportSource */
+    ImportSource: {
+      /** Path */
+      path: string;
     };
     /** InsertRequest */
     InsertRequest: {
@@ -7607,6 +7734,180 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["ExportRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TaskInfo"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  plan_api_import_plan_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ImportSource"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ImportPlan"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  start_api_import_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ImportRequest"];
       };
     };
     responses: {
@@ -20984,7 +21285,7 @@ export interface operations {
     parameters: {
       query?: {
         path?: string | null;
-        kind?: "disk" | "image" | "file" | "folder";
+        kind?: "disk" | "image" | "appliance" | "file" | "folder";
       };
       header?: never;
       path?: never;

@@ -99,9 +99,14 @@ def _run(args: list[str], timeout: float = TIMEOUT) -> str:
         raise QemuImgError(exc.stderr.strip() or str(exc)) from exc
 
 
-def image_info(path: Path, fmt: str) -> dict[str, Any] | None:
+def _as(fmt: str | None) -> list[str]:
+    """The format of an image, unless its name is a description that says it."""
+    return ["-f", fmt] if fmt else []
+
+
+def image_info(path: Path | str, fmt: str | None) -> dict[str, Any] | None:
     try:
-        info = json.loads(_run(["info", "--output=json", "-U", "-f", fmt, str(path)]))
+        info = json.loads(_run(["info", "--output=json", "-U", *_as(fmt), str(path)]))
     except (QemuImgError, subprocess.SubprocessError, OSError, ValueError):
         return None
     return info if isinstance(info, dict) else None
@@ -141,7 +146,7 @@ def create(path: Path, fmt: str, size_gib: int, *, preallocate: bool) -> None:
 
 def convert_progress(
     src: Path | str,
-    src_fmt: str,
+    src_fmt: str | None,
     dest: Path,
     fmt: str,
     on_progress: Callable[[float], None],
@@ -153,7 +158,7 @@ def convert_progress(
     on_progress may raise to stop the copy: qemu-img is then ended and the
     exception goes on; the partial file is the caller's to remove.
     """
-    args = [_qemu_img(), "convert", "-p", "-f", src_fmt, "-O", fmt]
+    args = [_qemu_img(), "convert", "-p", *_as(src_fmt), "-O", fmt]
     if options:
         args += ["-o", options]
     args += [str(src), str(dest)]
@@ -190,12 +195,12 @@ def create_overlay(dest: Path, backing: Path, backing_format: str) -> None:
     _run(["create", "-q", "-f", "qcow2", "-b", str(backing), "-F", backing_format, str(dest)])
 
 
-def has_gpt(path: Path, fmt: str) -> bool:
+def has_gpt(path: Path | str, fmt: str | None) -> bool:
     """True when the disk starts with a GPT partition table (an UEFI system)."""
     with tempfile.TemporaryDirectory(prefix="kvmstudio-") as tmp:
         out = Path(tmp) / "head.raw"
         try:
-            _run(["dd", "-f", fmt, "-O", "raw", "bs=512", "count=2", f"if={path}", f"of={out}"])
+            _run(["dd", *_as(fmt), "-O", "raw", "bs=512", "count=2", f"if={path}", f"of={out}"])
             head = out.read_bytes()
         except (QemuImgError, subprocess.SubprocessError, OSError):
             return False

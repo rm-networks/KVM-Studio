@@ -30,6 +30,8 @@ interface Props {
   onNewVm: () => void;
   /** File > Open: a disk image to build a VM around. */
   onOpenDisk: () => void;
+  /** File > Import: an OVA, an OVF or a disk made elsewhere. */
+  onImport?: () => void;
   /** Host files: none for a guest of LAN sharing. */
   onScan?: () => void;
   /** Proxmox VE servers: the owner's. */
@@ -68,6 +70,7 @@ export function MenuBar({
   guestLanguage,
   onNewVm,
   onOpenDisk,
+  onImport,
   onScan,
   onConnect,
   onFullscreen,
@@ -106,6 +109,7 @@ export function MenuBar({
       [
         item(m("newVm"), ["Ctrl", "N"], onNewVm),
         item(m("open"), undefined, onOpenDisk),
+        ...(onImport ? [item(m("import"), undefined, onImport)] : []),
         ...(onScan ? [item(m("scan"), undefined, onScan)] : []),
         ...(onConnect ? [item(m("connect"), undefined, onConnect)] : []),
         sep,

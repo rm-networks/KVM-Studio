@@ -29,6 +29,7 @@ from kvmstudio.backend.protocol import SerialChannel
 from kvmstudio.backend.types import (
     BRIDGE_PREFIX,
     AddedDisk,
+    Appliance,
     BootDevice,
     Check,
     CloneKind,
@@ -41,6 +42,7 @@ from kvmstudio.backend.types import (
     DomainSummary,
     Drive,
     EnvironmentCheck,
+    ForeignDisk,
     FoundVm,
     GroupState,
     GuestFamily,
@@ -343,6 +345,24 @@ class FakeStorage:
         self, socket: Path, dest: Path, fmt: str, on_progress: Callable[[float], None]
     ) -> None:
         dest.write_bytes(socket.read_bytes())
+        on_progress(1.0)
+
+    def read_appliance(self, path: Path) -> Appliance:
+        """Every file is a lone disk."""
+        if not path.is_file():
+            raise NotFound("import.no_file", f"{path} is not a file")
+        size = path.stat().st_size
+        return Appliance(path.stem, [ForeignDisk(path.name, path, "raw", size, size)])
+
+    def verify_foreign(
+        self, disk: ForeignDisk, expected: tuple[str, str], on_read: Callable[[int], None]
+    ) -> None:
+        on_read(disk.size)
+
+    def convert_foreign(
+        self, disk: ForeignDisk, dest: Path, on_progress: Callable[[float], None]
+    ) -> None:
+        shutil.copyfile(disk.path, dest)
         on_progress(1.0)
 
 

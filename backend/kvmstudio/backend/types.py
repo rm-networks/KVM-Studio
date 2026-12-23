@@ -6,6 +6,7 @@ import hashlib
 import ipaddress
 import json
 from dataclasses import asdict, dataclass, field
+from pathlib import Path
 from typing import Literal
 
 from .profiles import DiskBus, NicModel
@@ -291,6 +292,47 @@ class NewVm:
     extra_disks: list[str] = field(default_factory=list)
     # A guest of LAN sharing: disks only from inside the library (F-103).
     confined: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class ForeignDisk:
+    """A disk image made elsewhere, to be converted: a file, or a part of an archive."""
+
+    name: str
+    path: Path
+    format: str
+    # Bytes it takes in the file, and bytes the VM sees.
+    size: int
+    capacity: int
+    # Where it starts in the archive; None when path is the image itself.
+    offset: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ApplianceNic:
+    # The network of the computer it comes from.
+    network: str
+    model: NicModel
+
+
+@dataclass(slots=True)
+class Appliance:
+    """A VM made elsewhere, as its file describes it."""
+
+    name: str
+    disks: list[ForeignDisk] = field(default_factory=list)
+    nics: list[ApplianceNic] = field(default_factory=list)
+    profile: str = "other"
+    system: str = ""
+    memory_mib: int = 2048
+    vcpus: int = 2
+    uefi: bool = False
+    secure_boot: bool = False
+    notes: str = ""
+    warnings: list[str] = field(default_factory=list)
+    ignored: list[str] = field(default_factory=list)
+    # Name of a disk -> algorithm and digest of the manifest.
+    sums: dict[str, tuple[str, str]] = field(default_factory=dict)
 
 
 MAX_DESCRIPTION = 2000

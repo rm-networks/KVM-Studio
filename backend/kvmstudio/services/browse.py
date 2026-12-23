@@ -21,11 +21,17 @@ from ..paths import is_within, iso_roots, library_root, resolve
 
 DISK_SUFFIXES = (".qcow2", ".raw", ".img")
 IMAGE_SUFFIXES = (".iso", ".img")
+# What File > Import reads.
+APPLIANCE_SUFFIXES = (".ova", ".ovf", ".vmdk", ".vdi", ".vhd", ".vhdx", *DISK_SUFFIXES)
 MAX_ENTRIES = 2000
 
 # "file": any of them, to copy one to a VM.
-Kind = Literal["disk", "image", "file", "folder"]
-_SUFFIXES: dict[str, tuple[str, ...]] = {"disk": DISK_SUFFIXES, "image": IMAGE_SUFFIXES}
+Kind = Literal["disk", "image", "appliance", "file", "folder"]
+_SUFFIXES: dict[str, tuple[str, ...]] = {
+    "disk": DISK_SUFFIXES,
+    "image": IMAGE_SUFFIXES,
+    "appliance": APPLIANCE_SUFFIXES,
+}
 
 
 @dataclass(frozen=True, slots=True)

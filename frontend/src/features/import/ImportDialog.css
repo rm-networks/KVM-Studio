@@ -1,0 +1,14 @@
+.import-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.import-note {
+  margin: 2px 0 0;
+}
+
+span.import-note {
+  margin-left: var(--space-2);
+}

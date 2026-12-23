@@ -57,7 +57,8 @@
     "connect": "Connect to Server…",
     "toServer": "Copy to a Server…",
     "files": "Copy Files…",
-    "activity": "Activity…"
+    "activity": "Activity…",
+    "import": "Import…"
   },
   "toolbar": {
     "start": "Start",
@@ -473,6 +474,21 @@
       "network_exists": "A network already has this name.",
       "no_network": "This network no longer exists.",
       "management_network": "The server itself uses this network: it cannot be changed from here."
+    },
+    "import": {
+      "no_file": "This file does not exist any more.",
+      "unknown_file": "Only OVA, OVF, VMDK, VDI, VHD, VHDX, qcow2 and raw files can be imported.",
+      "unreadable": "This file is damaged or is not in a known format.",
+      "no_descriptor": "This archive does not describe a virtual machine.",
+      "many_systems": "This file describes several virtual machines. Export them one by one.",
+      "no_disk": "This file describes a virtual machine without a disk.",
+      "missing_file": "A disk of this virtual machine is missing: put its files in the same folder.",
+      "unsupported_disk": "A disk of this virtual machine is in a format that cannot be imported.",
+      "unreadable_disk": "A disk of this virtual machine cannot be read.",
+      "unsafe_disk": "This disk is not complete or refers to other files: export it as a single file.",
+      "damaged": "The file is damaged: it does not match its checksums. Copy it again.",
+      "no_space": "There is not enough free space for this virtual machine.",
+      "failed": "The disk could not be converted."
     }
   },
   "about": {
@@ -1742,7 +1758,8 @@
         "copy": "Virtual machine copied",
         "hardware": "Settings changed",
         "stop_all": "All virtual machines",
-        "scan": "Virtual machines imported"
+        "scan": "Virtual machines imported",
+        "import": "Virtual machine imported"
       },
       "snapshot": {
         "take": "Snapshot taken",
@@ -1787,8 +1804,29 @@
       "pve_upload": "Copy to a server",
       "pve_image": "Disc image",
       "pve_snapshot": "Snapshot on the server",
-      "guest_files": "Copy of a file"
+      "guest_files": "Copy of a file",
+      "import": "Import"
     },
     "taskDone": "{{label}}: done"
+  },
+  "import": {
+    "title": "Import {{file}}",
+    "pick": "Import a virtual machine or a disk",
+    "reading": "Reading the file…",
+    "confirm": "Import",
+    "task": "Import of {{name}}",
+    "done": "{{name}} is imported",
+    "bus": "Disk controller",
+    "disks": "Disks",
+    "disk": "{{name}} ({{size}}, {{capacity}} for the system)",
+    "nic": "Network card {{n}}",
+    "noCard": "No card",
+    "was": "was on {{network}}",
+    "ignored": "No equivalent here, left out: {{devices}}.",
+    "hint": "The file is only read. SATA suits a system that comes from another hypervisor: it needs no extra driver.",
+    "warning": {
+      "disk_only": "A disk alone does not describe its virtual machine: check the system, the memory and the firmware.",
+      "no_manifest": "This file has no checksums: a damaged copy cannot be detected."
+    }
   }
 }

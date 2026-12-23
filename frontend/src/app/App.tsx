@@ -58,6 +58,7 @@ import { VmTab } from "../features/vm/VmTab";
 import { storeGuestLanguage } from "../i18n";
 import { filePicker } from "../platform/folders";
 import { ActivityDialog } from "../features/activity/ActivityDialog";
+import { ImportDialog } from "../features/import/ImportDialog";
 import { AboutDialog } from "./AboutDialog";
 import { MenuBar } from "./MenuBar";
 import { StatusBar } from "./StatusBar";
@@ -109,6 +110,9 @@ function MainWindow() {
   // File > Open: the disk the wizard starts from, and the browser's listing of files.
   const [wizardDisk, setWizardDisk] = useState<string | undefined>(undefined);
   const [pickingDisk, setPickingDisk] = useState(false);
+  // File > Import: the file, and the browser's listing to choose it.
+  const [importing, setImporting] = useState<string | null>(null);
+  const [pickingImport, setPickingImport] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [exportFor, setExportFor] = useState<string | null>(null);
   const [filesFor, setFilesFor] = useState<string | null>(null);
@@ -356,6 +360,12 @@ function MainWindow() {
     else setPickingDisk(true);
   };
 
+  const importFile = () => {
+    const native = filePicker("appliance");
+    if (native) void native(null).then((path) => path && setImporting(path));
+    else setPickingImport(true);
+  };
+
   useShortcuts({
     newVm: () => setWizardOpen(true),
     closeTab: () => activeTab !== HOME_TAB && closeTab(activeTab),
@@ -457,6 +467,7 @@ function MainWindow() {
                     }
                     onNewVm={() => setWizardOpen(true)}
                     onOpenDisk={openDisk}
+                    onImport={guest ? undefined : importFile}
                     onScan={guest ? undefined : () => setScanOpen(true)}
                     onConnect={pve ? () => pve.connect() : undefined}
                     onFullscreen={consoleFullscreenFor ? toggleConsoleFullscreen : undefined}
@@ -638,6 +649,31 @@ function MainWindow() {
                   )}
                   {scanOpen && (
                     <ScanDialog start={library?.root ?? null} onClose={() => setScanOpen(false)} />
+                  )}
+                  {importing && (
+                    <ImportDialog
+                      path={importing}
+                      library={library}
+                      initialFolder={selectedNode?.startsWith("f:") ? selectedNode.slice(2) : ""}
+                      taken={(vms ?? []).map((vm) => vm.name)}
+                      onImported={(uuid, name) => {
+                        refresh();
+                        openVm(uuid, name);
+                      }}
+                      onClose={() => setImporting(null)}
+                    />
+                  )}
+                  {pickingImport && (
+                    <PathPicker
+                      kind="appliance"
+                      title={t("import.pick")}
+                      start={null}
+                      onChoose={(path) => {
+                        setPickingImport(false);
+                        setImporting(path);
+                      }}
+                      onClose={() => setPickingImport(false)}
+                    />
                   )}
                   {pickingDisk && (
                     <PathPicker

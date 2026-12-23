@@ -2250,6 +2250,128 @@
     "title": "ImageUpload",
     "type": "object"
    },
+   "ImportDisk": {
+    "properties": {
+     "capacity": {
+      "title": "Capacity",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "size",
+     "capacity"
+    ],
+    "title": "ImportDisk",
+    "type": "object"
+   },
+   "ImportNic": {
+    "properties": {
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "network": {
+      "title": "Network",
+      "type": "string"
+     }
+    },
+    "required": [
+     "network",
+     "model"
+    ],
+    "title": "ImportNic",
+    "type": "object"
+   },
+   "ImportPlan": {
+    "description": "What the file describes, for the person to keep or change.",
+    "properties": {
+     "disks": {
+      "items": {
+       "$ref": "#/components/schemas/ImportDisk"
+      },
+      "title": "Disks",
+      "type": "array"
+     },
+     "ignored": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Ignored",
+      "type": "array"
+     },
+     "memory_mib": {
+      "title": "Memory Mib",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "nics": {
+      "items": {
+       "$ref": "#/components/schemas/ImportNic"
+      },
+      "title": "Nics",
+      "type": "array"
+     },
+     "notes": {
+      "title": "Notes",
+      "type": "string"
+     },
+     "profile": {
+      "title": "Profile",
+      "type": "string"
+     },
+     "secure_boot": {
+      "title": "Secure Boot",
+      "type": "boolean"
+     },
+     "system": {
+      "title": "System",
+      "type": "string"
+     },
+     "uefi": {
+      "title": "Uefi",
+      "type": "boolean"
+     },
+     "vcpus": {
+      "title": "Vcpus",
+      "type": "integer"
+     },
+     "warnings": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+     }
+    },
+    "required": [
+     "name",
+     "profile",
+     "system",
+     "memory_mib",
+     "vcpus",
+     "uefi",
+     "secure_boot",
+     "disks",
+     "nics",
+     "notes",
+     "warnings",
+     "ignored"
+    ],
+    "title": "ImportPlan",
+    "type": "object"
+   },
    "ImportReport": {
     "properties": {
      "created": {
@@ -2274,6 +2396,79 @@
     "title": "ImportReport",
     "type": "object"
    },
+   "ImportRequest": {
+    "properties": {
+     "disk_bus": {
+      "default": "sata",
+      "enum": [
+       "virtio",
+       "scsi",
+       "sata",
+       "nvme",
+       "ide"
+      ],
+      "title": "Disk Bus",
+      "type": "string"
+     },
+     "folder": {
+      "default": "",
+      "title": "Folder",
+      "type": "string"
+     },
+     "memory_mib": {
+      "maximum": 4194304.0,
+      "minimum": 64.0,
+      "title": "Memory Mib",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "nics": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/NicChoice"
+      },
+      "title": "Nics",
+      "type": "array"
+     },
+     "path": {
+      "maxLength": 4096,
+      "title": "Path",
+      "type": "string"
+     },
+     "profile": {
+      "title": "Profile",
+      "type": "string"
+     },
+     "secure_boot": {
+      "default": false,
+      "title": "Secure Boot",
+      "type": "boolean"
+     },
+     "uefi": {
+      "title": "Uefi",
+      "type": "boolean"
+     },
+     "vcpus": {
+      "maximum": 512.0,
+      "minimum": 1.0,
+      "title": "Vcpus",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "path",
+     "name",
+     "profile",
+     "memory_mib",
+     "vcpus",
+     "uefi"
+    ],
+    "title": "ImportRequest",
+    "type": "object"
+   },
    "ImportResult": {
     "properties": {
      "copied": {
@@ -2296,6 +2491,20 @@
      "originals"
     ],
     "title": "ImportResult",
+    "type": "object"
+   },
+   "ImportSource": {
+    "properties": {
+     "path": {
+      "maxLength": 4096,
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "title": "ImportSource",
     "type": "object"
    },
    "InsertRequest": {
@@ -11061,6 +11270,7 @@
        "enum": [
         "disk",
         "image",
+        "appliance",
         "file",
         "folder"
        ],
@@ -11338,6 +11548,210 @@
     "summary": "Host Usage",
     "tags": [
      "create"
+    ]
+   }
+  },
+  "/api/import": {
+   "post": {
+    "description": "Checks the request, then makes the VM in the background: follow /tasks/{id}.",
+    "operationId": "start_api_import_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ImportRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Start",
+    "tags": [
+     "import"
+    ]
+   }
+  },
+  "/api/import/plan": {
+   "post": {
+    "description": "Reads the file; nothing is made.",
+    "operationId": "plan_api_import_plan_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ImportSource"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ImportPlan"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Plan",
+    "tags": [
+     "import"
     ]
    }
   },

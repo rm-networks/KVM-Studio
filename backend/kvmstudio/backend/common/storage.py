@@ -9,7 +9,8 @@ from typing import Any
 from urllib.parse import quote
 
 from ..errors import Failed
-from . import qemu_img
+from ..types import Appliance, ForeignDisk
+from . import appliance, foreign, qemu_img
 
 
 class Storage:
@@ -46,6 +47,19 @@ class Storage:
         self, socket: Path, dest: Path, fmt: str, on_progress: Callable[[float], None]
     ) -> None:
         self._copy(f"nbd+unix:///?socket={quote(str(socket))}", "raw", dest, fmt, on_progress)
+
+    def read_appliance(self, path: Path) -> Appliance:
+        return appliance.read(path)
+
+    def verify_foreign(
+        self, disk: ForeignDisk, expected: tuple[str, str], on_read: Callable[[int], None]
+    ) -> None:
+        appliance.verify(disk, expected, on_read)
+
+    def convert_foreign(
+        self, disk: ForeignDisk, dest: Path, on_progress: Callable[[float], None]
+    ) -> None:
+        foreign.convert(disk, dest, on_progress)
 
     @staticmethod
     def _copy(

@@ -57,7 +57,8 @@
     "connect": "Se connecter à un serveur…",
     "toServer": "Copier vers un serveur…",
     "files": "Copier des fichiers…",
-    "activity": "Activité…"
+    "activity": "Activité…",
+    "import": "Importer…"
   },
   "toolbar": {
     "start": "Démarrer",
@@ -473,6 +474,21 @@
       "network_exists": "Un réseau porte déjà ce nom.",
       "no_network": "Ce réseau n'existe plus.",
       "management_network": "Le serveur lui-même utilise ce réseau : il ne se modifie pas d'ici."
+    },
+    "import": {
+      "no_file": "Ce fichier n'existe plus.",
+      "unknown_file": "Seuls les fichiers OVA, OVF, VMDK, VDI, VHD, VHDX, qcow2 et raw peuvent être importés.",
+      "unreadable": "Ce fichier est abîmé ou n'est pas dans un format connu.",
+      "no_descriptor": "Cette archive ne décrit pas de machine virtuelle.",
+      "many_systems": "Ce fichier décrit plusieurs machines virtuelles. Exportez-les une par une.",
+      "no_disk": "Ce fichier décrit une machine virtuelle sans disque.",
+      "missing_file": "Un disque de cette machine virtuelle manque : placez ses fichiers dans le même dossier.",
+      "unsupported_disk": "Un disque de cette machine virtuelle est dans un format qui ne peut pas être importé.",
+      "unreadable_disk": "Un disque de cette machine virtuelle est illisible.",
+      "unsafe_disk": "Ce disque n'est pas complet ou renvoie à d'autres fichiers : exportez-le en un seul fichier.",
+      "damaged": "Le fichier est abîmé : il ne correspond pas à ses sommes de contrôle. Copiez-le de nouveau.",
+      "no_space": "L'espace libre ne suffit pas pour cette machine virtuelle.",
+      "failed": "Le disque n'a pas pu être converti."
     }
   },
   "about": {
@@ -1742,7 +1758,8 @@
         "copy": "Machine virtuelle copiée",
         "hardware": "Paramètres modifiés",
         "stop_all": "Toutes les machines virtuelles",
-        "scan": "Machines virtuelles importées"
+        "scan": "Machines virtuelles importées",
+        "import": "Machine virtuelle importée"
       },
       "snapshot": {
         "take": "Instantané pris",
@@ -1787,8 +1804,29 @@
       "pve_upload": "Copie vers un serveur",
       "pve_image": "Image disque",
       "pve_snapshot": "Instantané sur le serveur",
-      "guest_files": "Copie d'un fichier"
+      "guest_files": "Copie d'un fichier",
+      "import": "Import"
     },
     "taskDone": "{{label}} : terminé"
+  },
+  "import": {
+    "title": "Importer {{file}}",
+    "pick": "Importer une machine virtuelle ou un disque",
+    "reading": "Lecture du fichier…",
+    "confirm": "Importer",
+    "task": "Import de {{name}}",
+    "done": "{{name}} est importée",
+    "bus": "Contrôleur disque",
+    "disks": "Disques",
+    "disk": "{{name}} ({{size}}, {{capacity}} pour le système)",
+    "nic": "Carte réseau {{n}}",
+    "noCard": "Aucune carte",
+    "was": "était sur {{network}}",
+    "ignored": "Sans équivalent ici, laissé de côté : {{devices}}.",
+    "hint": "Le fichier est seulement lu. SATA convient à un système venu d'un autre hyperviseur : aucun pilote à ajouter.",
+    "warning": {
+      "disk_only": "Un disque seul ne décrit pas sa machine virtuelle : vérifiez le système, la mémoire et le firmware.",
+      "no_manifest": "Ce fichier n'a pas de sommes de contrôle : une copie abîmée ne peut pas être détectée."
+    }
   }
 }

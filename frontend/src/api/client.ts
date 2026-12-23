@@ -78,6 +78,8 @@ export type UninstallRequest = components["schemas"]["UninstallRequest"];
 export type UninstallReport = components["schemas"]["UninstallReport"];
 export type CloneRequest = components["schemas"]["CloneRequest"];
 export type ActivityEntry = components["schemas"]["ActivityEntry"];
+export type ImportPlan = components["schemas"]["ImportPlan"];
+export type ImportRequest = components["schemas"]["ImportRequest"];
 export type TaskInfo = components["schemas"]["TaskInfo"];
 export type PveServer = components["schemas"]["PveServer"];
 export type PveVm = components["schemas"]["PveVm"];
@@ -280,6 +282,8 @@ export const api = {
       "GET",
       `/api/library/folders/deletion-plan?path=${encodeURIComponent(path)}`,
     ),
+  importPlan: (path: string) => request<ImportPlan>("POST", "/api/import/plan", { path }),
+  importAppliance: (body: ImportRequest) => request<TaskInfo>("POST", "/api/import", body),
   profiles: (scope?: string) => request<ProfileInfo[]>("GET", scoped("/profiles", scope)),
   guessProfile: (iso: string, scope?: string) =>
     request<{ profile: string }>(

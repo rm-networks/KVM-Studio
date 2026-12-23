@@ -27,6 +27,10 @@ class HostClipboard(Protocol):
 FILE_TYPES = {
     "disk": ("Disk images (*.qcow2;*.raw;*.img)", "All files (*.*)"),
     "image": ("Disc images (*.iso;*.img)", "All files (*.*)"),
+    "appliance": (
+        "Virtual machines and disks (*.ova;*.ovf;*.vmdk;*.vdi;*.vhd;*.vhdx;*.qcow2;*.raw;*.img)",
+        "All files (*.*)",
+    ),
     "file": ("All files (*.*)",),
 }
 

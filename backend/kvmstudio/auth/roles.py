@@ -51,6 +51,8 @@ GUEST_FORBIDDEN: list[tuple[frozenset[str] | None, re.Pattern[str]]] = [
     (None, re.compile(r"^/api/vms/[^/]+/usb(/.*)?$")),
     # Files between a VM and the disks of the host.
     (None, re.compile(r"^/api/vms/[^/]+/files(/.*)?$")),
+    # An import reads anywhere on the host.
+    (None, re.compile(r"^/api/import(/.*)?$")),
     # An export writes anywhere on the host.
     (None, re.compile(r"^/api/vms/[^/]+/export$")),
     # Proxmox VE servers: the owner's accounts on other computers.

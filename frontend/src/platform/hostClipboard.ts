@@ -2,7 +2,7 @@
 // embedded engine blocks navigator.clipboard); browsers use the standard API,
 // available on 127.0.0.1 and HTTPS.
 
-export type FileKind = "disk" | "image" | "file";
+export type FileKind = "disk" | "image" | "appliance" | "file";
 
 interface DesktopApi {
   read_clipboard(): Promise<string>;

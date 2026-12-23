@@ -33,6 +33,7 @@ from .api import (
     files,
     guest,
     hardware,
+    imports,
     isos,
     library,
     networks,
@@ -114,6 +115,7 @@ def _routes() -> list[BaseRoute]:
     private.include_router(clone.router)
     private.include_router(vms.router)
     private.include_router(export.router)
+    private.include_router(imports.router)
     private.include_router(library.router)
     private.include_router(networks.router)
     private.include_router(preferences.router)

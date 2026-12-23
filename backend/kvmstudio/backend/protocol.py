@@ -23,6 +23,7 @@ from .events import EventSink
 from .profiles import DiskBus, NicModel
 from .types import (
     AddedDisk,
+    Appliance,
     Check,
     CloneKind,
     CloseAction,
@@ -32,6 +33,7 @@ from .types import (
     DomainSummary,
     Drive,
     EnvironmentCheck,
+    ForeignDisk,
     FoundVm,
     GroupState,
     GuestFamily,
@@ -196,6 +198,19 @@ class StorageFacet(Protocol):
         self, socket: Path, dest: Path, fmt: str, on_progress: Callable[[float], None]
     ) -> None:
         """The same, from a disk served on a local socket (NBD)."""
+
+    def read_appliance(self, path: Path) -> Appliance:
+        """The VM an OVA, an OVF or a lone disk image describes; Invalid if it cannot be used."""
+
+    def verify_foreign(
+        self, disk: ForeignDisk, expected: tuple[str, str], on_read: Callable[[int], None]
+    ) -> None:
+        """Failed when the disk does not have this digest (algorithm, value)."""
+
+    def convert_foreign(
+        self, disk: ForeignDisk, dest: Path, on_progress: Callable[[float], None]
+    ) -> None:
+        """A qcow2 copy of a disk made elsewhere, read from its file or its archive."""
 
 
 class CreationFacet(Protocol):

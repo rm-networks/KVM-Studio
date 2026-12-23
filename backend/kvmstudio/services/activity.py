@@ -55,6 +55,7 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
          "vm.hardware"),
         ("POST", r"^/api/session/running/(?P<detail>[^/]+)", "vm.stop_all"),
         ("POST", r"^/api/scan/import", "vm.scan"),
+        ("POST", r"^/api/import", "vm.import"),
         ("DELETE", r"^/api/library/folders", "folder.delete"),
         ("POST", r"^/api/networks", "network.create"),
         ("DELETE", r"^/api/networks/(?P<target>[^/]+)", "network.delete"),
@@ -99,7 +100,7 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
 # Routes that change nothing worth telling: a console, a display order, notes.
 QUIET = re.compile(
     r"^/api/(auth/(link|redeem)|restart|tasks/[^/]+/cancel|library/(order|folders.*)"
-    r"|networks/[^/]+/plan|scan/plan|vms/[^/]+/(notes|guest-tools.*)"
+    r"|networks/[^/]+/plan|(scan|import)/plan|vms/[^/]+/(notes|guest-tools.*)"
     r"|(pve|esxi)/servers/[^/]+/vms/[^/]+/console)$"
 )
 
