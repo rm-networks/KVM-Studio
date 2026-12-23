@@ -395,7 +395,8 @@
       "ssh_failed": "The disk could not be read over SSH.",
       "ssh_unknown": "The SSH key of the server is not known.",
       "ssh_changed": "The SSH key of the server changed.",
-      "no_console": "The console is no longer available."
+      "no_console": "The console is no longer available.",
+      "upload_cut": "The server cut the copy several times: it, or this computer, is too busy. Try again later."
     }
   },
   "about": {

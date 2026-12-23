@@ -7,7 +7,6 @@ its disks become read only, and new VMs are full or linked clones of it.
 from __future__ import annotations
 
 from ..backend import Backend
-from ..context import Context
 from ..errors import ApiException
 
 TEMPLATE_KEY = "template"
@@ -29,8 +28,3 @@ def convert(backend: Backend, uuid: str, template: bool) -> None:
             409, "vm.has_linked_clones", "Linked clones depend on it: " + ", ".join(clones)
         )
     backend.vms.set_template(uuid, template)
-
-
-def not_a_template(ctx: Context, uuid: str) -> None:
-    """Route dependency: 409 when the VM of the path is a template."""
-    refuse_template(ctx.backend, uuid)

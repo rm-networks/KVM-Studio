@@ -10,6 +10,7 @@ import contextlib
 import secrets
 import shutil
 import tempfile
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -43,8 +44,9 @@ _NIC_HERE: dict[str, NicModel] = {
     "virtio": "virtio", "e1000": "e1000e", "e1000e": "e1000e",
     "rtl8139": "rtl8139", "vmxnet3": "vmxnet3",
 }  # fmt: skip
-# The server hangs up after five seconds without data: a busy disk here is enough.
-UPLOAD_ATTEMPTS = 3
+# The server hangs up after five seconds without data: a busy disk, here or
+# there, is enough. Seconds waited before each new attempt.
+UPLOAD_PAUSES = [5, 15, 30, 60]
 # Highest number of disks Proxmox VE takes on each bus.
 _SLOTS: dict[remote.Bus, int] = {"scsi": 31, "virtio": 16, "sata": 6, "ide": 4}
 
@@ -311,14 +313,19 @@ def prepare_upload(
 
                 volume = f"{staging}:import/{file.name}"
                 sent.append(volume)
-                for attempt in range(UPLOAD_ATTEMPTS):
+                for pause in [*UPLOAD_PAUSES, None]:
                     done = 0
                     try:
                         upid = client.upload(f"{base}/upload", {"content": "import"}, file, on_sent)
                         break
                     except ApiException as exc:
-                        if exc.code != "pve.unreachable" or attempt == UPLOAD_ATTEMPTS - 1:
+                        if exc.code != "pve.unreachable":
                             raise
+                        if pause is None:
+                            raise ApiException(503, "pve.upload_cut", exc.detail) from exc
+                    for _ in range(pause):
+                        task.report(task.progress)  # raises once cancelled
+                        time.sleep(1)
                 client.wait(upid, lambda: task.report(task.progress))
                 return volume
 

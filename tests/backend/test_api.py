@@ -53,6 +53,7 @@ def test_list_vms(client: TestClient, auth: dict[str, str]) -> None:
         "drift",
         "files",
         "notes",
+        "template",
     }
     assert vm["folder"] == ""
     assert vm["managed"] is False

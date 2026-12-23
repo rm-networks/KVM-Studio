@@ -395,7 +395,8 @@
       "ssh_failed": "Le disque n'a pas pu être lu par SSH.",
       "ssh_unknown": "La clé SSH du serveur n'est pas connue.",
       "ssh_changed": "La clé SSH du serveur a changé.",
-      "no_console": "La console n'est plus disponible."
+      "no_console": "La console n'est plus disponible.",
+      "upload_cut": "Le serveur a coupé la copie plusieurs fois : lui ou cet ordinateur est trop chargé. Réessayez plus tard."
     }
   },
   "about": {
