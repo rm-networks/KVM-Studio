@@ -95,6 +95,10 @@
   color: var(--text-muted);
 }
 
+.tree-row.selected .tree-twisty {
+  color: inherit;
+}
+
 .tree-icon {
   flex: none;
   color: var(--text-muted);

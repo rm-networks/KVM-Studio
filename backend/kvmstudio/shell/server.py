@@ -26,6 +26,8 @@ WS_PROTOCOL = (
 # largest WebSocket message a client may send (a pasted clipboard at most).
 MAX_CONCURRENCY = 128
 WS_MAX_MESSAGE = 4 * 1024 * 1024
+# Consoles are most of the traffic, already compressed: compressing them again
+# (ws_per_message_deflate) only delays the picture.
 
 
 def _hardened(config: uvicorn.Config) -> uvicorn.Config:
@@ -94,6 +96,7 @@ class BackgroundServer:
                     app,
                     log_level="warning",
                     ws=WS_PROTOCOL,
+                    ws_per_message_deflate=False,
                     limit_concurrency=MAX_CONCURRENCY,
                     ws_max_size=WS_MAX_MESSAGE,
                 )
@@ -108,6 +111,7 @@ class BackgroundServer:
                             app,
                             log_level="warning",
                             ws=WS_PROTOCOL,
+                            ws_per_message_deflate=False,
                             limit_concurrency=MAX_CONCURRENCY,
                             ws_max_size=WS_MAX_MESSAGE,
                             # The app starts and stops once, with the first listener.

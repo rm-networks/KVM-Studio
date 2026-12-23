@@ -37,6 +37,7 @@ class UiPreferences(BaseModel):
     theme: Literal["system", "light", "dark"]
     language: Literal["en", "fr"]
     vm_tabs: bool
+    clipboard_notice: bool
     # None: the default list of the interface.
     hotkeys: list[Hotkey] | None
 
@@ -93,6 +94,7 @@ def info(ctx: Context, request: Request) -> AppInfo:
             theme=ctx.config.ui.theme,
             language=resolve(ctx.config.ui.language),
             vm_tabs=ctx.config.ui.vm_tabs,
+            clipboard_notice=ctx.config.ui.clipboard_notice,
             hotkeys=ctx.config.hotkeys,
         ),
         kvm=_kvm(state) if (state := ctx.backend.host.kvm()) is not None else None,

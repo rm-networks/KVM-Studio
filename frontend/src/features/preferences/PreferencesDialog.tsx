@@ -519,15 +519,21 @@ export function PreferencesDialog({ onClose, onSaved, onScan }: Props) {
                 {t("prefs.vmTabs")}
               </label>
               <p className="prefs-muted">{t("prefs.vmTabsHint")}</p>
+              <label className="prefs-check">
+                <input
+                  type="checkbox"
+                  checked={config.ui.clipboard_notice}
+                  onChange={(e) =>
+                    update("ui", { ...config.ui, clipboard_notice: e.target.checked })
+                  }
+                />
+                {t("prefs.clipboardNotice")}
+              </label>
             </Group>
           )}
           {config && section === "interface" && (
             <Group title={t("sharing.title")}>
-              <SharingPrefs
-                web={config.web}
-                webMode={config.interface.mode === "web"}
-                onChange={(web) => update("web", web)}
-              />
+              <SharingPrefs web={config.web} onChange={(web) => update("web", web)} />
             </Group>
           )}
 

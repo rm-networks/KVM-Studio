@@ -47,6 +47,7 @@ close_reminder = true    # remind that VMs keep running (with "keep")
 theme = "system"         # "system" | "light" | "dark"
 language = "en"          # "en" | "fr"
 vm_tabs = true           # bar of the open VM tabs
+clipboard_notice = true  # bar over the console of a VM without copy and paste
 
 [memory]
 # Warning, shown once, when the running VMs hold more host memory than this

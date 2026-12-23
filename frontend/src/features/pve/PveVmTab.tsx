@@ -7,6 +7,8 @@ import { useNotifier } from "../../components/notifier";
 import { features } from "../../platform/features";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { type ConsoleSource, VncScreen } from "../console/VmConsole";
+import { HideNotice } from "../console/HideNotice";
+import { useClipboardNotice } from "../console/clipboardNotice";
 import { socketUrl } from "../console/socketUrl";
 import { type RemoteVm, remoteTab, usePve } from "./pveContext";
 import { remoteAllows } from "./pveMenu";
@@ -21,6 +23,7 @@ function RemoteConsole({ remote }: { remote: RemoteVm }) {
   const [clipboard, setClipboard] = useState(true);
   const [confirming, setConfirming] = useState(false);
   const [asked, setAsked] = useState(false);
+  const [shown, hide] = useClipboardNotice(remoteTab(server, vmid));
 
   const source = useCallback<ConsoleSource>(async () => {
     try {
@@ -46,7 +49,7 @@ function RemoteConsole({ remote }: { remote: RemoteVm }) {
 
   return (
     <VncScreen uuid={remoteTab(server, vmid)} source={source}>
-      {!clipboard && (
+      {!clipboard && shown && (
         <div className="console-banner">
           <span>{t(asked ? "console.restartForClipboard" : "console.clipboardOff")}</span>
           {!asked && (
@@ -54,6 +57,7 @@ function RemoteConsole({ remote }: { remote: RemoteVm }) {
               {t("console.enableClipboard")}
             </button>
           )}
+          <HideNotice onHide={hide} />
         </div>
       )}
       {confirming && (

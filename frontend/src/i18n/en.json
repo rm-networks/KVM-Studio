@@ -481,7 +481,8 @@
     "fullscreenKeys": "Ctrl+Alt+Enter",
     "viewers_one": "{{count}} person connected",
     "viewers_other": "{{count}} people connected",
-    "sharedSize": "Guest resolution kept, scaled locally"
+    "sharedSize": "Guest resolution kept, scaled locally",
+    "hideNotice": "Hide"
   },
   "tabs": {
     "close": "Close tab",
@@ -745,7 +746,8 @@
     "memoryGroup": "Memory used by the virtual machines",
     "memoryLimit": "Warning above (GB)",
     "memoryNoLimit": "none",
-    "memoryHint": "A notice appears once when the running virtual machines, started here or elsewhere, hold more host memory than this. It counts the memory they really use, which grows as the guests run, not the memory given to them. Nothing is stopped or refused. Empty: no warning."
+    "memoryHint": "A notice appears once when the running virtual machines, started here or elsewhere, hold more host memory than this. It counts the memory they really use, which grows as the guests run, not the memory given to them. Nothing is stopped or refused. Empty: no warning.",
+    "clipboardNotice": "Show a bar when copy and paste is off in a virtual machine"
   },
   "iso": {
     "title": "Choose an ISO Image",
@@ -1259,8 +1261,7 @@
   "sharing": {
     "title": "Sharing on the Local Network",
     "enable": "Share the virtual machines on the local network (guest account, HTTPS)",
-    "enableHint": "Other computers open the HTTPS address below and log in with the guest password. The guest manages VMs, not this computer's settings. Applied on restart; the administrator password is asked to open the port in the firewall.",
-    "webModeOnly": "Only in web mode: choose \"Web\" above.",
+    "enableHint": "Other computers open the HTTPS address below and log in with the guest password, while {{app}} is open here. The guest manages the VMs, not this computer's settings. Applied at the next start; the administrator password is asked to open the port in the firewall.",
     "httpsPort": "HTTPS port",
     "password": "Guest password",
     "passwordKept": "unchanged",
@@ -1579,6 +1580,7 @@
     "keptUnused": "Its data stays on the server, as a detached disk.",
     "snapshotRestored": "Snapshot {{name}} restored",
     "snapshotDeleted": "Snapshot {{name}} deleted",
-    "versionValue": "Proxmox VE {{version}}"
+    "versionValue": "Proxmox VE {{version}}",
+    "displayHint": "With VirtIO-GPU, the pointer follows the mouse without delay (Linux, or Windows with the virtio drivers)."
   }
 }

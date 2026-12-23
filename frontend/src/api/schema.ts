@@ -4310,6 +4310,8 @@ export interface components {
       enabled: boolean;
       /** Active */
       active: boolean;
+      /** Problem */
+      problem: string | null;
       /** Https Port */
       https_port: number;
       /** Has Password */
@@ -4439,6 +4441,8 @@ export interface components {
       language: "en" | "fr";
       /** Vm Tabs */
       vm_tabs: boolean;
+      /** Clipboard Notice */
+      clipboard_notice: boolean;
       /** Hotkeys */
       hotkeys: components["schemas"]["Hotkey"][] | null;
     };
@@ -4461,6 +4465,11 @@ export interface components {
        * @default true
        */
       vm_tabs: boolean;
+      /**
+       * Clipboard Notice
+       * @default true
+       */
+      clipboard_notice: boolean;
     };
     /** UninstallPlan */
     UninstallPlan: {

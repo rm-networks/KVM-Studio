@@ -48,6 +48,7 @@ def run(config: Config, config_path: Path | None, *, open_browser: bool, reload:
             port=port,
             reload=True,
             ws=WS_PROTOCOL,
+            ws_per_message_deflate=False,
             reload_dirs=[str(Path(__file__).resolve().parents[1])],
         )
         return 0

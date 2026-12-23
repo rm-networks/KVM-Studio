@@ -30,8 +30,10 @@ class AppContext:
     open_serial: SerialOpener
     # Where Preferences are saved; None when the app runs without a file (tests).
     config_path: Path | None = None
-    # LAN sharing (web mode with share_on_lan); None otherwise.
+    # LAN sharing (share_on_lan); None otherwise.
     sharing: Sharing | None = None
+    # Why sharing could not start, when it was asked for.
+    sharing_problem: str | None = None
 
 
 def get_context(conn: HTTPConnection) -> AppContext:

@@ -84,3 +84,8 @@
   content: "·";
   margin-right: var(--space-1);
 }
+
+.console-banner-close {
+  position: absolute;
+  right: var(--space-1);
+}

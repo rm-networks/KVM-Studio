@@ -210,11 +210,13 @@ def test_only_the_window_may_evaluate_strings(
 ) -> None:
     window = create_app(config, conn, TOKEN, mode="desktop", frontend_dir=frontend_dir)
 
-    async def csp(app: FastAPI) -> str:
+    async def csp(app: FastAPI, scheme: str = "http") -> str:
         transport = httpx.ASGITransport(app=app, client=("192.168.1.30", 1))
-        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1") as c:
+        async with httpx.AsyncClient(transport=transport, base_url=f"{scheme}://127.0.0.1") as c:
             return (await c.get("/")).headers["content-security-policy"]
 
     # pywebview's bridge is built with new Function(): the window needs it.
     assert "script-src 'self' 'unsafe-eval'" in asyncio.run(csp(window))
     assert "unsafe-eval" not in asyncio.run(csp(client_app))
+    # The guests of LAN sharing are browsers, whatever the owner uses.
+    assert "unsafe-eval" not in asyncio.run(csp(window, "https"))

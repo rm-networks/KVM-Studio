@@ -16,6 +16,8 @@ import { LoadingCubes } from "../../components/LoadingCubes";
 import { useNotifier } from "../../components/notifier";
 import { hostClipboard } from "../../platform/hostClipboard";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
+import { HideNotice } from "./HideNotice";
+import { useClipboardNotice } from "./clipboardNotice";
 import { useBootSplash } from "./bootSplash";
 import { ClipboardBridge } from "./clipboardBridge";
 import {
@@ -201,6 +203,8 @@ function ClipboardNotice({
   const { t } = useTranslation();
   const { notifyError } = useNotifier();
   const [confirming, setConfirming] = useState(false);
+  const [shown, hide] = useClipboardNotice(uuid);
+  if (!centered && !shown) return null;
   return (
     <div className={centered ? "console-overlay console-notice" : "console-banner"}>
       <span>{pending ? t("console.restartForClipboard") : t("console.clipboardOff")}</span>
@@ -209,6 +213,7 @@ function ClipboardNotice({
           {t("console.enableClipboard")}
         </button>
       )}
+      {!centered && <HideNotice onHide={hide} />}
       {confirming && (
         <ConfirmDialog
           title={t("console.enableClipboard")}
@@ -254,6 +259,9 @@ function openScreen(
   rfb.scaleViewport = true;
   rfb.focusOnClick = true;
   rfb.background = "transparent";
+  // A guest that draws its own pointer shows it a moment late: a dot marks
+  // where the mouse is. Nothing changes when the guest hands its pointer over.
+  rfb.showDotCursor = true;
   const bridge = new ClipboardBridge(rfb, hostClipboard);
 
   const timer = setTimeout(() => {

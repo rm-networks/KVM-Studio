@@ -14,10 +14,12 @@ router = APIRouter(prefix="/sharing", tags=["sharing"])
 
 
 class SharingState(BaseModel):
-    # In the configuration (applied when web mode starts).
+    # In the configuration (applied at start).
     enabled: bool
     # Listening on the LAN right now.
     active: bool
+    # Why it is not, though it was asked for.
+    problem: str | None
     https_port: int
     has_password: bool
     addresses: list[str]
@@ -37,6 +39,7 @@ async def state(ctx: Context) -> SharingState:
     return SharingState(
         enabled=ctx.config.web.share_on_lan,
         active=sharing is not None,
+        problem=ctx.sharing_problem,
         https_port=ctx.config.web.https_port,
         has_password=await run_in_threadpool(guest.has_password),
         addresses=await run_in_threadpool(ctx.backend.platform.host_addresses),

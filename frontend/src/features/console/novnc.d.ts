@@ -9,6 +9,7 @@ declare module "@novnc/novnc" {
   export default class RFB extends EventTarget {
     constructor(target: HTMLElement, url: string, options?: RfbOptions);
     scaleViewport: boolean;
+    showDotCursor: boolean;
     resizeSession: boolean;
     focusOnClick: boolean;
     viewOnly: boolean;

@@ -88,7 +88,7 @@ describe("LAN sharing", () => {
     const onChange = vi.fn();
     render(
       <NotificationProvider>
-        <SharingPrefs web={web} webMode onChange={onChange} />
+        <SharingPrefs web={web} onChange={onChange} />
       </NotificationProvider>,
     );
     const share = (await screen.findByRole("checkbox")) as HTMLInputElement;

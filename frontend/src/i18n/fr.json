@@ -481,7 +481,8 @@
     "fullscreenKeys": "Ctrl+Alt+Entrée",
     "viewers_one": "{{count}} personne connectée",
     "viewers_other": "{{count}} personnes connectées",
-    "sharedSize": "Résolution de l'invité conservée, mise à l'échelle locale"
+    "sharedSize": "Résolution de l'invité conservée, mise à l'échelle locale",
+    "hideNotice": "Masquer"
   },
   "tabs": {
     "close": "Fermer l'onglet",
@@ -745,7 +746,8 @@
     "memoryGroup": "Mémoire occupée par les machines virtuelles",
     "memoryLimit": "Avertir au-delà de (Go)",
     "memoryNoLimit": "aucune",
-    "memoryHint": "Un avis s'affiche une fois quand les machines virtuelles allumées, ici ou ailleurs, occupent plus de mémoire sur l'hôte que cette valeur. C'est la mémoire réellement utilisée qui compte, elle monte à mesure que les invités tournent, pas la mémoire qui leur est attribuée. Rien n'est arrêté ni refusé. Vide : aucun avertissement."
+    "memoryHint": "Un avis s'affiche une fois quand les machines virtuelles allumées, ici ou ailleurs, occupent plus de mémoire sur l'hôte que cette valeur. C'est la mémoire réellement utilisée qui compte, elle monte à mesure que les invités tournent, pas la mémoire qui leur est attribuée. Rien n'est arrêté ni refusé. Vide : aucun avertissement.",
+    "clipboardNotice": "Afficher un bandeau quand le copier-coller est désactivé dans une machine virtuelle"
   },
   "iso": {
     "title": "Choisir une image ISO",
@@ -1259,8 +1261,7 @@
   "sharing": {
     "title": "Partage sur le réseau local",
     "enable": "Partager les machines virtuelles sur le réseau local (compte invité, HTTPS)",
-    "enableHint": "Les autres ordinateurs ouvrent l'adresse HTTPS ci-dessous et se connectent avec le mot de passe invité. L'invité gère les VMs, pas les réglages de cet ordinateur. Appliqué au redémarrage ; le mot de passe administrateur est demandé pour ouvrir le port dans le pare-feu.",
-    "webModeOnly": "Seulement en mode web : choisissez « Web » ci-dessus.",
+    "enableHint": "Les autres ordinateurs ouvrent l'adresse HTTPS ci-dessous et se connectent avec le mot de passe invité, tant que {{app}} est ouvert ici. L'invité gère les VMs, pas les réglages de cet ordinateur. Appliqué au redémarrage ; le mot de passe administrateur est demandé pour ouvrir le port dans le pare-feu.",
     "httpsPort": "Port HTTPS",
     "password": "Mot de passe invité",
     "passwordKept": "inchangé",
@@ -1579,6 +1580,7 @@
     "keptUnused": "Ses données restent sur le serveur, comme disque détaché.",
     "snapshotRestored": "Instantané {{name}} restauré",
     "snapshotDeleted": "Instantané {{name}} supprimé",
-    "versionValue": "Proxmox VE {{version}}"
+    "versionValue": "Proxmox VE {{version}}",
+    "displayHint": "Avec VirtIO-GPU, le pointeur suit la souris sans délai (Linux, ou Windows avec les pilotes virtio)."
   }
 }

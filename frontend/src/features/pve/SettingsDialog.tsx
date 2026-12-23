@@ -461,6 +461,7 @@ export function SettingsDialog({ remote, onSaved, onClose }: Props) {
                   </option>
                 ))}
               </select>
+              <p className="muted form-wide">{t("pve.displayHint")}</p>
               <label htmlFor="pve-set-tags">{t("pve.tags")}</label>
               <input
                 id="pve-set-tags"

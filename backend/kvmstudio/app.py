@@ -94,6 +94,7 @@ def create_app(
     config_path: Path | None = None,
     on_restart: Callable[[], None] | None = None,
     sharing: LanSharing | None = None,
+    sharing_problem: str | None = None,
     api_schema: bool = False,
 ) -> FastAPI:
     backend = as_backend(conn)
@@ -158,6 +159,7 @@ def create_app(
         open_serial=open_serial,
         config_path=config_path,
         sharing=sharing,
+        sharing_problem=sharing_problem,
     )
     app.state.link_codes = LinkCodes()
     app.add_middleware(SocketLimit)

@@ -1,4 +1,4 @@
-"""Start and stop LAN sharing (F-105, F-106), in the backend process of web mode.
+"""Start and stop LAN sharing (F-105, F-106), in the backend process.
 
 Refused without a guest password. The certificate is made again when it
 expires or the computer's addresses change (see tls.py); the helper

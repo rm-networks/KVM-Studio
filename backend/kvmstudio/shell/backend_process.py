@@ -162,14 +162,17 @@ def _serve(config_path: Path, mode: Literal["desktop", "web"], port: int) -> int
     except PortInUseError as exc:
         print(t("cli.port_in_use", error=exc), file=sys.stderr)
         return 1
-    lan = sharing = None
-    if mode == "web" and config.web.share_on_lan:
+    lan = sharing = problem = None
+    if config.web.share_on_lan:
         try:
             lan, sharing = start_sharing(config)
         except SharingError as exc:
-            sock.close()
             print(exc, file=sys.stderr)
-            return 2
+            if mode == "web":
+                sock.close()
+                return 2
+            # The window still opens, and its Preferences tell why.
+            problem = str(exc)
     else:
         threading.Thread(target=close_leftover_port, daemon=True).start()
     backend = open_backend(config)
@@ -187,6 +190,7 @@ def _serve(config_path: Path, mode: Literal["desktop", "web"], port: int) -> int
         config_path=config_path,
         on_restart=request_restart,
         sharing=sharing,
+        sharing_problem=problem,
     )
     server = BackgroundServer(app, sock, lan)
     server.start()

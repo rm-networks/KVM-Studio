@@ -58,7 +58,7 @@ const ADVANCED = {
   sockets: 1,
   cpu: "x86-64-v2-AES",
   machine: "q35" as PveCreate["machine"],
-  display: "std",
+  display: null as string | null,
   bus: null as PveCreate["bus"] | null,
   nic: null as PveCreate["nic_model"] | null,
   vlan: null as number | null,
@@ -112,6 +112,8 @@ export function CreateDialog({ server, onCreated, onClose }: Props) {
     setUefi(preset.uefi);
     setSecure(preset.secure);
   };
+  // Its pointer follows the mouse at once; Windows has no driver for it at first.
+  const display = more.display ?? (ostype === "l26" ? "virtio" : "std");
   const submit = () => {
     setBusy(true);
     api
@@ -136,7 +138,7 @@ export function CreateDialog({ server, onCreated, onClose }: Props) {
         sockets: more.sockets,
         cpu: more.cpu,
         machine: more.machine,
-        display: more.display,
+        display,
         disk_format: null,
         discard: more.discard,
         ssd: more.ssd,
@@ -332,7 +334,7 @@ export function CreateDialog({ server, onCreated, onClose }: Props) {
           {pick(
             "display",
             t("pve.display"),
-            more.display,
+            display,
             DISPLAYS.map((d) => [d, t(`pve.displays.${d}`)]),
           )}
           {pick(

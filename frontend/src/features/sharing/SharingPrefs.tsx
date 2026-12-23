@@ -8,12 +8,11 @@ const MIN_PASSWORD = 8;
 
 interface Props {
   web: Config["web"];
-  webMode: boolean;
   onChange: (web: Config["web"]) => void;
 }
 
 /** Preferences > Interface: LAN sharing and the guest password (F-100, F-105). */
-export function SharingPrefs({ web, webMode, onChange }: Props) {
+export function SharingPrefs({ web, onChange }: Props) {
   const { t } = useTranslation();
   const { notify, notifyError } = useNotifier();
   const [state, setState] = useState<SharingState | null>(null);
@@ -54,9 +53,7 @@ export function SharingPrefs({ web, webMode, onChange }: Props) {
         />
         {t("sharing.enable")}
       </label>
-      <p className="prefs-muted prefs-indent">
-        {t(webMode ? "sharing.enableHint" : "sharing.webModeOnly")}
-      </p>
+      <p className="prefs-muted prefs-indent">{t("sharing.enableHint")}</p>
       <label className="prefs-field prefs-inline prefs-indent">
         <span>{t("sharing.httpsPort")}</span>
         <input
@@ -89,6 +86,11 @@ export function SharingPrefs({ web, webMode, onChange }: Props) {
       <p className="prefs-muted prefs-indent">
         {state?.has_password ? t("sharing.passwordHint") : t("sharing.noPassword")}
       </p>
+      {state?.problem && (
+        <p className="note note-warn prefs-indent" role="alert">
+          {state.problem}
+        </p>
+      )}
       {state?.active && (
         <div className="prefs-indent">
           <p>{t("sharing.active", { count: state.guests })}</p>

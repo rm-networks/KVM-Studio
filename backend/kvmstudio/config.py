@@ -69,6 +69,8 @@ class UiSettings(_Section):
     language: Literal["en", "fr"] = "en"
     # Bar of the open VM tabs above the console.
     vm_tabs: bool = True
+    # Bar over the console of a VM that has no copy and paste.
+    clipboard_notice: bool = True
 
     @field_validator("language", mode="before")
     @classmethod

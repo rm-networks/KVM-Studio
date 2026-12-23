@@ -6,7 +6,8 @@ framing, no MIME sniffing, no Referer, and HSTS on the HTTPS listener.
 
 In window mode the page is only shown by the window, whose bridge to Python
 (pywebview) is built with new Function() and runs evaluate_js with eval():
-there, and only there, scripts may evaluate strings.
+there, and only there, scripts may evaluate strings. The guests of LAN
+sharing come over HTTPS, never through the window.
 """
 
 from __future__ import annotations
@@ -39,7 +40,7 @@ HSTS = "max-age=31536000"
 class SecurityHeaders:
     def __init__(self, app: ASGIApp, *, window: bool = False) -> None:
         self.app = app
-        self.csp = policy(window=window)
+        self.window_csp = policy(window=window)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -50,7 +51,7 @@ class SecurityHeaders:
         async def with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
-                headers["Content-Security-Policy"] = self.csp
+                headers["Content-Security-Policy"] = CSP if secure else self.window_csp
                 headers["X-Content-Type-Options"] = "nosniff"
                 headers["X-Frame-Options"] = "DENY"
                 headers["Referrer-Policy"] = "no-referrer"
