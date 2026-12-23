@@ -56,6 +56,8 @@ def run() -> int:
     if hidden:
         # Windows calls this file a terminal, which nobody reads.
         sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")  # noqa: SIM115
+        # Where the windows that choose a file start, instead of the program's folder.
+        os.chdir(os.path.expanduser("~"))
     if not hidden and (_has_terminal() or not _has_display()):
         from .cli import main
 

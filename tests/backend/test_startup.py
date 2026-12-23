@@ -55,6 +55,7 @@ def test_without_any_console_the_messages_are_shown(
     monkeypatch.setattr(sys, "stdout", None)
     monkeypatch.setattr(sys, "stderr", None)
     monkeypatch.setattr(startup, "_has_terminal", lambda: True)
+    monkeypatch.setattr("os.chdir", lambda _folder: None)
 
     def fails() -> int:
         print("the backend did not start", file=sys.stderr)
@@ -79,6 +80,7 @@ def test_with_a_terminal_the_messages_stay_there(
     shown: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(startup, "_has_terminal", lambda: True)
+    monkeypatch.setattr("os.chdir", lambda _folder: None)
     monkeypatch.setattr(cli, "main", lambda: 1)
     assert startup.run() == 1
     assert shown == []
