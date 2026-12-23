@@ -17,6 +17,8 @@ KVM Studio on Windows.
 - New Virtual Machine warns when the chosen system needs a TPM that the
   computer does not provide.
 - Fixed: a VM or folder name ending with a line break was accepted.
+- Fixed: the uninstall assistant was in English whatever the language chosen.
+- Fixed: the program could stay in memory after its window was closed.
 
 ## 1.1.7 (2026-12-23)
 

@@ -134,7 +134,20 @@ def run(config: Config, config_path: Path | None = None, page: str | None = None
         backend.stop()
     if restart.is_set():
         exec_restart()
+    _leave()
     return 0
+
+
+def _leave() -> None:
+    """End now, with the window closed and the backend stopped.
+
+    When the page asks to close, pywebview then waits for that page to take the
+    answer, in a thread that Python would wait for: the process never ended.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        with contextlib.suppress(OSError, ValueError):
+            stream.flush()
+    os._exit(0)
 
 
 def _close_after_load(window: Any, seconds: float) -> None:
