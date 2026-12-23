@@ -143,13 +143,15 @@ class EsxiClient:
         body = el(method, ref("_this", target), *args)
         body.set("xmlns", "urn:vim25")
         headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction": "urn:vim25/7.0"}
+        if self._cookie:
+            headers.update(self.headers())
         conn = self._connection()
         try:
             conn.request(
                 "POST",
                 "/sdk",
                 (_ENVELOPE % ET.tostring(body, encoding="unicode")).encode(),
-                headers | (self.headers() if self._cookie else {}),
+                headers,
             )
             response = conn.getresponse()
             raw = response.read(MAX_ANSWER)
