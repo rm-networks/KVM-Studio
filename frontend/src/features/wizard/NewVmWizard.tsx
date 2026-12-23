@@ -34,6 +34,8 @@ interface Props {
   initialFolder?: string;
   /** File > Open: a disk to build the VM around. */
   initialDisk?: string;
+  /** Another KVM Studio to make it on; library and vms are then its own. */
+  scope?: string;
   onCreated: (uuid: string, name: string) => void;
   onClose: () => void;
 }
@@ -43,6 +45,7 @@ export function NewVmWizard({
   vms,
   initialFolder = "",
   initialDisk,
+  scope,
   onCreated,
   onClose,
 }: Props) {
@@ -106,7 +109,7 @@ export function NewVmWizard({
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.profiles(), api.host(), api.networks()])
+    Promise.all([api.profiles(scope), api.host(scope), api.networks(scope)])
       .then(([p, h, n]) => {
         if (cancelled) return;
         setProfiles(p);
@@ -125,7 +128,7 @@ export function NewVmWizard({
     setIso(path);
     setPickingIso(false);
     api
-      .guessProfile(path)
+      .guessProfile(path, scope)
       .then((g) => applyProfile(g.profile))
       .catch(() => undefined);
   };
@@ -154,25 +157,28 @@ export function NewVmWizard({
   const finish = async () => {
     setBusy(true);
     try {
-      const created = await api.createVm({
-        name,
-        folder,
-        profile: profileId,
-        iso: source === "iso" ? iso : null,
-        existing_disk: source === "existing" ? existingDisk.trim() : null,
-        existing_mode: existingMode,
-        disk_gib: source === "existing" ? 0 : diskGib,
-        disk_bus: diskBus,
-        disk_format: diskFormat,
-        preallocate,
-        memory_mib: memory,
-        vcpus,
-        nics,
-        uefi,
-        secure_boot: uefi && secureBoot,
-        tpm,
-        start,
-      });
+      const created = await api.createVm(
+        {
+          name,
+          folder,
+          profile: profileId,
+          iso: source === "iso" ? iso : null,
+          existing_disk: source === "existing" ? existingDisk.trim() : null,
+          existing_mode: existingMode,
+          disk_gib: source === "existing" ? 0 : diskGib,
+          disk_bus: diskBus,
+          disk_format: diskFormat,
+          preallocate,
+          memory_mib: memory,
+          vcpus,
+          nics,
+          uefi,
+          secure_boot: uefi && secureBoot,
+          tpm,
+          start,
+        },
+        scope,
+      );
       onCreated(created.uuid, name);
       onClose();
     } catch (err) {
@@ -278,12 +284,14 @@ export function NewVmWizard({
                     placeholder="/…/appliance.qcow2"
                     onChange={(e) => setExistingDisk(e.target.value)}
                   />
-                  <BrowseButton
-                    kind="disk"
-                    start={existingDisk.trim() || library?.root || null}
-                    title={t("wizard.chooseDisk")}
-                    onPick={setExistingDisk}
-                  />
+                  {scope === undefined && (
+                    <BrowseButton
+                      kind="disk"
+                      start={existingDisk.trim() || library?.root || null}
+                      title={t("wizard.chooseDisk")}
+                      onPick={setExistingDisk}
+                    />
+                  )}
                 </div>
                 {EXISTING_MODES.map((mode) => (
                   <label key={mode} className="check wizard-mode">
@@ -598,7 +606,9 @@ export function NewVmWizard({
           </>
         )}
       </Wizard>
-      {pickingIso && <IsoPicker onPick={chooseIso} onClose={() => setPickingIso(false)} />}
+      {pickingIso && (
+        <IsoPicker scope={scope} onPick={chooseIso} onClose={() => setPickingIso(false)} />
+      )}
       {confirmMove && (
         <ConfirmDialog
           title={t("wizard.moveTitle")}

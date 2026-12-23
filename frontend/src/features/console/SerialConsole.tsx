@@ -4,7 +4,7 @@ import "@xterm/xterm/css/xterm.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ApiError } from "../../api/client";
+import { ApiError, vmPath } from "../../api/client";
 import { getToken } from "../../api/token";
 import { socketUrl } from "./socketUrl";
 import "./SerialConsole.css";
@@ -120,9 +120,6 @@ export function TerminalView({ source, sized = false }: Props) {
 
 /** Serial console of a VM of this computer. */
 export function SerialConsole({ uuid }: { uuid: string }) {
-  const source = useCallback(
-    () => socketUrl(`/api/vms/${encodeURIComponent(uuid)}/serial`),
-    [uuid],
-  );
+  const source = useCallback(() => socketUrl(`${vmPath(uuid)}/serial`), [uuid]);
   return <TerminalView source={source} />;
 }

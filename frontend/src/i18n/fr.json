@@ -445,6 +445,15 @@
     },
     "setup": {
       "failed": "Windows n'a pas pu activer l'hyperviseur."
+    },
+    "peer": {
+      "login_failed": "Mot de passe invité incorrect.",
+      "locked": "Trop d'essais : patientez un moment avant de recommencer.",
+      "not_kvm_studio": "Aucun {{app}} ne partage ses machines virtuelles à cette adresse.",
+      "unknown": "Cet ordinateur n'est plus dans la liste.",
+      "signed_out": "Plus connecté à cet ordinateur.",
+      "not_relayed": "Indisponible pour un autre ordinateur.",
+      "no_vm": "Cette machine virtuelle n'existe pas."
     }
   },
   "about": {
@@ -1400,7 +1409,7 @@
     "connect": "Se connecter",
     "connecting": "Connexion…",
     "trust": "Faire confiance et continuer",
-    "connectIntro": "Connectez-vous à un serveur Proxmox VE pour utiliser ses machines virtuelles depuis ici.",
+    "connectIntro": "Utilisez les machines virtuelles de ce serveur depuis ici.",
     "connectHint": "Le mot de passe n'est pas enregistré : il est demandé à chaque connexion. Pour copier une machine virtuelle du serveur vers cet ordinateur, connectez-vous avec root@pam.",
     "address": "Serveur",
     "username": "Nom d'utilisateur",
@@ -1609,7 +1618,8 @@
     "snapshotRestored": "Instantané {{name}} restauré",
     "snapshotDeleted": "Instantané {{name}} supprimé",
     "versionValue": "Proxmox VE {{version}}",
-    "displayHint": "Avec VirtIO-GPU, le pointeur suit la souris sans délai (Linux, ou Windows avec les pilotes virtio)."
+    "displayHint": "Avec VirtIO-GPU, le pointeur suit la souris sans délai (Linux, ou Windows avec les pilotes virtio).",
+    "kind": "Serveur Proxmox VE"
   },
   "guestFiles": {
     "title": "Copier des fichiers, {{name}}",
@@ -1625,5 +1635,14 @@
     "task": "Copie de {{file}} ({{name}})",
     "sent": "{{file}} est dans {{name}}",
     "fetched": "{{file}} a été copié depuis {{name}}"
+  },
+  "peers": {
+    "title": "Autres ordinateurs",
+    "kind": "{{app}} d'un autre ordinateur",
+    "intro": "Utilisez les machines virtuelles d'un collègue depuis ici. Sur son ordinateur, le partage sur le réseau local doit être activé (Préférences, Partage).",
+    "addressExample": "192.0.2.10 ou son-ordinateur",
+    "password": "Mot de passe invité",
+    "hint": "Le mot de passe invité est celui choisi sur cet ordinateur. Il n'est pas enregistré : il est demandé à chaque connexion.",
+    "forgetConfirm": "Oublier {{host}} ? Rien ne change sur cet ordinateur."
   }
 }

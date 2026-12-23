@@ -10,7 +10,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, type DisplayInfo } from "../../api/client";
+import { api, type DisplayInfo, vmPath } from "../../api/client";
 import { getToken } from "../../api/token";
 import { LoadingCubes } from "../../components/LoadingCubes";
 import { useNotifier } from "../../components/notifier";
@@ -80,7 +80,7 @@ const XK_INSERT = 0xff63;
 // Lets the guest agent take the clipboard before the paste keystroke arrives.
 const PASTE_DELAY_MS = 150;
 
-const consoleUrl = (uuid: string) => socketUrl(`/api/vms/${encodeURIComponent(uuid)}/console`);
+const consoleUrl = (uuid: string) => socketUrl(`${vmPath(uuid)}/console`);
 
 function pasteKey(e: KeyboardEvent): [number, string] | null {
   if (e.ctrlKey && !e.altKey && !e.metaKey && e.code === "KeyV") return [XK_V, "KeyV"];

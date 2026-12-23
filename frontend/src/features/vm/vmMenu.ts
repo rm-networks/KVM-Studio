@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { CdromDevice, UsbDevice, VmSummary } from "../../api/client";
+import { isPeerId, type CdromDevice, type UsbDevice, type VmSummary } from "../../api/client";
 import { type MenuEntry, item, sep, sub } from "../../components/menuModel";
 import { baseName } from "../../platform/paths";
 import { useConsole } from "../console/consoleRegistry";
@@ -46,6 +46,8 @@ export function useVmMenu(
   const commands = useContext(VmCommandsContext);
   const vmConsole = useConsole(vm?.uuid);
   const hotkeys = useHotkeys();
+  // A VM of another KVM Studio: nothing that involves the files of this computer.
+  const here = vm === null || !isPeerId(vm.uuid);
   const m = (key: string) => t(`menu.${key}`);
   const on = (run: (vm: VmSummary) => void) => (vm ? () => run(vm) : undefined);
 
@@ -79,8 +81,8 @@ export function useVmMenu(
   );
   const units: [string, string, string] = [t("units.mb"), t("units.gb"), t("units.kb")];
   const usbEntries: MenuEntry[] = usb.map((device) => {
-    const here = vm !== null && device.vm === vm.uuid;
-    const elsewhere = device.vm !== null && !here;
+    const inThis = vm !== null && device.vm === vm.uuid;
+    const elsewhere = device.vm !== null && !inThis;
     const details = [
       device.size > 0 ? formatSize(device.size, units) : null,
       elsewhere ? t("menu.usbInVm", { name: device.vm_name }) : null,
@@ -89,9 +91,9 @@ export function useVmMenu(
     return {
       kind: "check",
       label: details.length ? `${device.name} (${details.join(", ")})` : device.name,
-      checked: here,
+      checked: inThis,
       disabled: elsewhere || vm?.state !== "running",
-      onChange: () => vm && commands?.usb(vm, device, !here),
+      onChange: () => vm && commands?.usb(vm, device, !inThis),
     };
   });
   if (removable.length && usbEntries.length) removable.push(sep);
@@ -104,10 +106,10 @@ export function useVmMenu(
       undefined,
       vm?.state === "shutoff" ? on(actions.convert) : undefined,
     ),
-    ...(commands?.exportVm
+    ...(commands?.exportVm && here
       ? [item(m("export"), undefined, vm?.state === "shutoff" ? on(commands.exportVm) : undefined)]
       : []),
-    ...(commands?.toServer
+    ...(commands?.toServer && here
       ? [
           item(
             m("toServer"),
@@ -117,13 +119,17 @@ export function useVmMenu(
         ]
       : []),
     item(m("rename"), undefined, on(actions.rename)),
-    item(
-      t("library.moveTo"),
-      undefined,
-      on((v) => library.moveVm(v)),
-    ),
+    ...(here
+      ? [
+          item(
+            t("library.moveTo"),
+            undefined,
+            on((v) => library.moveVm(v)),
+          ),
+        ]
+      : []),
     // Only when there is something to move.
-    ...(vm?.files === "outside"
+    ...(here && vm?.files === "outside"
       ? [
           item(
             t("library.importFiles"),
@@ -132,7 +138,9 @@ export function useVmMenu(
           ),
         ]
       : []),
-    ...(vm?.files === "loose" ? [item(t("library.tidyFiles"), undefined, on(library.tidyVm))] : []),
+    ...(here && vm?.files === "loose"
+      ? [item(t("library.tidyFiles"), undefined, on(library.tidyVm))]
+      : []),
     sep,
     item(
       m("removeFromLibrary"),
@@ -172,7 +180,7 @@ export function useVmMenu(
       vm?.template ? undefined : on((v) => commands?.snapshots(v)),
     ),
     sub(m("manage"), vm ? manage : undefined),
-    ...(commands?.files
+    ...(commands?.files && here
       ? [item(m("files"), undefined, vm?.state === "running" ? on(commands.files) : undefined)]
       : []),
     item(

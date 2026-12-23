@@ -1,0 +1,98 @@
+"""Other KVM Studio driven from this one. The owner only: they are the owner's connections."""
+
+from __future__ import annotations
+
+import re
+
+from fastapi import APIRouter, Request, Response
+from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
+
+from ..auth.guest import MAX_PASSWORD
+from ..errors import ApiException
+from ..peers.peers import DEFAULT_PORT, Peer, Peers
+
+router = APIRouter(prefix="/peers", tags=["peers"])
+
+# What our interface asks of a peer for its VMs. The peer refuses the rest to
+# a guest anyway; its own connections and sessions are none of our business.
+RELAYED = re.compile(
+    r"^(vms|isos|networks|host|library|library/folders|library/order|profiles|profiles/guess|"
+    r"vms/[^/]+(/.*)?|library/folders/[a-z-]+|tasks/[^/]+(/cancel)?)$"
+)
+
+
+class PeerInfo(BaseModel):
+    id: str
+    host: str
+    port: int
+    connected: bool
+
+
+class PeerConnect(BaseModel):
+    host: str = Field(max_length=255)
+    port: int = Field(default=DEFAULT_PORT, ge=1, le=65535)
+    password: str = Field(max_length=MAX_PASSWORD)
+    # The certificate the user was shown and agreed to.
+    accepted_fingerprint: str | None = None
+
+
+def _peers(request: Request) -> Peers:
+    peers: Peers = request.app.state.peers
+    return peers
+
+
+def _info(peers: Peers, peer: Peer) -> PeerInfo:
+    return PeerInfo(id=peer.id, host=peer.host, port=peer.port, connected=peers.connected(peer.id))
+
+
+@router.get("")
+def known(request: Request) -> list[PeerInfo]:
+    peers = _peers(request)
+    return [_info(peers, p) for p in peers.all()]
+
+
+@router.post("", status_code=201)
+def connect(request: Request, body: PeerConnect) -> PeerInfo:
+    peers = _peers(request)
+    return _info(
+        peers, peers.connect(body.host, body.port, body.password, body.accepted_fingerprint)
+    )
+
+
+@router.post("/{peer_id}/disconnect", status_code=204)
+def disconnect(request: Request, peer_id: str) -> Response:
+    _peers(request).disconnect(peer_id)
+    return Response(status_code=204)
+
+
+@router.delete("/{peer_id}", status_code=204)
+def forget(request: Request, peer_id: str) -> Response:
+    _peers(request).forget(peer_id)
+    return Response(status_code=204)
+
+
+async def relay(request: Request, peer_id: str, path: str) -> Response:
+    """The same call on the peer, answered as it answers."""
+    # The path as it came: decoding it would let %2F change what is asked.
+    raw = request.scope.get("raw_path", b"").decode("ascii", "replace").partition("?")[0]
+    asked = raw.partition(f"/peers/{peer_id}/api/")[2]
+    if not RELAYED.fullmatch(path) or not RELAYED.fullmatch(asked) or ".." in path.split("/"):
+        raise ApiException(404, "peer.not_relayed", path)
+    query = f"?{request.url.query}" if request.url.query else ""
+    body = await request.body()
+    client = _peers(request).client(peer_id)
+    status, answer = await run_in_threadpool(
+        client.request, request.method, f"/api/{asked}{query}", body or None
+    )
+    if status == 204:
+        return Response(status_code=204)
+    return Response(answer, status_code=status, media_type="application/json")
+
+
+router.add_api_route(
+    "/{peer_id}/api/{path:path}",
+    relay,
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    include_in_schema=False,
+)

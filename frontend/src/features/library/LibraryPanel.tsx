@@ -3,11 +3,12 @@ import { Check, ListFilter, RefreshCw, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { ApiError, LibraryInfo, VmSummary } from "../../api/client";
+import { type ApiError, isPeerId, type LibraryInfo, type VmSummary } from "../../api/client";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import type { VmFilter, VmSort } from "./filter";
 import { isRemoteTab } from "../pve/pveContext";
 import { PveTree } from "../pve/PveTree";
+import { PeerTree } from "../peers/PeerTree";
 import { LibraryTree } from "./LibraryTree";
 import { buildTree } from "./tree";
 import "./LibraryPanel.css";
@@ -20,7 +21,7 @@ interface Props {
   selected: string | null;
   activeTab: string;
   onSelect: (id: string) => void;
-  onOpen: (uuid: string) => void;
+  onOpen: (uuid: string, name?: string) => void;
   onRefresh: () => void;
   onClose: () => void;
 }
@@ -137,7 +138,7 @@ export function LibraryPanel({
           <LibraryTree
             root={tree}
             selected={selected}
-            inactive={isRemoteTab(activeTab)}
+            inactive={isRemoteTab(activeTab) || isPeerId(activeTab)}
             onSelect={onSelect}
             onOpen={onOpen}
             forceOpen={narrowed}
@@ -146,6 +147,12 @@ export function LibraryPanel({
           />
         )}
         <PveTree active={activeTab} query={query} runningOnly={filter === "running"} />
+        <PeerTree
+          active={activeTab}
+          query={query}
+          runningOnly={filter === "running"}
+          onOpen={onOpen}
+        />
       </div>
     </aside>
   );

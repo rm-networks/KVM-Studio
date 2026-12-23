@@ -1,0 +1,149 @@
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import {
+  ApiError,
+  api,
+  type LibraryInfo,
+  peerScope,
+  type PeerInfo,
+  type VmSummary,
+} from "../../api/client";
+import { useNotifier } from "../../components/notifier";
+import { ConfirmDialog } from "../vm/ConfirmDialog";
+import { NewVmWizard } from "../wizard/NewVmWizard";
+import type { PeersActions } from "./peersContext";
+
+const POLL_MS = 3000;
+
+interface Options {
+  /** False for a guest of LAN sharing. */
+  enabled: boolean;
+  openTab: (id: string, name: string) => void;
+  /** Asks for the password of a peer already known. */
+  askPassword: (peer: PeerInfo) => void;
+}
+
+/** The other KVM Studio: who is known, their VMs, and the dialogs that are not a VM's own. */
+export function usePeers({ enabled, openTab, askPassword }: Options): {
+  peers: PeersActions | null;
+  dialogs: ReactNode;
+} {
+  const { t } = useTranslation();
+  const { notify, notifyError } = useNotifier();
+  const [peers, setPeers] = useState<PeerInfo[]>([]);
+  const [vms, setVms] = useState<ReadonlyMap<string, VmSummary[]>>(new Map());
+  const [forgetting, setForgetting] = useState<PeerInfo | null>(null);
+  const [creating, setCreating] = useState<{ peer: PeerInfo; library: LibraryInfo } | null>(null);
+  // Peers that stopped answering: said once, not at every reading.
+  const lost = useRef(new Set<string>());
+  const askRef = useRef(askPassword);
+  useEffect(() => {
+    askRef.current = askPassword;
+  });
+
+  const readPeers = useCallback(() => {
+    if (!enabled) return;
+    api
+      .peers()
+      .then(setPeers)
+      .catch(() => undefined);
+  }, [enabled]);
+  useEffect(readPeers, [readPeers]);
+
+  const readVms = useCallback(
+    (peer: PeerInfo) =>
+      api.listVms(peerScope(peer.id)).then(
+        (list) => {
+          lost.current.delete(peer.id);
+          // The same objects while nothing changes: open dialogs depend on them.
+          setVms((all) =>
+            JSON.stringify(all.get(peer.id)) === JSON.stringify(list)
+              ? all
+              : new Map(all).set(peer.id, list),
+          );
+        },
+        (err: unknown) => {
+          if (err instanceof ApiError && err.code === "peer.signed_out") readPeers();
+          if (lost.current.has(peer.id)) return;
+          lost.current.add(peer.id);
+          notifyError(peer.host, err);
+        },
+      ),
+    [notifyError, readPeers],
+  );
+  const refresh = useCallback(() => {
+    for (const peer of peers) if (peer.connected) void readVms(peer);
+  }, [peers, readVms]);
+
+  useEffect(() => {
+    if (!peers.some((p) => p.connected)) return;
+    refresh();
+    const timer = setInterval(() => {
+      if (document.visibilityState !== "hidden") refresh();
+    }, POLL_MS);
+    return () => clearInterval(timer);
+  }, [peers, refresh]);
+
+  const actions = useMemo<PeersActions | null>(
+    () =>
+      enabled
+        ? {
+            peers,
+            vms,
+            connect: (peer) => askRef.current(peer),
+            disconnect: (peer) => {
+              void api.disconnectPeer(peer.id).then(readPeers, readPeers);
+            },
+            forget: setForgetting,
+            create: (peer) => {
+              api.library(peerScope(peer.id)).then(
+                (library) => setCreating({ peer, library }),
+                (err: unknown) => notifyError(peer.host, err),
+              );
+            },
+            refresh,
+            connected: (peer) => {
+              lost.current.delete(peer.id);
+              notify(t("pve.connected", { host: peer.host }));
+              readPeers();
+            },
+          }
+        : null,
+    [enabled, peers, vms, readPeers, refresh, notify, notifyError, t],
+  );
+
+  let dialogs: ReactNode = null;
+  if (forgetting) {
+    dialogs = (
+      <ConfirmDialog
+        title={t("pve.forget")}
+        message={t("peers.forgetConfirm", { host: forgetting.host })}
+        confirmLabel={t("pve.forget")}
+        onCancel={() => setForgetting(null)}
+        onConfirm={() => {
+          setForgetting(null);
+          api
+            .forgetPeer(forgetting.id)
+            .catch((err: unknown) => notifyError(t("pve.forget"), err))
+            .finally(readPeers);
+        }}
+      />
+    );
+  } else if (creating) {
+    const { peer, library } = creating;
+    dialogs = (
+      <NewVmWizard
+        library={library}
+        vms={vms.get(peer.id) ?? []}
+        scope={peerScope(peer.id)}
+        onCreated={(uuid, name) => {
+          void readVms(peer);
+          openTab(uuid, name);
+        }}
+        onClose={() => setCreating(null)}
+      />
+    );
+  }
+  return { peers: actions, dialogs };
+}

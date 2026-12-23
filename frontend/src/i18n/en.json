@@ -445,6 +445,15 @@
     },
     "setup": {
       "failed": "Windows could not turn on the hypervisor."
+    },
+    "peer": {
+      "login_failed": "Wrong guest password.",
+      "locked": "Too many attempts: wait a moment before trying again.",
+      "not_kvm_studio": "There is no {{app}} sharing its virtual machines at this address.",
+      "unknown": "This computer is not in the list any more.",
+      "signed_out": "Not connected to this computer any more.",
+      "not_relayed": "Not available for another computer.",
+      "no_vm": "This virtual machine does not exist."
     }
   },
   "about": {
@@ -1400,7 +1409,7 @@
     "connect": "Connect",
     "connecting": "Connecting…",
     "trust": "Trust and Continue",
-    "connectIntro": "Connect to a Proxmox VE server to use its virtual machines from here.",
+    "connectIntro": "Use the virtual machines of this server from here.",
     "connectHint": "The password is not saved: it is asked at each connection. To copy a virtual machine from the server to this computer, sign in as root@pam.",
     "address": "Server",
     "username": "User name",
@@ -1609,7 +1618,8 @@
     "snapshotRestored": "Snapshot {{name}} restored",
     "snapshotDeleted": "Snapshot {{name}} deleted",
     "versionValue": "Proxmox VE {{version}}",
-    "displayHint": "With VirtIO-GPU, the pointer follows the mouse without delay (Linux, or Windows with the virtio drivers)."
+    "displayHint": "With VirtIO-GPU, the pointer follows the mouse without delay (Linux, or Windows with the virtio drivers).",
+    "kind": "Proxmox VE server"
   },
   "guestFiles": {
     "title": "Copy Files, {{name}}",
@@ -1625,5 +1635,14 @@
     "task": "Copy of {{file}} ({{name}})",
     "sent": "{{file}} is in {{name}}",
     "fetched": "{{file}} was copied from {{name}}"
+  },
+  "peers": {
+    "title": "Other computers",
+    "kind": "{{app}} of another computer",
+    "intro": "Use the virtual machines of a colleague from here. On their computer, sharing on the local network must be on (Preferences, Sharing).",
+    "addressExample": "192.0.2.10 or their-computer",
+    "password": "Guest password",
+    "hint": "The guest password is the one chosen on that computer. It is not saved: it is asked at each connection.",
+    "forgetConfirm": "Forget {{host}}? Nothing changes on that computer."
   }
 }

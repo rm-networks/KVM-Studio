@@ -104,7 +104,12 @@ export function VmSettings({ vm, onClose }: { vm: VmSummary; onClose: () => void
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.hardware(vm.uuid), api.host(), api.networks(), api.options(vm.uuid)])
+    Promise.all([
+      api.hardware(vm.uuid),
+      api.host(vm.uuid),
+      api.networks(vm.uuid),
+      api.options(vm.uuid),
+    ])
       .then(([h, caps, nets, o]) => {
         if (cancelled) return;
         receive(h);
@@ -503,6 +508,7 @@ export function VmSettings({ vm, onClose }: { vm: VmSummary; onClose: () => void
       </Dialog>
       {picking && (
         <IsoPicker
+          scope={vm.uuid}
           title={t("iso.titleFor", { name: vm.name, target: picking })}
           onPick={(path) => {
             const target = picking;

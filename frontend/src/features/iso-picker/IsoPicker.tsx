@@ -27,6 +27,8 @@ import "./IsoPicker.css";
 
 interface Props {
   title?: string;
+  /** The VM it is for, when it may be on another computer. */
+  scope?: string;
   onPick: (path: string) => void;
   onClose: () => void;
 }
@@ -96,7 +98,7 @@ function findFolder(roots: IsoFolder[], id: string): IsoFolder | undefined {
   return undefined;
 }
 
-export function IsoPicker({ title, onPick, onClose }: Props) {
+export function IsoPicker({ title, scope, onPick, onClose }: Props) {
   const { t, i18n } = useTranslation();
   const { notifyError } = useNotifier();
   const [listing, setListing] = useState<IsoListing | null>(null);
@@ -112,7 +114,7 @@ export function IsoPicker({ title, onPick, onClose }: Props) {
   useEffect(() => {
     let cancelled = false;
     api
-      .isos()
+      .isos(scope)
       .then((data) => {
         if (cancelled) return;
         setListing(data);
@@ -126,19 +128,19 @@ export function IsoPicker({ title, onPick, onClose }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [notifyError, t]);
+  }, [notifyError, scope, t]);
 
   useEffect(() => {
     if (!picked) return;
     let cancelled = false;
     api
-      .isoAccess(picked.path)
+      .isoAccess(picked.path, scope)
       .then((r) => !cancelled && setReport(r))
       .catch(() => !cancelled && setReport(null));
     return () => {
       cancelled = true;
     };
-  }, [picked]);
+  }, [picked, scope]);
 
   const roots = useMemo(
     () =>

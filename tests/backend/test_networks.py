@@ -514,5 +514,7 @@ def test_a_running_card_joins_the_bridged_network_at_the_next_start(
     mac = client.get(f"{url}/hardware", headers=AUTH).json()["nics"][0]["mac"]
     r = client.patch(f"{url}/nics/{mac}", json={"network": "kvmnet0"}, headers=AUTH)
     assert r.json() == {"restart_required": True}
-    nics = client.get(f"{url}/hardware", headers=AUTH).json()["nics"]
-    assert nics[0]["network"] == "kvmnet0"
+    # Shown as it is now, on the old network, until it is powered off.
+    assert client.get(f"{url}/hardware", headers=AUTH).json()["nics"][0]["network"] == "default"
+    dom.destroy()
+    assert client.get(f"{url}/hardware", headers=AUTH).json()["nics"][0]["network"] == "kvmnet0"

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api } from "../../api/client";
+import { api, isPeerId } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { isAbsolutePath } from "../../platform/paths";
 import { BrowseButton } from "../files/BrowseButton";
@@ -105,12 +105,14 @@ export function AddDiskDialog({ uuid, off, onAdd, onCancel }: Props) {
             value={existing}
             onChange={(e) => setExisting(e.target.value)}
           />
-          <BrowseButton
-            kind="disk"
-            start={existing || folder}
-            title={t("settings.diskExisting")}
-            onPick={setExisting}
-          />
+          {!isPeerId(uuid) && (
+            <BrowseButton
+              kind="disk"
+              start={existing || folder}
+              title={t("settings.diskExisting")}
+              onPick={setExisting}
+            />
+          )}
         </div>
       )}
       <label className="settings-inline">

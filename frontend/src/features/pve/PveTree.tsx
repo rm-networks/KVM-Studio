@@ -1,11 +1,10 @@
-import * as ContextMenu from "@radix-ui/react-context-menu";
 import { ChevronDown, ChevronRight, LayoutTemplate, Monitor, Server } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { MenuEntries } from "../../components/MenuEntries";
-import type { MenuEntry } from "../../components/menuModel";
 import { StateDot } from "../library/StateDot";
+import { onRowKey } from "../library/treeKeys";
+import { RowMenu } from "../library/RowMenu";
 import { remoteTab, serverTab, usePve } from "./pveContext";
 import { remoteMenu, serverMenu } from "./pveMenu";
 
@@ -14,31 +13,6 @@ interface Props {
   active: string;
   query: string;
   runningOnly: boolean;
-}
-
-function RowMenu({ entries, children }: { entries: MenuEntry[]; children: ReactNode }) {
-  return (
-    <ContextMenu.Root>
-      <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
-      <ContextMenu.Portal>
-        <ContextMenu.Content className="menu">
-          <MenuEntries entries={entries} kind="context" />
-        </ContextMenu.Content>
-      </ContextMenu.Portal>
-    </ContextMenu.Root>
-  );
-}
-
-/** Enter and Space act like a click; the arrows go from row to row. */
-function onRowKey(e: KeyboardEvent<HTMLElement>, act: () => void) {
-  if (e.key === "Enter" || e.key === " ") act();
-  else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-    const rows = [
-      ...(e.currentTarget.closest("ul")?.querySelectorAll<HTMLElement>("[tabindex]") ?? []),
-    ];
-    rows[rows.indexOf(e.currentTarget) + (e.key === "ArrowDown" ? 1 : -1)]?.focus();
-  } else return;
-  e.preventDefault();
 }
 
 /** The Proxmox VE servers and their VMs, under this computer in the library. */

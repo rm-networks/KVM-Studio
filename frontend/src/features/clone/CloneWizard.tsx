@@ -34,7 +34,7 @@ export function CloneWizard({ source, onClose }: Props) {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.library(), api.listVms()])
+    Promise.all([api.library(source.uuid), api.listVms(source.uuid)])
       .then(([lib, vms]) => {
         if (cancelled) return;
         const names = new Set(vms.map((vm) => vm.name));
@@ -46,7 +46,7 @@ export function CloneWizard({ source, onClose }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [source.name, t]);
+  }, [source.name, source.uuid, t]);
 
   // Follow the copy until it ends.
   useEffect(() => {

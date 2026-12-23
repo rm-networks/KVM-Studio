@@ -26,6 +26,8 @@ export type ScanChoice = components["schemas"]["ScanChoice"];
 export type ScanResult = components["schemas"]["ScanResult"];
 export type Drift = VmSummary["drift"][number];
 export type Network = components["schemas"]["Network"];
+export type PeerInfo = components["schemas"]["PeerInfo"];
+export type PeerConnect = components["schemas"]["PeerConnect"];
 export type HostCard = components["schemas"]["HostCard"];
 // Fields with a default on the server stay optional here.
 type Defaulted<T> = Omit<T, "gateway"> & Partial<Pick<T & { gateway: unknown }, "gateway">>;
@@ -145,7 +147,41 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return data as T;
 }
 
-const vmPath = (uuid: string) => `/api/vms/${encodeURIComponent(uuid)}`;
+/** The VMs and tasks of another KVM Studio: "kvm:<peer>:<id there>". */
+const PEER_ID = /^kvm:([0-9a-f]+):(.*)$/;
+export const peerScope = (peer: string) => `kvm:${peer}:`;
+export const isPeerId = (id: string) => PEER_ID.test(id);
+
+/** Where to ask: this computer, or the KVM Studio an id belongs to. */
+function rootOf(id?: string): { root: string; rest: string } {
+  const peer = id === undefined ? null : PEER_ID.exec(id);
+  return peer
+    ? { root: `/api/peers/${peer[1]}/api`, rest: peer[2] ?? "" }
+    : { root: "/api", rest: id ?? "" };
+}
+const scoped = (path: string, scope?: string) => `${rootOf(scope).root}${path}`;
+export function vmPath(uuid: string): string {
+  const { root, rest } = rootOf(uuid);
+  return `${root}/vms/${encodeURIComponent(rest)}`;
+}
+/** What a peer calls "id" is only known there: its scope goes with it. */
+const prefixOf = (scope?: string) => PEER_ID.exec(scope ?? "")?.[1];
+const withScope = (id: string, scope?: string) => {
+  const peer = prefixOf(scope);
+  return peer === undefined ? id : peerScope(peer) + id;
+};
+const task = (work: Promise<TaskInfo>, scope: string) =>
+  work.then((info) => {
+    const { vm } = info.result;
+    const result =
+      typeof vm === "string" ? { ...info.result, vm: withScope(vm, scope) } : info.result;
+    return { ...info, id: withScope(info.id, scope), result };
+  });
+const taskPath = (id: string) => {
+  const { root, rest } = rootOf(id);
+  return `${root}/tasks/${encodeURIComponent(rest)}`;
+};
+const peerPath = (peer: string) => `/api/peers/${encodeURIComponent(peer)}`;
 const pvePath = (server: string) => `/api/pve/servers/${encodeURIComponent(server)}`;
 const pveNodePath = (server: string, node: string) =>
   `${pvePath(server)}/nodes/${encodeURIComponent(node)}`;
@@ -159,21 +195,29 @@ export const api = {
   sharing: () => request<SharingState>("GET", "/api/sharing"),
   setGuestPassword: (password: string) =>
     request<undefined>("PUT", "/api/sharing/password", { password }),
-  listVms: () => request<VmSummary[]>("GET", "/api/vms"),
+  listVms: (scope?: string) =>
+    request<VmSummary[]>("GET", scoped("/vms", scope)).then((vms) =>
+      prefixOf(scope) === undefined
+        ? vms
+        : vms.map((vm) => ({ ...vm, uuid: withScope(vm.uuid, scope) })),
+    ),
+  peers: () => request<PeerInfo[]>("GET", "/api/peers"),
+  connectPeer: (body: PeerConnect) => request<PeerInfo>("POST", "/api/peers", body),
+  disconnectPeer: (peer: string) => request<undefined>("POST", `${peerPath(peer)}/disconnect`),
+  forgetPeer: (peer: string) => request<undefined>("DELETE", peerPath(peer)),
   /** force: start a VM even though linked clones depend on its disks. */
   power: (uuid: string, action: PowerAction, force = false) =>
     request<undefined>("POST", `${vmPath(uuid)}/power/${action}${force ? "?force=true" : ""}`),
   cloneVm: (uuid: string, body: CloneRequest) =>
-    request<TaskInfo>("POST", `${vmPath(uuid)}/clone`, body),
+    task(request<TaskInfo>("POST", `${vmPath(uuid)}/clone`, body), uuid),
   setTemplate: (uuid: string, template: boolean) =>
     request<undefined>("PUT", `${vmPath(uuid)}/template`, { template }),
   exportVm: (uuid: string, folder: string, name: string) =>
     request<TaskInfo>("POST", `${vmPath(uuid)}/export`, { folder, name }),
   linkedClones: (uuid: string) =>
     request<{ names: string[] }>("GET", `${vmPath(uuid)}/linked-clones`),
-  task: (id: string) => request<TaskInfo>("GET", `/api/tasks/${encodeURIComponent(id)}`),
-  cancelTask: (id: string) =>
-    request<TaskInfo>("POST", `/api/tasks/${encodeURIComponent(id)}/cancel`),
+  task: (id: string) => task(request<TaskInfo>("GET", taskPath(id)), id),
+  cancelTask: (id: string) => task(request<TaskInfo>("POST", `${taskPath(id)}/cancel`), id),
   rename: (uuid: string, name: string) => request<undefined>("PATCH", vmPath(uuid), { name }),
   setNotes: (uuid: string, notes: string) =>
     request<undefined>("PUT", `${vmPath(uuid)}/notes`, { notes }),
@@ -200,7 +244,7 @@ export const api = {
       "GET",
       `/api/files?kind=${kind}${path ? `&path=${encodeURIComponent(path)}` : ""}`,
     ),
-  library: () => request<LibraryInfo>("GET", "/api/library"),
+  library: (scope?: string) => request<LibraryInfo>("GET", scoped("/library", scope)),
   createFolder: (path: string) =>
     request<{ path: string }>("POST", "/api/library/folders", { path }),
   openFolder: (path: string) => request<undefined>("POST", "/api/library/folders/open", { path }),
@@ -220,18 +264,27 @@ export const api = {
       "GET",
       `/api/library/folders/deletion-plan?path=${encodeURIComponent(path)}`,
     ),
-  profiles: () => request<ProfileInfo[]>("GET", "/api/profiles"),
-  guessProfile: (iso: string) =>
-    request<{ profile: string }>("GET", `/api/profiles/guess?iso=${encodeURIComponent(iso)}`),
+  profiles: (scope?: string) => request<ProfileInfo[]>("GET", scoped("/profiles", scope)),
+  guessProfile: (iso: string, scope?: string) =>
+    request<{ profile: string }>(
+      "GET",
+      scoped(`/profiles/guess?iso=${encodeURIComponent(iso)}`, scope),
+    ),
   hostUsage: () => request<HostUsage>("GET", "/api/host/usage"),
-  host: () => request<HostCapabilities>("GET", "/api/host"),
-  createVm: (body: NewVmRequest) => request<{ uuid: string }>("POST", "/api/vms", body),
+  host: (scope?: string) => request<HostCapabilities>("GET", scoped("/host", scope)),
+  createVm: (body: NewVmRequest, scope?: string) =>
+    request<{ uuid: string }>("POST", scoped("/vms", scope), body).then(({ uuid }) => ({
+      uuid: withScope(uuid, scope),
+    })),
   hardware: (uuid: string) => request<Hardware>("GET", `${vmPath(uuid)}/hardware`),
   snapshots: (uuid: string) => request<Snapshot[]>("GET", `${vmPath(uuid)}/snapshots`),
   snapshotLimits: (uuid: string) =>
     request<SnapshotLimits>("GET", `${vmPath(uuid)}/snapshots/limits`),
   takeSnapshot: (uuid: string, name: string, description: string, memory: boolean) =>
-    request<TaskInfo>("POST", `${vmPath(uuid)}/snapshots`, { name, description, memory }),
+    task(
+      request<TaskInfo>("POST", `${vmPath(uuid)}/snapshots`, { name, description, memory }),
+      uuid,
+    ),
   revertSnapshot: (uuid: string, name: string) =>
     request<undefined>("POST", `${vmPath(uuid)}/snapshots/${encodeURIComponent(name)}/revert`),
   deleteSnapshot: (uuid: string, name: string) =>
@@ -263,9 +316,9 @@ export const api = {
       "DELETE",
       `${vmPath(uuid)}/cdroms/${encodeURIComponent(target)}`,
     ),
-  isos: () => request<IsoListing>("GET", "/api/isos"),
-  isoAccess: (path: string) =>
-    request<AccessReport>("GET", `/api/isos/access?path=${encodeURIComponent(path)}`),
+  isos: (scope?: string) => request<IsoListing>("GET", scoped("/isos", scope)),
+  isoAccess: (path: string, scope?: string) =>
+    request<AccessReport>("GET", scoped(`/isos/access?path=${encodeURIComponent(path)}`, scope)),
   fixIsoAccess: (path: string) => request<AccessReport>("POST", "/api/isos/access/fix", { path }),
   cdroms: (uuid: string) => request<CdromDevice[]>("GET", `${vmPath(uuid)}/cdroms`),
   usbDevices: () => request<UsbDevice[]>("GET", "/api/usb"),
@@ -438,11 +491,13 @@ export const api = {
     server: string,
     body: { uuid: string; node: string; storage: string; bridge: string | null; name: string },
   ) => request<TaskInfo>("POST", `${pvePath(server)}/upload`, body),
-  networks: () => request<Network[]>("GET", "/api/networks"),
+  networks: (scope?: string) => request<Network[]>("GET", scoped("/networks", scope)),
   networkSuggestion: () => request<NetworkSuggestion>("GET", "/api/networks/suggestion"),
   hostCards: () => request<HostCard[]>("GET", "/api/networks/host/cards"),
   setBridged: (name: string, card: string) =>
-    request<undefined>("PUT", `/api/networks/${encodeURIComponent(name)}/bridged`, { interface: card }),
+    request<undefined>("PUT", `/api/networks/${encodeURIComponent(name)}/bridged`, {
+      interface: card,
+    }),
   createNetwork: (body: NetworkCreate) => request<Network>("POST", "/api/networks", body),
   updateNetwork: (name: string, body: NetworkSettings, stopVms?: "shutdown" | "poweroff") =>
     request<undefined>("PUT", `/api/networks/${encodeURIComponent(name)}`, {

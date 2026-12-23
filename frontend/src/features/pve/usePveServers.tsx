@@ -5,6 +5,7 @@ import {
   ApiError,
   api,
   type LibraryInfo,
+  type PeerInfo,
   type PvePower,
   type PveServer,
   type PveVm,
@@ -24,7 +25,7 @@ import { SettingsDialog } from "./SettingsDialog";
 const POLL_MS = 5000;
 
 type Pending =
-  | { kind: "connect"; server?: PveServer }
+  | { kind: "connect"; server?: PveServer; peer?: PeerInfo }
   | { kind: "create"; server: PveServer }
   | { kind: "forget"; server: PveServer }
   | { kind: "power"; remote: RemoteVm; action: "poweroff" | "reset" }
@@ -40,11 +41,15 @@ interface Options {
   library: LibraryInfo | null;
   localVms: VmSummary[] | null;
   openTab: (id: string, name: string) => void;
+  /** The dialog also connects to another KVM Studio. */
+  onPeer: (peer: PeerInfo) => void;
 }
 
 /** The Proxmox VE servers: their state, what can be done with them, and the dialogs for it. */
-export function usePveServers({ enabled, library, localVms, openTab }: Options): {
+export function usePveServers({ enabled, library, localVms, openTab, onPeer }: Options): {
   pve: PveActions | null;
+  /** The same dialog, for a peer already known. */
+  connectPeer: (peer: PeerInfo) => void;
   dialogs: ReactNode;
 } {
   const { t } = useTranslation();
@@ -155,6 +160,11 @@ export function usePveServers({ enabled, library, localVms, openTab }: Options):
     dialogs = (
       <ConnectDialog
         server={pending.server}
+        peer={pending.peer}
+        onPeer={(peer) => {
+          close();
+          onPeer(peer);
+        }}
         onConnected={(server) => {
           close();
           lost.current.delete(server.id);
@@ -275,5 +285,6 @@ export function usePveServers({ enabled, library, localVms, openTab }: Options):
       />
     );
   }
-  return { pve, dialogs };
+  const connectPeer = (peer: PeerInfo) => setPending({ kind: "connect", peer });
+  return { pve, dialogs, connectPeer };
 }

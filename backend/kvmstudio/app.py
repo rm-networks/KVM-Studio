@@ -29,6 +29,7 @@ from .api import (
     library,
     networks,
     options,
+    peers,
     preferences,
     pve,
     pve_hardware,
@@ -64,6 +65,8 @@ from .errors import (
 from .events import EventHub, events_socket
 from .frontend import find_frontend_dir
 from .limits import BodyLimit, SocketLimit, SocketOrigin
+from .peers.console import peer_serial, peer_vnc
+from .peers.peers import Peers
 from .pve.console import pve_console
 from .pve.servers import Servers
 from .pve.vms import ConsoleTickets
@@ -161,6 +164,7 @@ def create_app(
         sharing=sharing,
         sharing_problem=sharing_problem,
     )
+    app.state.peers = Peers()
     app.state.link_codes = LinkCodes()
     app.add_middleware(SocketLimit)
     app.add_middleware(SocketOrigin)
@@ -194,6 +198,7 @@ def create_app(
     private.include_router(library.router)
     private.include_router(networks.router)
     private.include_router(preferences.router)
+    private.include_router(peers.router)
     private.include_router(pve.router)
     private.include_router(pve_node.router)
     private.include_router(pve_hardware.router)
@@ -217,6 +222,8 @@ def create_app(
     app.add_api_websocket_route("/api/vms/{uuid}/console", vnc_console)
     app.add_api_websocket_route("/api/vms/{uuid}/serial", serial_console)
     app.add_api_websocket_route("/api/pve/servers/{server_id}/console", pve_console)
+    app.add_api_websocket_route("/api/peers/{peer_id}/api/vms/{uuid}/console", peer_vnc)
+    app.add_api_websocket_route("/api/peers/{peer_id}/api/vms/{uuid}/serial", peer_serial)
     app.add_api_websocket_route("/ws/events", events_socket)
 
     if frontend_dir is not None:

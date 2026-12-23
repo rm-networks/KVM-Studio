@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { api, type UsbDevice, type VmSummary } from "../../api/client";
+import { api, isPeerId, type UsbDevice, type VmSummary } from "../../api/client";
 
 /**
  * USB storage devices of the host, refreshed when the VM changes state and
@@ -9,7 +9,8 @@ import { api, type UsbDevice, type VmSummary } from "../../api/client";
 export function useUsb(vm: VmSummary | null): { devices: UsbDevice[]; reload: () => void } {
   const [devices, setDevices] = useState<UsbDevice[]>([]);
   const [generation, setGeneration] = useState(0);
-  const uuid = vm?.uuid;
+  // Nor for a VM of another computer.
+  const uuid = vm && !isPeerId(vm.uuid) ? vm.uuid : undefined;
   const state = vm?.state;
 
   useEffect(() => {

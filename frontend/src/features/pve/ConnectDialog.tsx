@@ -2,26 +2,32 @@ import { ShieldAlert } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ApiError, api, type PveServer } from "../../api/client";
+import { ApiError, api, type PeerInfo, type PveServer } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
-import { DEFAULT_PORT, splitAddress } from "./address";
+import { DEFAULT_PORT, PEER_PORT, splitAddress } from "./address";
 
 interface Props {
   /** A server already known: only its password is asked. */
   server?: PveServer;
+  /** Another KVM Studio already known, likewise. */
+  peer?: PeerInfo;
   onConnected: (server: PveServer) => void;
+  onPeer: (peer: PeerInfo) => void;
   onClose: () => void;
 }
 
 const FINGERPRINT = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/;
 
 /** File > Connect to Server: who signs in, then whether the server is the right one. */
-export function ConnectDialog({ server, onConnected, onClose }: Props) {
+export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Props) {
   const { t } = useTranslation();
   const form = useId();
+  const known = server ?? peer;
+  const [kind, setKind] = useState<"pve" | "peer">(peer ? "peer" : "pve");
+  const port = kind === "peer" ? PEER_PORT : DEFAULT_PORT;
   const [address, setAddress] = useState(
-    server ? (server.port === DEFAULT_PORT ? server.host : `${server.host}:${server.port}`) : "",
+    known ? (known.port === port ? known.host : `${known.host}:${known.port}`) : "",
   );
   const [username, setUsername] = useState(server?.username ?? "root@pam");
   const [password, setPassword] = useState("");
@@ -36,29 +42,29 @@ export function ConnectDialog({ server, onConnected, onClose }: Props) {
   const connect = (fingerprint = accepted) => {
     setBusy(true);
     setError(null);
-    api
-      .pveConnect({
-        ...splitAddress(address),
-        username,
-        password,
-        otp: askOtp && otp ? otp : null,
-        accepted_fingerprint: fingerprint ?? null,
-      })
-      .then(onConnected, (err: unknown) => {
-        setBusy(false);
-        setUnknown(null);
-        const failure = err instanceof ApiError ? err : new ApiError(0, "http.error", String(err));
-        if (
-          failure.code === "pve.unknown_certificate" ||
-          (failure.code === "pve.certificate_changed" && FINGERPRINT.test(failure.detail))
-        ) {
-          setUnknown({
-            fingerprint: failure.detail,
-            changed: failure.code === "pve.certificate_changed",
-          });
-        } else if (failure.code === "pve.otp_required") setAskOtp(true);
-        else setError(failure);
-      });
+    const to = {
+      ...splitAddress(address, port),
+      password,
+      accepted_fingerprint: fingerprint ?? null,
+    };
+    (kind === "peer"
+      ? api.connectPeer(to).then(onPeer)
+      : api.pveConnect({ ...to, username, otp: askOtp && otp ? otp : null }).then(onConnected)
+    ).catch((err: unknown) => {
+      setBusy(false);
+      setUnknown(null);
+      const failure = err instanceof ApiError ? err : new ApiError(0, "http.error", String(err));
+      if (
+        failure.code === "pve.unknown_certificate" ||
+        (failure.code === "pve.certificate_changed" && FINGERPRINT.test(failure.detail))
+      ) {
+        setUnknown({
+          fingerprint: failure.detail,
+          changed: failure.code === "pve.certificate_changed",
+        });
+      } else if (failure.code === "pve.otp_required") setAskOtp(true);
+      else setError(failure);
+    });
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -67,7 +73,8 @@ export function ConnectDialog({ server, onConnected, onClose }: Props) {
       connect(unknown.fingerprint);
     } else connect();
   };
-  const ready = address.trim() && username.trim() && password && (!askOtp || otp) && !busy;
+  const ready =
+    address.trim() && (kind === "peer" || username.trim()) && password && (!askOtp || otp) && !busy;
 
   return (
     <Dialog
@@ -108,28 +115,54 @@ export function ConnectDialog({ server, onConnected, onClose }: Props) {
         ) : (
           <>
             {error && <ErrorMessage error={error} />}
-            <p>{t("pve.connectIntro")}</p>
+            {!known &&
+              (["pve", "peer"] as const).map((id) => (
+                <label key={id} className="check">
+                  <input
+                    type="radio"
+                    name={`${form}-kind`}
+                    checked={kind === id}
+                    onChange={() => {
+                      setKind(id);
+                      setAccepted(undefined);
+                      setError(null);
+                    }}
+                  />
+                  {t(id === "peer" ? "peers.kind" : "pve.kind")}
+                </label>
+              ))}
+            <p>{t(kind === "peer" ? "peers.intro" : "pve.connectIntro")}</p>
             <div className="form">
               <label htmlFor={`${form}-host`}>{t("pve.address")}</label>
               <input
                 id={`${form}-host`}
                 type="text"
                 value={address}
-                placeholder={t("pve.addressExample")}
-                disabled={server !== undefined}
+                placeholder={t(kind === "peer" ? "peers.addressExample" : "pve.addressExample")}
+                disabled={known !== undefined}
                 onChange={(e) => setAddress(e.target.value)}
               />
-              <label htmlFor={`${form}-user`}>{t("pve.username")}</label>
-              <input
-                id={`${form}-user`}
-                type="text"
-                value={username}
-                autoComplete="off"
-                disabled={server !== undefined}
-                onChange={(e) => setUsername(e.target.value)}
-              />
+              {kind === "pve" && (
+                <>
+                  <label htmlFor={`${form}-user`}>{t("pve.username")}</label>
+                  <input
+                    id={`${form}-user`}
+                    type="text"
+                    value={username}
+                    autoComplete="off"
+                    disabled={server !== undefined}
+                    onChange={(e) => setUsername(e.target.value)}
+                  />
+                </>
+              )}
               <label htmlFor={`${form}-password`}>
-                {t(username.includes("!") ? "pve.secret" : "pve.password")}
+                {t(
+                  kind === "peer"
+                    ? "peers.password"
+                    : username.includes("!")
+                      ? "pve.secret"
+                      : "pve.password",
+                )}
               </label>
               <input
                 id={`${form}-password`}
@@ -153,7 +186,7 @@ export function ConnectDialog({ server, onConnected, onClose }: Props) {
                 </>
               )}
             </div>
-            <p className="muted">{t("pve.connectHint")}</p>
+            <p className="muted">{t(kind === "peer" ? "peers.hint" : "pve.connectHint")}</p>
           </>
         )}
       </form>

@@ -1,0 +1,198 @@
+"""The other KVM Studio the user connected to, and the sessions open now.
+
+A peer is a colleague's KVM Studio with LAN sharing on: we sign in there with
+its guest password, as a browser would, and it applies the rights of a guest
+to everything we ask. peers.json keeps where it is and which certificate was
+accepted; the password stays in memory until the connection is closed.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import http.client
+import json
+import secrets
+import threading
+from http.cookies import CookieError, SimpleCookie
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
+
+from ..config import config_dir
+from ..errors import ApiException
+from ..private_files import write_private
+from ..pve.client import check_certificate, fingerprint, tls_context, unreachable
+from ..pve.servers import check_host
+
+DEFAULT_PORT = 60443
+# Cloning or powering off may take the peer a while to answer.
+TIMEOUT = 60.0
+MAX_ANSWER = 16 * 1024 * 1024
+
+
+class Peer(BaseModel):
+    id: str
+    host: str
+    port: int = Field(default=DEFAULT_PORT, ge=1, le=65535)
+    # PEM of the certificate the user accepted; None: signed by a known authority.
+    certificate: str | None = None
+
+
+_LIST = TypeAdapter(list[Peer])
+
+
+def peers_path() -> Path:
+    return config_dir() / "peers.json"
+
+
+class PeerClient:
+    """One session on one peer. Every call opens its own connection."""
+
+    def __init__(self, host: str, port: int, password: str, certificate: str | None) -> None:
+        self.host, self.port = host, port
+        self._password = password
+        self.tls = tls_context(certificate)
+        self._cookie = ""
+        self._lock = threading.Lock()
+
+    @property
+    def address(self) -> str:
+        return f"[{self.host}]:{self.port}" if ":" in self.host else f"{self.host}:{self.port}"
+
+    @property
+    def cookie(self) -> str:
+        return self._cookie
+
+    def login(self) -> None:
+        body = json.dumps({"password": self._password}).encode()
+        status, answer, cookies = self._send("POST", "/api/auth/login", body)
+        if status == 401:
+            raise ApiException(403, "peer.login_failed", "Wrong password")
+        if status == 429:
+            raise ApiException(429, "peer.locked", _detail(answer))
+        jar = SimpleCookie()
+        for line in cookies:
+            try:
+                jar.load(line)
+            except CookieError:
+                continue
+        if status != 204 or not jar:
+            raise ApiException(502, "peer.not_kvm_studio", f"{self.address}: HTTP {status}")
+        self._cookie = "; ".join(f"{k}={m.value}" for k, m in jar.items())
+
+    def request(self, method: str, path: str, body: bytes | None = None) -> tuple[int, bytes]:
+        """Status and JSON of the answer; signs in again once when the session is over."""
+        used = self._cookie
+        status, answer, _ = self._send(method, path, body)
+        if status != 401:
+            return status, answer
+        with self._lock:
+            if self._cookie == used:
+                self.login()
+        status, answer, _ = self._send(method, path, body)
+        return status, answer
+
+    def get(self, path: str) -> Any:
+        status, answer = self.request("GET", path)
+        try:
+            data = json.loads(answer)
+        except ValueError as exc:
+            raise ApiException(502, "peer.not_kvm_studio", f"{self.address}: {exc}") from exc
+        if status != 200:
+            raise ApiException(502, "peer.not_kvm_studio", f"{self.address}: HTTP {status}")
+        return data
+
+    def _send(self, method: str, path: str, body: bytes | None) -> tuple[int, bytes, list[str]]:
+        headers = {"Content-Type": "application/json"} if body else {}
+        if self._cookie:
+            headers["Cookie"] = self._cookie
+        conn = http.client.HTTPSConnection(self.host, self.port, timeout=TIMEOUT, context=self.tls)
+        try:
+            conn.request(method, path, body, headers)
+            response = conn.getresponse()
+            answer = response.read(MAX_ANSWER + 1)
+            if len(answer) > MAX_ANSWER:
+                raise ApiException(502, "peer.not_kvm_studio", "answer too large")
+            return response.status, answer, response.headers.get_all("Set-Cookie") or []
+        except (OSError, http.client.HTTPException, ValueError) as exc:
+            raise unreachable(self.host, self.port, exc) from exc
+        finally:
+            conn.close()
+
+
+def _detail(answer: bytes) -> str:
+    try:
+        return str(json.loads(answer)["error"]["detail"])
+    except (ValueError, KeyError, TypeError):
+        return ""
+
+
+class Peers:
+    def __init__(self) -> None:
+        self._lock = threading.RLock()
+        self._sessions: dict[str, PeerClient] = {}
+
+    def all(self) -> list[Peer]:
+        try:
+            return _LIST.validate_json(peers_path().read_bytes())
+        except FileNotFoundError:
+            return []
+        except (OSError, ValidationError) as exc:
+            raise ApiException(500, "pve.servers_file", f"{peers_path()}: {exc}") from exc
+
+    def _save(self, peers: list[Peer]) -> None:
+        write_private(peers_path(), _LIST.dump_json(peers, indent=2) + b"\n")
+
+    def connected(self, peer_id: str) -> bool:
+        return peer_id in self._sessions
+
+    def client(self, peer_id: str) -> PeerClient:
+        client = self._sessions.get(peer_id)
+        if client is None:
+            if all(p.id != peer_id for p in self.all()):
+                raise ApiException(404, "peer.unknown", f"no peer {peer_id}")
+            raise ApiException(409, "peer.signed_out", "Not connected to this KVM Studio")
+        return client
+
+    def connect(self, host: str, port: int, password: str, accepted: str | None = None) -> Peer:
+        """Sign in and remember the peer; accepted: the fingerprint the user agreed to.
+
+        Nothing is sent before its certificate is accepted.
+        """
+        host = check_host(host)
+        known = next((p for p in self.all() if (p.host, p.port) == (host, port)), None)
+        certificate = known.certificate if known else None
+        shown = check_certificate(host, port, certificate)
+        if shown is not None:
+            print_ = fingerprint(shown)
+            if accepted != print_:
+                changed = certificate is not None
+                code = "pve.certificate_changed" if changed else "pve.unknown_certificate"
+                raise ApiException(409, code, print_)
+            certificate = shown
+        client = PeerClient(host, port, password, certificate)
+        client.login()
+        client.get("/api/info")
+        with self._lock:
+            peer = Peer(
+                id=known.id if known else secrets.token_hex(6),
+                host=host,
+                port=port,
+                certificate=certificate,
+            )
+            self._save([p for p in self.all() if p.id != peer.id] + [peer])
+            self._sessions[peer.id] = client
+        return peer
+
+    def disconnect(self, peer_id: str) -> None:
+        with self._lock:
+            client = self._sessions.pop(peer_id, None)
+        if client is not None:
+            with contextlib.suppress(ApiException):  # its session ends by itself
+                client.request("POST", "/api/auth/logout")
+
+    def forget(self, peer_id: str) -> None:
+        self.disconnect(peer_id)
+        with self._lock:
+            self._save([p for p in self.all() if p.id != peer_id])

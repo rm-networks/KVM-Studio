@@ -1,0 +1,40 @@
+import { createContext, useContext } from "react";
+
+import type { PeerInfo, VmSummary } from "../../api/client";
+import { type MenuEntry, item, sep } from "../../components/menuModel";
+
+/** The other KVM Studio, and their VMs: those have ids of their own (peerScope). */
+export interface PeersActions {
+  peers: PeerInfo[];
+  /** VMs of the connected peers, by peer id; absent until first read. */
+  vms: ReadonlyMap<string, VmSummary[]>;
+  connect: (peer: PeerInfo) => void;
+  disconnect: (peer: PeerInfo) => void;
+  forget: (peer: PeerInfo) => void;
+  create: (peer: PeerInfo) => void;
+  refresh: () => void;
+  /** After a connection made in the dialog. */
+  connected: (peer: PeerInfo) => void;
+}
+
+/** Null for a guest of LAN sharing. */
+export const PeersContext = createContext<PeersActions | null>(null);
+
+export const usePeersContext = () => useContext(PeersContext);
+
+export function peerMenu(
+  peer: PeerInfo,
+  peers: PeersActions,
+  t: (key: string) => string,
+): MenuEntry[] {
+  return [
+    ...(peer.connected
+      ? [
+          item(t("menu.newVm"), undefined, () => peers.create(peer)),
+          sep,
+          item(t("pve.disconnect"), undefined, () => peers.disconnect(peer)),
+        ]
+      : [item(t("pve.connect"), undefined, () => peers.connect(peer))]),
+    item(t("pve.forget"), undefined, () => peers.forget(peer)),
+  ];
+}

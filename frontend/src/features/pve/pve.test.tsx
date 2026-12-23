@@ -158,7 +158,7 @@ describe("ConnectDialog", () => {
       .mockRejectedValueOnce(new ApiError(409, "pve.unknown_certificate", FINGERPRINT))
       .mockResolvedValueOnce(server);
     const done = vi.fn();
-    render(<ConnectDialog onConnected={done} onClose={() => {}} />);
+    render(<ConnectDialog onPeer={() => undefined} onConnected={done} onClose={() => {}} />);
     fill();
     await screen.findByText(FINGERPRINT);
     expect(connect.mock.calls[0]?.[0].accepted_fingerprint).toBeNull();
@@ -169,7 +169,7 @@ describe("ConnectDialog", () => {
 
   it("asks for the verification code when the account has one", async () => {
     vi.spyOn(api, "pveConnect").mockRejectedValue(new ApiError(409, "pve.otp_required", ""));
-    render(<ConnectDialog onConnected={() => {}} onClose={() => {}} />);
+    render(<ConnectDialog onPeer={() => undefined} onConnected={() => {}} onClose={() => {}} />);
     fill();
     expect(await screen.findByLabelText("Code de vérification")).toBeTruthy();
   });

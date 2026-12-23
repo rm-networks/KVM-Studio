@@ -37,7 +37,7 @@ export function VmActionsProvider({ children }: { children: ReactNode }) {
     (vm: VmSummary) =>
       window.setTimeout(() => {
         api
-          .listVms()
+          .listVms(vm.uuid)
           .then((vms) => {
             const now = vms.find((v) => v.uuid === vm.uuid);
             if (!now || now.state === "shutoff") return;

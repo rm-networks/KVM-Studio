@@ -55,6 +55,8 @@ GUEST_FORBIDDEN: list[tuple[frozenset[str] | None, re.Pattern[str]]] = [
     (None, re.compile(r"^/api/vms/[^/]+/export$")),
     # Proxmox VE servers: the owner's accounts on other computers.
     (None, re.compile(r"^/api/pve(/.*)?$")),
+    # Other KVM Studio, for the same reason: a guest does not hop through this one.
+    (None, re.compile(r"^/api/peers(/.*)?$")),
     # How busy the host is.
     (None, re.compile(r"^/api/host/usage$")),
     # The host's file manager, on the host's screen.

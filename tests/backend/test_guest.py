@@ -141,6 +141,8 @@ def test_the_forbidden_list_covers_the_host(app_with_sharing: FastAPI) -> None:
         "/api/vms/x/files/send",
         "/api/vms/x/files/fetch",
         "/api/pve/servers/x/vms/x/files/send",
+        "/api/peers",
+        "/api/peers/x/disconnect",
         "/api/pve/servers/x/nodes/x/shell",
         "/api/usb",
         "/api/vms/x/usb",
@@ -214,6 +216,8 @@ def test_events_socket_refused_without_a_cookie(lan: TestClient) -> None:
 def test_websocket_routes_check_the_role(app_with_sharing: FastAPI) -> None:
     sockets = [r.path for r in app_with_sharing.routes if isinstance(r, APIWebSocketRoute)]
     assert sorted(sockets) == [
+        "/api/peers/{peer_id}/api/vms/{uuid}/console",
+        "/api/peers/{peer_id}/api/vms/{uuid}/serial",
         "/api/pve/servers/{server_id}/console",
         "/api/vms/{uuid}/console",
         "/api/vms/{uuid}/serial",
