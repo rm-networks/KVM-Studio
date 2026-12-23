@@ -22,7 +22,7 @@ files = ["backend/kvmstudio", "helper/kvmstudio_helper", "tests"]
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["gi", "gi.*", "qtpy", "qtpy.*"]
+module = ["gi", "gi.*", "qtpy", "qtpy.*", "pycdlib", "pycdlib.*"]
 ignore_missing_imports = true
 
 # The modules of the Linux backend hand their callers the common types they

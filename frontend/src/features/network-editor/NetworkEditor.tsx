@@ -13,6 +13,7 @@ import { Dialog } from "../../components/Dialog";
 import { useNotifier } from "../../components/notifier";
 import { PromptDialog } from "../../components/PromptDialog";
 import { saveTextFile } from "../../platform/files";
+import { features } from "../../platform/features";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { DhcpSettingsDialog } from "./DhcpSettingsDialog";
 import { NatSettingsDialog } from "./NatSettingsDialog";
@@ -197,7 +198,10 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
     d ? t(`networks.kind.${d.kind}`) : t("networks.kind.other", { mode: n.forward_mode ?? "?" });
 
   const cidr = draft ? joinCidr(draft.ip, draft.mask) : null;
-  const effectiveAdapter = draft ? draft.kind === "nat" || draft.hostAdapter : false;
+  // Without a choice of addressing, every network has its own DHCP server and
+  // a NAT cannot do without it.
+  const { network_addressing: addressing } = features();
+  const effectiveAdapter = draft ? !addressing || draft.kind === "nat" || draft.hostAdapter : false;
 
   return (
     <>
@@ -280,7 +284,8 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
             <tbody>
               {(networks ?? []).map((n) => {
                 const d = drafts[n.name] ?? draftFrom(n);
-                const adapter = d ? d.kind === "nat" || d.hostAdapter : n.host_ip !== null;
+                const adapter =
+                  !addressing || (d ? d.kind === "nat" || d.hostAdapter : n.host_ip !== null);
                 const subnet = d ? (joinCidr(d.ip, d.mask) ?? "?") : n.subnet;
                 return (
                   <tr
@@ -301,7 +306,7 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
                           ? n.forward_mode
                           : "-"}
                     </td>
-                    <td>{adapter ? t("networks.connected") : "-"}</td>
+                    <td>{adapter && addressing ? t("networks.connected") : "-"}</td>
                     <td>
                       {(d ? d.dhcpEnabled && adapter : n.dhcp !== null)
                         ? t("networks.enabled")
@@ -369,16 +374,18 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
                   {t("networks.hostOnlyLabel")}
                 </label>
                 <hr />
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={effectiveAdapter}
-                    disabled={draft.kind === "nat"}
-                    onChange={(e) => edit({ hostAdapter: e.target.checked })}
-                  />
-                  {t("networks.hostAdapter")}
-                </label>
-                {network.bridge && (
+                {addressing && (
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={effectiveAdapter}
+                      disabled={draft.kind === "nat"}
+                      onChange={(e) => edit({ hostAdapter: e.target.checked })}
+                    />
+                    {t("networks.hostAdapter")}
+                  </label>
+                )}
+                {addressing && network.bridge && (
                   <p className="check-hint">
                     {t("networks.bridgeName", { bridge: network.bridge })}
                   </p>
@@ -387,7 +394,7 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
                   <input
                     type="checkbox"
                     checked={draft.dhcpEnabled && effectiveAdapter}
-                    disabled={!effectiveAdapter}
+                    disabled={!effectiveAdapter || (!addressing && draft.kind === "nat")}
                     onChange={(e) => {
                       const range = cidr ? defaultDhcp(cidr) : null;
                       edit({
@@ -399,7 +406,7 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
                     }}
                   />
                   {t("networks.dhcp")}
-                  {draft.dhcpEnabled && effectiveAdapter && (
+                  {addressing && draft.dhcpEnabled && effectiveAdapter && (
                     <button
                       type="button"
                       className="button net-inline-button"
@@ -455,7 +462,7 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
                 {effectiveAdapter && cidr === null && (
                   <p className="field-error">{t("networks.invalid.subnet")}</p>
                 )}
-                {effectiveAdapter && cidr !== null && (
+                {addressing && effectiveAdapter && cidr !== null && (
                   <div className="net-grid">
                     <label>
                       <span className="net-label-help">

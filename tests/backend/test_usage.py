@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pytest
 
-from kvmstudio.backend.common import cpu_meter
 from kvmstudio.backend.linux import usage
 
 
@@ -16,7 +15,8 @@ def test_figures_of_proc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     stat.write_text("cpu  100 0 100 700 100 0 0 0 50 0\ncpu0 1 1\n")
     # Between the two readings: 60 busy ticks, 40 idle ones.
     monkeypatch.setattr(
-        cpu_meter.time, "sleep", lambda _s: stat.write_text("cpu  150 0 110 730 110 0 0 0 80 0\n")
+        "kvmstudio.backend.common.cpu_meter.time.sleep",
+        lambda _s: stat.write_text("cpu  150 0 110 730 110 0 0 0 80 0\n"),
     )
     meter = usage.UsageMeter(tmp_path)
     found = meter.usage(tmp_path)

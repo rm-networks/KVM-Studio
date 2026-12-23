@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError, api, type FileListing } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
+import { folderOf } from "../../platform/paths";
 import { formatSize } from "../iso-picker/isoTree";
 import "./PathPicker.css";
 
@@ -18,7 +19,12 @@ interface Props {
   onClose: () => void;
 }
 
-const PLACE_ICONS = { home: Home, library: Library, iso: Disc3 } as const;
+const PLACE_ICONS = {
+  drive: HardDrive,
+  home: Home,
+  library: Library,
+  iso: Disc3,
+} as const;
 
 /** Browse button of a web browser: the backend lists the folders (api/files). */
 export function PathPicker({ kind, title, start, onChoose, onClose }: Props) {
@@ -49,7 +55,7 @@ export function PathPicker({ kind, title, start, onChoose, onClose }: Props) {
 
   useEffect(() => {
     // A file path starts in its folder.
-    load(start && kind === "disk" ? start.replace(/\/[^/]*$/, "") || "/" : start, true);
+    load(start && kind === "disk" ? folderOf(start) : start, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, from where it starts
   }, []);
 
@@ -103,7 +109,7 @@ export function PathPicker({ kind, title, start, onChoose, onClose }: Props) {
                 onClick={() => open(place.path)}
               >
                 <Icon aria-hidden />
-                {t(`files.place.${place.kind}`)}
+                {place.kind === "drive" ? place.path : t(`files.place.${place.kind}`)}
               </li>
             );
           })}

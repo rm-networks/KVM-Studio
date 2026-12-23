@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api, type Config, type RunningVm } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { useNotifier } from "../../components/notifier";
+import { features } from "../../platform/features";
 import "../vm/DeleteDialog.css";
 
 export type CloseReason = "quit" | "switch";
@@ -77,8 +78,8 @@ export function CloseDialog({ reason, onProceed, onCancel }: Props) {
         const policy = prefs.config.workspace.on_close;
         if (running.length === 0) proceed();
         else if (policy === "ask") setStep({ kind: "ask" });
-        else if (policy === "suspend") suspend();
-        else if (policy === "shutdown") shutdown();
+        else if (policy === "suspend" && features().suspend) suspend();
+        else if (policy === "suspend" || policy === "shutdown") shutdown();
         else if (prefs.config.workspace.close_reminder) setStep({ kind: "reminder" });
         else proceed();
       })
@@ -152,9 +153,11 @@ export function CloseDialog({ reason, onProceed, onCancel }: Props) {
             <button type="button" className="button button-primary" onClick={proceed} autoFocus>
               {t("close.keepRunning")}
             </button>
-            <button type="button" className="button" onClick={suspend}>
-              {t("close.suspend")}
-            </button>
+            {features().suspend && (
+              <button type="button" className="button" onClick={suspend}>
+                {t("close.suspend")}
+              </button>
+            )}
             <button type="button" className="button" onClick={shutdown}>
               {t("close.shutdown")}
             </button>

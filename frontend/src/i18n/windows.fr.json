@@ -1,0 +1,90 @@
+{
+  "status": {
+    "connected": "Prêt",
+    "versions": "{{driver}} {{hypervisor}}",
+    "lost": "L'hyperviseur ne répond plus, nouvelle tentative…"
+  },
+  "library": {
+    "moveFolderIntro": "Déplacer le dossier {{folder}} dans {{target}} ? Ses sous-dossiers et les fichiers de ses machines virtuelles le suivent."
+  },
+  "about": {
+    "description": "Gestionnaire de machines virtuelles pour Windows, basé sur QEMU."
+  },
+  "delete": {
+    "introRemove": "« {{name}} » sera retirée de la bibliothèque. Ses fichiers restent sur le disque.",
+    "introFiles": "« {{name}} » sera retirée de la bibliothèque, et les fichiers ci-dessous seront définitivement effacés."
+  },
+  "close": {
+    "why": "Les machines virtuelles continuent de tourner quand {{app}} se ferme : c'est QEMU qui les fait tourner, pas {{app}}. Vous les retrouvez au prochain lancement. Fermer la session Windows ou éteindre l'ordinateur les coupe : éteignez-les d'abord."
+  },
+  "clone": {
+    "summaryHint": "La source n'est pas modifiée. Les variables du firmware sont copiées."
+  },
+  "sharing": {
+    "enableHint": "Les autres ordinateurs ouvrent l'adresse HTTPS ci-dessous et se connectent avec le mot de passe invité. L'invité gère les VMs, pas les réglages de cet ordinateur. Appliqué au redémarrage ; Windows demande la première fois s'il faut laisser {{app}} passer son pare-feu.",
+    "firewallNone": "C'est Windows qui décide quels réseaux joignent ce port : Paramètres > Confidentialité et sécurité > Sécurité Windows > Pare-feu."
+  },
+  "prefs": {
+    "addLibraryHint": "Le dossier est seulement lu, jamais modifié.",
+    "removeLibraryConfirm": "« {{name}} » ({{path}}) ne sera plus proposée. Les fichiers restent en place."
+  },
+  "scan": {
+    "intro": "Parcourt un dossier et ses sous-dossiers à la recherche de machines virtuelles : disques .qcow2 regroupés par dossier. Cochez celles à reprendre dans {{app}}.",
+    "known": "Déjà dans la bibliothèque sous le nom {{name}}"
+  },
+  "networks": {
+    "hostOnlyLabel": "Host-only (réseau privé entre les machines virtuelles, coupé de l'hôte et d'Internet)",
+    "gatewayNat": "La première adresse du réseau est la passerelle et le serveur DNS des VMs.",
+    "hostIpNat": "La passerelle est aussi le serveur DNS des VMs. Elle leur donne accès à cet ordinateur : un service qui écoute ici sur 127.0.0.1 leur répond à l'adresse de la passerelle.",
+    "forwardHint": "Les connexions à l'adresse et au port de l'hôte vont à l'adresse et au port de la VM. 127.0.0.1 n'est joignable que depuis l'hôte lui-même ; 0.0.0.0 vaut pour toutes les adresses de l'hôte, une fois que Windows laisse QEMU passer son pare-feu."
+  },
+  "snapshots": {
+    "takeRunning": "La VM est allumée. Sa mémoire ne peut pas être enregistrée ici : éteignez-la pour prendre un instantané de ses disques.",
+    "rawDisks": "Un instantané n'est pas possible : ces disques ne sont pas au format qcow2 : {{disks}}."
+  },
+  "kvm": {
+    "title": "L'hyperviseur de Windows est inactif"
+  },
+  "errors": {
+    "libvirt": {
+      "unreachable": "L'hyperviseur ne répond pas. Relancez {{app}}.",
+      "denied": "Opération refusée.",
+      "error": "QEMU a renvoyé une erreur.",
+      "unsupported": "Cette opération n'est pas disponible sous Windows."
+    },
+    "scan": {
+      "known": "Cette machine virtuelle est déjà dans la bibliothèque."
+    },
+    "kvm": {
+      "hypervisor_off": "Sans lui, les machines virtuelles sont très lentes. L'étape suivante l'active."
+    }
+  },
+  "firstRun": {
+    "step": {
+      "group": "Hyperviseur de Windows"
+    },
+    "check": {
+      "kvm": {
+        "ok": "L'hyperviseur de Windows est actif : les VMs tournent à pleine vitesse",
+        "warn": "L'hyperviseur de Windows est inactif"
+      },
+      "libvirt": {
+        "ok": "{{detail}}"
+      }
+    },
+    "group": {
+      "why": "Les machines virtuelles utilisent l'hyperviseur de Windows pour tourner à pleine vitesse. C'est une fonctionnalité de Windows, désactivée au départ. S'il reste inactif après le redémarrage, activez Intel VT-x ou AMD-V dans le firmware (BIOS/UEFI) de l'ordinateur.",
+      "state": {
+        "member": "L'hyperviseur est actif.",
+        "relogin": "L'hyperviseur est activé : il fonctionnera après le redémarrage de Windows.",
+        "not_member": "L'hyperviseur est inactif."
+      },
+      "join": "Activer l'hyperviseur (administrateur)",
+      "failed": "Impossible d'activer l'hyperviseur",
+      "relogin": "Redémarrez Windows pour que l'hyperviseur fonctionne."
+    },
+    "locations": {
+      "absolute": "Indiquez un chemin complet (par exemple D:\\ISO)."
+    }
+  }
+}

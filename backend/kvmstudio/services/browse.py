@@ -8,13 +8,16 @@ of LAN sharing only the library and the ISO libraries (F-102).
 from __future__ import annotations
 
 import os
+import stat
+import string
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
 from ..config import Config
 from ..errors import ApiException
-from ..paths import in_iso_library, in_library, iso_roots, library_root, resolve
+from ..paths import is_within, iso_roots, library_root, resolve
 
 DISK_SUFFIXES = (".qcow2", ".raw", ".img")
 MAX_ENTRIES = 2000
@@ -43,11 +46,28 @@ def _places(config: Config, confined: bool) -> list[tuple[str, str]]:
     places: list[tuple[str, str]] = []
     if not confined:
         places.append(("home", str(Path.home())))
+        places += [("drive", drive) for drive in _drives()]
     root = library_root(config)
     if root is not None and root.is_dir():
         places.append(("library", str(resolve(root))))
     places += [("iso", str(resolve(p))) for p in iso_roots(config) if p.is_dir()]
     return places
+
+
+def _drives() -> list[str]:
+    """The disks of a Windows computer, which has no folder above them."""
+    if sys.platform != "win32":
+        return []
+    return [f"{letter}:\\" for letter in string.ascii_uppercase if os.path.isdir(f"{letter}:\\")]
+
+
+def _hidden(entry: os.DirEntry[str]) -> bool:
+    if sys.platform != "win32":
+        return False
+    return bool(
+        entry.stat(follow_symlinks=False).st_file_attributes
+        & (stat.FILE_ATTRIBUTE_HIDDEN | stat.FILE_ATTRIBUTE_SYSTEM)
+    )
 
 
 def _allowed(path: Path, config: Config, confined: bool) -> bool:
@@ -56,15 +76,18 @@ def _allowed(path: Path, config: Config, confined: bool) -> bool:
     root = library_root(config)
     tops = [resolve(root)] if root is not None else []
     tops += [resolve(p) for p in iso_roots(config)]
-    return path in tops or in_library(path, config) or in_iso_library(path, config)
+    return any(is_within(path, top) for top in tops)
 
 
 def listing(config: Config, path: str | None, kind: Kind, *, confined: bool) -> Listing:
     places = _places(config, confined)
     if not path:
-        path = places[0][1] if places else "/"
+        path = places[0][1] if places else Path.home().anchor
     if not os.path.isabs(path):
         raise ApiException(422, "files.not_absolute", f"{path} is not an absolute path")
+    # Before anything touches the path a guest gave: see paths._on_another_computer.
+    if not _allowed(Path(path), config, confined):
+        raise ApiException(403, "path.not_allowed", f"{path} is outside the library")
     here = resolve(path)
     if not _allowed(here, config, confined):
         raise ApiException(403, "path.not_allowed", f"{path} is outside the library")
@@ -82,6 +105,8 @@ def listing(config: Config, path: str | None, kind: Kind, *, confined: bool) -> 
         if child.name.startswith("."):
             continue
         try:
+            if _hidden(child):
+                continue
             is_dir = child.is_dir()
             is_disk = (
                 kind == "disk" and child.is_file() and child.name.lower().endswith(DISK_SUFFIXES)

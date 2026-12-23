@@ -29,5 +29,11 @@ class Capabilities:
     account_setup: bool = False
     # Rights on ISO folders the hypervisor's own account may need (first run, Preferences).
     iso_access_fix: bool = False
+    # A running VM saved to disk, resumed at its next start.
+    suspend: bool = False
+    # Network details to choose: the gateway, the host adapter, a NAT without DHCP.
+    network_addressing: bool = False
+    # Disks of a Proxmox VE server copied to this computer (over SSH).
+    remote_disk_copy: bool = False
     # A package manager the uninstall assistant can call.
     package_removal: bool = False

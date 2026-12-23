@@ -28,8 +28,9 @@ from lxml import etree
 
 from ... import rules
 from ...config import Config
+from ...names import is_file_name
 from ...paths import LIBRARY_KEY, library_root, noted_root, resolve
-from ...services.library import _SEGMENT_RE, check_folder
+from ...services.library import check_folder
 from ...services.tasks import Task
 from ..common import qemu_img
 from ..errors import BackendError, Conflict, Denied, Invalid, NotFound
@@ -87,7 +88,7 @@ def prepare(
     confined: bool = False,
 ) -> ClonePlan:
     """Check everything that can be checked before copying anything."""
-    if not _SEGMENT_RE.match(name):
+    if not is_file_name(name):
         raise Invalid("vm.bad_name", f"invalid virtual machine name: {name}")
     folder = check_folder(folder)
     root = library_root(config)

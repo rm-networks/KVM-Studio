@@ -4,8 +4,9 @@ The owner's token is only accepted from this computer, but other accounts of
 the same computer reach 127.0.0.1 too. The kernel lists every TCP socket of
 the network namespace with its owner in /proc/net/tcp and /proc/net/tcp6:
 the client's end is the line whose local address is the client's and whose
-remote address is ours. When no such line is found (another namespace, a
-kernel without /proc), the caller falls back on the token alone.
+remote address is ours. Windows lists them with their process, whose account
+is then read. When no such line is found (another namespace, a kernel without
+/proc), the caller falls back on the token alone.
 """
 
 from __future__ import annotations
@@ -74,6 +75,29 @@ def peer_uid(
     return None
 
 
+if sys.platform == "win32":
+    from .. import winapi
+
+    def own_account() -> int | bytes:
+        return winapi.own_account()
+
+    def peer_account(client: tuple[str, int], server: tuple[str, int]) -> int | bytes | None:
+        try:
+            ends = [(ipaddress.IPv4Address(h).packed, p) for h, p in (client, server)]
+        except ValueError:
+            return None  # KVM Studio only listens on IPv4
+        pid = winapi.connection_owner(ends[0], ends[1])
+        return winapi.account_of(pid) if pid is not None else None
+
+else:
+
+    def own_account() -> int | bytes:
+        return os.getuid()
+
+    def peer_account(client: tuple[str, int], server: tuple[str, int]) -> int | bytes | None:
+        return peer_uid(client, server)
+
+
 def _loopback(host: str) -> bool:
     try:
         return ipaddress.ip_address(host).is_loopback
@@ -84,20 +108,20 @@ def _loopback(host: str) -> bool:
 class LocalUserCheck:
     """Refuses loopback clients run by another account than the backend's (403)."""
 
-    def __init__(self, app: ASGIApp, uid: int | None = None) -> None:
+    def __init__(self, app: ASGIApp, account: int | bytes | None = None) -> None:
         self.app = app
-        self.uid = os.getuid() if uid is None else uid
+        self.account = own_account() if account is None else account
         self._warned: float | None = None
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] in ("http", "websocket"):
             client, server = scope.get("client"), scope.get("server")
             if client and server and _loopback(client[0]):
-                uid = peer_uid((client[0], client[1]), (server[0], server[1]))
-                if uid is None:
+                account = peer_account((client[0], client[1]), (server[0], server[1]))
+                if account is None:
                     self._warn()
-                elif uid != self.uid:
-                    log.warning("refused a local connection of uid %d", uid)
+                elif account != self.account:
+                    log.warning("refused a local connection of account %r", account)
                     await _refuse(scope, receive, send)
                     return
         await self.app(scope, receive, send)

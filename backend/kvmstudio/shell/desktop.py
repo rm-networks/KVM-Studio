@@ -42,6 +42,11 @@ def _has_qt() -> bool:
 
 
 def _set_app_id() -> None:
+    if sys.platform == "win32":
+        from ..winapi import set_application_id
+
+        set_application_id(DESKTOP_ID)
+        return
     from qtpy.QtGui import QGuiApplication
 
     QGuiApplication.setDesktopFileName(DESKTOP_ID)

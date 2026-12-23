@@ -1,4 +1,5 @@
 import type { Network, ProfileInfo } from "../../api/client";
+import { baseName } from "../../platform/paths";
 
 export interface NicDraft {
   network: string;
@@ -36,6 +37,6 @@ export function uniqueName(base: string, taken: ReadonlySet<string>): string {
 
 /** "Win11_24H2_French_x64.iso" -> "Win11_24H2_French_x64" */
 export function nameFromIso(path: string): string {
-  const file = path.slice(path.lastIndexOf("/") + 1);
+  const file = baseName(path);
   return file.replace(/\.(iso|img)$/i, "");
 }

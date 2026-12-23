@@ -1,0 +1,90 @@
+{
+  "status": {
+    "connected": "Ready",
+    "versions": "{{driver}} {{hypervisor}}",
+    "lost": "The hypervisor no longer answers, retrying…"
+  },
+  "library": {
+    "moveFolderIntro": "Move the folder {{folder}} into {{target}}? Its subfolders and the files of its virtual machines move with it."
+  },
+  "about": {
+    "description": "Virtual machine manager for Windows, built on QEMU."
+  },
+  "delete": {
+    "introRemove": "\"{{name}}\" will be removed from the library. Its files stay on disk.",
+    "introFiles": "\"{{name}}\" will be removed from the library, and the files below will be permanently erased."
+  },
+  "close": {
+    "why": "Virtual machines keep running when {{app}} closes: QEMU runs them, not {{app}}. You find them again the next time it starts. Signing out of Windows or turning the computer off cuts them: shut them down first."
+  },
+  "clone": {
+    "summaryHint": "The source is not changed. The firmware variables are copied."
+  },
+  "sharing": {
+    "enableHint": "Other computers open the HTTPS address below and log in with the guest password. The guest manages VMs, not this computer's settings. Applied on restart; Windows asks to let {{app}} through its firewall the first time.",
+    "firewallNone": "Windows decides which networks reach this port: Settings > Privacy & security > Windows Security > Firewall."
+  },
+  "prefs": {
+    "addLibraryHint": "The folder is only read, never changed.",
+    "removeLibraryConfirm": "\"{{name}}\" ({{path}}) will no longer be offered. The files stay where they are."
+  },
+  "scan": {
+    "intro": "Look through a folder and its subfolders for virtual machines: .qcow2 disks grouped by folder. Pick the ones to bring into {{app}}.",
+    "known": "Already in the library as {{name}}"
+  },
+  "networks": {
+    "hostOnlyLabel": "Host-only (private network between the VMs, cut off from the host and the Internet)",
+    "gatewayNat": "The first address of the network is the gateway and the DNS server of the VMs.",
+    "hostIpNat": "The gateway is also the DNS server of the VMs. It gives them access to this computer: a service listening on 127.0.0.1 here answers them at the gateway's address.",
+    "forwardHint": "Connections to the host address and port go to the VM address and port. 127.0.0.1 only reaches the host itself; 0.0.0.0 every address of the host, once Windows lets QEMU through its firewall."
+  },
+  "snapshots": {
+    "takeRunning": "The VM is running. Its memory cannot be saved here: shut it down to take a snapshot of its disks.",
+    "rawDisks": "A snapshot is not possible: these disks are not in the qcow2 format: {{disks}}."
+  },
+  "kvm": {
+    "title": "The hypervisor of Windows is off"
+  },
+  "errors": {
+    "libvirt": {
+      "unreachable": "The hypervisor does not answer. Restart {{app}}.",
+      "denied": "Operation denied.",
+      "error": "QEMU returned an error.",
+      "unsupported": "This operation is not available on Windows."
+    },
+    "scan": {
+      "known": "This virtual machine is already in the library."
+    },
+    "kvm": {
+      "hypervisor_off": "Without it, virtual machines run very slowly. The next step turns it on."
+    }
+  },
+  "firstRun": {
+    "step": {
+      "group": "Hypervisor of Windows"
+    },
+    "check": {
+      "kvm": {
+        "ok": "The hypervisor of Windows is on: VMs run at full speed",
+        "warn": "The hypervisor of Windows is off"
+      },
+      "libvirt": {
+        "ok": "{{detail}}"
+      }
+    },
+    "group": {
+      "why": "Virtual machines use the hypervisor of Windows to run at full speed. It is a feature of Windows, off by default. If it stays off after the restart, enable Intel VT-x or AMD-V in the firmware (BIOS/UEFI) of the computer.",
+      "state": {
+        "member": "The hypervisor is on.",
+        "relogin": "The hypervisor is turned on: it will run once Windows restarts.",
+        "not_member": "The hypervisor is off."
+      },
+      "join": "Turn on the hypervisor (administrator)",
+      "failed": "Could not turn on the hypervisor",
+      "relogin": "Restart Windows for the hypervisor to run."
+    },
+    "locations": {
+      "absolute": "Give a full path (such as D:\\ISO)."
+    }
+  }
+}

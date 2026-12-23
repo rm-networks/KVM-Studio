@@ -7,7 +7,8 @@ ISO libraries (read only). Anything else is refused with a 403.
 
 from __future__ import annotations
 
-from pathlib import Path
+import sys
+from pathlib import Path, PureWindowsPath
 
 from .config import Config
 from .errors import ApiException
@@ -69,13 +70,29 @@ def rebased(path: str, old: Path, new: Path) -> str:
     return str(new / p.relative_to(old)) if p.is_relative_to(old) else path
 
 
+def _on_another_computer(path: str | Path, base: Path) -> bool:
+    r"""True for \\server\share\... when the allowed folder is not on that share.
+
+    Resolving such a path makes Windows sign in to the server it names: a path
+    sent by a guest must be refused before that.
+    """
+    drive = PureWindowsPath(path).drive
+    return drive.startswith("\\\\") and drive.casefold() != base.drive.casefold()
+
+
 def is_within(path: str | Path, root: Path) -> bool:
     """True if path is root itself or below it, after resolving both."""
-    return resolve(path).is_relative_to(resolve(root))
+    base = resolve(root)
+    if sys.platform == "win32" and _on_another_computer(path, base):
+        return False
+    return resolve(path).is_relative_to(base)
 
 
 def is_strictly_within(path: str | Path, root: Path) -> bool:
-    resolved, base = resolve(path), resolve(root)
+    base = resolve(root)
+    if sys.platform == "win32" and _on_another_computer(path, base):
+        return False
+    resolved = resolve(path)
     return resolved != base and resolved.is_relative_to(base)
 
 

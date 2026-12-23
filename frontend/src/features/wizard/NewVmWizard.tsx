@@ -15,6 +15,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { MemoryField } from "../../components/MemoryField";
 import { Wizard } from "../../components/Wizard";
 import { useNotifier } from "../../components/notifier";
+import { inFolder } from "../../platform/paths";
 import { BrowseButton } from "../files/BrowseButton";
 import { IsoPicker } from "../iso-picker/IsoPicker";
 import { isValidName } from "../library/names";
@@ -180,7 +181,9 @@ export function NewVmWizard({
     }
   };
 
-  const libraryPath = library?.root ? `${library.root}${folder ? `/${folder}` : ""}/${name}` : "";
+  const libraryPath = library?.root
+    ? inFolder(library.root, ...(folder ? folder.split("/") : []), name)
+    : "";
 
   const at = visible.indexOf(step);
 

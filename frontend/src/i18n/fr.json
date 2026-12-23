@@ -172,7 +172,8 @@
       "no_controller": "La machine virtuelle n'avait pas de contrôleur USB. Il a été ajouté : il est prêt au prochain démarrage.",
       "attach_failed": "libvirt n'a pas pu connecter le périphérique.",
       "detach_failed": "libvirt n'a pas pu déconnecter le périphérique.",
-      "not_connected": "Ce périphérique n'est pas connecté à cette machine virtuelle."
+      "not_connected": "Ce périphérique n'est pas connecté à cette machine virtuelle.",
+      "unsupported": "Les périphériques USB de l'hôte ne peuvent pas être connectés à une VM sur ce système."
     },
     "auth": {
       "invalid_token": "Session invalide. Relancez {{app}} ou, en mode web, ouvrez le lien affiché dans le terminal.",
@@ -218,7 +219,10 @@
       "has_linked_clones": "Des clones liés dépendent de cette machine virtuelle : elle ne peut être ni supprimée ni déplacée tant qu'ils existent.",
       "disk_in_iso_library": "Les bibliothèques ISO sont en lecture seule : copiez plutôt le disque.",
       "no_disk": "Ce fichier de disque n'existe pas.",
-      "disk_not_absolute": "Donnez le chemin complet du disque, commençant par /."
+      "disk_not_absolute": "Donnez le chemin complet du disque, commençant par /.",
+      "no_secure_boot": "Secure Boot n'est pas disponible sur ce système.",
+      "no_suspend": "Suspendre une VM n'est pas disponible sur ce système.",
+      "nvram_failed": "Les variables UEFI de la VM n'ont pas pu être écrites."
     },
     "request": {
       "invalid": "Requête invalide."
@@ -242,7 +246,12 @@
       "exists": "Un réseau porte déjà ce nom.",
       "bridge_taken": "Ce pont kvmnet est déjà utilisé.",
       "not_editable": "Ce réseau n'est ni Host-only ni NAT : modifiez-le dans virt-manager.",
-      "in_use": "Des machines virtuelles utilisent ce réseau."
+      "in_use": "Des machines virtuelles utilisent ce réseau.",
+      "bad_forward": "Cette règle de redirection de port n'est pas valide.",
+      "forward_failed": "Le port n'a pas pu être ouvert : un autre programme l'utilise peut-être.",
+      "gateway_fixed": "La passerelle d'un réseau ne peut pas être changée sur ce système.",
+      "nat_needs_dhcp": "Un réseau NAT donne toujours les adresses par DHCP sur ce système.",
+      "not_nat": "Seuls les réseaux NAT redirigent des ports."
     },
     "library": {
       "no_location": "Aucun emplacement des machines virtuelles n'est configuré.",
@@ -293,7 +302,8 @@
     },
     "uninstall": {
       "plan_changed": "Quelque chose a changé depuis l'affichage (fichier ou machine virtuelle). Relancez l'assistant.",
-      "not_packaged": "{{app}} n'est pas installé par le paquet."
+      "not_packaged": "{{app}} n'est pas installé par le paquet.",
+      "from_settings": "Désinstallez {{app}} dans les Paramètres de Windows, rubrique Applications."
     },
     "guest": {
       "no_xorriso": "xorriso n'est pas installé : impossible de créer le CD des outils.",
@@ -306,7 +316,8 @@
     },
     "clone": {
       "unreadable_disk": "Un disque de la source n'est pas lisible par votre compte.",
-      "unsupported_disk": "Un disque de la source n'est pas un fichier : il ne peut pas être cloné."
+      "unsupported_disk": "Un disque de la source n'est pas un fichier : il ne peut pas être cloné.",
+      "failed": "La copie a échoué."
     },
     "task": {
       "failed": "L'opération a échoué.",
@@ -316,7 +327,10 @@
       "bad_name": "Un nom d'instantané ne prend que des lettres sans accent, des chiffres, des tirets, des tirets bas et des points.",
       "memory_required": "libvirt ne prend l'instantané d'une VM allumée qu'avec sa mémoire.",
       "linked_clones": "Des clones liés utilisent les disques de cette VM : ses instantanés ne peuvent pas changer.",
-      "exists": "Un instantané porte déjà ce nom."
+      "exists": "Un instantané porte déjà ce nom.",
+      "failed": "L'opération sur l'instantané a échoué.",
+      "no_disk": "Cette machine virtuelle n'a aucun disque à enregistrer.",
+      "power_off_first": "Éteignez la machine virtuelle pour prendre un instantané."
     },
     "kvm": {
       "no_cpu_support": "Le processeur n'annonce aucune virtualisation matérielle. Activez Intel VT-x ou AMD-V dans le firmware (BIOS/UEFI).",
@@ -330,7 +344,8 @@
     },
     "serial": {
       "none": "Cette machine virtuelle n'a pas de console série.",
-      "stalled": "La console série ne lit pas ce qui est tapé."
+      "stalled": "La console série ne lit pas ce qui est tapé.",
+      "busy": "La console série est déjà ouverte ailleurs."
     },
     "disk": {
       "hotplug_refused": "La machine virtuelle en marche n'a pas accepté ce disque (disque SATA, ou plus d'emplacement PCIe libre). Éteignez-la, puis ajoutez le disque.",
@@ -396,7 +411,17 @@
       "ssh_unknown": "La clé SSH du serveur n'est pas connue.",
       "ssh_changed": "La clé SSH du serveur a changé.",
       "no_console": "La console n'est plus disponible.",
-      "upload_cut": "Le serveur a coupé la copie plusieurs fois : lui ou cet ordinateur est trop chargé. Réessayez plus tard."
+      "upload_cut": "Le serveur a coupé la copie plusieurs fois : lui ou cet ordinateur est trop chargé. Réessayez plus tard.",
+      "no_copy_here": "Copier une VM distante sur cet ordinateur n'est pas disponible sur ce système."
+    },
+    "options": {
+      "no_folder": "Le dossier de cette machine virtuelle est introuvable."
+    },
+    "qemu": {
+      "missing": "QEMU est absent : réinstallez {{app}}."
+    },
+    "setup": {
+      "failed": "Windows n'a pas pu activer l'hyperviseur."
     }
   },
   "about": {

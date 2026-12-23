@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { CdromDevice, UsbDevice, VmSummary } from "../../api/client";
 import { type MenuEntry, item, sep, sub } from "../../components/menuModel";
+import { baseName } from "../../platform/paths";
 import { useConsole } from "../console/consoleRegistry";
 import { hotkeyKeys, hotkeyLabel, useHotkeys } from "../console/hotkeys";
 import { formatSize } from "../iso-picker/isoTree";
@@ -58,7 +59,7 @@ export function useVmMenu(
     sub(
       t("menu.cdrom", {
         target: drive.target,
-        media: drive.path ? drive.path.slice(drive.path.lastIndexOf("/") + 1) : t("menu.noMedia"),
+        media: drive.path ? baseName(drive.path) : t("menu.noMedia"),
       }),
       [
         item(

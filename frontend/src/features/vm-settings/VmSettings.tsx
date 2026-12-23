@@ -24,6 +24,7 @@ import { Dialog } from "../../components/Dialog";
 import { MemoryField } from "../../components/MemoryField";
 import { nominalHost } from "../../components/memorySizes";
 import { useNotifier } from "../../components/notifier";
+import { baseName } from "../../platform/paths";
 import { IsoPicker } from "../iso-picker/IsoPicker";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { OptionsTab } from "./OptionsTab";
@@ -47,7 +48,7 @@ interface NicEdit {
 }
 
 function fileName(path: string | null): string | null {
-  return path ? path.slice(path.lastIndexOf("/") + 1) : null;
+  return path ? baseName(path) : null;
 }
 
 export function VmSettings({ vm, onClose }: { vm: VmSummary; onClose: () => void }) {

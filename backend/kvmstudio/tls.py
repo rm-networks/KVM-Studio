@@ -1,4 +1,5 @@
-"""Self-signed certificate of LAN sharing, made with openssl.
+"""Self-signed certificate of LAN sharing, made with openssl, or with the
+cryptography package on Windows, which has no openssl program.
 
 Valid two years and naming the computer's addresses, so that a guest's
 browser can match it. It is made again when it is about to expire, when it
@@ -14,6 +15,7 @@ import os
 import socket
 import ssl
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -86,7 +88,7 @@ def describe(cert: Path) -> tuple[float, float, set[str]] | None:
 
 
 def needs_renewal(cert: Path, addresses: list[str], now: float | None = None) -> bool:
-    found = describe(cert)
+    found = _read(cert)
     if found is None:
         return True
     start, end, names = found
@@ -107,7 +109,7 @@ def ensure_certificate(addresses: list[str], folder: Path | None = None) -> tupl
     host = socket.gethostname() or "kvm-studio"
     old = os.umask(0o077)
     try:
-        _openssl(host, addresses, cert, key)
+        _make(host, addresses, cert, key)
     finally:
         os.umask(old)
     return cert, key
@@ -149,6 +151,14 @@ def _openssl(host: str, addresses: list[str], cert: Path, key: Path) -> None:
         )
     except (OSError, subprocess.SubprocessError) as exc:
         raise TlsError(str(exc)) from exc
+
+
+if sys.platform == "win32":
+    from . import tls_windows
+
+    _read, _make = tls_windows.describe, tls_windows.make
+else:
+    _read, _make = describe, _openssl
 
 
 def fingerprint(cert: Path) -> str:

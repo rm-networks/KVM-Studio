@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 import type { PowerAction, PveServer } from "../../api/client";
 import { type MenuEntry, item, sep, sub } from "../../components/menuModel";
 import { openLink } from "../../platform/links";
+import { features } from "../../platform/features";
 import { POWER_ACTIONS, powerAllowed } from "../vm/power";
 import { type PveActions, type RemoteVm, webAddress } from "./pveContext";
 
@@ -31,7 +32,9 @@ export function remoteMenu(remote: RemoteVm, pve: PveActions, t: TFunction): Men
         : []),
     ]),
     sep,
-    item(t("pve.download"), undefined, off ? () => pve.download(remote) : undefined),
+    ...(features().remote_disk_copy
+      ? [item(t("pve.download"), undefined, off ? () => pve.download(remote) : undefined)]
+      : []),
     sub(t("menu.manage"), [
       item(t("menu.clone"), undefined, () => pve.clone(remote)),
       ...(vm.template

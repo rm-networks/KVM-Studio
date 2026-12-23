@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import contextlib
-import re
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, Response
@@ -12,6 +11,7 @@ from ..backend.types import DomainState, KeepReason, PowerAction
 from ..context import Context
 from ..errors import ApiException
 from ..events import EventHub
+from ..names import is_file_name
 from ..paths import is_strictly_within, library_root
 from ..services import deletion, library, templates, vm_view
 from ..services.library import Drift, Files
@@ -20,11 +20,10 @@ router = APIRouter(prefix="/vms", tags=["vms"])
 
 
 # Names end up as folder names: no slash, no control characters, no leading dot.
-_NAME_RE = re.compile(r"^(?![.\s])[^/\\\x00-\x1f\x7f]{1,64}(?<!\s)$")
 
 
 def _check_name(name: str) -> str:
-    if not _NAME_RE.match(name):
+    if not is_file_name(name):
         raise ValueError("invalid virtual machine name")
     return name
 

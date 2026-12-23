@@ -13,8 +13,9 @@ from uuid import uuid4
 
 from ... import rules
 from ...config import Config
+from ...names import is_file_name
 from ...paths import LIBRARY_KEY, confine, in_library, library_root, noted_root, resolve
-from ...services.library import _SEGMENT_RE, check_folder
+from ...services.library import check_folder
 from ...services.tasks import Task
 from ..common import ova, ovf, qemu_img
 from ..common.disk_files import existing_disk, move_file
@@ -55,7 +56,7 @@ def free_target(bus: str, *machines: Machine) -> str:
 
 def new_vm_dir(config: Config, store: Store, name: str, folder: str) -> tuple[Path, str]:
     """The folder a new VM will have, and its library folder; nothing is made yet."""
-    if not _SEGMENT_RE.match(name):
+    if not is_file_name(name, windows=True):
         raise Invalid("vm.bad_name", f"invalid virtual machine name: {name}")
     folder = check_folder(folder)
     root = library_root(config)

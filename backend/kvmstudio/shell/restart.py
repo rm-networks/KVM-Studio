@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 
 # Exit status of the backend child meaning "please restart the whole app".
@@ -31,4 +32,8 @@ def exec_restart() -> None:
     sys.stdout.flush()
     sys.stderr.flush()
     args = [sys.executable, "-P", "-m", "kvmstudio", *restart_argv(sys.argv[1:])]
+    if sys.platform == "win32":
+        # execv there starts another process anyway, and splits paths with spaces.
+        subprocess.Popen(args)  # noqa: S603
+        os._exit(0)
     os.execv(sys.executable, args)  # noqa: S606

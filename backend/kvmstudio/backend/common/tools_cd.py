@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from typing import Literal
@@ -64,6 +65,21 @@ def checked_virtio_iso(config: Config) -> Path:
     return path
 
 
+if sys.platform == "win32":
+    from .cd_image import extract, write_cd
+else:
+
+    def extract(iso: Path, name: str, dest: Path) -> None:
+        """Copy a file of the top folder of an ISO image."""
+        _xorriso(["-osirrox", "on", "-indev", str(iso), "-extract", f"/{name}", str(dest)])
+
+    def write_cd(content: Path, label: str, dest: Path) -> None:
+        # Rock Ridge (-r: owned by root, readable by all) keeps install.sh executable;
+        # Joliet gives Windows its long names.
+        _xorriso(["-as", "mkisofs", "-quiet", "-V", label, "-J", "-r",
+                  "-o", str(dest), str(content)])  # fmt: skip
+
+
 def _xorriso(args: list[str]) -> None:
     try:
         subprocess.run(  # noqa: S603
@@ -82,8 +98,7 @@ def _xorriso(args: list[str]) -> None:
 def extract_installer(virtio: Path, dest: Path) -> None:
     """Copy the guest tools installer out of the virtio-win ISO, which is only read."""
     try:
-        _xorriso(["-osirrox", "on", "-indev", str(virtio), "-extract", f"/{WINDOWS_INSTALLER}",
-                  str(dest)])  # fmt: skip
+        extract(virtio, WINDOWS_INSTALLER, dest)
     except BackendError as exc:
         if exc.code != "guest.iso_failed":
             raise
@@ -104,11 +119,8 @@ def build_iso(family: Literal["windows", "linux"], dest: Path, virtio: Path | No
         if virtio is not None:
             extract_installer(virtio, content / WINDOWS_INSTALLER)
         partial = dest.with_suffix(".iso.part")
-        # Rock Ridge (-r: owned by root, readable by all) keeps install.sh executable;
-        # Joliet gives Windows its long names.
         try:
-            _xorriso(["-as", "mkisofs", "-quiet", "-V", VOLUME_ID, "-J", "-r",
-                      "-o", str(partial), str(content)])  # fmt: skip
+            write_cd(content, VOLUME_ID, partial)
         except BackendError:
             partial.unlink(missing_ok=True)
             raise

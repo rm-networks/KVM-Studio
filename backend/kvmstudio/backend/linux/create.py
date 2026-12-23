@@ -12,8 +12,9 @@ from lxml import etree
 
 from ... import rules
 from ...config import Config
+from ...names import is_file_name
 from ...paths import confine, in_library, library_root, noted_root
-from ...services.library import _SEGMENT_RE, check_folder
+from ...services.library import check_folder
 from ..common import qemu_img
 from ..common.disk_files import existing_disk, move_file
 from ..errors import Conflict, Failed, Invalid, NotFound
@@ -54,7 +55,7 @@ def nic_target(uuid: str, index: int) -> str:
 
 
 def _check(conn: LibvirtConnection, config: Config, vm: NewVm) -> tuple[Path, str]:
-    if not _SEGMENT_RE.match(vm.name):
+    if not is_file_name(vm.name):
         raise Invalid("vm.bad_name", f"invalid virtual machine name: {vm.name}")
     if vm.profile not in PROFILES:
         raise Invalid("vm.bad_profile", f"unknown profile {vm.profile}")

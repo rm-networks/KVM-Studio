@@ -18,6 +18,8 @@ import { useNotifier } from "../../components/notifier";
 import { folderPicker } from "../../platform/folders";
 import { LANGUAGE_NAMES, languages } from "../../i18n";
 import { openLink } from "../../platform/links";
+import { isAbsolutePath } from "../../platform/paths";
+import { features } from "../../platform/features";
 import { CloseDialog } from "../session/CloseDialog";
 import { SharingPrefs } from "../sharing/SharingPrefs";
 import { DEFAULT_HOTKEYS } from "../console/hotkeys";
@@ -181,7 +183,7 @@ export function PreferencesDialog({ onClose, onSaved, onScan }: Props) {
   const iso = config?.iso_libraries[selectedIso];
   const virtioPath = config?.defaults.virtio_win_iso ?? "";
   const virtioOutside =
-    virtioPath.startsWith("/") && !inIsoLibrary(virtioPath, config?.iso_libraries ?? []);
+    isAbsolutePath(virtioPath) && !inIsoLibrary(virtioPath, config?.iso_libraries ?? []);
 
   /** The server saved the library list: take it, keep the other unsaved edits. */
   const applyIsoChange = (change: IsoLibraryChange) => {
@@ -261,7 +263,14 @@ export function PreferencesDialog({ onClose, onSaved, onScan }: Props) {
                       })
                     }
                   >
-                    {(["keep", "ask", "suspend", "shutdown"] as const).map((v) => (
+                    {(
+                      [
+                        "keep",
+                        "ask",
+                        ...(features().suspend ? ["suspend"] : []),
+                        "shutdown",
+                      ] as const
+                    ).map((v) => (
                       <option key={v} value={v}>
                         {t(`prefs.onCloseChoice.${v}`)}
                       </option>
@@ -699,7 +708,7 @@ export function AddIsoLibraryDialog({
   const [path, setPath] = useState(initialPath);
   const [recursive, setRecursive] = useState(true);
   const [busy, setBusy] = useState(false);
-  const valid = name.trim() !== "" && path.startsWith("/");
+  const valid = name.trim() !== "" && isAbsolutePath(path);
   const add = () => {
     setBusy(true);
     api

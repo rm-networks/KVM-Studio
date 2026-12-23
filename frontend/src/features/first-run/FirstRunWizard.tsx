@@ -7,6 +7,7 @@ import { Wizard } from "../../components/Wizard";
 import { useNotifier } from "../../components/notifier";
 import { LANGUAGE_NAMES, type Language, languages } from "../../i18n";
 import { folderPicker } from "../../platform/folders";
+import { isAbsolutePath } from "../../platform/paths";
 import { RestartPrompt } from "../preferences/PreferencesDialog";
 import "./FirstRunWizard.css";
 
@@ -77,8 +78,8 @@ export function FirstRunWizard({ onClose, onSaved }: Props) {
   }, [notifyError, t]);
 
   const index = STEPS.indexOf(step);
-  const locationValid = vmLocation.startsWith("/");
-  const isoValid = isoPath === "" || isoPath.startsWith("/");
+  const locationValid = isAbsolutePath(vmLocation);
+  const isoValid = isoPath === "" || isAbsolutePath(isoPath);
   const ready: Record<Step, boolean> = {
     welcome: true,
     checks: status !== null,

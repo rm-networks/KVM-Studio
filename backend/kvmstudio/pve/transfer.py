@@ -109,6 +109,8 @@ def prepare_download(
     if vm_dir.exists():
         raise ApiException(409, "library.exists", f"{vm_dir} already exists")
 
+    if not backend.capabilities.remote_disk_copy:
+        raise ApiException(409, "pve.no_copy_here", "Disks cannot be copied to this computer")
     source = remote.config_of(client, vm)
     volumes: list[_Volume] = []
     used = 0  # what the server says is written, when it knows (thin volumes)

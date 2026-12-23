@@ -4,6 +4,8 @@ import { initReactI18next } from "react-i18next";
 import { APP_NAME } from "../brand";
 import en from "./en.json";
 import fr from "./fr.json";
+import windowsEn from "./windows.en.json";
+import windowsFr from "./windows.fr.json";
 
 export const languages = ["en", "fr"] as const;
 export type Language = (typeof languages)[number];
@@ -41,5 +43,11 @@ void i18n.use(initReactI18next).init({
   fallbackLng: "en",
   interpolation: { escapeValue: false, defaultVariables: { app: APP_NAME } },
 });
+
+/** Replaces the texts that speak of libvirt and Linux by those of Windows. */
+export function speakOfWindows(): void {
+  i18n.addResourceBundle("en", "translation", windowsEn, true, true);
+  i18n.addResourceBundle("fr", "translation", windowsFr, true, true);
+}
 
 export default i18n;

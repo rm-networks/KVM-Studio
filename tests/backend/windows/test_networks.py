@@ -8,6 +8,7 @@ import shutil
 import socket
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -149,7 +150,7 @@ def test_a_stopped_or_absent_network_takes_no_card(lab: Lab) -> None:
         {"host_port": 70000}, {"description": "x" * 201},
     ],
 )  # fmt: skip
-def test_a_bad_rule_is_refused(lab: Lab, bad: dict[str, object]) -> None:
+def test_a_bad_rule_is_refused(lab: Lab, bad: dict[str, Any]) -> None:
     lab.nets.create("lab", 2, nat())
     with pytest.raises(Invalid):
         lab.nets.set_port_forwards("lab", [rule(2222, **bad)])

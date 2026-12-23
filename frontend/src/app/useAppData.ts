@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, type AppInfo, type LibraryInfo, type VmSummary } from "../api/client";
 import { type ServerEvent, subscribeEvents } from "../api/events";
 import { setViewers } from "../features/console/viewers";
+import { setFeatures } from "../platform/features";
 
 export interface AppData {
   info: AppInfo | null;
@@ -58,6 +59,7 @@ export function useAppData(): AppData {
     Promise.all([api.info(), api.listVms(), api.library()])
       .then(([nextInfo, nextVms, nextLibrary]) => {
         if (cancelled) return;
+        setFeatures(nextInfo.features);
         setInfo(nextInfo);
         setVms(nextVms);
         remember(nextVms);

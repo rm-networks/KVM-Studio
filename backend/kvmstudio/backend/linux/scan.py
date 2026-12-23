@@ -15,8 +15,9 @@ from lxml import etree
 
 from ...config import Config
 from ...errors import ApiException
+from ...names import is_file_name
 from ...paths import library_root, resolve
-from ...services.library import _SEGMENT_RE, create_folder
+from ...services.library import create_folder
 from .. import BackendError
 from ..common import found_files, qemu_img
 from ..profiles import PROFILES
@@ -210,7 +211,7 @@ def import_found(
     _files, _uuids, names = _known(conn)
     for item, mode in _picked(conn, top, choices):
         try:
-            if not _SEGMENT_RE.match(item.name) or item.name in names:
+            if not is_file_name(item.name) or item.name in names:
                 raise ApiException(409, "vm.exists", f"{item.name} already exists")
             if item.folder:
                 root = library_root(config)

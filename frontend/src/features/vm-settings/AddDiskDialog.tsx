@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { api } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
+import { isAbsolutePath } from "../../platform/paths";
 import { BrowseButton } from "../files/BrowseButton";
 
 type Bus = "virtio" | "sata" | "scsi";
@@ -34,7 +35,7 @@ export function AddDiskDialog({ uuid, off, onAdd, onCancel }: Props) {
     };
   }, [uuid]);
 
-  const valid = source === "new" ? size >= 1 : existing.trim().startsWith("/");
+  const valid = source === "new" ? size >= 1 : isAbsolutePath(existing.trim());
 
   return (
     <Dialog

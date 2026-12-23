@@ -16,14 +16,13 @@ import struct
 from ctypes import wintypes
 from pathlib import Path
 
+from ...winapi import process, rows, table
 from ..errors import Denied, Failed
 
 _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-_iphlpapi = ctypes.WinDLL("iphlpapi")
 _shell32 = ctypes.WinDLL("shell32", use_last_error=True)
 _psapi = ctypes.WinDLL("psapi", use_last_error=True)
 
-_ERROR_INSUFFICIENT_BUFFER = 122
 _ERROR_CANCELLED = 1223
 _REBOOT_REQUIRED = 3010
 _AF_INET = 2
@@ -70,8 +69,6 @@ class _ShellExecute(ctypes.Structure):
     ]
 
 
-_kernel32.OpenProcess.restype = wintypes.HANDLE
-_kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
 _kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 _kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
 _kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
@@ -80,26 +77,6 @@ _psapi.GetProcessMemoryInfo.argtypes = [
     ctypes.POINTER(_ProcessMemory),
     wintypes.DWORD,
 ]
-
-
-def _table(function: str, *arguments: int) -> bytes:
-    """A table of iphlpapi, in a buffer of the size it asks for."""
-    call = getattr(_iphlpapi, function)
-    size = wintypes.DWORD(0)
-    buffer = ctypes.create_string_buffer(0)
-    for _ in range(5):  # it may grow between two calls
-        code = call(buffer, ctypes.byref(size), *arguments)
-        if code == 0:
-            return buffer.raw
-        if code != _ERROR_INSUFFICIENT_BUFFER:
-            break
-        buffer = ctypes.create_string_buffer(size.value)
-    return b"\0\0\0\0"
-
-
-def _rows(data: bytes, size: int) -> list[bytes]:
-    count = struct.unpack_from("<I", data)[0]
-    return [data[4 + i * size : 4 + (i + 1) * size] for i in range(count)]
 
 
 def run_as_administrator(program: Path, parameters: str) -> int:
@@ -154,7 +131,7 @@ class Win32System:
     def addresses(self) -> list[tuple[str, ipaddress.IPv4Interface]]:
         names = dict(socket.if_nameindex())
         found = []
-        for row in _rows(_table("GetIpAddrTable", 0), 24):
+        for row in rows(table("GetIpAddrTable", 0), 24):
             address, index, mask = struct.unpack_from("<4sI4s", row)
             interface = ipaddress.IPv4Interface(
                 f"{ipaddress.IPv4Address(address)}/{ipaddress.IPv4Address(mask)}"
@@ -164,9 +141,9 @@ class Win32System:
         return found
 
     def listening_ports(self) -> dict[str, list[int]]:
-        def ports(function: str, family: int, table: int, size: int, offset: int) -> set[int]:
-            rows = _rows(_table(function, 0, family, table, 0), size)
-            return {struct.unpack_from("!H", row, offset)[0] for row in rows}
+        def ports(function: str, family: int, kind: int, size: int, offset: int) -> set[int]:
+            found = rows(table(function, 0, family, kind, 0), size)
+            return {struct.unpack_from("!H", row, offset)[0] for row in found}
 
         # Tables of listeners with their process: 3 for TCP, 1 for UDP.
         tcp = ports("GetExtendedTcpTable", _AF_INET, 3, 24, 8)
@@ -176,16 +153,12 @@ class Win32System:
         return {"tcp": sorted(tcp), "udp": sorted(udp)}
 
     def process_memory(self, pid: int) -> int:
-        handle = _kernel32.OpenProcess(0x1000, False, pid)  # query limited information
-        if not handle:
-            return 0
-        try:
+        with process(pid) as handle:
             memory = _ProcessMemory()
             memory.size = ctypes.sizeof(memory)
-            _psapi.GetProcessMemoryInfo(handle, ctypes.byref(memory), memory.size)
+            if handle:
+                _psapi.GetProcessMemoryInfo(handle, ctypes.byref(memory), memory.size)
             return int(memory.working_set)
-        finally:
-            _kernel32.CloseHandle(handle)
 
     def accelerator(self) -> str | None:
         try:

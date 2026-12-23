@@ -2,14 +2,13 @@
 
 A single guest account, usable by several people at once. Its password is set
 by the owner in Preferences > Interface and stored as an argon2 hash in
-$XDG_CONFIG_HOME/kvm-studio/guest.hash. A login opens a session (cookie,
+guest.hash of the settings folder. A login opens a session (cookie,
 HttpOnly, Secure, SameSite=Strict) that expires after inactivity. Too many
 failures from one address lock it out for a while.
 """
 
 from __future__ import annotations
 
-import os
 import secrets
 import threading
 import time
@@ -21,6 +20,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import Argon2Error
 
 from ..config import config_dir
+from ..private_files import write_private
 
 COOKIE = "kvmstudio_session"
 SESSION_IDLE_S = 30 * 60
@@ -47,13 +47,7 @@ def has_password(path: Path | None = None) -> bool:
 
 def set_password(password: str, path: Path | None = None) -> None:
     """Store the argon2 hash only, readable by the user alone."""
-    path = path or hash_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(fd, "w", encoding="ascii") as out:
-        out.write(_hasher.hash(password) + "\n")
-    os.replace(tmp, path)
+    write_private(path or hash_path(), f"{_hasher.hash(password)}\n".encode("ascii"))
 
 
 def check_password(password: str, path: Path | None = None) -> bool:

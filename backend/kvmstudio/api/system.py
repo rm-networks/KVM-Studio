@@ -41,10 +41,22 @@ class UiPreferences(BaseModel):
     hotkeys: list[Hotkey] | None
 
 
+class Features(BaseModel):
+    """What the hypervisor of this computer offers: the interface hides the rest."""
+
+    engine: str
+    usb: bool
+    suspend: bool
+    snapshots_with_memory: bool
+    network_addressing: bool
+    remote_disk_copy: bool
+
+
 class AppInfo(BaseModel):
     version: str
     mode: Mode
     libvirt: LibvirtInfo
+    features: Features
     ui: UiPreferences
     # Only for a QEMU connection (not the test driver).
     kvm: KvmInfo | None = None
@@ -58,6 +70,7 @@ def health() -> Health:
 
 def info(ctx: Context, request: Request) -> AppInfo:
     host = ctx.backend.host.info()
+    able = ctx.backend.capabilities
     return AppInfo(
         version=__version__,
         mode=ctx.mode,
@@ -67,6 +80,14 @@ def info(ctx: Context, request: Request) -> AppInfo:
             driver=host.driver,
             libvirt_version=host.libvirt_version,
             hypervisor_version=host.hypervisor_version,
+        ),
+        features=Features(
+            engine=able.name,
+            usb=able.usb_passthrough,
+            suspend=able.suspend,
+            snapshots_with_memory=able.snapshots_with_memory,
+            network_addressing=able.network_addressing,
+            remote_disk_copy=able.remote_disk_copy,
         ),
         ui=UiPreferences(
             theme=ctx.config.ui.theme,

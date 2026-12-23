@@ -7,7 +7,6 @@ asked at each connection and stay in memory until it is closed.
 
 from __future__ import annotations
 
-import os
 import re
 import secrets
 import threading
@@ -17,6 +16,7 @@ from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from ..config import config_dir
 from ..errors import ApiException
+from ..private_files import write_private
 from . import client as api
 
 _HOST_RE = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$|^[0-9A-Fa-f:]{2,45}$")
@@ -61,13 +61,7 @@ class Servers:
             raise ApiException(500, "pve.servers_file", f"{servers_path()}: {exc}") from exc
 
     def _save(self, servers: list[Server]) -> None:
-        path = servers_path()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
-        with os.fdopen(fd, "wb") as f:
-            f.write(_LIST.dump_json(servers, indent=2) + b"\n")
-        os.replace(tmp, path)
+        write_private(servers_path(), _LIST.dump_json(servers, indent=2) + b"\n")
 
     def server(self, server_id: str) -> Server:
         for server in self.all():

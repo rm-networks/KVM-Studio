@@ -36,6 +36,9 @@ CAPABILITIES = Capabilities(
     account_setup=True,
     iso_access_fix=True,
     package_removal=True,
+    suspend=True,
+    network_addressing=True,
+    remote_disk_copy=True,
 )
 
 

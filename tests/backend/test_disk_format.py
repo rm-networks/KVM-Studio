@@ -21,6 +21,7 @@ from lxml import etree
 from kvmstudio.backend.common import qemu_img
 from kvmstudio.backend.linux import clone, create, disks, scan
 from kvmstudio.backend.linux.connection import LibvirtConnection
+from kvmstudio.backend.types import ExistingMode
 from kvmstudio.config import Config
 from kvmstudio.errors import ApiException
 from kvmstudio.services.tasks import Task
@@ -194,7 +195,7 @@ def test_guest_cannot_attach_the_disk_of_another_vm(
     assert (err.value.status, err.value.code) == (403, "disk.in_use")
 
 
-def new_from(name: str, existing: Path, mode: create.ExistingMode, confined: bool) -> create.NewVm:
+def new_from(name: str, existing: Path, mode: ExistingMode, confined: bool) -> create.NewVm:
     return create.NewVm(
         name=name,
         folder="",

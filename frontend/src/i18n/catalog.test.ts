@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { APP_NAME } from "../brand";
 import en from "./en.json";
 import fr from "./fr.json";
+import windowsEn from "./windows.en.json";
+import windowsFr from "./windows.fr.json";
 
 type Tree = { [key: string]: string | Tree };
 
@@ -101,6 +103,16 @@ describe("translations", () => {
     expect([...english.keys()].filter((k) => !french.has(k))).toEqual([]);
     for (const [key, text] of english) {
       expect(variables(french.get(key) ?? ""), key).toEqual(variables(text));
+    }
+  });
+
+  it("only change what differs on Windows", () => {
+    const [ours, theirs] = [flatten(windowsEn), flatten(windowsFr)];
+    expect([...theirs.keys()]).toEqual([...ours.keys()]);
+    for (const [key, text] of ours) {
+      expect(variables(theirs.get(key) ?? ""), key).toEqual(variables(text));
+      expect(text + theirs.get(key), key).not.toMatch(new RegExp(`${APP_NAME}|libvirt|Linux`));
+      expect(english.get(key), key).not.toBe(text);
     }
   });
 

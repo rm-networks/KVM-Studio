@@ -99,7 +99,7 @@ def profiles() -> list[ProfileInfo]:
 
 @router.get("/profiles/guess")
 def guess(iso: Annotated[str, Query()]) -> Guess:
-    return Guess(profile=guess_profile(iso.rsplit("/", 1)[-1]))
+    return Guess(profile=guess_profile(iso.replace("\\", "/").rsplit("/", 1)[-1]))
 
 
 @router.get("/host")

@@ -5,6 +5,7 @@ import { api, type FoundVm, type ScanChoice } from "../../api/client";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Dialog } from "../../components/Dialog";
 import { useNotifier } from "../../components/notifier";
+import { baseName } from "../../platform/paths";
 import { BrowseButton } from "../files/BrowseButton";
 import "./ScanDialog.css";
 
@@ -169,7 +170,7 @@ export function ScanDialog({ start, onClose }: Props) {
                       </td>
                       <td>{item.folder || t("library.myComputer")}</td>
                       <td className="mono" title={item.disks.join("\n")}>
-                        {item.disks.map((d) => d.slice(d.lastIndexOf("/") + 1)).join(", ")}
+                        {item.disks.map((d) => baseName(d)).join(", ")}
                       </td>
                       <td>
                         <select

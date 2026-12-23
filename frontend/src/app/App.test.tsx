@@ -8,6 +8,14 @@ import { makeVm } from "../test/fixtures";
 import { App } from "./App";
 
 const info = {
+  features: {
+    engine: "libvirt",
+    usb: true,
+    suspend: true,
+    snapshots_with_memory: true,
+    network_addressing: true,
+    remote_disk_copy: true,
+  },
   version: "0.1.0.dev0",
   mode: "desktop",
   libvirt: {

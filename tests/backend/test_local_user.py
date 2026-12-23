@@ -86,7 +86,7 @@ def test_another_account_is_refused(
     scope = {"type": kind, "client": client, "server": server, "path": "/", "headers": []}
     mine = call(LocalUserCheck(reached), scope)
     assert mine == [{"type": "reached"}]
-    other = call(LocalUserCheck(reached, uid=os.getuid() + 1), scope)
+    other = call(LocalUserCheck(reached, account=os.getuid() + 1), scope)
     assert {"type": "reached"} not in other
     if kind == "http":
         assert other[0]["status"] == 403
@@ -102,7 +102,7 @@ def test_an_unknown_account_falls_back_on_the_token(caplog: pytest.LogCaptureFix
         "path": "/",
         "headers": [],
     }
-    assert call(LocalUserCheck(reached, uid=os.getuid() + 1), scope) == [{"type": "reached"}]
+    assert call(LocalUserCheck(reached, account=os.getuid() + 1), scope) == [{"type": "reached"}]
     assert "unknown" in caplog.text
 
 

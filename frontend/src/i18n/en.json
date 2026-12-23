@@ -172,7 +172,8 @@
       "no_controller": "The virtual machine had no USB controller. One was added: it is ready at the next start.",
       "attach_failed": "libvirt could not connect the device.",
       "detach_failed": "libvirt could not disconnect the device.",
-      "not_connected": "This device is not connected to this virtual machine."
+      "not_connected": "This device is not connected to this virtual machine.",
+      "unsupported": "USB devices of the host cannot be connected to a VM on this system."
     },
     "auth": {
       "invalid_token": "Invalid session. Restart {{app}} or, in web mode, open the link printed in the terminal.",
@@ -218,7 +219,10 @@
       "has_linked_clones": "Linked clones depend on this virtual machine: it cannot be deleted or moved while they exist.",
       "disk_in_iso_library": "ISO libraries are read only: copy the disk instead.",
       "no_disk": "This disk file does not exist.",
-      "disk_not_absolute": "Give the full path of the disk, starting with /."
+      "disk_not_absolute": "Give the full path of the disk, starting with /.",
+      "no_secure_boot": "Secure Boot is not available on this system.",
+      "no_suspend": "Suspending a VM is not available on this system.",
+      "nvram_failed": "The UEFI variables of the VM could not be written."
     },
     "request": {
       "invalid": "Invalid request."
@@ -242,7 +246,12 @@
       "exists": "A network already has this name.",
       "bridge_taken": "This kvmnet bridge is already used.",
       "not_editable": "This network is neither host-only nor NAT: edit it in virt-manager.",
-      "in_use": "Virtual machines use this network."
+      "in_use": "Virtual machines use this network.",
+      "bad_forward": "This port forwarding rule is not valid.",
+      "forward_failed": "The port could not be opened: another program may be using it.",
+      "gateway_fixed": "The gateway of a network cannot be changed on this system.",
+      "nat_needs_dhcp": "A NAT network always gives addresses by DHCP on this system.",
+      "not_nat": "Only NAT networks forward ports."
     },
     "library": {
       "no_location": "No virtual machine location is configured.",
@@ -293,7 +302,8 @@
     },
     "uninstall": {
       "plan_changed": "Something changed since it was shown (a file or a virtual machine). Start the assistant again.",
-      "not_packaged": "{{app}} was not installed from the package."
+      "not_packaged": "{{app}} was not installed from the package.",
+      "from_settings": "Remove {{app}} in the Settings of Windows, under Apps."
     },
     "guest": {
       "no_xorriso": "xorriso is not installed: the tools CD cannot be made.",
@@ -306,7 +316,8 @@
     },
     "clone": {
       "unreadable_disk": "A disk of the source cannot be read by your account.",
-      "unsupported_disk": "A disk of the source is not a file: it cannot be cloned."
+      "unsupported_disk": "A disk of the source is not a file: it cannot be cloned.",
+      "failed": "The copy failed."
     },
     "task": {
       "failed": "The operation failed.",
@@ -316,7 +327,10 @@
       "bad_name": "Snapshot names only take letters without accents, digits, hyphens, underscores and dots.",
       "memory_required": "libvirt only takes a snapshot of a running VM together with its memory.",
       "linked_clones": "Linked clones use the disks of this VM: its snapshots cannot change.",
-      "exists": "A snapshot already has this name."
+      "exists": "A snapshot already has this name.",
+      "failed": "The snapshot operation failed.",
+      "no_disk": "This virtual machine has no disk to snapshot.",
+      "power_off_first": "Shut the virtual machine down to take a snapshot."
     },
     "kvm": {
       "no_cpu_support": "The processor shows no hardware virtualization. Enable Intel VT-x or AMD-V in the firmware (BIOS/UEFI).",
@@ -330,7 +344,8 @@
     },
     "serial": {
       "none": "This virtual machine has no serial console.",
-      "stalled": "The serial console does not read what is typed."
+      "stalled": "The serial console does not read what is typed.",
+      "busy": "The serial console is already open elsewhere."
     },
     "disk": {
       "hotplug_refused": "The running virtual machine did not accept this disk (SATA disks, or no free PCIe slot). Power it off, then add the disk.",
@@ -396,7 +411,17 @@
       "ssh_unknown": "The SSH key of the server is not known.",
       "ssh_changed": "The SSH key of the server changed.",
       "no_console": "The console is no longer available.",
-      "upload_cut": "The server cut the copy several times: it, or this computer, is too busy. Try again later."
+      "upload_cut": "The server cut the copy several times: it, or this computer, is too busy. Try again later.",
+      "no_copy_here": "Copying a remote VM to this computer is not available on this system."
+    },
+    "options": {
+      "no_folder": "The folder of this virtual machine is missing."
+    },
+    "qemu": {
+      "missing": "QEMU is missing: install {{app}} again."
+    },
+    "setup": {
+      "failed": "Windows could not turn on the hypervisor."
     }
   },
   "about": {

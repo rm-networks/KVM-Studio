@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api, type LibraryInfo, type TidyPlan, type VmSummary } from "../../api/client";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useNotifier } from "../../components/notifier";
+import { baseName } from "../../platform/paths";
 import { DeleteFolderDialog } from "./DeleteFolderDialog";
 import { FolderNameDialog } from "./FolderNameDialog";
 import { type LibraryActions, LibraryActionsContext } from "./libraryActionsContext";
@@ -87,7 +88,7 @@ export function LibraryActionsProvider({
         const name = path.slice(path.lastIndexOf("/") + 1);
         const siblings = (library?.folders ?? [])
           .filter((f) => parentOf(f) === parent && f !== path)
-          .map((f) => f.slice(f.lastIndexOf("/") + 1));
+          .map((f) => baseName(f));
         const chosen = library?.order[parent] ?? [];
         const known = (n: string) => (chosen.includes(n) ? chosen.indexOf(n) : chosen.length);
         siblings.sort((a, b) => known(a) - known(b) || a.localeCompare(b));

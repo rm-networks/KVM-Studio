@@ -14,7 +14,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import os
-import select
+import queue
 import signal
 import subprocess
 import sys
@@ -27,6 +27,8 @@ from ..i18n import set_language, t
 from .restart import RESTART_EXIT
 
 READY_PREFIX = "READY "
+# A console program started by a window must not open a console on Windows.
+NO_WINDOW: int = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 START_TIMEOUT = 30.0
 TOKEN_ENV = "KVMSTUDIO_TOKEN"  # noqa: S105 (a variable name, not a secret)
 
@@ -39,6 +41,14 @@ def _relay(stream: TextIO) -> None:
     for line in stream:
         sys.stderr.write(line)
         sys.stderr.flush()
+
+
+def _read_until_ready(stream: TextIO, lines: queue.SimpleQueue[str]) -> None:
+    """Each line up to the one that says READY, or "" when the child ended."""
+    line = "-"
+    while line and not line.startswith(READY_PREFIX):
+        line = stream.readline()
+        lines.put(line)
 
 
 class BackendProcess:
@@ -64,7 +74,7 @@ class BackendProcess:
         self.port = 0
 
     def start(self, timeout: float = START_TIMEOUT) -> int:
-        env = {**os.environ, TOKEN_ENV: self._token}
+        env = {**os.environ, TOKEN_ENV: self._token, "PYTHONUTF8": "1"}
         self._proc = subprocess.Popen(  # noqa: S603
             self._args,
             stdin=subprocess.PIPE,
@@ -72,25 +82,26 @@ class BackendProcess:
             # Relayed to sys.stderr, where the startup error window reads it.
             stderr=subprocess.PIPE,
             text=True,
+            encoding="utf-8",
             env=env,
+            creationflags=NO_WINDOW,
         )
         if self._proc.stdout is None or self._proc.stderr is None:
             raise BackendError("no pipe to the backend process")
         self._relay = threading.Thread(target=_relay, args=(self._proc.stderr,), daemon=True)
         self._relay.start()
+        # Read in a thread: Windows cannot wait for a pipe and a delay at once.
+        lines: queue.SimpleQueue[str] = queue.SimpleQueue()
+        threading.Thread(
+            target=_read_until_ready, args=(self._proc.stdout, lines), daemon=True
+        ).start()
         deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            ready, _, _ = select.select([self._proc.stdout], [], [], 0.2)
-            if ready:
-                line = self._proc.stdout.readline()
+        with contextlib.suppress(queue.Empty):
+            while line := lines.get(timeout=max(0.0, deadline - time.monotonic())):
                 if line.startswith(READY_PREFIX):
                     self.port = int(line[len(READY_PREFIX) :])
                     return self.port
-                if line == "":
-                    break
                 sys.stdout.write(line)  # messages printed before READY
-            if self._proc.poll() is not None:
-                break
         self.stop()
         if self._relay is not None:
             self._relay.join(timeout=2)  # its last messages, before ours

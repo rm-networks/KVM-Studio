@@ -1,8 +1,9 @@
-"""User configuration, read from $XDG_CONFIG_HOME/kvm-studio/config.toml."""
+"""User configuration, read from config.toml in config_dir()."""
 
 from __future__ import annotations
 
 import os
+import sys
 import tomllib
 from pathlib import Path
 from typing import Annotated, Literal
@@ -130,10 +131,20 @@ class ConfigError(Exception):
 
 
 def config_dir() -> Path:
+    if sys.platform == "win32":
+        return Path(os.environ["APPDATA"]) / "kvm-studio"
     # The XDG spec says relative values must be ignored.
     xdg = os.environ.get("XDG_CONFIG_HOME", "")
     base = Path(xdg) if os.path.isabs(xdg) else Path.home() / ".config"
     return base / "kvm-studio"
+
+
+def state_dir() -> Path:
+    """What belongs to this computer and not to the person's settings (Windows)."""
+    if sys.platform == "win32":
+        return Path(os.environ["LOCALAPPDATA"]) / "kvm-studio"
+    xdg = os.environ.get("XDG_STATE_HOME", "")
+    return (Path(xdg) if os.path.isabs(xdg) else Path.home() / ".local/state") / "kvm-studio"
 
 
 def default_config_path() -> Path:

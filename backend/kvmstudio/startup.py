@@ -46,10 +46,14 @@ def _has_terminal() -> bool:
 
 
 def _has_display() -> bool:
+    if sys.platform == "win32":
+        return True
     return bool(os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY"))
 
 
 def run() -> int:
+    if sys.stderr is None:  # started from a shortcut of Windows: no console at all
+        sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")  # noqa: SIM115
     if _has_terminal() or not _has_display():
         from .cli import main
 

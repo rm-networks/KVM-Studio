@@ -1429,10 +1429,7 @@ export interface paths {
     /** List Snapshots */
     get: operations["list_snapshots_api_vms__uuid__snapshots_get"];
     put?: never;
-    /**
-     * Take
-     * @description Checks the request, then snapshots in the background: follow /tasks/{id}.
-     */
+    /** Take */
     post: operations["take_api_vms__uuid__snapshots_post"];
     delete?: never;
     options?: never;
@@ -1927,6 +1924,7 @@ export interface components {
        */
       mode: "desktop" | "web";
       libvirt: components["schemas"]["LibvirtInfo"];
+      features: components["schemas"]["Features"];
       ui: components["schemas"]["UiPreferences"];
       kvm?: components["schemas"]["KvmInfo"] | null;
       /**
@@ -2301,6 +2299,24 @@ export interface components {
       code: string;
       /** Detail */
       detail: string;
+    };
+    /**
+     * Features
+     * @description What the hypervisor of this computer offers: the interface hides the rest.
+     */
+    Features: {
+      /** Engine */
+      engine: string;
+      /** Usb */
+      usb: boolean;
+      /** Suspend */
+      suspend: boolean;
+      /** Snapshots With Memory */
+      snapshots_with_memory: boolean;
+      /** Network Addressing */
+      network_addressing: boolean;
+      /** Remote Disk Copy */
+      remote_disk_copy: boolean;
     };
     /** FileEntry */
     FileEntry: {

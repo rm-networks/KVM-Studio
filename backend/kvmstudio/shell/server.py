@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import socket
+import sys
 import threading
 import time
 from dataclasses import dataclass
@@ -39,10 +40,20 @@ class PortInUseError(Exception):
     pass
 
 
+def _listener() -> socket.socket:
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    if sys.platform == "win32":
+        # There, SO_REUSEADDR would let two programs share a port, and one take
+        # the connections of the other.
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+    else:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    return sock
+
+
 def bind_loopback(port: int) -> socket.socket:
     """Bind 127.0.0.1:port (0 = pick a free port) before uvicorn starts."""
-    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock = _listener()
     try:
         sock.bind(("127.0.0.1", port))
     except OSError as exc:
@@ -53,8 +64,7 @@ def bind_loopback(port: int) -> socket.socket:
 
 def bind_lan(port: int) -> socket.socket:
     """Bind every IPv4 address on port: the HTTPS listener of LAN sharing."""
-    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock = _listener()
     try:
         sock.bind(("0.0.0.0", port))  # noqa: S104 (LAN sharing, guests log in over HTTPS)
     except OSError as exc:

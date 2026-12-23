@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { api, type SnapshotLimits, type VmSummary } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
+import { features } from "../../platform/features";
 import "./SnapshotManager.css";
 import { SNAPSHOT_NAME_MAX, snapshotNameProblem } from "./snapshotName";
 
@@ -38,7 +39,8 @@ export function TakeSnapshotDialog({ vm, existing, onTake, onClose }: Props) {
   }, [vm.uuid]);
 
   const raw = limits !== null && (limits.raw_disks.length > 0 || limits.raw_nvram);
-  const blocked = raw || (running && !memory);
+  const withMemory = features().snapshots_with_memory;
+  const blocked = raw || (running && !(memory && withMemory));
 
   return (
     <Dialog
@@ -94,16 +96,20 @@ export function TakeSnapshotDialog({ vm, existing, onTake, onClose }: Props) {
         <span>{t("snapshots.description")}</span>
         <textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
-      <label className="check" title={t("snapshots.memoryHint")}>
-        <input
-          type="checkbox"
-          checked={running && memory}
-          disabled={!running}
-          onChange={(e) => setMemory(e.target.checked)}
-        />
-        {t("snapshots.memory")}
-      </label>
-      {running && !memory && <p className="field-error">{t("snapshots.memoryRequired")}</p>}
+      {withMemory && (
+        <label className="check" title={t("snapshots.memoryHint")}>
+          <input
+            type="checkbox"
+            checked={running && memory}
+            disabled={!running}
+            onChange={(e) => setMemory(e.target.checked)}
+          />
+          {t("snapshots.memory")}
+        </label>
+      )}
+      {withMemory && running && !memory && (
+        <p className="field-error">{t("snapshots.memoryRequired")}</p>
+      )}
       {limits?.raw_disks.length ? (
         <p className="field-error">
           {t("snapshots.rawDisks", { disks: limits.raw_disks.join(", ") })}

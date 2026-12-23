@@ -1,0 +1,24 @@
+import type { AppInfo } from "../api/client";
+import { speakOfWindows } from "../i18n";
+
+export type Features = AppInfo["features"];
+
+// What the hypervisor of this computer offers. Known once, before anything is
+// shown, and the same until the application restarts.
+let known: Features = {
+  engine: "libvirt",
+  usb: true,
+  suspend: true,
+  snapshots_with_memory: true,
+  network_addressing: true,
+  remote_disk_copy: true,
+};
+
+export function setFeatures(features: Features): void {
+  known = features;
+  if (features.engine === "qemu") speakOfWindows();
+}
+
+export function features(): Features {
+  return known;
+}

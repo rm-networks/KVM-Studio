@@ -1,0 +1,127 @@
+"""The Windows calls the core and the backend share (ctypes, no extra package)."""
+
+from __future__ import annotations
+
+import sys
+
+if sys.platform != "win32":
+    raise ImportError("this module only works on Windows")
+
+import contextlib
+import ctypes
+import struct
+from collections.abc import Iterator
+from ctypes import wintypes
+
+_kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+_advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+_iphlpapi = ctypes.WinDLL("iphlpapi")
+_shell32 = ctypes.WinDLL("shell32")
+
+_kernel32.OpenProcess.restype = wintypes.HANDLE
+_kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+_kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+_kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+_advapi32.OpenProcessToken.argtypes = [
+    wintypes.HANDLE,
+    wintypes.DWORD,
+    ctypes.POINTER(wintypes.HANDLE),
+]
+_advapi32.GetTokenInformation.argtypes = [
+    wintypes.HANDLE,
+    ctypes.c_int,
+    ctypes.c_void_p,
+    wintypes.DWORD,
+    ctypes.POINTER(wintypes.DWORD),
+]
+_advapi32.GetLengthSid.argtypes = [ctypes.c_void_p]
+_advapi32.GetLengthSid.restype = wintypes.DWORD
+
+QUERY_LIMITED_INFORMATION = 0x1000
+_ERROR_ACCESS_DENIED = 5
+_ERROR_INSUFFICIENT_BUFFER = 122
+_TOKEN_QUERY = 8
+_TOKEN_USER = 1
+
+
+def table(function: str, *arguments: int) -> bytes:
+    """A table of iphlpapi, in a buffer of the size it asks for."""
+    call = getattr(_iphlpapi, function)
+    size = wintypes.DWORD(0)
+    buffer = ctypes.create_string_buffer(1)
+    for _ in range(5):  # it may grow between two calls
+        code = call(buffer, ctypes.byref(size), *arguments)
+        if code == 0:
+            return buffer.raw
+        if code != _ERROR_INSUFFICIENT_BUFFER:
+            break
+        buffer = ctypes.create_string_buffer(size.value)
+    return b"\0\0\0\0"
+
+
+def rows(data: bytes, size: int) -> list[bytes]:
+    count = struct.unpack_from("<I", data)[0]
+    return [data[4 + i * size : 4 + (i + 1) * size] for i in range(count)]
+
+
+@contextlib.contextmanager
+def process(pid: int) -> Iterator[int | None]:
+    """A handle to ask a process about itself; None when it cannot be opened."""
+    handle = _kernel32.OpenProcess(QUERY_LIMITED_INFORMATION, False, pid)
+    try:
+        yield handle
+    finally:
+        if handle:
+            _kernel32.CloseHandle(handle)
+
+
+def _account(handle: int) -> bytes | None:
+    """The identifier (SID) of the account a process runs as."""
+    token = wintypes.HANDLE()
+    if not _advapi32.OpenProcessToken(handle, _TOKEN_QUERY, ctypes.byref(token)):
+        return None
+    try:
+        size = wintypes.DWORD()
+        _advapi32.GetTokenInformation(token, _TOKEN_USER, None, 0, ctypes.byref(size))
+        buffer = ctypes.create_string_buffer(size.value)
+        if not _advapi32.GetTokenInformation(token, _TOKEN_USER, buffer, size, ctypes.byref(size)):
+            return None
+        sid = ctypes.c_void_p.from_buffer(buffer).value
+        return ctypes.string_at(sid, _advapi32.GetLengthSid(sid)) if sid else None
+    finally:
+        _kernel32.CloseHandle(token)
+
+
+def own_account() -> bytes:
+    sid = _account(_kernel32.GetCurrentProcess())
+    if sid is None:
+        raise ctypes.WinError(ctypes.get_last_error())
+    return sid
+
+
+def account_of(pid: int) -> bytes | None:
+    """The account of a process: b"" when Windows keeps it from us, so not ours;
+    None when the process is gone."""
+    with process(pid) as handle:
+        if not handle:
+            return b"" if ctypes.get_last_error() == _ERROR_ACCESS_DENIED else None
+        return _account(handle) or b""
+
+
+def connection_owner(client: tuple[bytes, int], server: tuple[bytes, int]) -> int | None:
+    """The process holding the client's end of a TCP connection over IPv4."""
+    # Connections with their process: state, local address and port, remote ones, pid.
+    for row in rows(table("GetExtendedTcpTable", 0, 2, 4, 0), 24):
+        _state, local, local_port, remote, remote_port, pid = struct.unpack("<I4sI4sII", row)
+        ends = (
+            (local, struct.unpack("!H", struct.pack("<I", local_port)[:2])[0]),
+            (remote, struct.unpack("!H", struct.pack("<I", remote_port)[:2])[0]),
+        )
+        if ends == (client, server):
+            return int(pid)
+    return None
+
+
+def set_application_id(name: str) -> None:
+    """What the taskbar groups our windows under, instead of "Python"."""
+    _shell32.SetCurrentProcessExplicitAppUserModelID(ctypes.c_wchar_p(name))

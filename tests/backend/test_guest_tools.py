@@ -17,6 +17,7 @@ from kvmstudio.backend.common import tools_cd
 from kvmstudio.backend.linux import guesttools as tools
 from kvmstudio.backend.linux import hardware
 from kvmstudio.backend.linux.metadata import metadata_values
+from kvmstudio.backend.types import WINDOWS_INSTALLER
 from kvmstudio.config import Config
 from kvmstudio.errors import ApiException
 
@@ -70,7 +71,7 @@ def fake_virtio(path: Path, *, installer: bool = True) -> Path:
     content = path.parent / f"{path.stem}-content"
     (content / "guest-agent").mkdir(parents=True)
     if installer:
-        (content / tools_cd.WINDOWS_INSTALLER).write_bytes(b"MZ fake installer")
+        (content / WINDOWS_INSTALLER).write_bytes(b"MZ fake installer")
     path.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(  # noqa: S603
         ["xorriso", "-as", "mkisofs", "-quiet", "-V", "virtio-win", "-J", "-r",  # noqa: S607
@@ -89,12 +90,12 @@ def test_windows_cd(tmp_path: Path) -> None:
     iso = tools_cd.build_iso("windows", tmp_path / "windows.iso", virtio)
     listing = iso_listing(iso)
     assert "Volume Id    : KS_TOOLS" in listing
-    for name in ("autorun.inf", "Install-Tools.bat", tools_cd.WINDOWS_INSTALLER):
+    for name in ("autorun.inf", "Install-Tools.bat", WINDOWS_INSTALLER):
         assert name in listing
     out = tmp_path / "out.exe"
     subprocess.run(  # noqa: S603
         ["xorriso", "-osirrox", "on", "-indev", str(iso), "-extract",  # noqa: S607
-         f"/{tools_cd.WINDOWS_INSTALLER}", str(out)],
+         f"/{WINDOWS_INSTALLER}", str(out)],
         check=True,
         capture_output=True,
     )  # fmt: skip
@@ -234,7 +235,7 @@ def test_windows_uses_one_drive(
     assert result == {
         "drive": expected,
         "restart_required": restart,
-        "installer": tools_cd.WINDOWS_INSTALLER,
+        "installer": WINDOWS_INSTALLER,
     }
     cd = str(tmp_path / "data" / "KVM-Studio" / "Tools" / "kvmstudio-tools-windows.iso")
     config = media(dom, libvirt.VIR_DOMAIN_XML_INACTIVE)

@@ -17,7 +17,8 @@ from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
 
-from ..errors import Conflict, NotFound
+from ...names import is_file_name
+from ..errors import Conflict, Invalid, NotFound
 from ..types import BootKind
 
 VERSION = 1
@@ -169,6 +170,8 @@ class Store:
 
     def check_name(self, name: str, uuid: str | None = None) -> None:
         """Windows file names ignore case, and so do the names of VMs."""
+        if not is_file_name(name, windows=True):
+            raise Invalid("vm.bad_name", f"invalid name: {name}")
         if any(m.name.casefold() == name.casefold() and m.uuid != uuid for m in self.all()):
             raise Conflict("vm.exists", f"{name} already exists")
 

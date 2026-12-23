@@ -14,9 +14,9 @@ from __future__ import annotations
 
 import contextlib
 import os
-import re
 import shutil
 import subprocess
+import sys
 import threading
 from collections import Counter
 from collections.abc import Iterable, Sequence
@@ -28,6 +28,7 @@ from ..backend import Backend, BackendError
 from ..backend.types import KeptFile, VmDeletion, VmFiles
 from ..config import Config
 from ..errors import ApiException
+from ..names import is_file_name
 from ..paths import (
     LIBRARY_KEY,
     in_iso_library,
@@ -51,9 +52,6 @@ Files = Literal["own", "loose", "outside", "none"]
 # Moves and deletions touch several files: one at a time.
 _lock = threading.Lock()
 
-# Folder and VM folder names: same rule as VM names.
-_SEGMENT_RE = re.compile(r"^(?![.\s])[^/\\\x00-\x1f\x7f]{1,64}(?<!\s)$")
-
 
 @dataclass(frozen=True, slots=True)
 class Placement:
@@ -73,7 +71,7 @@ def check_folder(folder: str) -> str:
     if folder == "":
         return ""
     parts = folder.split("/")
-    if len(parts) > MAX_DEPTH or not all(_SEGMENT_RE.match(p) for p in parts):
+    if len(parts) > MAX_DEPTH or not all(is_file_name(p) for p in parts):
         raise ApiException(422, "library.invalid_name", f"invalid folder name: {folder}")
     return "/".join(parts)
 
@@ -208,6 +206,9 @@ def open_folder(config: Config, folder: str) -> Path:
     path = resolve(_folder_dir(_require_root(config), check_folder(folder)))
     if not path.is_dir():
         raise ApiException(404, "library.gone", f"{folder} does not exist")
+    if sys.platform == "win32":
+        os.startfile(path)  # noqa: S606 (a folder of the library, checked above)
+        return path
     try:
         # xdg-open hands the folder to the file manager and returns.
         subprocess.run(  # noqa: S603
@@ -325,7 +326,7 @@ def _apply_moves(
 
 def rename_folder(backend: Backend, config: Config, folder: str, new_name: str) -> str:
     folder = check_folder(folder)
-    if not folder or "/" in new_name or not _SEGMENT_RE.match(new_name):
+    if not folder or "/" in new_name or not is_file_name(new_name):
         raise ApiException(422, "library.invalid_name", f"invalid folder name: {new_name}")
     parent = folder.rpartition("/")[0]
     target = _relocate(backend, config, folder, f"{parent}/{new_name}" if parent else new_name)
@@ -609,7 +610,7 @@ def _tidy_plan(config: Config, record: VmFiles, name: str, place: Placement) -> 
         raise ApiException(
             409, "library.nothing_to_tidy", "The files are already in their own folder"
         )
-    if not _SEGMENT_RE.match(name):
+    if not is_file_name(name):
         raise ApiException(422, "library.invalid_name", f"invalid folder name: {name}")
     root = _require_root(config)
     vm_dir = resolve(_folder_dir(root, place.folder)) / name
@@ -703,7 +704,7 @@ def import_vm_files(backend: Backend, config: Config, uuid: str, folder: str) ->
             raise ApiException(
                 409, "library.already_inside", "The disks are already in the library"
             )
-        if not _SEGMENT_RE.match(name):
+        if not is_file_name(name):
             raise ApiException(422, "library.invalid_name", f"invalid folder name: {name}")
         vm_dir = resolve(_folder_dir(root, folder)) / name
         if vm_dir.exists():

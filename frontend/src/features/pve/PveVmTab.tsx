@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { api } from "../../api/client";
 import { useNotifier } from "../../components/notifier";
+import { features } from "../../platform/features";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { type ConsoleSource, VncScreen } from "../console/VmConsole";
 import { socketUrl } from "../console/socketUrl";
@@ -105,7 +106,7 @@ export function PveVmTab({ remote }: { remote: RemoteVm | null }) {
         <Settings2 />
         {t("summary.settings")}
       </button>
-      {vm.state === "shutoff" && (
+      {vm.state === "shutoff" && features().remote_disk_copy && (
         <button type="button" className="vm-summary-action" onClick={() => pve.download(remote)}>
           <Download />
           {t("pve.download")}

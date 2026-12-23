@@ -6,6 +6,7 @@ import { Dialog } from "../../components/Dialog";
 import { useNotifier } from "../../components/notifier";
 import { useTasks } from "../../components/taskTracker";
 import { folderPicker } from "../../platform/folders";
+import { inFolder, isAbsolutePath } from "../../platform/paths";
 import { PathPicker } from "../files/PathPicker";
 import { isValidName } from "../library/names";
 
@@ -26,7 +27,7 @@ export function ExportDialog({ vm, start, onClose }: Props) {
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const off = vm.state === "shutoff";
-  const ready = off && isValidName(name) && folder.startsWith("/") && !busy;
+  const ready = off && isValidName(name) && isAbsolutePath(folder) && !busy;
 
   const browse = () => {
     const native = folderPicker();
@@ -40,7 +41,7 @@ export function ExportDialog({ vm, start, onClose }: Props) {
         track(
           task,
           t("export.task", { name: vm.name }),
-          t("export.done", { path: `${folder.replace(/\/$/, "")}/${name}.ova` }),
+          t("export.done", { path: inFolder(folder, `${name}.ova`) }),
         );
         onClose();
       },
