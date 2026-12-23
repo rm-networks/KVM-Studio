@@ -250,3 +250,9 @@ def snapshot(path: Path, action: Literal["create", "apply", "delete"], name: str
 def snapshot_names(path: Path) -> set[str]:
     info = image_info(path, "qcow2") or {}
     return {str(s["name"]) for s in info.get("snapshots", [])}
+
+
+def snapshots(path: Path) -> list[dict[str, Any]]:
+    """The internal snapshots of a qcow2 image: name, vm-state-size, date-sec..."""
+    found = (image_info(path, "qcow2") or {}).get("snapshots", [])
+    return [s for s in found if isinstance(s, dict) and s.get("name")]

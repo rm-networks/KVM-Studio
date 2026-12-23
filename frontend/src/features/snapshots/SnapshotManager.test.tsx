@@ -29,7 +29,12 @@ describe("SnapshotManager", () => {
         calls.push(`${init?.method ?? "GET"} ${path}`);
         if (init?.method && init.method !== "GET")
           return Promise.resolve(new Response(null, { status: 204 }));
-        return Promise.resolve(new Response(JSON.stringify(snaps)));
+        const body = path.endsWith("/snapshots")
+          ? snaps
+          : path.endsWith("/auto-snapshots")
+            ? { every: null, keep: 3 }
+            : [{ name: "stray", created: 1, size: 2048 }];
+        return Promise.resolve(new Response(JSON.stringify(body)));
       }),
     );
     render(
@@ -39,7 +44,7 @@ describe("SnapshotManager", () => {
     );
     await screen.findByText("Clean");
     const rows = screen.getByRole("listbox").querySelectorAll("li");
-    expect([...rows].map((r) => r.textContent)).toEqual([
+    expect([...rows].map((r) => r.querySelector(".snap-label")?.textContent ?? r.textContent)).toEqual([
       "Clean",
       "Tools",
       "Vous êtes ici",
@@ -47,6 +52,17 @@ describe("SnapshotManager", () => {
     ]);
     fireEvent.click(screen.getByText("Clean"));
     expect(screen.getByText("fresh install")).toBeTruthy();
+    // What the disks hold and the VM does not know is told, and can only be deleted.
+    expect(await screen.findByText(/stray/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Nom et description…" }));
+    fireEvent.change(screen.getByLabelText("Nom"), { target: { value: "Avant l'été" } });
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    await waitFor(() => expect(calls).toContain("PATCH /api/vms/u1/snapshots/Clean"));
+    await waitFor(() =>
+      expect((screen.getByRole("button", { name: "Restaurer" }) as HTMLButtonElement).disabled).toBe(
+        false,
+      ),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Restaurer" }));
     expect(screen.getByText(/Tout ce qui a changé depuis/)).toBeTruthy();
     expect(calls.some((c) => c.startsWith("POST"))).toBe(false);

@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
-import threading
-import time
 from typing import Any, Literal
 
 from fastapi import APIRouter, Request, Response
@@ -219,15 +216,8 @@ def connect(request: Request, body: ConnectRequest) -> PveServer:
         otp=body.otp,
         accepted=body.accepted_fingerprint,
     )
-    client, log = servers.client(server.id), request.app.state.activity
-
-    def clean_up() -> None:
-        with contextlib.suppress(ApiException, OSError):
-            for volume in transfer.clean(client):
-                log.add(activity.Entry(time.time(), "cleanup", target=f"{server.host}, {volume}"))
-
-    # The person does not wait for what a copy cut last time left there.
-    threading.Thread(target=clean_up, name="pve-cleanup", daemon=True).start()
+    client = servers.client(server.id)
+    copies.clean_later(request, server.host, lambda: transfer.clean(client))
     return shown_server(servers, server)
 
 

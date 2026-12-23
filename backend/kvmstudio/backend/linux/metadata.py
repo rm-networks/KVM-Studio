@@ -39,6 +39,19 @@ def metadata_of(root: etree._Element) -> dict[str, str]:
     }
 
 
+def put_metadata(root: etree._Element, **values: str) -> None:
+    """The same in a definition already parsed; an empty value removes the field."""
+    kept = {k: v for k, v in {**metadata_of(root), **values}.items() if v or k not in values}
+    metadata = root.find("metadata")
+    if metadata is None:
+        metadata = etree.SubElement(root, "metadata")
+    for old in metadata.findall(f"{{{NAMESPACE}}}vm"):
+        metadata.remove(old)
+    vm = etree.SubElement(metadata, f"{{{NAMESPACE}}}vm", nsmap={PREFIX: NAMESPACE})
+    for key, value in kept.items():
+        etree.SubElement(vm, f"{{{NAMESPACE}}}{key}").text = value
+
+
 def set_metadata(dom: libvirt.virDomain, **values: str) -> None:
     """Update some fields of our <metadata> element, keeping the others."""
     current = metadata_values(dom.XMLDesc(0))

@@ -200,9 +200,10 @@ class FakeEsxi:
             ("name", "name"),
             ("notes", "annotation"),
             ("guest", "guestId"),
+            ("identifier", "instanceUuid"),
             ("firmware", "firmware"),
         ):
-            vm[key] = spec.findtext(tag, vm[key])
+            vm[key] = spec.findtext(tag, vm.get(key, ""))
         sizes = {"cpus": "numCPUs", "cores": "numCoresPerSocket", "memory": "memoryMB"}
         for key, tag in sizes.items():
             vm[key] = int(spec.findtext(tag, str(vm[key])))
@@ -241,6 +242,7 @@ class FakeEsxi:
                     "summary.config": f"<name>{escape(vm['name'])}</name><template>false</template>"
                     f"<memorySizeMB>{vm['memory']}</memorySizeMB><numCpu>{vm['cpus']}</numCpu>",
                     "runtime.powerState": vm["state"],
+                    "config.instanceUuid": vm.get("identifier", ""),
                 }
                 for vmid, vm in self.vms.items()
             }

@@ -445,6 +445,8 @@ answer: []
 ### GET /api/vms/6695eb01-f6a4-8304-79aa-97f2502e193f/snapshots/limits
 status: 200
 answer: {
+ "free": 0,
+ "memory": 2147483648,
  "raw_disks": [
   "vda"
  ],
@@ -2864,16 +2866,20 @@ answer: [
   "created": "<TIME>",
   "current": true,
   "description": "clean",
+  "label": "",
   "name": "before",
   "parent": "with-memory",
+  "size": null,
   "state": "shutoff"
  },
  {
   "created": "<TIME>",
   "current": false,
   "description": "",
+  "label": "",
   "name": "with-memory",
   "parent": null,
+  "size": null,
   "state": "running"
  }
 ]
@@ -2895,8 +2901,10 @@ answer: [
   "created": "<TIME>",
   "current": true,
   "description": "clean",
+  "label": "",
   "name": "before",
   "parent": null,
+  "size": null,
   "state": "shutoff"
  }
 ]

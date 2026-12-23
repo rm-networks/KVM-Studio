@@ -46,6 +46,7 @@ from .types import (
     IsoAccess,
     KvmState,
     Limits,
+    LostSnapshot,
     NetworkInfo,
     NetworkSpec,
     NewVm,
@@ -316,6 +317,14 @@ class SnapshotsFacet(Protocol):
     def revert(self, uuid: str, name: str) -> None: ...
 
     def delete(self, uuid: str, name: str) -> None: ...
+
+    def describe(self, uuid: str, name: str, label: str, description: str) -> None:
+        """Another shown name and another description; the snapshot stays the same."""
+
+    def lost(self, uuid: str) -> list[LostSnapshot]:
+        """Snapshots in the disks that the VM does not know: they only take room."""
+
+    def delete_lost(self, uuid: str, name: str) -> None: ...
 
 
 class NetworksFacet(Protocol):

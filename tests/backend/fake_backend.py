@@ -55,6 +55,7 @@ from kvmstudio.backend.types import (
     IsoAccess,
     KvmState,
     Limits,
+    LostSnapshot,
     NetworkInfo,
     NetworkSpec,
     NewVm,
@@ -641,7 +642,7 @@ class FakeSnapshots:
         return sorted(self._state.vm(uuid).snapshots, key=lambda s: (s.created, s.name))
 
     def limits(self, uuid: str) -> Limits:
-        return Limits(self._state.vm(uuid).active, [], False, False)
+        return Limits(self._state.vm(uuid).active, [], False, False, free=100 * 1024**3)
 
     def check_new(self, uuid: str, name: str, description: str, memory: bool) -> str:
         vm = self._state.vm(uuid)
@@ -673,6 +674,19 @@ class FakeSnapshots:
     def delete(self, uuid: str, name: str) -> None:
         vm = self._find(uuid, name)
         vm.snapshots = [s for s in vm.snapshots if s.name != name]
+
+    def describe(self, uuid: str, name: str, label: str, description: str) -> None:
+        vm = self._find(uuid, name)
+        vm.snapshots = [
+            replace(s, label=label, description=description) if s.name == name else s
+            for s in vm.snapshots
+        ]
+
+    def lost(self, uuid: str) -> list[LostSnapshot]:
+        return []
+
+    def delete_lost(self, uuid: str, name: str) -> None:
+        raise NotFound("snapshot.not_found", f"no snapshot {name}")
 
 
 class FakeNetworks:

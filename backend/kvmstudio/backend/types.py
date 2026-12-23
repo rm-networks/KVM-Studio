@@ -346,6 +346,20 @@ class Snapshot:
     state: str  # state of the VM in the snapshot: running, shutoff, paused...
     parent: str | None
     current: bool
+    # The name given to it afterwards, free text; "" shows its own name.
+    label: str = ""
+    # Bytes of the memory kept with it, None when the image does not say.
+    size: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class LostSnapshot:
+    """A snapshot found in the disks of a VM, that its definition does not know."""
+
+    name: str
+    created: int
+    size: int
+    files: list[str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -356,6 +370,9 @@ class Limits:
     # UEFI variables in a raw file (VMs made before the qcow2 NVRAM).
     raw_nvram: bool
     tpm: bool
+    # Bytes free where the disks are, and the most the memory can add to them now.
+    free: int = 0
+    memory: int = 0
 
 
 NetworkKind = Literal["host_only", "nat", "bridged", "other"]

@@ -81,8 +81,9 @@ from .pve.console import esxi_console, pve_console
 from .pve.servers import Servers
 from .pve.vms import ConsoleTickets
 from .security_headers import SecurityHeaders
-from .services import memory_watch, unfinished, vm_view
+from .services import auto_snapshots, memory_watch, unfinished, vm_view
 from .services.activity import Activity, Entry
+from .services.auto_snapshots import AutoSnapshots
 from .services.tasks import TaskRegistry
 
 # Only loopback names are accepted, which defeats DNS rebinding.
@@ -185,21 +186,33 @@ def create_app(
             if watch.check(used, limit):
                 hub.broadcast({"type": "memory.over", "used": used, "limit": limit})
 
+    async def take_snapshots() -> None:
+        automatic = AutoSnapshots(
+            backend,
+            app.state.tasks,
+            app.state.activity,
+            lambda uuid: hub.broadcast({"type": "snapshots.changed", "uuid": uuid}),
+        )
+        while True:
+            await asyncio.sleep(auto_snapshots.CHECK_S)
+            with contextlib.suppress(BackendError, OSError):
+                await run_in_threadpool(automatic.run_due)
+
     def clean_up() -> None:
         with contextlib.suppress(BackendError, OSError):
             for path in unfinished.clean_here(backend):
-                app.state.activity.add(Entry(time.time(), "cleanup", target=str(path)))
+                app.state.activity.add(Entry(time.time(), "cleanup", "auto", str(path)))
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         await hub.start()
-        memory = asyncio.create_task(watch_memory())
+        watching = [asyncio.create_task(watch_memory()), asyncio.create_task(take_snapshots())]
         cleaning = asyncio.create_task(run_in_threadpool(clean_up))
         yield
         await cleaning
-        memory.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await memory
+        for task in watching:
+            task.cancel()
+        await asyncio.gather(*watching, return_exceptions=True)
         await hub.stop()
 
     app = FastAPI(

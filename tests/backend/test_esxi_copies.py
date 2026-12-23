@@ -18,6 +18,7 @@ from kvmstudio.config import Config
 from kvmstudio.esxi import client as esxi_client
 from kvmstudio.esxi import transfer
 from kvmstudio.pve import client as pve_client
+from kvmstudio.services.unfinished import Leftovers, Sent
 
 from .conftest import TOKEN
 from .fake_backend import FakeBackend
@@ -177,6 +178,26 @@ def test_a_lease_is_renewed_while_it_lasts(
     uuid = lab.local_vm(library)
     assert lab.finish(lab.http.post(f"{lab.base}/upload", json=there(uuid=uuid)))["state"] == "done"
     assert lab.esxi.calls.count("HttpNfcLeaseProgress") > 1
+
+
+def test_a_vm_left_half_made_goes_at_the_next_connection(lab: Lab) -> None:
+    ours, other = (f"{n * 8}-0000-4000-8000-000000000000" for n in "ab")
+    lab.esxi.add(1, "half")
+    lab.esxi.add(2, "someone-else")
+    lab.esxi.vms[1]["identifier"], lab.esxi.vms[2]["identifier"] = ours, other
+    left = Leftovers("cut")
+    left.add_sent(Sent("127.0.0.1", lab.esxi.port, "", f"vm:{ours}"))
+    left.close()
+    lab.http.post(
+        "/api/esxi/servers",
+        json={"host": "127.0.0.1", "port": lab.esxi.port, "username": "root", "password": PASSWORD},
+    )
+    for _ in range(200):
+        if len(lab.esxi.vms) == 1:
+            break
+        time.sleep(0.02)
+    assert list(lab.esxi.vms) == [2]
+    assert not left.path.exists()
 
 
 def test_guest_systems_are_recognised() -> None:

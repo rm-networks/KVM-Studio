@@ -18,6 +18,7 @@ from ..types import (
     FoundVm,
     Hardware,
     Limits,
+    LostSnapshot,
     NewVm,
     Nic,
     Options,
@@ -208,6 +209,15 @@ class Snapshots:
 
     def delete(self, uuid: str, name: str) -> None:
         snapshots.delete(self._conn, uuid, name)
+
+    def describe(self, uuid: str, name: str, label: str, description: str) -> None:
+        snapshots.describe(self._conn, uuid, name, label, description)
+
+    def lost(self, uuid: str) -> list[LostSnapshot]:
+        return snapshots.lost(self._conn, uuid)
+
+    def delete_lost(self, uuid: str, name: str) -> None:
+        snapshots.delete_lost(self._conn, uuid, name)
 
 
 @facet

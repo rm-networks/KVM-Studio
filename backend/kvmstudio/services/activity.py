@@ -49,6 +49,9 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
         ("POST", _VM + r"/snapshots", "snapshot.take"),
         ("POST", _VM + r"/snapshots/(?P<detail>[^/]+)/revert", "snapshot.revert"),
         ("DELETE", _VM + r"/snapshots/(?P<detail>[^/]+)", "snapshot.delete"),
+        ("PATCH", _VM + r"/snapshots/(?P<detail>[^/]+)", "snapshot.rename"),
+        ("DELETE", _VM + r"/lost-snapshots", "snapshot.delete"),
+        ("PUT", _VM + r"/auto-snapshots", "snapshot.schedule"),
         ("POST", _VM + r"/files/send", "files.send"),
         ("POST", _VM + r"/files/fetch", "files.fetch"),
         (_CHANGES, _VM + r"/(?:hardware|nics|cdroms|disks|options|display|usb)(?:/.*)?",
@@ -111,7 +114,7 @@ class Entry:
 
     time: float
     kind: str
-    # "owner", or the address of a guest of LAN sharing.
+    # "owner", "auto" for what KVM Studio does by itself, or the address of a guest.
     who: str = "owner"
     target: str = ""
     detail: str = ""

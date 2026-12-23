@@ -14,6 +14,7 @@ import shutil
 import tempfile
 import threading
 import time
+import uuid
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from pathlib import Path
@@ -25,6 +26,7 @@ from ..backend.types import ForeignDisk
 from ..config import Config
 from ..errors import ApiException
 from ..pve.vms import RemoteVm
+from ..services import unfinished
 from ..services.copies import (
     NO_FIRMWARE,
     NO_TPM,
@@ -37,6 +39,7 @@ from ..services.copies import (
     working_space,
 )
 from ..services.tasks import Task
+from ..services.unfinished import Sent
 from . import devices, host, vms
 from .client import FOLDER, HOST, POOL, EsxiClient, Ref, el, number, ref, text
 
@@ -214,7 +217,9 @@ def _fetch(
     return write
 
 
-def _spec(source: Source, name: str, storage: str, network: str | None) -> ET.Element:
+def _spec(
+    source: Source, name: str, storage: str, network: str | None, identifier: str
+) -> ET.Element:
     plan = devices.Plan([])
     for disk in source.disks:
         # SATA: read by every system without a driver to add.
@@ -225,6 +230,7 @@ def _spec(source: Source, name: str, storage: str, network: str | None) -> ET.El
     config = el(
         "configSpec",
         el("name", name),
+        el("instanceUuid", identifier),
         el("guestId", vms.GUESTS.get(source.ostype, vms.GUESTS["other"])),
         el("annotation", source.notes) if source.notes else None,
         el("files", el("vmPathName", f"[{storage}]")),
@@ -255,7 +261,8 @@ def to_server(
     if any(vm.name == name for vm in vms.list_vms(client)):
         raise ApiException(409, "vm.exists", f"{name} already exists on {client.host}")
     _room(client, storage, source.used)
-    spec = _spec(source, name, storage, network)
+    identifier = str(uuid.uuid4())
+    spec = _spec(source, name, storage, network, identifier)
     space = working_space(config, source)
     source.unlock()
 
@@ -266,6 +273,9 @@ def to_server(
         work = Path(tempfile.mkdtemp(prefix=".transfer-", dir=space))
         task.leftovers.add_folder(work)
         task.source, task.destination = source.host, client.host
+        # Were this cut, the server would keep the VM half made.
+        half_made = Sent(client.host, client.port, "", f"vm:{identifier}")
+        task.leftovers.add_sent(half_made)
         try:
             with Lease(
                 client, "ImportVApp", POOL, spec, ref("folder", FOLDER), ref("host", HOST)
@@ -289,6 +299,14 @@ def to_server(
                     image.unlink()
                 task.enter("creating")
                 vmid = lease.vmid
+                task.leftovers.removed(half_made.volume)
+        except ApiException as exc:
+            if exc.code != "pve.unreachable":
+                task.leftovers.removed(half_made.volume)  # the lease took it away
+            raise
+        except BaseException:
+            task.leftovers.removed(half_made.volume)
+            raise
         finally:
             shutil.rmtree(work, ignore_errors=True)
         return {"vmid": vmid, "name": name, "warnings": told}
@@ -311,6 +329,23 @@ def to_server(
         _check_sum(image.name, lease.sums().get(key), digest.hexdigest())
 
     return job
+
+
+def clean(client: EsxiClient) -> list[str]:
+    """Remove the VMs that copies cut on the way left half made on the server."""
+
+    def delete(_node: str, volume: str) -> None:
+        identifier = volume.removeprefix("vm:")
+        found = client.read(HOST, "config.instanceUuid", through="vm", of="VirtualMachine")
+        for vm in vms.list_vms(client):
+            given = found.get(str(vm.vmid), {}).get("config.instanceUuid")
+            if given is not None and given.text == identifier and vm.state == "shutoff":
+                try:
+                    vms.delete(client, vm)
+                except ApiException as exc:
+                    raise OSError(exc.detail) from exc  # kept for the next connection
+
+    return unfinished.clean_there(client.host, client.port, delete)
 
 
 def _room(client: EsxiClient, storage: str, needed: int) -> None:

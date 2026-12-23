@@ -60,6 +60,8 @@ export type VmOptionsChange = components["schemas"]["OptionsChange"];
 export type BootDevice = components["schemas"]["BootDevice"];
 export type PortForward = components["schemas"]["PortForward"];
 export type Snapshot = components["schemas"]["Snapshot"];
+export type LostSnapshot = components["schemas"]["LostSnapshot"];
+export type AutoSnapshots = components["schemas"]["AutoSnapshotsChoice"];
 export type SnapshotLimits = components["schemas"]["SnapshotLimits"];
 export type RunningVm = components["schemas"]["RunningVm"];
 export type CloseResult = components["schemas"]["ActionResult"];
@@ -305,6 +307,17 @@ export const api = {
       request<TaskInfo>("POST", `${vmPath(uuid)}/snapshots`, { name, description, memory }),
       uuid,
     ),
+  describeSnapshot: (uuid: string, name: string, label: string, description: string) =>
+    request<undefined>("PATCH", `${vmPath(uuid)}/snapshots/${encodeURIComponent(name)}`, {
+      label,
+      description,
+    }),
+  lostSnapshots: (uuid: string) => request<LostSnapshot[]>("GET", `${vmPath(uuid)}/lost-snapshots`),
+  deleteLostSnapshot: (uuid: string, name: string) =>
+    request<undefined>("DELETE", `${vmPath(uuid)}/lost-snapshots?name=${encodeURIComponent(name)}`),
+  autoSnapshots: (uuid: string) => request<AutoSnapshots>("GET", `${vmPath(uuid)}/auto-snapshots`),
+  setAutoSnapshots: (uuid: string, body: AutoSnapshots) =>
+    request<undefined>("PUT", `${vmPath(uuid)}/auto-snapshots`, body),
   revertSnapshot: (uuid: string, name: string) =>
     request<undefined>("POST", `${vmPath(uuid)}/snapshots/${encodeURIComponent(name)}/revert`),
   deleteSnapshot: (uuid: string, name: string) =>

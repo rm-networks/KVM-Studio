@@ -108,7 +108,8 @@ def test_limits_name_what_libvirt_refuses(
         conn, define, make_xml("OLD", [("disk", str(disk))], nvram=str(library / "OLD" / "V.fd"))
     )
     r = lib_client.get(url(dom, "/limits"), headers=AUTH)
-    assert r.json() == {"running": False, "raw_disks": ["vda"], "raw_nvram": True, "tpm": False}
+    assert r.json() == {"running": False, "raw_disks": ["vda"], "raw_nvram": True, "tpm": False,
+                        "free": 0, "memory": 0}  # fmt: skip
 
 
 def test_cancel_deletes_the_snapshot_once_written(

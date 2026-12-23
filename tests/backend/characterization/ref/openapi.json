@@ -249,6 +249,38 @@
     "title": "AppInfo",
     "type": "object"
    },
+   "AutoSnapshotsChoice": {
+    "properties": {
+     "every": {
+      "anyOf": [
+       {
+        "enum": [
+         "hour",
+         "day",
+         "week"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Every"
+     },
+     "keep": {
+      "default": 3,
+      "maximum": 50.0,
+      "minimum": 1.0,
+      "title": "Keep",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "every"
+    ],
+    "title": "AutoSnapshotsChoice",
+    "type": "object"
+   },
    "BootDevice": {
     "properties": {
      "detail": {
@@ -2928,6 +2960,29 @@
      "password"
     ],
     "title": "Login",
+    "type": "object"
+   },
+   "LostSnapshot": {
+    "properties": {
+     "created": {
+      "title": "Created",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "created",
+     "size"
+    ],
+    "title": "LostSnapshot",
     "type": "object"
    },
    "Me": {
@@ -6084,6 +6139,10 @@
       "title": "Description",
       "type": "string"
      },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
      "name": {
       "title": "Name",
       "type": "string"
@@ -6099,6 +6158,17 @@
       ],
       "title": "Parent"
      },
+     "size": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size"
+     },
      "state": {
       "title": "State",
       "type": "string"
@@ -6110,7 +6180,9 @@
      "created",
      "state",
      "parent",
-     "current"
+     "current",
+     "label",
+     "size"
     ],
     "title": "Snapshot",
     "type": "object"
@@ -6140,6 +6212,14 @@
    },
    "SnapshotLimits": {
     "properties": {
+     "free": {
+      "title": "Free",
+      "type": "integer"
+     },
+     "memory": {
+      "title": "Memory",
+      "type": "integer"
+     },
      "raw_disks": {
       "items": {
        "type": "string"
@@ -6164,9 +6244,31 @@
      "running",
      "raw_disks",
      "raw_nvram",
-     "tpm"
+     "tpm",
+     "free",
+     "memory"
     ],
     "title": "SnapshotLimits",
+    "type": "object"
+   },
+   "SnapshotText": {
+    "properties": {
+     "description": {
+      "maxLength": 2000,
+      "title": "Description",
+      "type": "string"
+     },
+     "label": {
+      "maxLength": 100,
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "label",
+     "description"
+    ],
+    "title": "SnapshotText",
     "type": "object"
    },
    "StorageSettings": {
@@ -23864,6 +23966,211 @@
     ]
    }
   },
+  "/api/vms/{uuid}/auto-snapshots": {
+   "get": {
+    "operationId": "automatic_api_vms__uuid__auto_snapshots_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "uuid",
+      "required": true,
+      "schema": {
+       "title": "Uuid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AutoSnapshotsChoice"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Automatic",
+    "tags": [
+     "snapshots"
+    ]
+   },
+   "put": {
+    "operationId": "set_automatic_api_vms__uuid__auto_snapshots_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "uuid",
+      "required": true,
+      "schema": {
+       "title": "Uuid",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AutoSnapshotsChoice"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Set Automatic",
+    "tags": [
+     "snapshots"
+    ]
+   }
+  },
   "/api/vms/{uuid}/cdroms": {
    "get": {
     "operationId": "list_cdroms_api_vms__uuid__cdroms_get",
@@ -26477,6 +26784,215 @@
     ]
    }
   },
+  "/api/vms/{uuid}/lost-snapshots": {
+   "delete": {
+    "operationId": "delete_lost_api_vms__uuid__lost_snapshots_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "uuid",
+      "required": true,
+      "schema": {
+       "title": "Uuid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Delete Lost",
+    "tags": [
+     "snapshots"
+    ]
+   },
+   "get": {
+    "description": "Those the disks hold and the VM does not know.",
+    "operationId": "lost_api_vms__uuid__lost_snapshots_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "uuid",
+      "required": true,
+      "schema": {
+       "title": "Uuid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/LostSnapshot"
+         },
+         "title": "Response Lost Api Vms  Uuid  Lost Snapshots Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Lost",
+    "tags": [
+     "snapshots"
+    ]
+   }
+  },
   "/api/vms/{uuid}/move": {
    "post": {
     "operationId": "move_api_vms__uuid__move_post",
@@ -27887,6 +28403,119 @@
      }
     },
     "summary": "Delete",
+    "tags": [
+     "snapshots"
+    ]
+   },
+   "patch": {
+    "description": "Another shown name, another description.",
+    "operationId": "describe_api_vms__uuid__snapshots__name__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "uuid",
+      "required": true,
+      "schema": {
+       "title": "Uuid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SnapshotText"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Describe",
     "tags": [
      "snapshots"
     ]

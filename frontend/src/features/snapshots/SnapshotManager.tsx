@@ -2,16 +2,27 @@ import { Camera, MapPin } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, type Snapshot, type VmSummary } from "../../api/client";
+import { api, type LostSnapshot, type Snapshot, type VmSummary } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { useNotifier } from "../../components/notifier";
 import { useTasks } from "../../components/taskContext";
+import { features } from "../../platform/features";
+import { formatSize } from "../iso-picker/isoTree";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
+import { AutoSnapshots } from "./AutoSnapshots";
+import { EditSnapshotDialog } from "./EditSnapshotDialog";
 import { treeRows } from "./snapshotTree";
 import { TakeSnapshotDialog } from "./TakeSnapshotDialog";
 import "./SnapshotManager.css";
 
-type Pending = { kind: "take" } | { kind: "revert" | "delete"; name: string } | null;
+type Pending =
+  | { kind: "take" }
+  | { kind: "edit"; snap: Snapshot }
+  | { kind: "revert" | "delete" | "lost"; name: string; shown: string }
+  | null;
+
+/** The name to show for a snapshot. */
+const shownName = (s: Snapshot) => s.label || s.name;
 
 export function SnapshotManager({ vm, onClose }: { vm: VmSummary; onClose: () => void }) {
   const { t, i18n } = useTranslation();
@@ -23,6 +34,8 @@ export function SnapshotManager({ vm, onClose }: { vm: VmSummary; onClose: () =>
   const [selected, setSelected] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending>(null);
   const [busy, setBusy] = useState(false);
+  const [lost, setLost] = useState<LostSnapshot[]>([]);
+  const units: [string, string, string] = [t("units.mb"), t("units.gb"), t("units.kb")];
 
   const load = useCallback(
     () =>
@@ -36,9 +49,19 @@ export function SnapshotManager({ vm, onClose }: { vm: VmSummary; onClose: () =>
     [vm.uuid, vm.name, notifyError, t],
   );
 
+  const loadLost = useCallback(
+    () =>
+      api
+        .lostSnapshots(vm.uuid)
+        .then(setLost)
+        .catch(() => setLost([])),
+    [vm.uuid],
+  );
+
   useEffect(() => {
     void load();
-  }, [load]);
+    void loadLost();
+  }, [load, loadLost]);
 
   const run = (title: string, action: () => Promise<unknown>) => {
     setBusy(true);
@@ -47,6 +70,7 @@ export function SnapshotManager({ vm, onClose }: { vm: VmSummary; onClose: () =>
       .finally(() => {
         setBusy(false);
         void load();
+        void loadLost();
       });
   };
 
@@ -93,7 +117,8 @@ export function SnapshotManager({ vm, onClose }: { vm: VmSummary; onClose: () =>
                 onClick={() => setSelected(s.name)}
               >
                 <Camera aria-hidden />
-                {s.name}
+                <span className="snap-label">{shownName(s)}</span>
+                <span className="muted snap-date">{date(s.created)}</span>
               </li>,
               s.name === current ? here : null,
             ])}
@@ -104,11 +129,19 @@ export function SnapshotManager({ vm, onClose }: { vm: VmSummary; onClose: () =>
           <div className="snap-side">
             {snap ? (
               <>
-                <h3 className="snap-name">{snap.name}</h3>
+                <h3 className="snap-name">{shownName(snap)}</h3>
                 <p className="muted">
                   {date(snap.created)} ·{" "}
                   {t(snap.state === "shutoff" ? "snapshots.takenOff" : "snapshots.takenOn")}
                 </p>
+                {snap.label && (
+                  <p className="muted">{t("snapshots.inDisk", { name: snap.name })}</p>
+                )}
+                {snap.size ? (
+                  <p className="muted">
+                    {t("snapshots.memorySize", { size: formatSize(snap.size, units) })}
+                  </p>
+                ) : null}
                 <p className="snap-description">
                   {snap.description || (
                     <span className="muted">{t("snapshots.noDescription")}</span>
@@ -131,7 +164,17 @@ export function SnapshotManager({ vm, onClose }: { vm: VmSummary; onClose: () =>
                 type="button"
                 className="button"
                 disabled={busy || !snap}
-                onClick={() => snap && setPending({ kind: "revert", name: snap.name })}
+                onClick={() => snap && setPending({ kind: "edit", snap })}
+              >
+                {t("snapshots.edit")}
+              </button>
+              <button
+                type="button"
+                className="button"
+                disabled={busy || !snap}
+                onClick={() =>
+                  snap && setPending({ kind: "revert", name: snap.name, shown: shownName(snap) })
+                }
               >
                 {t("snapshots.revert")}
               </button>
@@ -139,7 +182,9 @@ export function SnapshotManager({ vm, onClose }: { vm: VmSummary; onClose: () =>
                 type="button"
                 className="button"
                 disabled={busy || !snap}
-                onClick={() => snap && setPending({ kind: "delete", name: snap.name })}
+                onClick={() =>
+                  snap && setPending({ kind: "delete", name: snap.name, shown: shownName(snap) })
+                }
               >
                 {t("snapshots.delete")}
               </button>
@@ -147,7 +192,28 @@ export function SnapshotManager({ vm, onClose }: { vm: VmSummary; onClose: () =>
             {(busy || writing) && <p className="muted">{t("snapshots.working")}</p>}
           </div>
         </div>
+        {lost.map((s) => (
+          <div key={s.name} className="note note-warn snap-lost">
+            <span>
+              {t("snapshots.lost", {
+                name: s.name,
+                date: date(s.created),
+                size: formatSize(s.size, units),
+              })}
+            </span>
+            <button
+              type="button"
+              className="button"
+              disabled={busy || vm.state !== "shutoff"}
+              onClick={() => setPending({ kind: "lost", name: s.name, shown: s.name })}
+            >
+              {t("snapshots.delete")}
+            </button>
+          </div>
+        ))}
+        {features().snapshots_with_memory && !vm.template && <AutoSnapshots uuid={vm.uuid} />}
         <p className="check-hint">{t("snapshots.hint")}</p>
+        <p className="check-hint">{t("snapshots.notBackup")}</p>
       </Dialog>
       {pending?.kind === "take" && (
         <TakeSnapshotDialog
@@ -170,13 +236,24 @@ export function SnapshotManager({ vm, onClose }: { vm: VmSummary; onClose: () =>
           onClose={() => setPending(null)}
         />
       )}
-      {pending && pending.kind !== "take" && (
+      {pending?.kind === "edit" && (
+        <EditSnapshotDialog
+          snap={pending.snap}
+          onSave={(label, description) =>
+            run(t("snapshots.edit"), () =>
+              api.describeSnapshot(vm.uuid, pending.snap.name, label, description),
+            )
+          }
+          onClose={() => setPending(null)}
+        />
+      )}
+      {pending && pending.kind !== "take" && pending.kind !== "edit" && (
         <ConfirmDialog
           title={pending.kind === "revert" ? t("snapshots.revert") : t("snapshots.delete")}
           message={
             pending.kind === "revert"
-              ? t("snapshots.confirmRevert", { name: vm.name, snapshot: pending.name })
-              : t("snapshots.confirmDelete", { snapshot: pending.name })
+              ? t("snapshots.confirmRevert", { name: vm.name, snapshot: pending.shown })
+              : t("snapshots.confirmDelete", { snapshot: pending.shown })
           }
           confirmLabel={pending.kind === "revert" ? t("snapshots.revert") : t("snapshots.delete")}
           danger
@@ -187,7 +264,9 @@ export function SnapshotManager({ vm, onClose }: { vm: VmSummary; onClose: () =>
             run(kind === "revert" ? t("snapshots.revert") : t("snapshots.delete"), () =>
               kind === "revert"
                 ? api.revertSnapshot(vm.uuid, name)
-                : api.deleteSnapshot(vm.uuid, name),
+                : kind === "lost"
+                  ? api.deleteLostSnapshot(vm.uuid, name)
+                  : api.deleteSnapshot(vm.uuid, name),
             );
           }}
         />

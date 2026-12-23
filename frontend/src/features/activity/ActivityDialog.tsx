@@ -140,7 +140,11 @@ export function ActivityDialog({ onClose }: { onClose: () => void }) {
                 </td>
                 <td>{action(entry)}</td>
                 <td className="activity-target">{entry.target}</td>
-                <td>{entry.who === "owner" ? t("activity.owner") : entry.who}</td>
+                <td>{entry.who === "owner"
+                    ? t("activity.owner")
+                    : entry.who === "auto"
+                      ? t("activity.auto")
+                      : entry.who}</td>
                 <td>
                   {entry.error === null ? (
                     t("activity.done")

@@ -51,6 +51,8 @@ GUEST_FORBIDDEN: list[tuple[frozenset[str] | None, re.Pattern[str]]] = [
     (None, re.compile(r"^/api/vms/[^/]+/usb(/.*)?$")),
     # Files between a VM and the disks of the host.
     (None, re.compile(r"^/api/vms/[^/]+/files(/.*)?$")),
+    # Snapshots taken forever fill the disk of the host.
+    (frozenset({"PUT"}), re.compile(r"^/api/vms/[^/]+/auto-snapshots$")),
     # An import reads anywhere on the host.
     (None, re.compile(r"^/api/import(/.*)?$")),
     # An export writes anywhere on the host.

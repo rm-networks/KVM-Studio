@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+import contextlib
+import threading
+import time
 from collections.abc import Callable
 from typing import Any
 
 from fastapi import Request
 
 from ..context import Context
+from ..errors import ApiException
 from ..esxi import transfer as esxi_transfer
 from ..esxi.client import EsxiServers
 from ..pve import transfer as pve_transfer
 from ..pve.servers import Servers
-from ..services import copies
+from ..services import activity, copies
 from ..services.tasks import Task, TaskRegistry
 from .clone import TaskInfo, task_info
 
@@ -69,3 +73,15 @@ def into_server(
 def start(request: Request, kind: str, job: Job) -> TaskInfo:
     registry: TaskRegistry = request.app.state.tasks
     return task_info(registry.start(kind, job))
+
+
+def clean_later(request: Request, host: str, clean: Callable[[], list[str]]) -> None:
+    """Remove what copies cut last time left there; the person does not wait for it."""
+    log: activity.Activity = request.app.state.activity
+
+    def work() -> None:
+        with contextlib.suppress(ApiException, OSError):
+            for left in clean():
+                log.add(activity.Entry(time.time(), "cleanup", "auto", f"{host}, {left}"))
+
+    threading.Thread(target=work, name="server-cleanup", daemon=True).start()

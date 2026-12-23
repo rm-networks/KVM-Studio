@@ -344,7 +344,10 @@
       "exists": "A snapshot already has this name.",
       "failed": "The snapshot operation failed.",
       "no_disk": "This virtual machine has no disk to snapshot.",
-      "power_off_first": "Shut the virtual machine down to take a snapshot."
+      "power_off_first": "Shut the virtual machine down to take a snapshot.",
+      "no_space": "Not enough free space for a snapshot.",
+      "raw_disk": "Only qcow2 disks keep snapshots.",
+      "not_found": "This snapshot no longer exists."
     },
     "kvm": {
       "no_cpu_support": "The processor shows no hardware virtualization. Enable Intel VT-x or AMD-V in the firmware (BIOS/UEFI).",
@@ -1316,7 +1319,25 @@
     "rawDisks": "libvirt cannot take an internal snapshot: these disks are not in the qcow2 format: {{disks}}.",
     "rawNvram": "libvirt cannot take an internal snapshot: the UEFI variables of this VM are in a raw file (VMs created before qcow2 NVRAM).",
     "tpmOff": "The VM is powered off: the snapshot does not hold the state of its TPM (libvirt limit).",
-    "started": "Snapshot of {{name}}"
+    "started": "Snapshot of {{name}}",
+    "edit": "Name and description…",
+    "editTitle": "Snapshot {{name}}",
+    "editHint": "Any text is accepted. Other tools keep showing the name written in the disks.",
+    "inDisk": "Written as {{name}} in the disks",
+    "memorySize": "Memory kept with it: {{size}}",
+    "lost": "{{name}} ({{date}}, {{size}}) is in the disks but does not belong to this virtual machine. It can only be deleted, with the virtual machine powered off.",
+    "notBackup": "A snapshot is not a backup: it is lost with the disks. Export or copy the virtual machine to keep it elsewhere.",
+    "auto": "Automatic snapshots",
+    "autoEvery": "How often",
+    "autoKeep": "Keep the last",
+    "autoHint": "Taken while the virtual machine runs and {{app}} is open. The virtual machine is slowed down, or stops for a few seconds, while its memory is written. The oldest one goes when a new one comes; one that you name is kept.",
+    "littleRoom": "Little room is left on this disk ({{free}}). The memory can take up to {{needed}}, then the disks grow with each change.",
+    "every": {
+      "never": "Never",
+      "hour": "Every hour",
+      "day": "Every day",
+      "week": "Every week"
+    }
   },
   "tasks": {
     "progress": "{{label}}: {{percent}} %",
@@ -1768,7 +1789,10 @@
       "snapshot": {
         "take": "Snapshot taken",
         "revert": "Snapshot restored",
-        "delete": "Snapshot deleted"
+        "delete": "Snapshot deleted",
+        "rename": "Snapshot renamed",
+        "schedule": "Automatic snapshots changed",
+        "auto": "Automatic snapshot"
       },
       "files": {
         "send": "File sent",
@@ -1811,7 +1835,8 @@
       "guest_files": "Copy of a file",
       "import": "Import"
     },
-    "taskDone": "{{label}}: done"
+    "taskDone": "{{label}}: done",
+    "auto": "{{app}}"
   },
   "import": {
     "title": "Import {{file}}",

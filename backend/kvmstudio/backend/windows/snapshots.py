@@ -15,9 +15,10 @@ from pathlib import Path
 from typing import Any
 
 from ...services.tasks import Cancelled, Task
+from ..common import lost as lost_snapshots
 from ..common import qemu_img
 from ..errors import Conflict, Failed, Invalid, NotFound, Unsupported
-from ..types import MAX_DESCRIPTION, Limits, Snapshot
+from ..types import MAX_DESCRIPTION, Limits, LostSnapshot, Snapshot
 from . import command
 from .runtime import Runtime
 from .store import Machine, SavedSnapshot, Store, from_json, to_json
@@ -52,9 +53,10 @@ class Snapshots:
 
     def all(self, uuid: str) -> list[Snapshot]:
         machine = self._store.get(uuid)
+        sizes = lost_snapshots.memory_sizes(_images(machine)) if machine.snapshots else {}
         found = [
             Snapshot(s.name, s.description, s.created, s.state, s.parent,
-                     s.name == machine.current_snapshot)
+                     s.name == machine.current_snapshot, s.label, sizes.get(s.name))
             for s in machine.snapshots
         ]  # fmt: skip
         return sorted(found, key=lambda s: (s.created, s.name))
@@ -66,6 +68,8 @@ class Snapshots:
             raw_disks=[d.target for d in machine.drives("disk") if d.format != "qcow2"],
             raw_nvram=False,
             tpm=False,
+            free=lost_snapshots.free_beside(_images(machine)),
+            memory=machine.memory_mib * 1024**2 if self._runtime.active(uuid) else 0,
         )
 
     def _no_linked_clones(self, uuid: str) -> None:
@@ -219,3 +223,19 @@ class Snapshots:
                     child.parent = gone.parent
             if edited.current_snapshot == name:
                 edited.current_snapshot = gone.parent
+
+    def describe(self, uuid: str, name: str, label: str, description: str) -> None:
+        with self._store.edit(uuid) as edited:
+            snapshot = _find(edited, name)
+            snapshot.label, snapshot.description = label, description
+
+    def lost(self, uuid: str) -> list[LostSnapshot]:
+        machine = self._store.get(uuid)
+        qcow2 = [p for p in _images(machine) if p.suffix.lower() not in (".raw", ".img")]
+        return lost_snapshots.find(qcow2, {s.name for s in machine.snapshots})
+
+    def delete_lost(self, uuid: str, name: str) -> None:
+        self._no_linked_clones(uuid)
+        if self._runtime.active(uuid):
+            raise Conflict("vm.not_shut_off", "Power the virtual machine off first")
+        lost_snapshots.delete(self.lost(uuid), name)

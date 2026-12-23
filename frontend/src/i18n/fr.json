@@ -344,7 +344,10 @@
       "exists": "Un instantané porte déjà ce nom.",
       "failed": "L'opération sur l'instantané a échoué.",
       "no_disk": "Cette machine virtuelle n'a aucun disque à enregistrer.",
-      "power_off_first": "Éteignez la machine virtuelle pour prendre un instantané."
+      "power_off_first": "Éteignez la machine virtuelle pour prendre un instantané.",
+      "no_space": "Pas assez d'espace libre pour un instantané.",
+      "raw_disk": "Seuls les disques qcow2 gardent des instantanés.",
+      "not_found": "Cet instantané n'existe plus."
     },
     "kvm": {
       "no_cpu_support": "Le processeur n'annonce aucune virtualisation matérielle. Activez Intel VT-x ou AMD-V dans le firmware (BIOS/UEFI).",
@@ -1316,7 +1319,25 @@
     "rawDisks": "libvirt ne peut pas prendre d'instantané interne : ces disques ne sont pas au format qcow2 : {{disks}}.",
     "rawNvram": "libvirt ne peut pas prendre d'instantané interne : les variables UEFI de cette VM sont dans un fichier brut (VM créée avant la NVRAM qcow2).",
     "tpmOff": "La VM est éteinte : l'instantané ne contient pas l'état de son TPM (limite de libvirt).",
-    "started": "Instantané de {{name}}"
+    "started": "Instantané de {{name}}",
+    "edit": "Nom et description…",
+    "editTitle": "Instantané {{name}}",
+    "editHint": "Tout texte est accepté. Les autres outils continuent d'afficher le nom inscrit dans les disques.",
+    "inDisk": "Inscrit sous le nom {{name}} dans les disques",
+    "memorySize": "Mémoire conservée avec lui : {{size}}",
+    "lost": "{{name}} ({{date}}, {{size}}) est dans les disques mais n'appartient pas à cette machine virtuelle. Il peut seulement être supprimé, machine virtuelle éteinte.",
+    "notBackup": "Un instantané n'est pas une sauvegarde : il disparaît avec les disques. Exportez ou copiez la machine virtuelle pour la garder ailleurs.",
+    "auto": "Instantanés automatiques",
+    "autoEvery": "Fréquence",
+    "autoKeep": "Garder les derniers",
+    "autoHint": "Pris quand la machine virtuelle est allumée et {{app}} ouvert. La machine virtuelle ralentit, ou s'arrête quelques secondes, pendant l'écriture de sa mémoire. Le plus ancien part quand un nouveau arrive ; celui que vous nommez est gardé.",
+    "littleRoom": "Il reste peu de place sur ce disque ({{free}}). La mémoire peut prendre jusqu'à {{needed}}, puis les disques grossissent à chaque modification.",
+    "every": {
+      "never": "Jamais",
+      "hour": "Toutes les heures",
+      "day": "Tous les jours",
+      "week": "Toutes les semaines"
+    }
   },
   "tasks": {
     "progress": "{{label}} : {{percent}} %",
@@ -1768,7 +1789,10 @@
       "snapshot": {
         "take": "Instantané pris",
         "revert": "Instantané restauré",
-        "delete": "Instantané supprimé"
+        "delete": "Instantané supprimé",
+        "rename": "Instantané renommé",
+        "schedule": "Instantanés automatiques modifiés",
+        "auto": "Instantané automatique"
       },
       "files": {
         "send": "Fichier envoyé",
@@ -1811,7 +1835,8 @@
       "guest_files": "Copie d'un fichier",
       "import": "Import"
     },
-    "taskDone": "{{label}} : terminé"
+    "taskDone": "{{label}} : terminé",
+    "auto": "{{app}}"
   },
   "import": {
     "title": "Importer {{file}}",

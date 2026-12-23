@@ -3,11 +3,14 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from ..backend.types import MAX_DESCRIPTION
 from ..context import Context
 from ..events import EventHub
+from ..services import auto_snapshots
+from ..services.auto_snapshots import Schedule
 from ..services.tasks import Task, TaskRegistry
 from ..services.templates import refuse_template
 from .clone import TaskInfo, task_info
@@ -22,6 +25,8 @@ class Snapshot(BaseModel):
     state: str
     parent: str | None
     current: bool
+    label: str
+    size: int | None
 
 
 class SnapshotCreate(BaseModel):
@@ -36,6 +41,29 @@ class SnapshotLimits(BaseModel):
     raw_disks: list[str]
     raw_nvram: bool
     tpm: bool
+    free: int
+    memory: int
+
+
+class SnapshotText(BaseModel):
+    # The name shown; "" goes back to its own name.
+    label: str = Field(max_length=100)
+    description: str = Field(max_length=MAX_DESCRIPTION)
+
+
+class LostSnapshot(BaseModel):
+    name: str
+    created: int
+    size: int
+
+
+class AutoSnapshotsChoice(BaseModel):
+    # None: no automatic snapshot.
+    every: auto_snapshots.Every | None
+    keep: int = Field(default=3, ge=1, le=auto_snapshots.MAX_KEPT)
+
+
+_NEVER = AutoSnapshotsChoice(every=None)
 
 
 @router.get("/{uuid}/snapshots")
@@ -80,4 +108,53 @@ async def revert(ctx: Context, uuid: str, name: str) -> Response:
 @router.delete("/{uuid}/snapshots/{name}", status_code=204)
 async def delete(ctx: Context, uuid: str, name: str) -> Response:
     await run_in_threadpool(ctx.backend.snapshots.delete, uuid, name)
+    return Response(status_code=204)
+
+
+def _changed(request: Request, uuid: str) -> Response:
+    hub: EventHub = request.app.state.events
+    hub.broadcast({"type": "snapshots.changed", "uuid": uuid})
+    return Response(status_code=204)
+
+
+@router.patch("/{uuid}/snapshots/{name}", status_code=204)
+async def describe(
+    ctx: Context, request: Request, uuid: str, name: str, body: SnapshotText
+) -> Response:
+    """Another shown name, another description."""
+    label = " ".join(body.label.split())
+    await run_in_threadpool(
+        ctx.backend.snapshots.describe,
+        uuid,
+        name,
+        "" if label == name else label,
+        body.description,
+    )
+    return _changed(request, uuid)
+
+
+@router.get("/{uuid}/lost-snapshots")
+async def lost(ctx: Context, uuid: str) -> list[LostSnapshot]:
+    """Those the disks hold and the VM does not know."""
+    found = await run_in_threadpool(ctx.backend.snapshots.lost, uuid)
+    return [LostSnapshot.model_validate(s, from_attributes=True) for s in found]
+
+
+@router.delete("/{uuid}/lost-snapshots", status_code=204)
+async def delete_lost(ctx: Context, uuid: str, name: str) -> Response:
+    await run_in_threadpool(ctx.backend.snapshots.delete_lost, uuid, name)
+    return Response(status_code=204)
+
+
+@router.get("/{uuid}/auto-snapshots")
+async def automatic(ctx: Context, uuid: str) -> AutoSnapshotsChoice:
+    record = await run_in_threadpool(ctx.backend.vms.record, uuid)
+    found = auto_snapshots.schedule_of(record.metadata)
+    return AutoSnapshotsChoice(every=found.every, keep=found.keep) if found else _NEVER
+
+
+@router.put("/{uuid}/auto-snapshots", status_code=204)
+async def set_automatic(ctx: Context, uuid: str, body: AutoSnapshotsChoice) -> Response:
+    schedule = Schedule(body.every, body.keep) if body.every else None
+    await run_in_threadpool(auto_snapshots.set_schedule, ctx.backend, uuid, schedule)
     return Response(status_code=204)

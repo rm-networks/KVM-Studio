@@ -13,7 +13,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
 from ..context import Context
-from ..esxi import devices, host, vms
+from ..esxi import devices, host, transfer, vms
 from ..esxi.client import DEFAULT_PORT, EsxiClient, EsxiServers
 from ..pve.hardware import NicOptions, OptionsChange
 from ..pve.vms import ConsoleTickets, NewRemoteVm, RemoteVm
@@ -111,6 +111,8 @@ def connect(request: Request, body: EsxiConnect) -> PveServer:
     server = servers.connect(
         body.host, body.port, body.username, body.password, accepted=body.accepted_fingerprint
     )
+    client = servers.client(server.id)
+    copies.clean_later(request, server.host, lambda: transfer.clean(client))
     return shown_server(servers, server)
 
 

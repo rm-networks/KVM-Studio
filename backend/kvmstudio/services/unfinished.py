@@ -26,8 +26,12 @@ from ..config import state_dir
 if TYPE_CHECKING:
     from ..backend import Backend
 
-# Only names KVM Studio gives are ever deleted on a server.
-_SENT = re.compile(r"^[A-Za-z0-9_.-]+:import/kvmstudio-[0-9a-f]{12}-[a-z0-9]+\.(?:qcow2|raw)$")
+# Only names KVM Studio gives are ever deleted on a server: a disk on its way, or
+# a VM half made, by the identifier it was given.
+_SENT = re.compile(
+    r"^(?:[A-Za-z0-9_.-]+:import/kvmstudio-[0-9a-f]{12}-[a-z0-9]+\.(?:qcow2|raw)"
+    r"|vm:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$"
+)
 _LOCK_AT = 1 << 30
 
 
@@ -55,7 +59,7 @@ def folder() -> Path:
 
 @dataclass(frozen=True, slots=True)
 class Sent:
-    """A file waiting on a server for the VM that will be made of it."""
+    """A file waiting on a server for the VM that will be made of it, or that VM."""
 
     host: str
     port: int

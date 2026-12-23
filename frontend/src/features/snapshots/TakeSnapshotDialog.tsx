@@ -4,8 +4,12 @@ import { useTranslation } from "react-i18next";
 import { api, type SnapshotLimits, type VmSummary } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { features } from "../../platform/features";
+import { formatSize } from "../iso-picker/isoTree";
 import "./SnapshotManager.css";
 import { SNAPSHOT_NAME_MAX, snapshotNameProblem } from "./snapshotName";
+
+/** Room worth a warning once the memory is written: the disks then grow with each change. */
+const ROOM = 2 * 1024 ** 3;
 
 interface Props {
   vm: VmSummary;
@@ -23,6 +27,7 @@ export function TakeSnapshotDialog({ vm, existing, onTake, onClose }: Props) {
   const [description, setDescription] = useState("");
   const [limits, setLimits] = useState<SnapshotLimits | null>(null);
   const [memory, setMemory] = useState(true);
+  const units: [string, string, string] = [t("units.mb"), t("units.gb"), t("units.kb")];
   const taken = existing.includes(name);
   const problem = snapshotNameProblem(name);
   const running = limits?.running ?? (vm.state === "running" || vm.state === "paused");
@@ -116,6 +121,14 @@ export function TakeSnapshotDialog({ vm, existing, onTake, onClose }: Props) {
         </p>
       ) : null}
       {limits?.raw_nvram && <p className="field-error">{t("snapshots.rawNvram")}</p>}
+      {limits !== null && !raw && limits.free < limits.memory + ROOM && (
+        <p className="field-error">
+          {t("snapshots.littleRoom", {
+            free: formatSize(limits.free, units),
+            needed: formatSize(limits.memory, units),
+          })}
+        </p>
+      )}
       {limits?.tpm && !running && <p className="check-hint">{t("snapshots.tpmOff")}</p>}
     </Dialog>
   );

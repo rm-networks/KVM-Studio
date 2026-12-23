@@ -54,6 +54,8 @@ class SavedSnapshot:
     parent: str | None
     # The VM as it was: going back to the snapshot restores it too.
     machine: dict[str, Any] = field(default_factory=dict)
+    # The name shown, when another one was given to it.
+    label: str = ""
 
 
 @dataclass(slots=True)
