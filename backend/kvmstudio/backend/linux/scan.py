@@ -8,8 +8,6 @@ library folders are rebuilt from the tree they were found in.
 
 from __future__ import annotations
 
-import os
-import shutil
 from pathlib import Path
 
 import libvirt
@@ -17,13 +15,13 @@ from lxml import etree
 
 from ...config import Config
 from ...errors import ApiException
-from ...paths import LIBRARY_DIRNAME, VMS_DIRNAME, is_strictly_within, library_root, resolve
-from ...services.library import _SEGMENT_RE, check_folder, create_folder
+from ...paths import library_root, resolve
+from ...services.library import _SEGMENT_RE, create_folder
 from .. import BackendError
-from ..common import qemu_img
-from ..profiles import PROFILES, NicModel
+from ..common import found_files, qemu_img
+from ..profiles import PROFILES
 from ..types import FoundVm as Found
-from ..types import NewVm, NicChoice
+from ..types import NewVm
 from ..types import ScanChoice as Choice
 from ..types import ScanMode as Mode
 from ..types import ScanOutcome as Outcome
@@ -31,8 +29,6 @@ from . import create, disk_format, domain_xml, networks
 from .connection import LibvirtConnection
 from .metadata import set_metadata_folder
 
-MAX_DEPTH = 8
-MAX_FOLDERS = 5000
 _PARSER = etree.XMLParser(resolve_entities=False, no_network=True, remove_blank_text=True)
 
 
@@ -55,19 +51,6 @@ def _known(conn: LibvirtConnection) -> tuple[dict[Path, str], dict[str, str], se
             if disk.path:
                 files[resolve(disk.path)] = name
     return files, uuids, names
-
-
-def _place(top: Path, directory: Path) -> tuple[str, str]:
-    """Library folder and VM name of a folder of disks, from the tree under top."""
-    parts = list(directory.relative_to(top).parts) if directory != top else []
-    # A KVM-Studio tree inside: what lies under KVM-Studio/VM is the library.
-    for i in range(len(parts) - 1):
-        if parts[i] == LIBRARY_DIRNAME and parts[i + 1] == VMS_DIRNAME:
-            parts = parts[i + 2 :]
-            break
-    if not parts:
-        return "", ""
-    return "/".join(parts[:-1]), parts[-1]
 
 
 def _definition(path: Path) -> tuple[str, str, etree._Element] | None:
@@ -94,24 +77,13 @@ def _disk_paths(root: etree._Element, directory: Path) -> list[str]:
 
 
 def scan(conn: LibvirtConnection, top_path: str) -> list[Found]:
-    if not os.path.isabs(top_path):
-        raise ApiException(422, "files.not_absolute", f"{top_path} is not an absolute path")
-    top = resolve(top_path)
-    if not top.is_dir():
-        raise ApiException(404, "files.no_folder", f"{top_path} is not a folder")
+    top = found_files.checked_top(top_path)
     files, uuids, _names = _known(conn)
     found: list[Found] = []
-    visited = 0
-    for current, dirs, names in os.walk(top):
-        here = Path(current)
-        depth = len(here.relative_to(top).parts)
-        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and depth < MAX_DEPTH)
-        visited += 1
-        if visited > MAX_FOLDERS:
-            break
-        folder, vm_name = _place(top, here)
+    for here, names in found_files.walk(top):
+        folder, vm_name = found_files.place(top, here)
         taken: set[str] = set()
-        for name in sorted(n for n in names if n.lower().endswith(".xml")):
+        for name in (n for n in names if n.lower().endswith(".xml")):
             parsed = _definition(here / name)
             if parsed is None:
                 continue
@@ -131,7 +103,7 @@ def scan(conn: LibvirtConnection, top_path: str) -> list[Found]:
             )
         disks = [
             str(here / n)
-            for n in sorted(names)
+            for n in names
             if n.lower().endswith(".qcow2") and n not in taken and not n.startswith(".")
         ]
         if disks:
@@ -147,17 +119,6 @@ def scan(conn: LibvirtConnection, top_path: str) -> list[Found]:
                 )
             )
     return found
-
-
-def _target_dir(config: Config, item: Found) -> Path:
-    root = library_root(config)
-    if root is None:
-        raise ApiException(409, "library.no_location", "No VM location is configured")
-    folder = check_folder(item.folder)
-    target = resolve(root) / folder / item.name if folder else resolve(root) / item.name
-    if not is_strictly_within(target, root):
-        raise ApiException(403, "path.not_allowed", f"{target} is outside the library")
-    return target
 
 
 def _picked(conn: LibvirtConnection, top: str, choices: list[Choice]) -> list[tuple[Found, Mode]]:
@@ -181,7 +142,7 @@ def plan(
     for item, mode in _picked(conn, top, choices):
         if mode == "keep":
             continue
-        target = _target_dir(config, item)
+        target = found_files.target_dir(config, item)
         moves += [(d, str(target / Path(d).name)) for d in item.disks]
     return moves
 
@@ -207,45 +168,6 @@ def _formats(item: Found) -> list[str]:
     return [qemu_img.format_from_name(d) for d in item.disks]
 
 
-def _bring_in(item: Found, mode: Mode, config: Config) -> list[str]:
-    """Copy or move the disks into the VM's folder of the library; their new paths."""
-    if mode == "keep":
-        return item.disks
-    target = _target_dir(config, item)
-    if target.exists():
-        raise ApiException(409, "library.exists", f"{target} already exists")
-    target.mkdir(parents=True)
-    placed: list[str] = []
-    try:
-        for disk, fmt in zip(item.disks, _formats(item), strict=True):
-            dest = target / Path(disk).name
-            if mode == "move":
-                create.move_file(Path(disk), dest)
-            else:
-                qemu_img.convert(Path(disk), fmt, dest, fmt)
-            placed.append(str(dest))
-    except (qemu_img.QemuImgError, OSError) as exc:
-        if mode == "move":
-            for disk, done in zip(item.disks, placed, strict=False):
-                create.move_file(Path(done), Path(disk))  # back where it was
-        shutil.rmtree(target, ignore_errors=True)
-        raise ApiException(500, "library.copy_failed", str(exc)) from exc
-    return placed
-
-
-def _first_nic(conn: LibvirtConnection, model: NicModel) -> list[NicChoice]:
-    """One card on the NAT network, the choice the assistant makes for a first card.
-
-    A VM rebuilt from its disks alone used to get none at all, and nothing said so.
-    """
-    found = networks.list_networks(conn)
-    if not found:
-        return []
-    nat = next((n for n in found if n.name == "kvmnet8"), None)
-    nat = nat or next((n for n in found if n.kind == "nat"), None) or found[0]
-    return [NicChoice(nat.name, model)]
-
-
 def _define(conn: LibvirtConnection, config: Config, item: Found, disks: list[str]) -> None:
     if item.definition is not None:
         root = etree.parse(item.definition, _PARSER).getroot()
@@ -269,7 +191,7 @@ def _define(conn: LibvirtConnection, config: Config, item: Found, disks: list[st
             existing_disk=disks[0],
             extra_disks=disks[1:],
             disk_gib=0,
-            nics=_first_nic(conn, profile.nic_model),
+            nics=found_files.first_nic(networks.list_networks(conn), profile.nic_model),
             disk_bus=profile.disk_bus,
             disk_format="qcow2",
             preallocate=False,
@@ -294,7 +216,7 @@ def import_found(
                 root = library_root(config)
                 if root is not None and not (root / item.folder).is_dir():
                     create_folder(config, item.folder)
-            disks = _bring_in(item, mode, config)
+            disks = found_files.bring_in(item, _formats(item), mode, config)
             _define(conn, config, item, disks)
         except (BackendError, libvirt.libvirtError) as exc:
             detail = exc.detail if isinstance(exc, ApiException) else str(exc)

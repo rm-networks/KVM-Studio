@@ -288,18 +288,23 @@ class Networks:
             networks.remove(network)
             self._save(networks)
 
+    def create_default(self, name: str) -> None:
+        kind, number = DEFAULTS[name]
+        subnet = self.free_subnet(DEFAULT_SUBNET_STARTS[name])
+        self.create(name, number, NetworkSpec(kind, subnet, True, default_dhcp(subnet)))
+
     def restore_defaults(self) -> list[str]:
-        for name, (kind, number) in DEFAULTS.items():
+        for name, (kind, _number) in DEFAULTS.items():
             existing = next((n for n in self._load() if n.name == name), None)
-            if existing is not None and existing.subnet:
-                subnet = ipaddress.IPv4Network(existing.subnet)
-            else:
-                subnet = self.free_subnet(DEFAULT_SUBNET_STARTS[name])
-            spec = NetworkSpec(kind, subnet, True, default_dhcp(subnet))
             if existing is None:
-                self.create(name, number, spec)
-            else:
-                self.update(name, spec)
+                self.create_default(name)
+                continue
+            subnet = (
+                ipaddress.IPv4Network(existing.subnet)
+                if existing.subnet
+                else self.free_subnet(DEFAULT_SUBNET_STARTS[name])
+            )
+            self.update(name, NetworkSpec(kind, subnet, True, default_dhcp(subnet)))
         return list(DEFAULTS)
 
     # Port forwarding

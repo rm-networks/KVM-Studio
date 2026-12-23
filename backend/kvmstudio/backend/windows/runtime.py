@@ -166,13 +166,19 @@ class Runtime:
                     path.unlink(missing_ok=True)
                     continue
                 try:
-                    machine = from_json(json.loads(path.read_text(encoding="utf-8")))
+                    data = json.loads(path.read_text(encoding="utf-8"))
+                    machine, qmp.pid = from_json(data["machine"]), int(data["pid"])
                     status = str(qmp.execute("query-status")["status"])
-                except (OSError, ValueError, TypeError, QmpError, QmpClosed):
+                except (OSError, ValueError, TypeError, KeyError, QmpError, QmpClosed):
                     qmp.close()
                     continue
                 self._live[uuid] = Live(qmp, machine, _STATES.get(status, "unknown"))
                 self._ended[uuid] = threading.Event()
+
+    def save_live(self, live: Live) -> None:
+        """What runs changed (a card, a disk, a disc): the next KVM Studio must know."""
+        data = {"pid": live.qmp.pid, "machine": to_json(live.machine)}
+        write_json(self._started_file(live.machine.uuid), data)
 
     def live(self, uuid: str) -> Live | None:
         return self._live.get(uuid)
@@ -243,7 +249,7 @@ class Runtime:
                 )
                 self._live[uuid] = Live(qmp, machine, "paused")
                 self._ended[uuid] = threading.Event()
-                write_json(self._started_file(uuid), to_json(machine))
+                self.save_live(self._live[uuid])
                 for card in machine.nics:
                     if not card.connected:
                         self.execute(uuid, "set_link", name=command.card_id(card.mac), up=False)

@@ -1,0 +1,153 @@
+"""The Windows backend: QEMU driven directly, accelerated by the hypervisor of Windows.
+
+There is no libvirt on Windows. This package keeps the VMs and networks in
+files of the user's profile, starts one QEMU process per VM and talks to it
+on local sockets only that person can open. Everything runs without
+administrator rights; only turning the hypervisor of Windows on needs them.
+
+The Windows calls are all in win32.py: the rest also runs on Linux, where the
+tests drive it with real QEMU processes.
+"""
+
+from __future__ import annotations
+
+import ipaddress
+from pathlib import Path
+
+from ...config import Config
+from ..capabilities import Capabilities
+from ..common import qemu_img, uninstalling
+from ..common.storage import Storage
+from ..errors import Unsupported
+from ..events import EventSink
+from ..types import UninstallChoices, UninstallPlan, UninstallReport
+from .command import Engine
+from .console import Console, Display
+from .creation import Creation
+from .disks import Disks
+from .guest_tools import GuestTools
+from .hardware import HardwareOf
+from .host import Host, Isos, Platform, Setup, Usb
+from .networks import Networks
+from .options import OptionsOf
+from .programs import Programs, version_of
+from .runtime import Runtime
+from .scan import Scan
+from .snapshots import Snapshots
+from .store import Machine, Store
+from .system import System
+from .vms import Vms
+
+CAPABILITIES = Capabilities(
+    name="qemu",
+    virtual_networks=True,
+    snapshots=True,
+    linked_clones=True,
+    serial_console=True,
+    account_setup=True,
+)
+
+
+class Events:
+    def __init__(self, runtime: Runtime) -> None:
+        self._runtime = runtime
+
+    def subscribe(self, sink: EventSink) -> None:
+        self._runtime.subscribe(sink)
+
+    def unsubscribe(self, sink: EventSink) -> None:
+        self._runtime.unsubscribe(sink)
+
+    def ping(self) -> None:
+        """Nothing to reach: the VMs are processes of this computer."""
+
+
+class Uninstall:
+    """The Windows uninstaller removes the program; this removes what it made."""
+
+    def __init__(self, backend: WindowsBackend) -> None:
+        self._backend = backend
+
+    def plan(self, config: Config, settings_dir: Path | None = None) -> UninstallPlan:
+        return uninstalling.plan(self._backend, config, settings_dir)
+
+    def execute(
+        self,
+        config: Config,
+        choices: UninstallChoices,
+        plan_id: str,
+        settings_dir: Path | None = None,
+    ) -> UninstallReport:
+        current = self.plan(config, settings_dir)
+        return uninstalling.execute(self._backend, config, choices, current, plan_id, settings_dir)
+
+    def installed_from_package(self) -> bool:
+        return False
+
+    def package_present(self) -> bool:
+        return True
+
+    def remove_package(self) -> None:
+        raise Unsupported("uninstall.from_settings", "Remove KVM Studio in the Settings of Windows")
+
+
+class WindowsBackend:
+    capabilities = CAPABILITIES
+
+    def __init__(self, folder: Path, programs: Programs, system: System, cpu: str = "") -> None:
+        """folder: the private folder of the person's profile that keeps everything."""
+        run = folder / "run"
+        run.mkdir(parents=True, exist_ok=True)
+        qemu_img.location = programs.qemu_img
+        version = version_of(programs.qemu)
+
+        def engine() -> Engine:
+            accelerator = system.accelerator()
+            if accelerator is None:
+                return Engine("tcg", "max", programs.firmware)
+            return Engine(accelerator, cpu or "host", programs.firmware)
+
+        def subnets() -> list[tuple[str, ipaddress.IPv4Network]]:
+            return [(name, interface.network) for name, interface in system.addresses()]
+
+        qemu = str(programs.qemu)
+        store = Store(folder / "vms")
+
+        def running() -> list[Machine]:
+            return [v.machine for v in self._runtime.running()]
+
+        networks = Networks(folder / "networks.json", run, qemu, store, running, subnets)
+        self._runtime = runtime = Runtime(store, run, qemu, engine, networks)
+        store.on_change = lambda uuid, gone: runtime.tell(uuid, "removed" if gone else "changed")
+        self._networks = networks
+        self.store = store
+        self.host = Host(system, runtime, version)
+        self.vms = Vms(store, runtime)
+        self.storage = Storage()
+        self.creation = Creation(
+            store, runtime, networks, lambda: "pc-q35-" + ".".join(version.split(".")[:2])
+        )
+        self.hardware = HardwareOf(store, runtime, networks)
+        self.disks = Disks(store, runtime, self.vms)
+        self.options = OptionsOf(store, runtime)
+        self.usb = Usb()
+        self.snapshots = Snapshots(
+            store, runtime, self.vms, lambda: self.capabilities.snapshots_with_memory
+        )
+        self.networks = networks
+        self.platform = Platform(system)
+        self.isos = Isos(store, runtime)
+        self.scan = Scan(store, self.creation, networks)
+        self.console = Console(store, runtime)
+        self.display = Display(store, runtime)
+        self.guest_tools = GuestTools(store, runtime, self.hardware)
+        self.events = Events(runtime)
+        self.setup = Setup(system, networks, self.host.info)
+        self.uninstall = Uninstall(self)
+        runtime.find_running()
+        networks.find_running()
+
+    def close(self) -> None:
+        """Let go of the VMs, which go on running."""
+        self._runtime.close()
+        self._networks.close()

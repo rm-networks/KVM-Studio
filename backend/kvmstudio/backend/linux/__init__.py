@@ -10,6 +10,7 @@ virsh.
 from __future__ import annotations
 
 from ..capabilities import Capabilities
+from ..common.storage import Storage
 from . import errors as _errors  # noqa: F401 - registers how libvirt errors read
 from .connection import LibvirtConnection
 from .console import Console
@@ -21,7 +22,6 @@ from .host import Host
 from .isos import Isos
 from .networking import Networks, Platform
 from .setup import Setup
-from .storage import Storage
 from .uninstall import Uninstall
 from .vms import Vms
 

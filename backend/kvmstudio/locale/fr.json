@@ -107,5 +107,9 @@
   "cli.share_port_not_closed": "Le port du partage n'a pas été fermé dans le pare-feu ({error}).",
   "cli.share_link": "Partagé sur le réseau local (compte invité) : {url}",
   "error.title": "Erreur",
-  "error.text": "L'action n'a pas abouti. Le détail est dans le journal ; {app} reste ouvert."
+  "error.text": "L'action n'a pas abouti. Le détail est dans le journal ; {app} reste ouvert.",
+  "check.hypervisor": "Hyperviseur de Windows",
+  "check.hypervisor_on": "actif : les VM tournent à pleine vitesse",
+  "check.hypervisor_off": "inactif : les VM sont très lentes. Activez « Plateforme de l'hyperviseur Windows » dans les fonctionnalités de Windows, puis redémarrez",
+  "cli.uninstall_from_settings": "{app} se désinstalle dans les Paramètres de Windows, rubrique Applications."
 }

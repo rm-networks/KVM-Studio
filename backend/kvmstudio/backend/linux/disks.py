@@ -29,13 +29,13 @@ from ...config import Config
 from ...paths import in_library, library_root
 from ...services.library import placement_of
 from ..common import qemu_img
+from ..common.disk_files import existing_disk
 from ..errors import Conflict, Failed, Invalid, NotFound
 from ..profiles import DiskBus
 from ..types import MAX_GIB, AddedDisk, DiskSize
 from . import disk_format
 from .clone import linked_clones
 from .connection import LibvirtConnection
-from .create import existing_disk
 
 GIB = 1024**3
 

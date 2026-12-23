@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import re
 import shutil
 import uuid as uuidlib
@@ -13,12 +12,13 @@ from lxml import etree
 
 from ... import rules
 from ...config import Config
-from ...paths import confine, in_iso_library, in_library, library_root, noted_root, resolve
+from ...paths import confine, in_library, library_root, noted_root
 from ...services.library import _SEGMENT_RE, check_folder
 from ..common import qemu_img
-from ..errors import Conflict, Denied, Failed, Invalid, NotFound
+from ..common.disk_files import existing_disk, move_file
+from ..errors import Conflict, Failed, Invalid, NotFound
 from ..profiles import PROFILES
-from ..types import MAX_NICS, ExistingMode, NewVm
+from ..types import MAX_NICS, NewVm
 from . import disk_format
 from .connection import LibvirtConnection
 from .host_kvm import kvm_state
@@ -90,37 +90,6 @@ def _check(conn: LibvirtConnection, config: Config, vm: NewVm) -> tuple[Path, st
     if not in_place and vm_dir.exists():
         raise Conflict("library.exists", f"{vm_dir} already exists")
     return vm_dir, "test" if driver.upper() == "TEST" else "kvm"
-
-
-def existing_disk(path: str, config: Config, mode: ExistingMode, *, confined: bool) -> Path:
-    """The disk file an existing-disk VM starts from, checked for the chosen mode.
-
-    The owner may pick a disk anywhere; a guest only inside the library. An ISO
-    library is read only: a disk there can be copied, never used or moved.
-    """
-    if not os.path.isabs(path):
-        raise Invalid("vm.disk_not_absolute", f"{path} is not an absolute path")
-    source = resolve(path)
-    in_iso = in_iso_library(source, config)
-    rules.existing_disk(source, config, mode, confined=confined, shown=path)
-    if in_iso and mode != "copy":
-        raise Conflict(
-            "vm.disk_in_iso_library", "ISO libraries are read only: copy the disk instead"
-        )
-    if not source.is_file():
-        raise NotFound("vm.no_disk", f"{path} is not a file")
-    if not os.access(source, os.R_OK):
-        raise Denied("library.unreadable", f"{path} is not readable")
-    return source
-
-
-def move_file(src: Path, dest: Path) -> None:
-    """rename(), or a copy then removal across file systems."""
-    try:
-        os.rename(src, dest)
-    except OSError:
-        shutil.copy2(src, dest)
-        os.unlink(src)
 
 
 def machine_type(conn: LibvirtConnection) -> str:

@@ -1,7 +1,8 @@
 """The contract every backend keeps, checked on each of them.
 
 The same tests run against the in-memory backend of the tests (always),
-against the Linux backend on a private libvirt test driver (always), and
+against the Linux backend on a private libvirt test driver (always), against
+the Windows backend with real QEMU processes (when QEMU is installed), and
 against the Linux backend on a real libvirt when KVMSTUDIO_CONTRACT_URI
 names one (qemu:///session for instance): what they create there is named
 test-contract-... and removed at the end. A new backend is validated by
@@ -11,6 +12,7 @@ adding it to BACKENDS.
 from __future__ import annotations
 
 import os
+import shutil
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -29,6 +31,7 @@ from ..characterization.recorder import NODE_XML
 from ..fake_backend import FakeBackend
 
 REAL_URI = os.environ.get("KVMSTUDIO_CONTRACT_URI", "")
+HAS_QEMU = shutil.which("qemu-system-x86_64") is not None
 MISSING = "00000000-0000-4000-8000-0000000000ff"
 
 
@@ -51,10 +54,19 @@ def _libvirt_real(_tmp: Path) -> tuple[Backend, str]:
     return backend, networks[0].name if networks else ""
 
 
+def _windows(tmp: Path) -> tuple[Backend, str]:
+    from ..windows.lab import open_backend
+
+    backend = open_backend(tmp / "state")
+    backend.networks.restore_defaults()
+    return backend, "kvmnet8"
+
+
 BACKENDS: dict[str, Callable[[Path], tuple[Backend, str]]] = {
     "fake": _fake,
     "libvirt-test": _libvirt_test,
     "libvirt": _libvirt_real,
+    "windows": _windows,
 }
 
 
@@ -64,6 +76,8 @@ def subject(
 ) -> Iterator[tuple[Backend, Config, str]]:
     if request.param == "libvirt" and not REAL_URI:
         pytest.skip("set KVMSTUDIO_CONTRACT_URI to check a real libvirt")
+    if request.param == "windows" and not HAS_QEMU:
+        pytest.skip("QEMU is not installed")
     backend, network = BACKENDS[request.param](tmp_path)
     (tmp_path / "data" / "KVM-Studio" / "VM").mkdir(parents=True)
     config = Config(
@@ -72,6 +86,9 @@ def subject(
     )
     made_before = {r.uuid for r in backend.vms.records()}
     yield backend, config, network
+    if request.param == "windows":
+        for uuid, _name in backend.vms.running():
+            backend.vms.power(uuid, "poweroff")
     # Only what the test made goes, and only on the real hypervisor.
     if request.param == "libvirt":
         for record in backend.vms.records():

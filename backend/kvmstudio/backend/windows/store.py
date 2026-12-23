@@ -11,7 +11,7 @@ import contextlib
 import json
 import os
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -113,8 +113,12 @@ def write_json(path: Path, data: Any) -> None:
 
 
 class Store:
-    def __init__(self, folder: Path) -> None:
+    def __init__(
+        self, folder: Path, on_change: Callable[[str, bool], None] = lambda _uuid, _removed: None
+    ) -> None:
         self._folder = folder
+        # Told the VM that changed, and whether it was removed.
+        self.on_change = on_change
         self._lock = threading.RLock()
 
     def _path(self, uuid: str) -> Path:
@@ -144,6 +148,7 @@ class Store:
         with self._lock:
             self.check_name(machine.name)
             write_json(self._path(machine.uuid), to_json(machine))
+        self.on_change(machine.uuid, False)
 
     @contextlib.contextmanager
     def edit(self, uuid: str) -> Iterator[Machine]:
@@ -152,6 +157,7 @@ class Store:
             machine = self.get(uuid)
             yield machine
             write_json(self._path(uuid), to_json(machine))
+        self.on_change(uuid, False)
 
     def remove(self, uuid: str) -> None:
         with self._lock:
@@ -159,6 +165,7 @@ class Store:
                 self._path(uuid).unlink()
             except FileNotFoundError:
                 raise _missing(uuid) from None
+        self.on_change(uuid, True)
 
     def check_name(self, name: str, uuid: str | None = None) -> None:
         """Windows file names ignore case, and so do the names of VMs."""

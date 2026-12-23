@@ -1,0 +1,229 @@
+"""The host: what it offers to VMs, and what it shows of itself."""
+
+from __future__ import annotations
+
+import os
+import shutil
+from collections.abc import Callable
+from pathlib import Path
+
+from ...config import Config
+from ...i18n import t
+from ..common.cpu_meter import CpuMeter
+from ..errors import Unsupported
+from ..types import (
+    DEFAULTS,
+    Check,
+    DefaultNetwork,
+    Drive,
+    EnvironmentCheck,
+    GroupState,
+    HostHardware,
+    HostInfo,
+    HostUsage,
+    IsoAccess,
+    KvmState,
+    UsbStorage,
+)
+from .hardware import drive
+from .networks import Networks
+from .runtime import Runtime
+from .store import Store
+from .system import System
+
+MIB = 1024 * 1024
+
+
+class Host:
+    def __init__(self, system: System, runtime: Runtime, version: str) -> None:
+        self._system = system
+        self._runtime = runtime
+        self._version = version
+
+    def info(self) -> HostInfo:
+        return HostInfo(
+            uri="qemu:///windows",
+            hostname=self._system.release(),
+            driver="QEMU",
+            libvirt_version="",
+            hypervisor_version=self._version,
+        )
+
+    def hardware(self) -> HostHardware:
+        return HostHardware(
+            cpus=os.cpu_count() or 1,
+            memory_mib=self._system.memory()[1] // MIB,
+            disk_buses=["virtio", "scsi", "sata", "nvme"],
+            nic_models=["virtio", "e1000e", "rtl8139", "vmxnet3"],
+            uefi=True,
+            secure_boot=False,
+            tpm=False,
+        )
+
+    def kvm(self) -> KvmState | None:
+        return None
+
+    def memory_used_by_vms(self) -> int:
+        return sum(self._system.process_memory(v.qmp.pid) for v in self._runtime.running())
+
+
+class Platform:
+    def __init__(self, system: System) -> None:
+        self._system = system
+        self._cpu = CpuMeter(system.cpu_times)
+
+    def host_addresses(self) -> list[str]:
+        return [str(i.ip) for _name, i in self._system.addresses() if not i.is_link_local]
+
+    def usage(self, folder: Path) -> HostUsage:
+        used, total = self._system.memory()
+        disk = shutil.disk_usage(folder)
+        return HostUsage(
+            cpu_percent=round(self._cpu.percent(), 1),
+            memory_used=used,
+            memory_total=total,
+            disk_used=disk.used,
+            disk_total=disk.total,
+        )
+
+    def listening_ports(self) -> dict[str, list[int]]:
+        return self._system.listening_ports()
+
+    def open_lan_port(self, port: int) -> str | None:
+        """Windows asks by itself, the first time a program listens for other computers."""
+        del port
+        return None
+
+    def close_lan_port(self) -> None: ...
+
+    def environment_checks(self, config: Config, config_path: Path) -> list[EnvironmentCheck]:
+        from .programs import find_programs
+
+        results = [EnvironmentCheck("ok", t("check.config"), str(config_path))]
+        try:
+            found = find_programs()
+            results.append(EnvironmentCheck("ok", "QEMU", str(found.qemu)))
+        except Unsupported as exc:
+            results.append(EnvironmentCheck("fail", "QEMU", exc.detail))
+        fast = self._system.accelerator() is not None
+        results.append(
+            EnvironmentCheck(
+                "ok" if fast else "warn",
+                t("check.hypervisor"),
+                t("check.hypervisor_on" if fast else "check.hypervisor_off"),
+            )
+        )
+        location = config.storage.vm_default_location
+        item = t("check.vm_folder")
+        if location is None:
+            results.append(EnvironmentCheck("warn", item, t("check.vm_folder_unset")))
+        elif not location.is_dir():
+            results.append(EnvironmentCheck("fail", item, t("check.missing", path=location)))
+        else:
+            results.append(EnvironmentCheck("ok", item, str(location)))
+        for library in config.iso_libraries:
+            ok = library.path.is_dir()
+            message = str(library.path) if ok else t("check.missing", path=library.path)
+            results.append(EnvironmentCheck("ok" if ok else "warn", library.name, message))
+        return results
+
+    def uninstall_in_terminal(self, config: Config) -> int:
+        del config
+        print(t("cli.uninstall_from_settings"))
+        return 0
+
+
+class Isos:
+    """QEMU runs as the person: it reads what they read, there are no rights to grant."""
+
+    def __init__(self, store: Store, runtime: Runtime) -> None:
+        self._store = store
+        self._runtime = runtime
+
+    def access(self, path: str) -> IsoAccess:
+        exists = Path(path).is_file()
+        readable = exists and os.access(path, os.R_OK)
+        return IsoAccess(path, None, readable, [] if exists else [("missing", path)])
+
+    def fix_access(self, path: str) -> None:
+        raise Unsupported("iso.no_access_fix", f"Change the rights of {path} in the Explorer")
+
+    def cdroms(self, uuid: str) -> list[Drive]:
+        machine = self._store.get(uuid)
+        live = self._runtime.live(uuid)
+        return [drive(d) for d in (live.machine if live else machine).drives("cdrom")]
+
+    def declared_libraries(self) -> list[str] | None:
+        return None
+
+    def declare_library(self, path: Path) -> Path | None:
+        del path
+        return None
+
+    def withdraw_library(self, path: Path) -> list[str]:
+        del path
+        return []
+
+
+class Usb:
+    """QEMU would need its own driver in place of the one Windows uses for the device."""
+
+    def devices(self) -> list[UsbStorage]:
+        return []
+
+    def connect(self, uuid: str, bus: int, device: int) -> UsbStorage:
+        raise Unsupported("usb.unsupported", "USB devices cannot be connected here")
+
+    def disconnect(self, uuid: str, bus: int, device: int) -> None:
+        raise Unsupported("usb.unsupported", "USB devices cannot be connected here")
+
+
+class Setup:
+    def __init__(self, system: System, networks: Networks, host: Callable[[], HostInfo]) -> None:
+        self._system = system
+        self._networks = networks
+        self._host = host
+        self._enabled_now = False
+
+    def account(self) -> str:
+        return self._system.account()
+
+    def host_checks(self) -> list[Check]:
+        info = self._host()
+        fast = self._system.accelerator() is not None
+        return [
+            Check("kvm", "ok" if fast else "warn", "" if fast else "hypervisor_off"),
+            Check("libvirt", "ok", f"QEMU {info.hypervisor_version}"),
+        ]
+
+    def account_access(self) -> GroupState:
+        """Whether VMs run at full speed: now, after a restart of Windows, or not."""
+        if self._system.accelerator() is not None:
+            return "member"
+        return "relogin" if self._enabled_now else "not_member"
+
+    def grant_account_access(self) -> GroupState:
+        if self._system.accelerator() is not None:
+            return "member"
+        self._system.enable_hypervisor()
+        self._enabled_now = True
+        return "relogin"
+
+    def default_networks(self) -> list[DefaultNetwork]:
+        from ..types import DEFAULT_SUBNET_STARTS
+
+        known = {n.name: n for n in self._networks.all()}
+        plan = []
+        for name, (kind, _number) in DEFAULTS.items():
+            if name in known:
+                plan.append(DefaultNetwork(name, kind, known[name].subnet, True))
+            else:
+                subnet = self._networks.free_subnet(DEFAULT_SUBNET_STARTS[name])
+                plan.append(DefaultNetwork(name, kind, str(subnet), False))
+        return plan
+
+    def create_default_networks(self) -> list[str]:
+        missing = [n.name for n in self.default_networks() if not n.exists]
+        for name in missing:
+            self._networks.create_default(name)
+        return missing

@@ -61,6 +61,8 @@ class Qmp:
         self._waiting: dict[int, _Waiting] = {}
         self._lock = threading.Lock()
         self._closed = False
+        # Known by whoever started the process; 0 otherwise.
+        self.pid = 0
         try:
             self._sock = local_socket.connect(path, timeout=GREETING_TIMEOUT)
         except OSError as exc:
@@ -90,11 +92,11 @@ class Qmp:
         return self._closed
 
     def execute(self, command: str, /, **arguments: Any) -> Any:
-        """Run a command and return its result. Argument names use "_" for "-"."""
+        """Run a command and return its result."""
         number = next(self._ids)
         message: dict[str, Any] = {"execute": command, "id": number}
         if arguments:
-            message["arguments"] = {k.replace("_", "-"): v for k, v in arguments.items()}
+            message["arguments"] = arguments
         waiting = _Waiting()
         with self._lock:
             if self._closed:

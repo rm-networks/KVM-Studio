@@ -1,0 +1,35 @@
+"""What the backend asks of the operating system, whatever answers."""
+
+from __future__ import annotations
+
+import ipaddress
+from typing import Protocol
+
+
+class System(Protocol):
+    def account(self) -> str:
+        """The name of the account running KVM Studio."""
+
+    def release(self) -> str:
+        """The system and its version, as a person names it."""
+
+    def cpu_times(self) -> tuple[int, int]:
+        """(busy, total) time of all the processors since the start."""
+
+    def memory(self) -> tuple[int, int]:
+        """(used, total) bytes."""
+
+    def addresses(self) -> list[tuple[str, ipaddress.IPv4Interface]]:
+        """The IPv4 addresses of the host, loopback left out, with their interface."""
+
+    def listening_ports(self) -> dict[str, list[int]]:
+        """TCP ports something listens on, and UDP ports in use."""
+
+    def process_memory(self, pid: int) -> int:
+        """Bytes of memory a process holds, 0 when it is gone."""
+
+    def accelerator(self) -> str | None:
+        """QEMU's name for the hypervisor of the host, None when it is not available."""
+
+    def enable_hypervisor(self) -> None:
+        """Turn the hypervisor on (asks for an administrator); Failed or Denied otherwise."""

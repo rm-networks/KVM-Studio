@@ -107,5 +107,9 @@
   "cli.share_port_not_closed": "The firewall port of LAN sharing was not closed ({error}).",
   "cli.share_link": "Shared on the LAN (guest account): {url}",
   "error.title": "Error",
-  "error.text": "The action was not completed. The details are in the log; {app} keeps running."
+  "error.text": "The action was not completed. The details are in the log; {app} keeps running.",
+  "check.hypervisor": "Hypervisor of Windows",
+  "check.hypervisor_on": "on: VMs run at full speed",
+  "check.hypervisor_off": "off: VMs run very slowly. Turn on \"Windows Hypervisor Platform\" in the Windows features, then restart",
+  "cli.uninstall_from_settings": "{app} is removed in the Settings of Windows, under Apps."
 }

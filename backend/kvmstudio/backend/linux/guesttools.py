@@ -18,40 +18,22 @@ written in the VM <metadata> and put back on eject.
 from __future__ import annotations
 
 import json
-import shutil
-import subprocess
-import tempfile
-from pathlib import Path
-from typing import Literal
 
 import libvirt
 from lxml import etree
 
 from ...config import Config
 from ...errors import ApiException
-from ...paths import LIBRARY_DIRNAME, in_iso_library, resolve
-from .. import BackendError
-from ..types import WINDOWS_INSTALLER, GuestToolsState, VirtioState
+from ..common.tools_cd import LINUX_COMMAND, build_iso, checked_virtio_iso, tools_dir, virtio_iso
 from ..types import GuestFamily as Family
+from ..types import GuestToolsState
 from . import hardware
 from .connection import LibvirtConnection
 from .errors import facet
 from .metadata import metadata_values, set_metadata
 
 LIBOSINFO_NS = "http://libosinfo.org/xmlns/libvirt/domain/1.0"
-TOOLS_DIRNAME = "Tools"
-VOLUME_ID = "KS_TOOLS"
-# The contents of the CDs, kept with the application (kvmstudio/guesttools/files).
-FILES = Path(__file__).resolve().parents[2] / "guesttools" / "files"
 AGENT_CHANNEL = "org.qemu.guest_agent.0"
-# Shown in the dialog with a Copy button. No root needed here: the CD is
-# found where the desktop mounted it, or mounted with udisksctl; install.sh
-# asks for elevation itself.
-LINUX_COMMAND = (
-    "d=$(findmnt -nro TARGET -S LABEL=KS_TOOLS) || { udisksctl mount -b "
-    "/dev/disk/by-label/KS_TOOLS >/dev/null && d=$(findmnt -nro TARGET -S LABEL=KS_TOOLS); }; "
-    'sh "$d/install.sh"'
-)
 _PARSER = etree.XMLParser(resolve_entities=False)
 
 
@@ -93,90 +75,6 @@ def agent_responds(dom: libvirt.virDomain) -> bool:
 def has_agent_channel(xml: str) -> bool:
     root = etree.fromstring(xml.encode(), parser=_PARSER)
     return root.find(f"devices/channel/target[@name='{AGENT_CHANNEL}']") is not None
-
-
-def tools_dir(config: Config) -> Path:
-    location = config.storage.vm_default_location
-    if location is None:
-        raise ApiException(409, "library.no_root", "Choose a VM folder in Preferences first")
-    return location / LIBRARY_DIRNAME / TOOLS_DIRNAME
-
-
-def virtio_iso(config: Config) -> tuple[VirtioState, Path | None]:
-    """State of the virtio-win ISO of the Preferences, and its path (resolved when ok)."""
-    configured = config.defaults.virtio_win_iso
-    if configured is None:
-        return "unset", None
-    path = resolve(str(configured))
-    if not path.is_file():
-        return "missing", configured
-    if not in_iso_library(path, config):
-        return "outside", configured
-    return "ok", path
-
-
-def _checked_virtio_iso(config: Config) -> Path:
-    state, path = virtio_iso(config)
-    if state == "unset":
-        raise ApiException(409, "guest.no_virtio_iso", "Set the virtio-win ISO in Preferences")
-    if state == "missing":
-        raise ApiException(404, "guest.virtio_missing", f"{path} does not exist")
-    if state == "outside" or path is None:
-        raise ApiException(403, "guest.virtio_outside", f"{path} is not in an ISO library")
-    return path
-
-
-def _xorriso(args: list[str]) -> None:
-    try:
-        subprocess.run(  # noqa: S603
-            ["xorriso", *args],  # noqa: S607
-            check=True,
-            capture_output=True,
-            timeout=300,
-        )
-    except FileNotFoundError:
-        raise ApiException(500, "guest.no_xorriso", "xorriso is not installed") from None
-    except subprocess.CalledProcessError as exc:
-        detail = exc.stderr.decode(errors="replace").strip()
-        raise ApiException(500, "guest.iso_failed", detail) from None
-
-
-def extract_installer(virtio: Path, dest: Path) -> None:
-    """Copy the guest tools installer out of the virtio-win ISO, which is only read."""
-    try:
-        _xorriso(["-osirrox", "on", "-indev", str(virtio), "-extract", f"/{WINDOWS_INSTALLER}",
-                  str(dest)])  # fmt: skip
-    except BackendError as exc:
-        if exc.code != "guest.iso_failed":
-            raise
-        raise ApiException(
-            422, "guest.no_installer", f"{WINDOWS_INSTALLER} is not in {virtio}: {exc.detail}"
-        ) from None
-    dest.chmod(0o644)
-
-
-def build_iso(family: Literal["windows", "linux"], dest: Path, virtio: Path | None = None) -> Path:
-    """Write the guest tools CD for this family (rebuilt each time)."""
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="kvmstudio-tools-") as tmp:
-        content = Path(tmp) / "cd"
-        shutil.copytree(FILES / family, content)
-        if family == "linux":
-            (content / "install.sh").chmod(0o755)
-        if virtio is not None:
-            extract_installer(virtio, content / WINDOWS_INSTALLER)
-        partial = dest.with_suffix(".iso.part")
-        # Rock Ridge (-r: owned by root, readable by all) keeps install.sh executable;
-        # Joliet gives Windows its long names.
-        try:
-            _xorriso(["-as", "mkisofs", "-quiet", "-V", VOLUME_ID, "-J", "-r",
-                      "-o", str(partial), str(content)])  # fmt: skip
-        except BackendError:
-            partial.unlink(missing_ok=True)
-            raise
-        partial.chmod(0o644)
-        partial.replace(dest)
-    return dest
 
 
 def _cdroms(xml: str) -> list[tuple[str, str | None]]:
@@ -238,7 +136,7 @@ def insert(conn: LibvirtConnection, config: Config, uuid: str, family: Family) -
     """
     if family not in ("windows", "linux"):
         raise ApiException(422, "guest.unsupported", f"no guest tools for {family} guests")
-    virtio = _checked_virtio_iso(config) if family == "windows" else None
+    virtio = checked_virtio_iso(config) if family == "windows" else None
     cd = build_iso(family, tools_dir(config) / f"kvmstudio-tools-{family}.iso", virtio)
 
     xml, active = _xml(conn, uuid)

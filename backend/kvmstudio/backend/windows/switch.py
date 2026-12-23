@@ -150,7 +150,7 @@ class Switch:
 
     def _monitor(self, line: str) -> str:
         try:
-            said = self._qmp.execute("human-monitor-command", command_line=line)
+            said = self._qmp.execute("human-monitor-command", **{"command-line": line})
         except (QmpError, QmpClosed) as exc:
             raise Failed("libvirt.error", str(exc)) from exc
         return str(said).strip()

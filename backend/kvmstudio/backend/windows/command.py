@@ -33,6 +33,7 @@ NIC_DEVICES = {
 VIDEO_DEVICES = {"virtio": "virtio-vga", "bochs": "VGA"}
 # QEMU cannot restart a crashed guest by itself: it stops, and the backend resets it.
 CRASH_ACTIONS = {"destroy": "shutdown", "restart": "pause", "preserve": "pause"}
+VARIABLES = "variables"  # node name of the UEFI variables
 # Controllers of 6 ports; q35 has one of its own.
 SATA_PORTS = 6
 
@@ -203,11 +204,11 @@ def build(machine: Machine, engine: Engine, sockets: Sockets) -> list[str]:
         for node in (
             {"driver": "raw", "node-name": "firmware", "read-only": True,
              "file": {"driver": "file", "filename": str(engine.firmware)}},
-            {"driver": "qcow2", "node-name": "variables", "backing": None,
+            {"driver": "qcow2", "node-name": VARIABLES, "backing": None,
              "file": {"driver": "file", "filename": machine.nvram}},
         ):  # fmt: skip
             b.json("-blockdev", node)
-        b.add("-machine", "pflash0=firmware,pflash1=variables")
+        b.add("-machine", f"pflash0=firmware,pflash1={VARIABLES}")
 
     ranks = {ident: rank for rank, ident in enumerate(machine.boot, 1)}
     if any(d.bus == "scsi" for d in machine.disks):

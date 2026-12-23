@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from lxml import etree
 
+from kvmstudio.backend.common import tools_cd
 from kvmstudio.backend.linux import guesttools as tools
 from kvmstudio.backend.linux import hardware
 from kvmstudio.backend.linux.metadata import metadata_values
@@ -52,13 +53,13 @@ def iso_listing(iso: Path) -> str:
 
 @needs_xorriso
 def test_linux_cd(tmp_path: Path) -> None:
-    iso = tools.build_iso("linux", tmp_path / "Tools" / "linux.iso")
+    iso = tools_cd.build_iso("linux", tmp_path / "Tools" / "linux.iso")
     listing = iso_listing(iso)
     assert "Volume Id    : KS_TOOLS" in listing
     assert "-r-xr-xr-x" in listing
     assert "install.sh" in listing
     # The script reaches every supported package manager.
-    script = (tools.FILES / "linux" / "install.sh").read_text()
+    script = (tools_cd.FILES / "linux" / "install.sh").read_text()
     for manager in ("apt-get", "dnf", "zypper", "pacman"):
         assert manager in script
     assert "qemu-guest-agent spice-vdagent" in script
@@ -69,7 +70,7 @@ def fake_virtio(path: Path, *, installer: bool = True) -> Path:
     content = path.parent / f"{path.stem}-content"
     (content / "guest-agent").mkdir(parents=True)
     if installer:
-        (content / tools.WINDOWS_INSTALLER).write_bytes(b"MZ fake installer")
+        (content / tools_cd.WINDOWS_INSTALLER).write_bytes(b"MZ fake installer")
     path.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(  # noqa: S603
         ["xorriso", "-as", "mkisofs", "-quiet", "-V", "virtio-win", "-J", "-r",  # noqa: S607
@@ -85,36 +86,36 @@ def fake_virtio(path: Path, *, installer: bool = True) -> Path:
 def test_windows_cd(tmp_path: Path) -> None:
     virtio = fake_virtio(tmp_path / "iso" / "virtio-win.iso")
     before = virtio.read_bytes()
-    iso = tools.build_iso("windows", tmp_path / "windows.iso", virtio)
+    iso = tools_cd.build_iso("windows", tmp_path / "windows.iso", virtio)
     listing = iso_listing(iso)
     assert "Volume Id    : KS_TOOLS" in listing
-    for name in ("autorun.inf", "Install-Tools.bat", tools.WINDOWS_INSTALLER):
+    for name in ("autorun.inf", "Install-Tools.bat", tools_cd.WINDOWS_INSTALLER):
         assert name in listing
     out = tmp_path / "out.exe"
     subprocess.run(  # noqa: S603
         ["xorriso", "-osirrox", "on", "-indev", str(iso), "-extract",  # noqa: S607
-         f"/{tools.WINDOWS_INSTALLER}", str(out)],
+         f"/{tools_cd.WINDOWS_INSTALLER}", str(out)],
         check=True,
         capture_output=True,
     )  # fmt: skip
     assert out.read_bytes() == b"MZ fake installer"
     # The virtio-win ISO is only read.
     assert virtio.read_bytes() == before
-    bat = (tools.FILES / "windows" / "Install-Tools.bat").read_bytes()
+    bat = (tools_cd.FILES / "windows" / "Install-Tools.bat").read_bytes()
     assert b"\r\n" in bat
     assert b"/quiet /norestart" in bat
     assert b"-Verb RunAs" in bat
     # Its own drive first, then the other drives.
     assert bat.index(b"%~dp0virtio-win-guest-tools.exe") < bat.index(b"for %%D in")
     assert b"/unattended" in bat
-    assert b"open=Install-Tools.bat" in (tools.FILES / "windows" / "autorun.inf").read_bytes()
+    assert b"open=Install-Tools.bat" in (tools_cd.FILES / "windows" / "autorun.inf").read_bytes()
 
 
 @needs_xorriso
 def test_virtio_iso_without_installer(tmp_path: Path) -> None:
     virtio = fake_virtio(tmp_path / "iso" / "other.iso", installer=False)
     with pytest.raises(ApiException) as exc:
-        tools.build_iso("windows", tmp_path / "windows.iso", virtio)
+        tools_cd.build_iso("windows", tmp_path / "windows.iso", virtio)
     assert exc.value.code == "guest.no_installer"
     assert not (tmp_path / "windows.iso").exists()
 
@@ -233,7 +234,7 @@ def test_windows_uses_one_drive(
     assert result == {
         "drive": expected,
         "restart_required": restart,
-        "installer": tools.WINDOWS_INSTALLER,
+        "installer": tools_cd.WINDOWS_INSTALLER,
     }
     cd = str(tmp_path / "data" / "KVM-Studio" / "Tools" / "kvmstudio-tools-windows.iso")
     config = media(dom, libvirt.VIR_DOMAIN_XML_INACTIVE)

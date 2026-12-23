@@ -1,0 +1,57 @@
+"""The Windows backend on the computer of the tests, whatever it is."""
+
+from __future__ import annotations
+
+import ipaddress
+import shutil
+import sys
+from pathlib import Path
+
+from kvmstudio.backend.windows import WindowsBackend
+from kvmstudio.backend.windows.programs import Programs, find_programs
+
+
+class FakeSystem:
+    """A Linux host answering as Windows would."""
+
+    def __init__(self) -> None:
+        self.fast = False
+        self.enabled = 0
+
+    def account(self) -> str:
+        return "tester"
+
+    def release(self) -> str:
+        return "Windows 11 (build 26100)"
+
+    def cpu_times(self) -> tuple[int, int]:
+        return 1, 2
+
+    def memory(self) -> tuple[int, int]:
+        return 4 * 1024**3, 16 * 1024**3
+
+    def addresses(self) -> list[tuple[str, ipaddress.IPv4Interface]]:
+        return [("Ethernet", ipaddress.IPv4Interface("10.20.0.5/24"))]
+
+    def listening_ports(self) -> dict[str, list[int]]:
+        return {"tcp": [445], "udp": [5353]}
+
+    def process_memory(self, pid: int) -> int:
+        return 100 if pid else 0
+
+    def accelerator(self) -> str | None:
+        return None  # the tests need no processor feature
+
+    def enable_hypervisor(self) -> None:
+        self.enabled += 1
+
+
+def programs() -> Programs:
+    if sys.platform == "win32":
+        return find_programs()
+    qemu, qemu_img = shutil.which("qemu-system-x86_64"), shutil.which("qemu-img")
+    return Programs(Path(str(qemu)), Path(str(qemu_img)), Path("/usr/share/edk2/ovmf/OVMF_CODE.fd"))
+
+
+def open_backend(folder: Path) -> WindowsBackend:
+    return WindowsBackend(folder, programs(), FakeSystem())

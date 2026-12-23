@@ -14,9 +14,11 @@ import subprocess
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 TIMEOUT = 30
+# A console program started by a window must not open a console on Windows.
+NO_WINDOW: int = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 MAX_CHAIN = 64
 # "-p" prints "    (12.50/100%)" and rewrites it with carriage returns.
 _PERCENT = re.compile(rb"\((\d+(?:\.\d+)?)/100%\)")
@@ -26,8 +28,12 @@ class QemuImgError(Exception):
     pass
 
 
+# Where it is when it is not in the PATH: beside the application, on Windows.
+location: Path | None = None
+
+
 def _qemu_img() -> str:
-    exe = shutil.which("qemu-img")
+    exe = str(location) if location is not None else shutil.which("qemu-img")
     if exe is None:
         raise QemuImgError("qemu-img is not installed")
     return exe
@@ -38,17 +44,17 @@ def format_from_name(path: Path | str) -> str:
     return "qcow2" if str(path).lower().endswith(".qcow2") else "raw"
 
 
-def backing_files(
+def backing_chain(
     path: Path, fmt: str, stop: Callable[[Path], bool] | None = None
-) -> list[str] | None:
-    """Absolute paths of the backing chain below path, or None if unreadable.
+) -> list[tuple[str, str]] | None:
+    """The backing files below path and their formats, top first; None if unreadable.
 
     Only a qcow2 image has one: a raw image is never opened as anything else.
     Each level is opened on its own, with the format its parent records (raw
     when none), so nothing is opened before its name is known; the walk stops
     after the first path for which stop() is true.
     """
-    chain: list[str] = []
+    chain: list[tuple[str, str]] = []
     current, current_fmt = path, fmt
     while current_fmt == "qcow2":
         info = image_info(current, "qcow2")
@@ -59,20 +65,35 @@ def backing_files(
             break
         # Relative names are relative to the image that holds them.
         following = (current.parent / str(backing)).resolve()
-        if str(following) in chain or len(chain) >= MAX_CHAIN:
+        if str(following) in {name for name, _fmt in chain} or len(chain) >= MAX_CHAIN:
             return None
-        chain.append(str(following))
+        current_fmt = str(info.get("backing-filename-format") or "raw")
+        chain.append((str(following), current_fmt))
         if stop is not None and stop(following):
             break
         current = following
-        current_fmt = str(info.get("backing-filename-format") or "raw")
     return chain
+
+
+def backing_files(
+    path: Path, fmt: str, stop: Callable[[Path], bool] | None = None
+) -> list[str] | None:
+    """Absolute paths of the backing chain below path, or None if unreadable."""
+    chain = backing_chain(path, fmt, stop)
+    return None if chain is None else [name for name, _fmt in chain]
 
 
 def _run(args: list[str], timeout: float = TIMEOUT) -> str:
     try:
         return subprocess.run(  # noqa: S603
-            [_qemu_img(), *args], capture_output=True, text=True, timeout=timeout, check=True
+            [_qemu_img(), *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            check=True,
+            creationflags=NO_WINDOW,
         ).stdout
     except subprocess.CalledProcessError as exc:
         raise QemuImgError(exc.stderr.strip() or str(exc)) from exc
@@ -101,7 +122,10 @@ def convert(src: Path, src_fmt: str, dest: Path, fmt: str) -> None:
             [_qemu_img(), "convert", "-p", "-f", src_fmt, "-O", fmt, str(src), str(dest)],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=True,
+            creationflags=NO_WINDOW,
         )
     except subprocess.CalledProcessError as exc:
         raise QemuImgError(exc.stderr.strip() or str(exc)) from exc
@@ -134,7 +158,11 @@ def convert_progress(
         args += ["-o", options]
     args += [str(src), str(dest)]
     proc = subprocess.Popen(  # noqa: S603
-        args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0
+        args,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        bufsize=0,
+        creationflags=NO_WINDOW,
     )
     out = proc.stdout
     if out is None:  # never: stdout is a pipe
@@ -172,3 +200,19 @@ def has_gpt(path: Path, fmt: str) -> bool:
         except (QemuImgError, subprocess.SubprocessError, OSError):
             return False
     return head[512:520] == b"EFI PART"
+
+
+def resize(path: Path, fmt: str, size: int) -> None:
+    """Grow the virtual disk; the guest's partitions are its own business."""
+    _run(["resize", "-q", "-f", fmt, str(path), str(size)])
+
+
+def snapshot(path: Path, action: Literal["create", "apply", "delete"], name: str) -> None:
+    """An internal snapshot of a qcow2 image that no process has open."""
+    flag = {"create": "-c", "apply": "-a", "delete": "-d"}[action]
+    _run(["snapshot", "-q", flag, name, str(path)], timeout=600)
+
+
+def snapshot_names(path: Path) -> set[str]:
+    info = image_info(path, "qcow2") or {}
+    return {str(s["name"]) for s in info.get("snapshots", [])}

@@ -52,9 +52,12 @@ def launch(
         if proc.poll() is not None:
             raise Failed("libvirt.error", _reason(log) or f"QEMU ended with {proc.returncode}")
         try:
-            return Qmp(control, on_event, on_close)
+            qmp = Qmp(control, on_event, on_close)
         except QmpClosed:
             time.sleep(0.05)
+        else:
+            qmp.pid = proc.pid
+            return qmp
     proc.kill()
     proc.wait()
     raise Failed("libvirt.error", _reason(log) or "QEMU does not answer")
