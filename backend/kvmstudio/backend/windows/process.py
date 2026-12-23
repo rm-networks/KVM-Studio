@@ -1,0 +1,81 @@
+"""QEMU processes that outlive KVM Studio.
+
+A process is started detached, and found again through its control socket:
+closing the application, or a crash of it, stops no VM.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import subprocess
+import sys
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+from ..errors import Failed
+from .qmp import Event, Qmp, QmpClosed
+
+START_TIMEOUT = 60.0
+
+
+def _detached() -> dict[str, int | bool]:
+    if sys.platform == "win32":
+        # No console window, and Ctrl+C in ours does not reach it.
+        return {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
+    return {"start_new_session": True}
+
+
+def launch(
+    args: list[str],
+    control: Path,
+    log: Path,
+    on_event: Event | None = None,
+    on_close: Callable[[], None] | None = None,
+) -> Qmp:
+    """Start QEMU and return its control channel; Failed with what it wrote."""
+    log.parent.mkdir(parents=True, exist_ok=True)
+    # A socket file left by a process that crashed keeps the next one from listening.
+    with contextlib.suppress(FileNotFoundError):
+        control.unlink()
+    with log.open("wb") as errors:
+        proc = subprocess.Popen(  # type: ignore[call-overload]  # noqa: S603
+            args,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=errors,
+            close_fds=True,
+            **_detached(),
+        )
+    deadline = time.monotonic() + START_TIMEOUT
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            raise Failed("libvirt.error", _reason(log) or f"QEMU ended with {proc.returncode}")
+        try:
+            return Qmp(control, on_event, on_close)
+        except QmpClosed:
+            time.sleep(0.05)
+    proc.kill()
+    proc.wait()
+    raise Failed("libvirt.error", _reason(log) or "QEMU does not answer")
+
+
+def _reason(log: Path) -> str:
+    try:
+        lines = log.read_text(encoding="utf-8", errors="replace").strip().splitlines()
+    except OSError:
+        return ""
+    # "qemu-system-x86_64.exe: -device ...: what went wrong"
+    return "\n".join(lines[-5:])
+
+
+def attach(
+    control: Path, on_event: Event | None = None, on_close: Callable[[], None] | None = None
+) -> Qmp | None:
+    """The control channel of a process already running, None when it is gone."""
+    try:
+        return Qmp(control, on_event, on_close)
+    except QmpClosed:
+        with contextlib.suppress(OSError):
+            control.unlink()
+        return None

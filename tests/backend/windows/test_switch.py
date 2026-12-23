@@ -1,0 +1,174 @@
+"""The virtual switch, with real QEMU processes and Ethernet frames."""
+
+from __future__ import annotations
+
+import ipaddress
+import shutil
+import socket
+import struct
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+from kvmstudio.backend import Conflict
+from kvmstudio.backend.windows import local_socket
+from kvmstudio.backend.windows.command import Sockets
+from kvmstudio.backend.windows.switch import Forward, Switch, Uplink
+
+QEMU = shutil.which("qemu-system-x86_64")
+pytestmark = pytest.mark.skipif(QEMU is None, reason="QEMU is not installed")
+
+A, B = "52:54:00:00:00:0a", "52:54:00:00:00:0b"
+BROADCAST = b"\xff" * 6
+NET = ipaddress.IPv4Network("192.168.108.0/24")
+
+
+class Cable:
+    """What the card of a VM does: frames, each after its length."""
+
+    def __init__(self, folder: Path, mac: str) -> None:
+        self.mac = bytes.fromhex(mac.replace(":", ""))
+        self.sock = local_socket.connect(Sockets(folder, "").card(mac), timeout=5)
+
+    def send(self, frame: bytes) -> None:
+        self.sock.sendall(struct.pack("!I", len(frame)) + frame)
+
+    def _exactly(self, count: int) -> bytes:
+        data = b""
+        while len(data) < count:
+            chunk = self.sock.recv(count - len(data))
+            assert chunk, "the switch hung up"
+            data += chunk
+        return data
+
+    def receive(self) -> bytes:
+        return self._exactly(struct.unpack("!I", self._exactly(4))[0])
+
+    def hears_nothing(self) -> bool:
+        self.sock.settimeout(0.3)
+        try:
+            self.receive()
+        except TimeoutError:
+            return True
+        finally:
+            self.sock.settimeout(5)
+        return False
+
+    def dhcp_offer(self) -> str | None:
+        """The address a DHCP server offers, None without one."""
+        bootp = struct.pack("!BBBBIHH16x", 1, 1, 6, 0, 7, 0, 0x8000) + self.mac.ljust(16, b"\0")
+        bootp += bytes(192) + b"\x63\x82\x53\x63" + b"\x35\x01\x01\xff"
+        udp = struct.pack("!HHHH", 68, 67, 8 + len(bootp), 0) + bootp
+        head = struct.pack("!BBHHHBBH4s4s", 0x45, 0, 20 + len(udp), 0, 0, 64, 17, 0,
+                           bytes(4), b"\xff" * 4)  # fmt: skip
+        total = sum(struct.unpack("!10H", head))
+        while total >> 16:
+            total = (total & 0xFFFF) + (total >> 16)
+        head = head[:10] + struct.pack("!H", ~total & 0xFFFF) + head[12:]
+        self.send(BROADCAST + self.mac + b"\x08\x00" + head + udp)
+        self.sock.settimeout(2)
+        try:
+            while True:
+                frame = self.receive()
+                if frame[12:14] == b"\x08\x00" and frame[23] == 17 and frame[34:36] == b"\0\x43":
+                    return str(ipaddress.IPv4Address(frame[42 + 16 : 42 + 20]))
+        except TimeoutError:
+            return None
+        finally:
+            self.sock.settimeout(5)
+
+
+def uplink(*, isolated: bool = False) -> Uplink:
+    return Uplink(NET, NET[1], NET[2], NET[128], isolated)
+
+
+@pytest.fixture
+def folder(tmp_path: Path) -> Path:
+    return tmp_path
+
+
+def start(folder: Path, name: str, up: Uplink | None) -> Switch:
+    return Switch.start(str(QEMU), folder / name, folder / f"{name}.log", up)
+
+
+@pytest.fixture
+def nat(folder: Path) -> Iterator[Switch]:
+    switch = start(folder, "nat", uplink())
+    yield switch
+    switch.stop()
+
+
+def test_two_vms_of_a_network_reach_each_other(folder: Path, nat: Switch) -> None:
+    nat.plug(A)
+    nat.plug(B)
+    a, b = Cable(folder, A), Cable(folder, B)
+    frame = b.mac + a.mac + b"\x88\xb5" + b"hello".ljust(46, b"\0")
+    a.send(frame)
+    assert b.receive() == frame
+
+
+def test_dhcp_gives_the_first_address_of_the_range(folder: Path, nat: Switch) -> None:
+    nat.plug(A)
+    assert Cable(folder, A).dhcp_offer() == "192.168.108.128"
+
+
+def test_a_network_without_address_gives_none(folder: Path) -> None:
+    switch = start(folder, "bare", None)
+    try:
+        switch.plug(A)
+        assert Cable(folder, A).dhcp_offer() is None
+    finally:
+        switch.stop()
+
+
+def test_networks_do_not_see_each_other(folder: Path, nat: Switch) -> None:
+    other = start(folder, "other", None)
+    try:
+        nat.plug(A)
+        other.plug(B)
+        a, b = Cable(folder, A), Cable(folder, B)
+        a.send(BROADCAST + a.mac + b"\x88\xb5" + bytes(46))
+        assert b.hears_nothing()
+    finally:
+        other.stop()
+
+
+def test_a_card_moves_to_another_network(folder: Path, nat: Switch) -> None:
+    other = start(folder, "other", None)
+    try:
+        nat.plug(A)
+        other.plug(B)
+        nat.unplug(A)
+        other.plug(A)
+        a, b = Cable(folder, A), Cable(folder, B)
+        frame = BROADCAST + a.mac + b"\x88\xb5" + bytes(46)
+        a.send(frame)
+        assert b.receive() == frame
+    finally:
+        other.stop()
+
+
+def test_the_switch_outlives_the_application(folder: Path) -> None:
+    switch = start(folder, "nat", uplink())
+    switch.plug(A)
+    switch.release()
+    found = Switch.find(folder / "nat")
+    assert found is not None
+    assert Cable(folder, A).dhcp_offer() == "192.168.108.128"
+    found.stop()
+    assert Switch.find(folder / "nat") is None
+
+
+def test_a_forwarded_port_opens_and_closes(nat: Switch) -> None:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    rule = Forward("tcp", "127.0.0.1", port, "192.168.108.128", 22)
+    nat.forward(rule)
+    socket.create_connection(("127.0.0.1", port), timeout=5).close()
+    with pytest.raises(Conflict):
+        nat.forward(rule)
+    nat.unforward(rule)
+    with pytest.raises(OSError, match="refused"):
+        socket.create_connection(("127.0.0.1", port), timeout=5)
