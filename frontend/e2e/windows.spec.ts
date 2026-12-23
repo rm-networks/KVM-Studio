@@ -13,7 +13,14 @@ async function dragBy(page: Page, bar: Locator, dx: number, dy: number) {
 }
 
 async function expectMoved(page: Page, dialog: Locator, bar: Locator) {
-  const before = await dialog.boundingBox();
+  // Its content may still be loading, which changes its size and its place.
+  let before = await dialog.boundingBox();
+  await expect(async () => {
+    const last = before;
+    await page.waitForTimeout(150);
+    before = await dialog.boundingBox();
+    expect(before).toEqual(last);
+  }).toPass();
   await dragBy(page, bar, -150, -60);
   const after = await dialog.boundingBox();
   expect(Math.round((after?.x ?? 0) - (before?.x ?? 0))).toBe(-150);

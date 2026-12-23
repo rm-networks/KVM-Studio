@@ -21,6 +21,7 @@ import sys
 import urllib.request
 import zipfile
 from pathlib import Path
+from py_compile import PycInvalidationMode
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
@@ -176,9 +177,12 @@ def compile_modules(packages: Path) -> None:
     if sys.version_info[:2] != tuple(int(n) for n in PYTHON.split(".")[:2]):
         print(f"no bytecode: not Python {PYTHON}")
         return
-    mode = compileall.PycInvalidationMode.UNCHECKED_HASH  # type: ignore[attr-defined]
     compileall.compile_dir(
-        packages, quiet=1, stripdir=str(STAGE), workers=0, invalidation_mode=mode
+        packages,
+        quiet=1,
+        stripdir=str(STAGE),
+        workers=0,
+        invalidation_mode=PycInvalidationMode.UNCHECKED_HASH,
     )
 
 
