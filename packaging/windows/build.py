@@ -190,7 +190,8 @@ def compile_modules(packages: Path) -> None:
 
 
 def build_installer(app: str, version: str) -> None:
-    compiler = shutil.which("iscc") or next(
+    # Not the first iscc of the PATH: it may be an older version.
+    compiler = next(
         (str(p) for p in Path("C:/").glob("Program Files*/Inno Setup 7/ISCC.exe")),
         None,
     )
