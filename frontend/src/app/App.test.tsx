@@ -29,7 +29,7 @@ const library = { root: null, folders: [] };
 function apiResponse(path: string): unknown {
   if (path === "/api/info") return info;
   if (path === "/api/library") return library;
-  if (path === "/api/usb" || path.endsWith("/cdroms")) return [];
+  if (path === "/api/pve/servers" || path === "/api/usb" || path.endsWith("/cdroms")) return [];
   if (path.endsWith("/linked-clones")) return { names: [] };
   return vms;
 }

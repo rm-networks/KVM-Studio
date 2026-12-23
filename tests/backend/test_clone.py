@@ -63,9 +63,9 @@ def domain(conn: LibvirtConnection, name: str) -> etree._Element:
 
 def wait(client: TestClient, task: dict[str, Any]) -> dict[str, Any]:
     for _ in range(200):
-        task = client.get(f"/api/tasks/{task['id']}", headers=AUTH).json()
-        if task["state"] != "running":
-            return task
+        found: dict[str, Any] = client.get(f"/api/tasks/{task['id']}", headers=AUTH).json()
+        if found["state"] != "running":
+            return found
         time.sleep(0.05)
     raise AssertionError("the task did not end")
 

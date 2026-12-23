@@ -1416,6 +1416,7 @@
     "warning": {
       "tpm_not_copied": "Le TPM est neuf : un disque BitLocker demandera sa clé de récupération.",
       "firmware_not_copied": "Les réglages UEFI sont neufs : si le système ne démarre pas, choisissez son disque dans le menu du micrologiciel."
-    }
+    },
+    "addressExample": "pve.example.com"
   }
 }

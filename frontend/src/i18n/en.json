@@ -1416,6 +1416,7 @@
     "warning": {
       "tpm_not_copied": "The TPM is new: a BitLocker disk asks for its recovery key.",
       "firmware_not_copied": "The UEFI settings are new: if the system does not start, choose its disk in the firmware menu."
-    }
+    },
+    "addressExample": "pve.example.com"
   }
 }

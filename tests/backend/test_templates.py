@@ -23,7 +23,7 @@ def convert(client: TestClient, uuid: str, on: bool = True) -> Any:
 
 
 def entry(client: TestClient, uuid: str) -> dict[str, Any]:
-    vms = client.get("/api/vms", headers=AUTH).json()
+    vms: list[dict[str, Any]] = client.get("/api/vms", headers=AUTH).json()
     return next(v for v in vms if v["uuid"] == uuid)
 
 

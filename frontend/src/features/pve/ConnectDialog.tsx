@@ -115,7 +115,7 @@ export function ConnectDialog({ server, onConnected, onClose }: Props) {
                 id={`${form}-host`}
                 type="text"
                 value={address}
-                placeholder="pve.example.lan"
+                placeholder={t("pve.addressExample")}
                 disabled={server !== undefined}
                 onChange={(e) => setAddress(e.target.value)}
               />

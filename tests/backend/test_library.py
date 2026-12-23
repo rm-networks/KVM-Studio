@@ -30,7 +30,8 @@ def disk_paths(conn: LibvirtConnection, uuid: str) -> list[str]:
 
 
 def vm(client: TestClient, uuid: str) -> dict[str, Any]:
-    return next(v for v in client.get("/api/vms", headers=AUTH).json() if v["uuid"] == uuid)
+    vms: list[dict[str, Any]] = client.get("/api/vms", headers=AUTH).json()
+    return next(v for v in vms if v["uuid"] == uuid)
 
 
 def backing_of(path: Path) -> str | None:

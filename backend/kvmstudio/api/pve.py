@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
 from ..context import Context
@@ -191,13 +191,15 @@ def connect(request: Request, body: ConnectRequest) -> PveServer:
 
 
 @router.post("/servers/{server_id}/disconnect", status_code=204)
-def disconnect(request: Request, server_id: str) -> None:
+def disconnect(request: Request, server_id: str) -> Response:
     _servers(request).disconnect(server_id)
+    return Response(status_code=204)
 
 
 @router.delete("/servers/{server_id}", status_code=204)
-def forget(request: Request, server_id: str) -> None:
+def forget(request: Request, server_id: str) -> Response:
     _servers(request).forget(server_id)
+    return Response(status_code=204)
 
 
 @router.get("/servers/{server_id}/vms")
@@ -254,7 +256,7 @@ def vm_details(request: Request, server_id: str, vmid: int) -> PveVmDetails:
 
 
 @router.put("/servers/{server_id}/vms/{vmid}", status_code=204)
-def change_vm(request: Request, server_id: str, vmid: int, body: ChangeRequest) -> None:
+def change_vm(request: Request, server_id: str, vmid: int, body: ChangeRequest) -> Response:
     client = _servers(request).client(server_id)
     remote.change(
         client,
@@ -264,32 +266,37 @@ def change_vm(request: Request, server_id: str, vmid: int, body: ChangeRequest) 
         cores=body.cores,
         digest=body.digest,
     )
+    return Response(status_code=204)
 
 
 @router.delete("/servers/{server_id}/vms/{vmid}", status_code=204)
-def delete_vm(request: Request, server_id: str, vmid: int) -> None:
+def delete_vm(request: Request, server_id: str, vmid: int) -> Response:
     client = _servers(request).client(server_id)
     client.wait(remote.delete(client, remote.find(client, vmid)))
+    return Response(status_code=204)
 
 
 @router.post("/servers/{server_id}/vms/{vmid}/power", status_code=204)
-def power(request: Request, server_id: str, vmid: int, body: PowerRequest) -> None:
+def power(request: Request, server_id: str, vmid: int, body: PowerRequest) -> Response:
     client = _servers(request).client(server_id)
     task = remote.power(client, remote.find(client, vmid), body.action)
     if body.action != "shutdown":  # the guest takes its time, or ignores it
         client.wait(task)
+    return Response(status_code=204)
 
 
 @router.post("/servers/{server_id}/vms/{vmid}/clipboard", status_code=204)
-def enable_clipboard(request: Request, server_id: str, vmid: int) -> None:
+def enable_clipboard(request: Request, server_id: str, vmid: int) -> Response:
     client = _servers(request).client(server_id)
     remote.enable_clipboard(client, remote.find(client, vmid))
+    return Response(status_code=204)
 
 
 @router.post("/servers/{server_id}/vms/{vmid}/template", status_code=204)
-def make_template(request: Request, server_id: str, vmid: int) -> None:
+def make_template(request: Request, server_id: str, vmid: int) -> Response:
     client = _servers(request).client(server_id)
     client.wait(remote.make_template(client, remote.find(client, vmid)))
+    return Response(status_code=204)
 
 
 @router.post("/servers/{server_id}/vms/{vmid}/clone", status_code=202)
