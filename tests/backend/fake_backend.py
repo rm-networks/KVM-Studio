@@ -349,18 +349,8 @@ class FakeStorage:
     def copy_with_progress(
         self, src: Path, src_fmt: str, dest: Path, fmt: str, on_progress: Callable[[float], None]
     ) -> None:
-        self._write(Path(src).read_bytes(), dest, fmt)
+        dest.write_bytes(Path(src).read_bytes())
         on_progress(1.0)
-
-    @staticmethod
-    def _write(data: bytes, dest: Path, fmt: str) -> None:
-        """As it is, but a VMDK in pieces and an index that names them."""
-        if fmt == "vmdk":
-            half = len(data) // 2
-            for number, piece in enumerate((data[:half], data[half:]), 1):
-                (dest.parent / f"{dest.stem}-s00{number}.vmdk").write_bytes(piece)
-            data = f'"{dest.stem}-s001.vmdk"\n"{dest.stem}-s002.vmdk"\n'.encode()
-        dest.write_bytes(data)
 
     def copy_from_socket(
         self,
@@ -371,7 +361,7 @@ class FakeStorage:
         held: int,
         on_held: Callable[[int], None],
     ) -> None:
-        self._write(socket.read_bytes(), dest, fmt)
+        dest.write_bytes(socket.read_bytes())
         on_progress(1.0)
 
     def read_appliance(self, path: Path) -> Appliance:
@@ -393,7 +383,7 @@ class FakeStorage:
         on_progress: Callable[[float], None],
         fmt: str = "qcow2",
     ) -> None:
-        self._write(disk.path.read_bytes(), dest, fmt)
+        dest.write_bytes(disk.path.read_bytes())
         on_progress(1.0)
 
 

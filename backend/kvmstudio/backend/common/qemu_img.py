@@ -27,9 +27,9 @@ MAX_CHAIN = 64
 _PERCENT = re.compile(rb"\((\d+(?:\.\d+)?)/100%\)")
 
 _STREAM = "subformat=streamOptimized,adapter_type=lsilogic,compat6"
-# How a format is written when it is not QEMU's usual way. A VMDK goes to an ESXi
-# server, which puts it together from an index and pieces of 2 GB at most.
-OPTIONS = {"vmdk": "subformat=twoGbMaxExtentSparse,adapter_type=lsilogic"}
+# How a format is written when it is not QEMU's usual way. A VMDK in one file: an
+# ESXi server does not put together a disk sent in several pieces.
+OPTIONS = {"vmdk": "subformat=monolithicSparse,adapter_type=lsilogic"}
 SECTOR = 512
 # How often a conversion that says nothing looks whether it was cancelled.
 _TICK_S = 0.5

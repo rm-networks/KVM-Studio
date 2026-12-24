@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
-import itertools
 import os
 import secrets
 import shutil
@@ -303,49 +302,28 @@ def _config(source: Source, name: str, storage: str, network: str | None, id_: s
 def _send(
     client: EsxiClient, task: Task, image: Path, storage: str, folder: str, tell: Tell
 ) -> str:
-    """Sends a disk in its pieces, then the index that names them; where the index is.
+    """Sends a disk; where it is there.
 
-    A piece that was cut is sent again, alone and under another name: the server
-    keeps the first one locked for a while.
+    One that was cut is sent again from its start, the server adds nothing to a
+    file, and under another name: it keeps the first one locked for a while.
     """
-    index = image.read_text(encoding="latin-1")
-    pieces = sorted(image.parent.glob(f"{image.stem}-*.vmdk"))
-    total, before = sum(p.stat().st_size for p in pieces) or 1, 0
-    patience, left = Patience(task), task.leftovers
-    # The name each piece took there, those of a copy that was cut included.
-    names: dict[str, str] = dict(left.done.get("pieces", {}))
-    began = left.done.get("sending") == image.name
-    left.mark(sending=image.name)
+    size, patience = image.stat().st_size, Patience(task)
+    while True:
+        done = 0
 
-    def put(file: Path) -> str:
-        for attempt in itertools.count():
-            done = before
+        def on_sent(count: int) -> None:
+            nonlocal done
+            done += count
+            patience.went_on()
+            task.measure("sending", done, size)
+            tell(done / size)
 
-            def on_sent(count: int) -> None:
-                nonlocal done
-                done += count
-                patience.went_on()
-                task.measure("sending", done, total)
-                tell(min(1.0, done / total))
-
-            again = f"{file.stem}-{secrets.token_hex(3)}.vmdk"
-            name = again if attempt or began else file.name
-            try:
-                client.put(storage, f"{folder}/{name}", file, on_sent)
-                return name
-            except ApiException as exc:
-                patience.wait(exc)
-        raise AssertionError  # sent, or given up
-
-    for piece in pieces:
-        names[piece.name] = put(piece)
-        left.mark(pieces=names)
-        before += piece.stat().st_size
-        piece.unlink()
-    for name, there in names.items():
-        index = index.replace(f'"{name}"', f'"{there}"')
-    image.write_text(index, encoding="latin-1")
-    return f"[{storage}] {folder}/{put(image)}"
+        name = f"{image.stem}-{secrets.token_hex(3)}.vmdk"
+        try:
+            client.put(storage, f"{folder}/{name}", image, on_sent)
+            return f"[{storage}] {folder}/{name}"
+        except ApiException as exc:
+            patience.wait(exc)
 
 
 def to_server(
@@ -407,10 +385,10 @@ def to_server(
                 image = work / f"{i}.vmdk"
                 if i >= left.done["written"]:
                     disk.write(task, image, "vmdk", lambda p, tell=tell: tell(0.3 * p))  # type: ignore[misc]
-                    # The pieces, then the disk the server makes of them.
-                    _room(client, storage, 2 * sum(p.stat().st_size for p in work.iterdir()))
-                    left.mark(written=i + 1, pieces={}, sending="")
-                index = _send(
+                    # What is sent, then the disk the server makes of it.
+                    _room(client, storage, 2 * image.stat().st_size)
+                    left.mark(written=i + 1)
+                sent_disk = _send(
                     client, task, image, storage, folder,
                     lambda p, tell=tell: tell(0.3 + 0.5 * p),  # type: ignore[misc]
                 )  # fmt: skip
@@ -418,10 +396,10 @@ def to_server(
                 # A name of its own: the server may still be making the one of a cut copy.
                 made_disk = f"[{storage}] {folder}/{secrets.token_hex(3)}-{i}.vmdk"
                 files.copy_disk(
-                    client, index, made_disk, lambda tell=tell: tell(0.8)  # type: ignore[misc]
+                    client, sent_disk, made_disk, lambda tell=tell: tell(0.8)  # type: ignore[misc]
                 )  # fmt: skip
                 left.mark(disks=[*left.done["disks"], made_disk])
-                files.delete(client, index)
+                files.delete(client, sent_disk)
                 image.unlink()
             left.last_step()
             left.add_sent(half_made)

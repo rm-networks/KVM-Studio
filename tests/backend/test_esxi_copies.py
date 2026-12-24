@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import re
 import subprocess
 import time
 from collections.abc import Iterator
@@ -15,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from kvmstudio.app import create_app
 from kvmstudio.backend.common import qemu_img
+from kvmstudio.backend.common.storage import Storage
 from kvmstudio.backend.types import DiskRef, ForeignDisk
 from kvmstudio.config import Config
 from kvmstudio.errors import ApiException
@@ -102,7 +102,7 @@ def test_a_vm_goes_to_the_server(lab: Lab, library: Path) -> None:
     assert (vm["name"], vm["cpus"], vm["memory"], vm["guest"]) == (
         "Été", 2, 2048, "other6xLinux64Guest",
     )  # fmt: skip
-    assert lab.esxi.files == {"Été/disk-0.vmdk": b"local disk"}  # and no piece of it
+    assert lab.esxi.files == {"Été/disk-0.vmdk": b"local disk"}  # and nothing on the way
     assert lab.esxi.folders == []
     assert not list(library.glob(".transfer-*"))
     assert (library / "Web.qcow2").read_bytes() == b"local disk"
@@ -120,7 +120,7 @@ def test_a_vm_goes_to_the_server(lab: Lab, library: Path) -> None:
     assert code(refused) == "vm.not_shut_off"
 
 
-def test_only_the_piece_that_was_cut_is_sent_again(
+def test_a_disk_that_was_cut_is_sent_again(
     lab: Lab, library: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(patience, "RETRY_S", 0.01)
@@ -130,7 +130,7 @@ def test_only_the_piece_that_was_cut_is_sent_again(
 
     def put(self: Any, datastore: str, path: str, file: Path, on_sent: Any) -> None:
         sent.append(path.rpartition("/")[2])
-        if len(sent) == 2:
+        if len(sent) == 1:
             lab.esxi.cuts.append(1)
         real(self, datastore, path, file, on_sent)
 
@@ -138,8 +138,7 @@ def test_only_the_piece_that_was_cut_is_sent_again(
     task = lab.finish(lab.http.post(f"{lab.base}/upload", json=there(uuid=uuid)))
     assert task["state"] == "done", (task["error_code"], task["error_detail"])
     # Under another name: the server keeps the first one locked.
-    assert [s for s in sent if s != sent[2]] == ["0-s001.vmdk", "0-s002.vmdk", "0.vmdk"]
-    assert re.fullmatch(r"0-s002-[0-9a-f]{6}\.vmdk", sent[2])
+    assert len(set(sent)) == 2
     assert lab.esxi.files == {"Été/disk-0.vmdk": b"local disk"}
 
 
@@ -307,3 +306,15 @@ def test_a_disk_stream_has_one_end(tmp_path: Path, content: bytes) -> None:
         capture_output=True, check=False,
     )  # fmt: skip
     assert compared.returncode == 0
+
+
+def test_a_disk_goes_in_one_file(tmp_path: Path) -> None:
+    """A server refuses one in several pieces, which is how QEMU cuts it past 2 GB."""
+    raw, vmdk = tmp_path / "a.raw", tmp_path / "a.vmdk"
+    with raw.open("wb") as file:
+        file.truncate(3 << 30)
+        file.seek(5 << 29)
+        file.write(b"end")
+    Storage().copy_with_progress(raw, "raw", vmdk, "vmdk", lambda _p: None)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["a.raw", "a.vmdk"]
+    assert b'createType="monolithicSparse"' in vmdk.read_bytes()

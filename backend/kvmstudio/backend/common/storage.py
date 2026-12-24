@@ -31,10 +31,8 @@ def _part_of(image: dict[str, Any], offset: int = 0, size: int | None = None) ->
 
 
 def _to_disk(image: Path) -> None:
-    """An image, with the pieces it may be made of."""
-    for path in (image, *image.parent.glob(f"{image.stem}-*{image.suffix}")):
-        with path.open("rb+") as file:
-            os.fsync(file.fileno())
+    with image.open("rb+") as file:
+        os.fsync(file.fileno())
 
 
 class Storage:

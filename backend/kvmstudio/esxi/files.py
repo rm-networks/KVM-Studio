@@ -21,7 +21,7 @@ def delete(client: EsxiClient, path: str) -> None:
 
 
 def copy_disk(client: EsxiClient, source: str, dest: str, tick: Callable[[], None]) -> None:
-    """A thin disk made of another one, whatever its pieces; tick may raise to give up."""
+    """A thin disk made of another one, whatever its form; tick may raise to give up."""
     client.run(
         "CopyVirtualDisk_Task",
         _DISKS,

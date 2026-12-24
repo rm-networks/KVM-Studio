@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import re
 import ssl
 import threading
 import xml.etree.ElementTree as ET
@@ -182,10 +181,7 @@ class FakeEsxi:
                 del self.files[path]
             return ""
         if method == "CopyVirtualDisk_Task":
-            index = at("sourceName")
-            names = re.findall('"(.+)"', self.files[index].decode())
-            folder = index.rpartition("/")[0]
-            self.files[at("destName")] = b"".join(self.files[f"{folder}/{n}"] for n in names)
+            self.files[at("destName")] = self.files[at("sourceName")]
             return ""
         if method == "MoveVirtualDisk_Task":
             self.files[at("destName")] = self.files.pop(at("sourceName"))
