@@ -182,9 +182,15 @@ def sha512_crypt(password: str, salt: str | None = None) -> str:
 _NS = "urn:schemas-microsoft-com:unattend"
 _WCM = "http://schemas.microsoft.com/WMIConfig/2002/State"
 SETUP_SCRIPT = "kvmstudio-setup.cmd"
-# Run once, at the end. The VM powers off to say that the installation is over.
+# Run once, at the end. Windows opens the session once more than LogonCount says, without
+# asking for the password: the script puts an end to that. The VM powers off to say that the
+# installation is over.
 _SCRIPT = """@echo off
 if exist "%~d0\\virtio-win-guest-tools.exe" start "" /wait "%~d0\\virtio-win-guest-tools.exe" /install /quiet /norestart
+set winlogon="HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon"
+reg add %winlogon% /v AutoAdminLogon /t REG_SZ /d 0 /f
+reg delete %winlogon% /v AutoLogonCount /f
+reg delete %winlogon% /v DefaultPassword /f
 shutdown /s /t 5
 """  # noqa: E501
 _LETTERS = "D E F G H"

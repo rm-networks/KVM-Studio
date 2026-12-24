@@ -181,6 +181,10 @@ def test_the_answers_of_windows() -> None:
     assert {e.text for e in root.iterfind(".//u:UILanguage", NS)} == {"en-US"}
     assert {e.text for e in root.iterfind(".//u:UserLocale", NS)} == {"fr-FR"}
     assert PASSWORD not in made["autounattend.xml"]
+    # Else the next start opens the session without asking for the password.
+    last = made[answers.SETUP_SCRIPT]
+    assert "AutoAdminLogon /t REG_SZ /d 0" in last
+    assert last.index("DefaultPassword") < last.index("shutdown")
     bios = answers.windows(given(uefi=False), server=False)["autounattend.xml"]
     assert "<PartitionID>1</PartitionID>" in bios
     assert "AdministratorPassword" not in bios
