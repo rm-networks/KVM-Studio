@@ -53,9 +53,10 @@ for (const language of ["en", "fr"] as const) {
   }
 }
 
-test("the VM tab bar hides and comes back without a restart", async ({ page }) => {
+test("the VM tab bar shows and hides without a restart", async ({ page }) => {
   await page.goto("/#token=e2e");
-  await expect(page.getByRole("tab", { name: "Home" })).toBeVisible();
+  await expect(page.getByRole("treeitem", { name: "My Computer" })).toBeVisible();
+  await expect(page.getByRole("tab")).toHaveCount(0);
   const toggle = async () => {
     await page.getByRole("menuitem", { name: "Edit" }).click();
     await page.getByRole("menuitem", { name: /Preferences/ }).click();
@@ -66,9 +67,9 @@ test("the VM tab bar hides and comes back without a restart", async ({ page }) =
     await expect(dialog).toBeHidden();
   };
   await toggle();
-  await expect(page.getByRole("tab")).toHaveCount(0);
-  await toggle();
   await expect(page.getByRole("tab", { name: "Home" })).toBeVisible();
+  await toggle();
+  await expect(page.getByRole("tab")).toHaveCount(0);
 });
 
 test("a combination is added in Hotkeys, then the default list comes back", async ({ page }) => {

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const auth = { Authorization: "Bearer e2e" };
 
-// Real mouse clicks: the library and the tabs follow each other.
+// Real mouse clicks: the library and the Tabs menu follow each other, without the tab bar.
 test("the library and the tabs select the same VM", async ({ page, request }) => {
   // The VM "test" of the test driver, filed in a folder that starts closed.
   await request.post("/api/library/folders", { headers: auth, data: { path: "Labs" } });
@@ -16,23 +16,27 @@ test("the library and the tabs select the same VM", async ({ page, request }) =>
 
   await page.goto("/#token=e2e");
   const library = page.getByRole("tree");
-  const tabs = page.getByRole("tablist");
+  const inTabsMenu = async (name: string | RegExp) => {
+    await page.getByRole("menuitem", { name: "Tabs" }).click();
+    return page.getByRole("menuitemcheckbox", { name });
+  };
   const row = library.getByRole("treeitem", { name: "test" });
 
   // A click in the library opens the VM's tab and shows it.
   await library.getByRole("treeitem", { name: "Labs" }).getByText("Labs").dblclick();
   await row.click();
-  await expect(tabs.getByRole("tab", { name: /test/ })).toHaveAttribute("aria-selected", "true");
+  await expect(await inTabsMenu(/test/)).toBeChecked();
+  await page.keyboard.press("Escape");
   await expect(row).toHaveAttribute("aria-selected", "true");
 
   // Home: no VM selected.
-  await tabs.getByRole("tab", { name: "Home" }).click();
+  await (await inTabsMenu("Home")).click();
   await expect(row).toHaveAttribute("aria-selected", "false");
 
   // Its folder closed again, the VM's tab opens it and selects the VM.
   await library.getByRole("treeitem", { name: "Labs" }).getByText("Labs").dblclick();
   await expect(row).toBeHidden();
-  await tabs.getByRole("tab", { name: /test/ }).click();
+  await (await inTabsMenu(/test/)).click();
   await expect(row).toBeVisible();
   await expect(row).toHaveAttribute("aria-selected", "true");
 });

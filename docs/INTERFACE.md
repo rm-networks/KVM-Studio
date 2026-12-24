@@ -46,9 +46,9 @@ window.
   this computer (green, orange from 80 %, red above 95 %), its cores and threads
   (`8C/16T`; only the threads when the cores are not known) and the traffic of its
   network cards; not for a guest.
-- Tabs in the middle: Home, then one tab per open VM. Preferences >
-  Interface hides the tab bar; a VM is then opened from the library or the
-  Tabs menu.
+- Tabs in the middle: Home, then one tab per open VM. Their bar is hidden until
+  Preferences > Interface shows it; a VM is opened from the library or the Tabs
+  menu, and My Computer goes back to Home.
 - Status bar at the bottom: connection, versions, number of VMs, and the
   long tasks under way (a snapshot of a running VM) with a Cancel button.
 - A running VM with a serial console shows Screen and Serial Console views

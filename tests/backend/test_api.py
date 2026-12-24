@@ -64,7 +64,7 @@ def test_info(client: TestClient, auth: dict[str, str]) -> None:
     assert data["mode"] == "web"
     assert data["libvirt"]["driver"] == "TEST"
     assert data["ui"] == {"theme": "system", "language": "en", "size_units": "gb",
-                          "vm_tabs": True, "hotkeys": None, "clipboard_notice": True}  # fmt: skip
+                          "vm_tabs": False, "hotkeys": None, "clipboard_notice": True}  # fmt: skip
 
 
 def test_foreign_host_header_is_refused(client: TestClient, auth: dict[str, str]) -> None:

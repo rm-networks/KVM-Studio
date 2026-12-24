@@ -108,3 +108,13 @@ def test_hotkeys_are_validated_and_saved(tmp_path: Path) -> None:
     assert load_config(path).hotkeys == [Hotkey(name="Run", keys=["Win", "R"])]
     save_config(Config(), path)
     assert load_config(path).hotkeys is None
+
+
+def test_the_choice_of_a_tab_bar_is_kept(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    assert load_config(path).ui.vm_tabs is False
+    for chosen in (True, False):
+        path.write_text(f"[ui]\nvm_tabs = {str(chosen).lower()}\n")
+        config = load_config(path)
+        save_config(config, path)
+        assert load_config(path).ui.vm_tabs is chosen

@@ -73,7 +73,7 @@ class UiSettings(_Section):
     # Name of the units: GB or GiB, both counted in 1024.
     size_units: Literal["gb", "gib"] = "gb"
     # Bar of the open VM tabs above the console.
-    vm_tabs: bool = True
+    vm_tabs: bool = False
     # Bar over the console of a VM that has no copy and paste.
     clipboard_notice: bool = True
 

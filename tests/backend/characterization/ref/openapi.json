@@ -8247,7 +8247,7 @@
       "type": "string"
      },
      "vm_tabs": {
-      "default": true,
+      "default": false,
       "title": "Vm Tabs",
       "type": "boolean"
      }

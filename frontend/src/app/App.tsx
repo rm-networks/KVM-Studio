@@ -554,7 +554,7 @@ function MainWindow() {
                         onSelect={(id) => {
                           setSelectedNode(id);
                           // Without a tab bar, My Computer is the way back to Home.
-                          if (id === ROOT_ID && !(info?.ui.vm_tabs ?? true)) setActiveTab(HOME_TAB);
+                          if (id === ROOT_ID && !info?.ui.vm_tabs) setActiveTab(HOME_TAB);
                         }}
                         onOpen={(uuid) => openVm(uuid, vmByUuid.get(uuid)?.name)}
                         onRefresh={() => {
@@ -566,7 +566,7 @@ function MainWindow() {
                       />
                     )}
                     <main className="workspace">
-                      {(info?.ui.vm_tabs ?? true) && (
+                      {info?.ui.vm_tabs && (
                         <TabBar
                           tabs={tabs}
                           active={activeTab}

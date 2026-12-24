@@ -7020,7 +7020,7 @@ export interface components {
       size_units: "gb" | "gib";
       /**
        * Vm Tabs
-       * @default true
+       * @default false
        */
       vm_tabs: boolean;
       /**
