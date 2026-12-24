@@ -26,6 +26,7 @@ from ..paths import library_root
 from .library import check_folder
 from .tasks import Task
 from .templates import is_template
+from .unfinished import Leftovers
 
 # Reported with the result, for the interface to say.
 NO_TPM = "tpm_not_copied"
@@ -80,6 +81,8 @@ class Source:
     passing: int = 0
     # Writes the UEFI boot entries; None when they cannot be taken elsewhere.
     firmware: Callable[[Path], bool | None] | None = None
+    # What its disks hold: another value once the VM has run. "" when it cannot be told.
+    version: str = ""
     # Last check before the copy: may ask the person to accept a key.
     unlock: Callable[[], None] = field(default=lambda: None)
 
@@ -109,12 +112,24 @@ def enough_here(folder: Path, needed: int) -> None:
         raise ApiException(409, "pve.no_space", f"{needed} bytes to copy, {free} bytes free")
 
 
+def taken_up(task: Task, source: Source, folder: Path) -> bool:
+    """Whether the copy goes on in the folder it had; otherwise it starts in a new one.
+
+    What was copied of a VM that has run since is worth nothing.
+    """
+    left = task.leftovers
+    if source.version and left.done.get("version") == source.version and folder in left.folders:
+        return folder.is_dir()
+    left.start_over()
+    return False
+
+
 def from_computer(backend: Backend, uuid: str) -> Source:
     record = backend.vms.record(uuid)
     powered_off("active" if record.active else record.summary.state)
     hardware, options = backend.hardware.get(uuid), backend.options.get(uuid)
     paths = {d.target: d for d in record.disks if d.device == "disk" and d.path}
-    disks = []
+    disks, version = [], []
     for drive in hardware.disks:
         disk = paths.get(drive.target)
         if disk is None or disk.path is None:
@@ -124,7 +139,8 @@ def from_computer(backend: Backend, uuid: str) -> Source:
         info = backend.storage.image_info(Path(disk.path), disk.format)
         if info is None:
             raise ApiException(403, "clone.unreadable_disk", f"Cannot read {disk.path}")
-        size = int(info.get("virtual-size") or 0)
+        size, now = int(info.get("virtual-size") or 0), Path(disk.path).stat()
+        version.append(f"{disk.path} {now.st_size} {now.st_mtime_ns}")
         disks.append(
             SourceDisk(
                 cast(DiskBus, drive.bus),
@@ -146,6 +162,7 @@ def from_computer(backend: Backend, uuid: str) -> Source:
         nics=[n.model if n.model in NIC_HERE else "virtio" for n in hardware.nics],
         disks=with_disks(disks),
         template=is_template(record.metadata),
+        version="\n".join(version),
         firmware=lambda file: backend.vms.firmware_variables(uuid, file),
     )
 
@@ -171,6 +188,7 @@ def to_computer(
     name: str,
     folder: str,
     network: str | None,
+    cut: Leftovers | None = None,
 ) -> Callable[[Task], dict[str, Any]]:
     """Check a copy to the library of this computer; the job makes it."""
     root = library_root(config)
@@ -183,7 +201,7 @@ def to_computer(
     vm_dir = parent / name
     if any(v.name == name for v in backend.vms.summaries()):
         raise ApiException(409, "vm.exists", f"{name} already exists")
-    if vm_dir.exists():
+    if vm_dir.exists() and not (cut and vm_dir in cut.folders):
         raise ApiException(409, "library.exists", f"{vm_dir} already exists")
     enough_here(parent, source.used + source.passing)
     source.unlock()
@@ -191,8 +209,10 @@ def to_computer(
     def job(task: Task) -> dict[str, Any]:
         warnings = []
         task.source, task.destination = source.host, str(parent)
-        task.leftovers.add_folder(vm_dir)
-        vm_dir.mkdir()
+        if not taken_up(task, source, vm_dir):
+            task.leftovers.add_folder(vm_dir)
+            vm_dir.mkdir()
+            task.leftovers.mark(version=source.version, disks=0)
         uuid = None
         try:
             total, done = sum(d.size for d in source.disks) or 1, 0
@@ -204,10 +224,13 @@ def to_computer(
                 def tell(part: float, done: int = done, size: int = disk.size) -> None:
                     task.report(0.97 * (done + part * size) / total, name)
 
-                tell(0)
-                disk.write(task, dest, "qcow2", tell)
+                if i >= task.leftovers.done["disks"]:
+                    tell(0)
+                    disk.write(task, dest, "qcow2", tell)
+                    task.leftovers.mark(disks=i + 1)
                 done += disk.size
             task.enter("creating")
+            task.leftovers.last_step()
             uuid = backend.creation.create(
                 config,
                 NewVm(
@@ -240,7 +263,9 @@ def to_computer(
                 warnings.append(NO_TPM)
             if source.uefi and not _firmware_here(uuid):
                 warnings.append(NO_FIRMWARE)
-        except BaseException:
+        except BaseException as exc:
+            if task.goes_on(exc):
+                raise
             if uuid is not None:
                 with contextlib.suppress(Exception):
                     backend.vms.undefine(uuid, delete_nvram=True)

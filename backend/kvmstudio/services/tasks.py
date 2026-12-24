@@ -13,7 +13,8 @@ from typing import Any, Literal
 from ..backend import BackendError
 from ..errors import ApiException
 from . import activity
-from .unfinished import Leftovers
+from .patience import RESUMABLE
+from .unfinished import Asked, Leftovers
 
 # What a copy is doing. "" when the operation has a single one.
 Phase = Literal["", "checking", "converting", "sending", "receiving", "creating", "copying"]
@@ -86,6 +87,14 @@ class Task:
             self._leftovers = Leftovers(self.id)
         return self._leftovers
 
+    def goes_on(self, exc: BaseException) -> bool:
+        """Whether what is made stays, for the copy to be taken up again."""
+        return (
+            self.leftovers.asked is not None
+            and isinstance(exc, BackendError)
+            and exc.code in RESUMABLE
+        )
+
     @property
     def speed(self) -> int | None:
         """Bytes a second over the last seconds; None until it means something."""
@@ -114,7 +123,16 @@ class TaskRegistry:
         self._tasks: dict[str, Task] = {}
         self._lock = threading.Lock()
 
-    def start(self, kind: str, work: Work, target: str = "") -> Task:
+    def start(
+        self,
+        kind: str,
+        work: Work,
+        target: str = "",
+        *,
+        asked: Asked | None = None,
+        cut: Leftovers | None = None,
+    ) -> Task:
+        """asked: a copy that can go on once cut; cut: the one it takes up."""
         task = Task(id=str(uuidlib.uuid4()), kind=kind, target=target)
         with self._lock:
             finished = [t for t in self._tasks.values() if t.state != "running"]
@@ -126,23 +144,34 @@ class TaskRegistry:
         if entry is not None and not target:
             task.target = entry.target
 
+        if cut is not None:
+            task._leftovers = cut
+        if asked is not None:
+            task.leftovers.can_go_on(asked)
+
         def run() -> None:
+            left = False
+            state: State = "failed"
             try:
                 task.result = work(task)
                 task.progress = 1.0
-                task.state = "done"
+                state = "done"
             except Cancelled:
-                task.state = "cancelled"
+                state = "cancelled"
             except BackendError as exc:
                 task.error_code, task.error_detail = exc.code, exc.detail
-                task.state = "failed"
+                left = task.goes_on(exc)
             except Exception as exc:  # reported to the client as is
                 task.error_code, task.error_detail = "task.failed", str(exc)
-                task.state = "failed"
-            task.leftovers.close()
+            if left:
+                task.leftovers.leave()
+            else:
+                task.leftovers.close()
+            # Told last: who reads it may take the copy up at once.
+            task.state = state
             task._marks.clear()  # no speed once it is over
             if entry is not None and self._log is not None:
-                entry.error = "task.cancelled" if task.state == "cancelled" else task.error_code
+                entry.error = "task.cancelled" if state == "cancelled" else task.error_code
                 entry.message = task.error_detail or ""
                 self._log.add(entry)
 

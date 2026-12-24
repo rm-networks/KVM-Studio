@@ -603,6 +603,9 @@
     },
     "storage": {
       "failed": "Un disque de la machine virtuelle n'a pas pu être copié."
+    },
+    "copy": {
+      "not_found": "Cette copie est terminée ou déjà en cours."
     }
   },
   "about": {
@@ -965,7 +968,8 @@
     "rendering": "Affichage de la fenêtre",
     "renderingAuto": "Automatique",
     "renderingSoftware": "Sans la carte graphique",
-    "renderingHint": "À changer si des carrés noirs apparaissent quand quelque chose bouge dans une console."
+    "renderingHint": "À changer si des carrés noirs apparaissent quand quelque chose bouge dans une console.",
+    "renderingOpengl": "OpenGL"
   },
   "iso": {
     "title": "Choisir une image ISO",
@@ -1471,7 +1475,7 @@
     "auto": "Instantanés automatiques",
     "autoEvery": "Fréquence",
     "autoKeep": "Garder les derniers",
-    "autoHint": "Pris quand la machine virtuelle est allumée et {{app}} ouvert. La machine virtuelle ralentit, ou s'arrête quelques secondes, pendant l'écriture de sa mémoire. Le plus ancien part quand un nouveau arrive ; celui que vous nommez est gardé.",
+    "autoHint": "Pris quand la machine virtuelle est allumée, même si {{app}} est fermé, tant que votre session est ouverte. La machine virtuelle ralentit, ou s'arrête quelques secondes, pendant l'écriture de sa mémoire. Le plus ancien part quand un nouveau arrive ; celui que vous nommez est gardé.",
     "littleRoom": "Il reste peu de place sur ce disque ({{free}}). La mémoire peut prendre jusqu'à {{needed}}, puis les disques grossissent à chaque modification.",
     "every": {
       "never": "Jamais",
@@ -1869,7 +1873,7 @@
     "guestFolder": "Dossier de la machine virtuelle",
     "copy": "Copier",
     "replace": "Remplacer",
-    "hint": "Passe par l'agent invité QEMU, pas par le réseau : il doit tourner dans la machine virtuelle (VM > Installer les outils invités). Il agit en administrateur de l'invité. Le contenu copié est comparé à l'original quand l'invité le permet. Prévu pour des documents, pas pour de très gros fichiers.",
+    "hint": "Passe par l'agent invité QEMU, pas par le réseau : il doit tourner dans la machine virtuelle (VM > Installer les outils invités). Il agit en administrateur de l'invité. Le contenu copié est comparé à l'original quand l'invité le permet. Une copie coupée se reprend depuis la page d'accueil.",
     "task": "Copie de {{file}} ({{name}})",
     "sent": "{{file}} est dans {{name}}",
     "fetched": "{{file}} a été copié depuis {{name}}",
@@ -2095,7 +2099,7 @@
     "every": "Fréquence",
     "manual": "À la demande",
     "keep": "Nombre à garder",
-    "scheduleHint": "Elles se font pendant que {{app}} est ouvert. Les plus anciennes partent une fois la nouvelle terminée ; celles faites à la demande restent.",
+    "scheduleHint": "Elles se font même si {{app}} est fermé, tant que votre session est ouverte. Les plus anciennes partent une fois la nouvelle terminée ; celles faites à la demande restent.",
     "size": "Taille",
     "origin": "Origine",
     "scheduled": "Planifiée",
@@ -2181,5 +2185,25 @@
     "noIommu": "Aucun périphérique ne peut être donné. Activez VT-d (Intel) ou AMD-Vi (AMD) dans les réglages du firmware ; sur Intel, ajoutez aussi intel_iommu=on aux options du noyau.",
     "given": "Cet ordinateur récupère le périphérique quand la machine virtuelle s'arrête.",
     "confirmRemove": "Reprendre ce périphérique, avec ceux qui vont avec lui ?"
+  },
+  "cutCopies": {
+    "title": "Copies interrompues",
+    "intro": "Elles reprennent là où elles se sont arrêtées, une fois le serveur ou la machine virtuelle joignable.",
+    "resume": "Reprendre",
+    "giveUp": "Abandonner…",
+    "giveUpTitle": "Abandonner la copie de {{name}} ?",
+    "giveUpText": "Ce qui était déjà copié est supprimé. L'original ne change pas.",
+    "giveUpFiles": "Ce qui était déjà copié reste dans le dossier d'arrivée, dans un fichier qui finit par .part. L'original ne change pas.",
+    "giveUpAction": "Abandonner",
+    "task": "Copie de {{name}}",
+    "done": "{{name}} est copié",
+    "kind": {
+      "guest_files": "Fichiers d'une machine virtuelle",
+      "pve_upload": "Vers un serveur",
+      "pve_download": "Depuis un serveur",
+      "pve_transfer": "D'un serveur à un autre",
+      "peer_upload": "Vers un autre ordinateur",
+      "peer_download": "Depuis un autre ordinateur"
+    }
   }
 }

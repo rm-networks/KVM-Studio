@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import itertools
 import json
+import os
 import shutil
 import socket
 import subprocess
@@ -20,7 +21,7 @@ from fastapi.testclient import TestClient
 from kvmstudio.app import create_app
 from kvmstudio.backend.errors import Conflict
 from kvmstudio.config import Config
-from kvmstudio.services import guest_files
+from kvmstudio.services import guest_files, patience, unfinished
 from kvmstudio.services.guest_files import PIECE
 
 from .answers import code
@@ -292,11 +293,13 @@ def test_a_damaged_or_cut_copy_leaves_the_old_file(
     (tmp_path / "a.txt").write_text("after")
     write = guest_files.AgentFiles.write
 
-    def damaged(self: Any, path: str, blocks: Iterator[bytes]) -> None:
+    monkeypatch.setattr(patience, "PATIENCE_S", 0)
+
+    def damaged(self: Any, path: str, blocks: Iterator[bytes], _at: int = 0) -> None:
         write(self, path, iter([b"".join(blocks)[:-1] + b"?"]))
 
-    def cut(self: Any, path: str, blocks: Iterator[bytes]) -> None:
-        write(self, path, blocks)
+    def cut(self: Any, path: str, blocks: Iterator[bytes], at: int = 0) -> None:
+        write(self, path, blocks, at)
         raise Conflict("guest.no_agent", "stopped")
 
     body = {"paths": [str(tmp_path / "a.txt")], "folder": str(guest), "replace": True}
@@ -304,7 +307,9 @@ def test_a_damaged_or_cut_copy_leaves_the_old_file(
         monkeypatch.setattr(guest_files.AgentFiles, "write", way)
         task = _end(http, http.post(f"{url}/send", json=body))
         assert (task["state"], task["error_code"]) == ("failed", expected)
-        assert [(p.name, p.read_text()) for p in guest.iterdir()] == [("a.txt", "before")]
+        assert (guest / "a.txt").read_text() == "before"
+        # What may still serve stays, what cannot goes.
+        assert len(list(guest.glob("a.txt.*.part"))) == (way is cut)
 
 
 def test_names_and_folders_a_guest_cannot_take(
@@ -320,3 +325,93 @@ def test_names_and_folders_a_guest_cannot_take(
     folder = {"paths": [str(tmp_path / "d")], "folder": "/srv"}
     assert code(http.post(f"{url}/send", json=folder)) == "guest.no_folders"
     assert not agent.files
+
+
+@needs_agent
+@pytest.mark.parametrize("way", ["send", "fetch"])
+def test_a_cut_copy_goes_on_where_it_was(
+    real: tuple[TestClient, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch, way: str
+) -> None:
+    http, url = real
+    guest, here = tmp_path / "guest", tmp_path / "here"
+    guest.mkdir()
+    here.mkdir()
+    source, target = (here, guest) if way == "send" else (guest, here)
+    data = os.urandom(5 * guest_files.BLOCK + 777)
+    (source / "a.bin").write_bytes(data)
+    body = {"paths": [str(source / "a.bin")], "folder": str(target)}
+    starts: list[int] = []
+    write, read = guest_files.AgentFiles.write, guest_files.AgentFiles.read
+
+    def cut(blocks: Iterator[bytes], at: int) -> Iterator[bytes]:
+        starts.append(at)
+        yield from itertools.islice(blocks, 3) if len(starts) == 1 else blocks
+        if len(starts) == 1:
+            raise Conflict("guest.no_agent", "stopped")
+
+    def cut_write(self: Any, path: str, blocks: Iterator[bytes], at: int = 0) -> None:
+        write(self, path, cut(blocks, at), at)
+
+    if way == "send":
+        monkeypatch.setattr(guest_files.AgentFiles, "write", cut_write)
+    else:
+        monkeypatch.setattr(
+            guest_files.AgentFiles, "read", lambda self, path, at=0: cut(read(self, path, at), at)
+        )
+    monkeypatch.setattr(patience, "PATIENCE_S", 0)
+    task = _end(http, http.post(f"{url}/{way}", json=body))
+    assert (task["state"], task["error_code"]) == ("failed", "guest.no_agent")
+    assert not (target / "a.bin").exists()
+
+    # Listed with the request that takes it up, which another one cannot use.
+    (left,) = http.get("/api/copies/unfinished").json()
+    assert (left["target"], left["path"], left["body"]["paths"]) == ("web", f"{url}/{way}",
+                                                                     body["paths"])  # fmt: skip
+    other = http.post(f"{url}/{way}?resume={left['id']}", json={**body, "folder": "/srv"})
+    assert code(other) == "copy.not_found"
+    task = _end(http, http.post(f"{left['path']}?resume={left['id']}", json=left["body"]))
+    assert task["state"] == "done", (task["error_code"], task["error_detail"])
+    assert task["result"]["verified"]
+    # The last block sent may have holes: it goes again.
+    assert starts == [0, (2 if way == "send" else 3) * guest_files.BLOCK]
+    assert [(p.name, p.read_bytes() == data) for p in target.iterdir()] == [("a.bin", True)]
+    assert http.get("/api/copies/unfinished").json() == []
+    gone = http.post(f"{left['path']}?resume={left['id']}", json=left["body"])
+    assert code(gone) == "copy.not_found"
+
+
+@needs_agent
+def test_a_part_that_differs_is_not_used(
+    real: tuple[TestClient, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    http, url = real
+    guest = tmp_path / "guest"
+    guest.mkdir()
+    data = os.urandom(3 * guest_files.BLOCK)
+    (tmp_path / "a.bin").write_bytes(data)
+    monkeypatch.setattr(guest_files, "_part_name", lambda name, *_what: f"{name}.part")
+    (guest / "a.bin.part").write_bytes(b"x" + data[1 : 2 * guest_files.BLOCK + 9])
+    body = {"paths": [str(tmp_path / "a.bin")], "folder": str(guest)}
+    assert _end(http, http.post(f"{url}/send", json=body))["result"]["verified"]
+    assert (guest / "a.bin").read_bytes() == data
+
+
+def test_a_short_absence_is_waited_for(
+    lab: tuple[TestClient, Agent, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    http, agent, url = lab
+    monkeypatch.setattr(patience, "RETRY_S", 0.01)
+    (tmp_path / "a.txt").write_text("a")
+    write, cuts = guest_files.AgentFiles.write, [1]
+
+    def cut(self: Any, path: str, blocks: Iterator[bytes], at: int = 0) -> None:
+        if cuts:
+            cuts.pop()
+            raise Conflict("guest.no_agent", "it restarts")
+        write(self, path, blocks, at)
+
+    monkeypatch.setattr(guest_files.AgentFiles, "write", cut)
+    body = {"paths": [str(tmp_path / "a.txt")], "folder": "/srv"}
+    assert _end(http, http.post(f"{url}/send", json=body))["state"] == "done"
+    assert agent.files == {"/srv/a.txt": b"a"}
+    assert unfinished.can_go_on() == []

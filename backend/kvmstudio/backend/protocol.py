@@ -203,9 +203,19 @@ class StorageFacet(Protocol):
         """convert(), telling how far it went (0 to 1); on_progress may raise to stop it."""
 
     def copy_from_socket(
-        self, socket: Path, dest: Path, fmt: str, on_progress: Callable[[float], None]
+        self,
+        socket: Path,
+        dest: Path,
+        fmt: str,
+        on_progress: Callable[[float], None],
+        held: int,
+        on_held: Callable[[int], None],
     ) -> None:
-        """The same, from a disk served on a local socket (NBD)."""
+        """The same, from a disk served on a local socket (NBD).
+
+        It goes on after the held bytes a copy that was cut left in dest;
+        on_held hears how many are safely there.
+        """
 
     def read_appliance(self, path: Path) -> Appliance:
         """The VM an OVA, an OVF or a lone disk image describes; Invalid if it cannot be used."""
@@ -439,6 +449,9 @@ class PlatformFacet(Protocol):
 
     def uninstall_in_terminal(self, config: Config) -> int:
         """`kvm-studio --uninstall`: the uninstall assistant's questions, in a terminal."""
+
+    def work_when_closed(self, wanted: bool) -> None:
+        """Whether the system starts `kvm-studio --scheduled` from time to time."""
 
     def close_lan_port(self) -> None:
         """Take back what open_lan_port opened (asks for no password)."""

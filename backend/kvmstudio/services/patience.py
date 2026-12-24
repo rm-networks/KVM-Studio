@@ -3,14 +3,27 @@
 from __future__ import annotations
 
 import time
+from typing import TYPE_CHECKING
 
-from ..errors import ApiException
-from .tasks import Task
+from ..backend.errors import BackendError
+
+if TYPE_CHECKING:
+    from .tasks import Task
 
 # A connection that breaks is tried again for this long, as long as nothing comes.
 PATIENCE_S = 120.0
 RETRY_S = 2.0
 UNREACHABLE = "pve.unreachable"
+# The other end is gone, and may come back: a server, or the guest that restarts.
+LOST = (UNREACHABLE, "guest.no_agent")
+
+
+# A copy stopped by one of these can be taken up later.
+RESUMABLE = (*LOST, "pve.upload_cut")
+
+
+def is_lost(exc: BaseException) -> bool:
+    return isinstance(exc, BackendError) and exc.code in LOST
 
 
 class Patience:
@@ -23,9 +36,9 @@ class Patience:
     def went_on(self) -> None:
         self._since = time.monotonic()
 
-    def wait(self, exc: ApiException) -> None:
+    def wait(self, exc: BackendError) -> None:
         """Raises exc when it is no broken connection, or has lasted too long."""
-        if exc.code != UNREACHABLE or time.monotonic() - self._since > PATIENCE_S:
+        if not is_lost(exc) or time.monotonic() - self._since > PATIENCE_S:
             raise exc
         self._task.cancel.wait(RETRY_S)
         self._task.report(self._task.progress)  # ends here when it was cancelled

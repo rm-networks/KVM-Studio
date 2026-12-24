@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import time
 from collections.abc import Iterator
@@ -137,7 +138,8 @@ def test_only_the_piece_that_was_cut_is_sent_again(
     task = lab.finish(lab.http.post(f"{lab.base}/upload", json=there(uuid=uuid)))
     assert task["state"] == "done", (task["error_code"], task["error_detail"])
     # Under another name: the server keeps the first one locked.
-    assert sent == ["0-s001.vmdk", "0-s002.vmdk", "0-s002-1.vmdk", "0.vmdk"]
+    assert [s for s in sent if s != sent[2]] == ["0-s001.vmdk", "0-s002.vmdk", "0.vmdk"]
+    assert re.fullmatch(r"0-s002-[0-9a-f]{6}\.vmdk", sent[2])
     assert lab.esxi.files == {"Été/disk-0.vmdk": b"local disk"}
 
 

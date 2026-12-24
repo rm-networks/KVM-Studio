@@ -12,6 +12,7 @@ import queue
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 from collections.abc import Callable
@@ -49,6 +50,15 @@ def _qemu_img() -> str:
     if exe is None:
         raise QemuImgError("qemu-img is not installed")
     return exe
+
+
+def _with_us() -> list[str]:
+    """What ends a program on Linux when KVM Studio ends, however that happens.
+
+    A copy that went on alone would hold its file against the one that takes it up.
+    """
+    setpriv = shutil.which("setpriv") if sys.platform == "linux" else None
+    return [setpriv, "--pdeathsig", "KILL", "--"] if setpriv else []
 
 
 def format_from_name(path: Path | str) -> str:
@@ -164,28 +174,35 @@ def create_sized(path: Path, size: int) -> None:
 def convert_progress(
     src: Path | str,
     src_fmt: str | None,
-    dest: Path,
+    dest: Path | str,
     fmt: str,
     on_progress: Callable[[float], None],
     *,
     options: str | None = None,
+    into: bool = False,
 ) -> None:
     """convert(), telling on_progress how far it went (0 to 1).
 
     on_progress may raise to stop the copy: qemu-img is then ended and the
     exception goes on; the partial file is the caller's to remove.
+    into: dest is there already, and holds nothing where src has nothing.
     """
-    args = [_qemu_img(), "convert", "-p", *_as(src_fmt), "-O", fmt]
+    args = [_qemu_img(), "convert", "-p", *_as(src_fmt)]
+    args += ["-n", "--target-is-zero"] if into else ["-O", fmt]
     if options:
         args += ["-o", options]
     args += [str(src), str(dest)]
     proc = subprocess.Popen(  # noqa: S603
-        args,
+        [*_with_us(), *args],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         bufsize=0,
         creationflags=NO_WINDOW,
     )
+    if sys.platform == "win32":
+        from ...winapi import end_with_us
+
+        end_with_us(proc.pid)
     out = proc.stdout
     if out is None:  # never: stdout is a pipe
         raise QemuImgError("no output from qemu-img")
@@ -246,6 +263,26 @@ def convert_to_stream(
         file.truncate(end)
         file.seek(end)
         file.write(bytes(SECTOR))
+
+
+def create_empty(path: Path, fmt: str, size: int) -> None:
+    """An image of this many bytes, to be filled by convert_progress(into=True)."""
+    options = ["-o", OPTIONS[fmt]] if fmt in OPTIONS else []
+    _run(["create", "-q", "-f", fmt, *options, str(path), str(size)])
+
+
+def is_sound(path: Path, fmt: str) -> bool:
+    """Whether an image left by a copy that was cut can be written further."""
+    try:
+        done = subprocess.run(  # noqa: S603
+            [_qemu_img(), "check", "-q", "-f", fmt, str(path)],
+            capture_output=True,
+            check=False,
+            creationflags=NO_WINDOW,
+        )
+    except (QemuImgError, OSError):
+        return False
+    return done.returncode in (0, 3)  # 3: lost room, but nothing wrong in what it holds
 
 
 def create_overlay(dest: Path, backing: Path, backing_format: str) -> None:

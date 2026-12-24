@@ -147,6 +147,47 @@ def work_area() -> tuple[int, int]:
     return area.right - area.left, area.bottom - area.top
 
 
+class _JobLimits(ctypes.Structure):
+    """JOBOBJECT_EXTENDED_LIMIT_INFORMATION, of which only the flags are used."""
+
+    _fields_ = (
+        ("process_time", ctypes.c_int64),
+        ("job_time", ctypes.c_int64),
+        ("flags", wintypes.DWORD),
+        ("sizes", ctypes.c_size_t * 2),
+        ("processes", wintypes.DWORD),
+        ("affinity", ctypes.c_size_t),
+        ("classes", wintypes.DWORD * 2),
+        ("counters", ctypes.c_uint64 * 6),
+        ("memory", ctypes.c_size_t * 4),
+    )
+
+
+_KILL_ON_CLOSE = 0x2000
+_EXTENDED_LIMITS = 9
+_SET_QUOTA_AND_TERMINATE = 0x101
+_job: int | None = None
+
+
+def end_with_us(pid: int) -> None:
+    """Ends this program when we end, however that happens."""
+    global _job
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    for name in ("CreateJobObjectW", "OpenProcess"):
+        getattr(kernel, name).restype = wintypes.HANDLE
+    if _job is None:
+        # Never closed by us: Windows does it when we end, which ends what it holds.
+        _job = kernel.CreateJobObjectW(None, None)
+        limits = _JobLimits(flags=_KILL_ON_CLOSE)
+        kernel.SetInformationJobObject(
+            wintypes.HANDLE(_job), _EXTENDED_LIMITS, ctypes.byref(limits), ctypes.sizeof(limits)
+        )
+    process = kernel.OpenProcess(_SET_QUOTA_AND_TERMINATE, False, pid)
+    if process:
+        kernel.AssignProcessToJobObject(wintypes.HANDLE(_job), wintypes.HANDLE(process))
+        kernel.CloseHandle(wintypes.HANDLE(process))
+
+
 def graphics_cards() -> list[str]:
     """The names of the cards that drive a screen."""
 

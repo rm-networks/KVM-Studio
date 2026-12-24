@@ -26,12 +26,13 @@ from ..services.copies import (
     Tell,
     Written,
     powered_off,
+    taken_up,
     with_disks,
     working_space,
 )
 from ..services.patience import Patience
 from ..services.tasks import Task
-from ..services.unfinished import Sent
+from ..services.unfinished import Leftovers, Sent
 from . import ssh
 from . import vms as remote
 from .client import PveClient
@@ -68,8 +69,9 @@ def _volume(client: PveClient, vm: remote.RemoteVm, volid: str) -> dict[str, Any
     raise ApiException(409, "pve.unsupported_disk", f"{volid} cannot be read")
 
 
-# volume, its format, the file to write and its format, how far it is.
-_Read = Callable[[str, str, Path, str, Tell], None]
+# volume, its format, the file to write and its format, how far it is; then what
+# a copy that was cut left in the file, and who hears how much is safely there.
+_Read = Callable[[str, str, Path, str, Tell, int, Callable[[int], None]], None]
 
 
 def _ssh_key(servers: Servers, server: Server, address: str, accepted_key: str | None) -> str:
@@ -100,9 +102,17 @@ def _reader(
     address = _address(client, node)
     key = _ssh_key(servers, server, address, accepted_key)
 
-    def copy(volume: str, fmt: str, dest: Path, dest_fmt: str, tell: Tell) -> None:
+    def copy(
+        volume: str,
+        fmt: str,
+        dest: Path,
+        dest_fmt: str,
+        tell: Tell,
+        held: int,
+        on_held: Callable[[int], None],
+    ) -> None:
         with ssh.remote_volume(address, key, client.secret, volume, fmt) as socket:
-            backend.storage.copy_from_socket(socket, dest, dest_fmt, tell)
+            backend.storage.copy_from_socket(socket, dest, dest_fmt, tell, held, on_held)
 
     return copy
 
@@ -193,7 +203,16 @@ def source(
                 tell(part)
 
             step(0)
-            reader[0](volume.disk.volume, volume.format, dest, written, step)
+            held = f"held {dest.name}"
+            reader[0](
+                volume.disk.volume,
+                volume.format,
+                dest,
+                written,
+                step,
+                int(task.leftovers.done.get(held, 0)),
+                lambda count: task.leftovers.mark(**{held: count}),
+            )
 
         return write
 
@@ -203,7 +222,7 @@ def source(
         try:
             row = _volume(client, vm, config.efi_volume)
             fmt = str(row.get("format", "raw"))
-            reader[0](config.efi_volume, fmt, file, "raw", lambda _p: None)
+            reader[0](config.efi_volume, fmt, file, "raw", lambda _p: None, 0, lambda _n: None)
         except (ApiException, BackendError):
             return False
         return True
@@ -232,7 +251,30 @@ def source(
         used=used,
         firmware=firmware,
         unlock=unlock,
+        version=_version(client, vm, volumes),
     )
+
+
+# What the server does with a VM without touching its disks.
+_HARMLESS = {
+    "vncproxy",
+    "vncshell",
+    "termproxy",
+    "vzdump",
+    "qmclone",
+    "qmsnapshot",
+    "qmdelsnapshot",
+}
+
+
+def _version(client: PveClient, vm: remote.RemoteVm, volumes: list[_Volume]) -> str:
+    """The disks of a VM and the last task that may have changed what they hold."""
+    try:
+        tasks = client.get(f"/nodes/{vm.node}/tasks", vmid=vm.vmid, source="all", limit=500) or []
+    except ApiException:
+        return ""
+    last = next((str(t["upid"]) for t in tasks if t.get("type") not in _HARMLESS), "")
+    return "\n".join([last, *(f"{v.disk.volume} {v.size}" for v in volumes)])
 
 
 def import_storage(client: PveClient, node: str) -> remote.Storage:
@@ -315,23 +357,36 @@ def to_server(
 
     def job(task: Task) -> dict[str, Any]:
         told = [NO_TPM] if source.tpm else []
-        sent: list[str] = []
-        base = f"/nodes/{node}/storage/{staging}"
-        work = Path(tempfile.mkdtemp(prefix=".transfer-", dir=space))
-        task.leftovers.add_folder(work)
+        left = task.leftovers
+
+        def clear() -> None:
+            shutil.rmtree(work, ignore_errors=True)
+            _forget_sent(client, left)
+
         task.source, task.destination = source.host, client.host
-        try:
+        work = Path(left.done.get("work", ""))
+        if not taken_up(task, source, work):
+            _forget_sent(client, left)
+            work = Path(tempfile.mkdtemp(prefix=".transfer-", dir=space))
+            left.add_folder(work)
             stem = f"kvmstudio-{secrets.token_hex(6)}"
+            left.mark(version=source.version, work=str(work), stem=stem, written=0, sent=[])
+        stem = left.done["stem"]
+        try:
 
             def send(file: Path, on_part: Callable[[float], None]) -> str:
                 volume = f"{staging}:import/{file.name}"
-                sent.append(volume)
-                task.leftovers.add_sent(Sent(client.host, client.port, node, volume))
+                if all(s.volume != volume for s in left.sent):
+                    left.add_sent(Sent(client.host, client.port, node, volume))
                 return deliver(task, staging, file, on_part)
 
             share = 0.9 / len(source.disks)
             for i, (place, disk) in enumerate(zip(places, source.disks, strict=True)):
                 image = work / f"{stem}-{i}.qcow2"
+                if i < len(left.done["sent"]):
+                    form[place] = f"{storage}:0,import-from={left.done['sent'][i]}"
+                    image.unlink(missing_ok=True)
+                    continue
 
                 def converted(part: float, i: int = i) -> None:
                     task.report(share * (i + 0.4 * part), name)
@@ -339,14 +394,18 @@ def to_server(
                 def uploaded(part: float, i: int = i) -> None:
                     task.report(share * (i + 0.4 + 0.6 * part), name)
 
-                converted(0)
-                disk.write(task, image, "qcow2", converted)
-                # It goes through this storage, often the system disk of the server.
-                size, free = image.stat().st_size, import_storage(client, node).free
-                if size > free:
-                    detail = f"{size} bytes to copy, {free} bytes free on {staging}"
-                    raise ApiException(409, "pve.no_space_there", detail)
-                form[place] = f"{storage}:0,import-from={send(image, uploaded)}"
+                if i >= left.done["written"]:
+                    converted(0)
+                    disk.write(task, image, "qcow2", converted)
+                    # It goes through this storage, often the system disk of the server.
+                    size, free = image.stat().st_size, import_storage(client, node).free
+                    if size > free:
+                        detail = f"{size} bytes to copy, {free} bytes free on {staging}"
+                        raise ApiException(409, "pve.no_space_there", detail)
+                    left.mark(written=i + 1)
+                volume = send(image, uploaded)
+                form[place] = f"{storage}:0,import-from={volume}"
+                left.mark(sent=[*left.done["sent"], volume])
                 image.unlink()
             if source.uefi:
                 variables = work / f"{stem}-efi.raw"
@@ -359,19 +418,31 @@ def to_server(
                     told.append(NO_FIRMWARE)
             task.report(0.92, name)
             task.enter("creating")
+            left.last_step()
             # Not cancelled halfway: the server removes what it made if it fails.
             vmid = _create_there(client, node, form)
             if source.template:
                 client.wait(client.post(f"/nodes/{node}/qemu/{vmid}/template"))
-        finally:
-            shutil.rmtree(work, ignore_errors=True)
-            for volume in sent:
-                with contextlib.suppress(ApiException):
-                    client.wait(client.delete(f"{base}/content/{quote(volume, safe='')}"))
-                    task.leftovers.removed(volume)
+        except BaseException as exc:
+            if not task.goes_on(exc):
+                clear()
+            raise
+        clear()
         return {"vmid": vmid, "name": name, "warnings": told}
 
     return job
+
+
+def _forget_sent(client: PveClient, left: Leftovers) -> None:
+    """Remove from the server what waited there for the VM."""
+    for sent in list(left.sent):
+        with contextlib.suppress(ApiException):
+            client.wait(client.delete(_content(sent.node, sent.volume)))
+            left.removed(sent.volume)
+
+
+def _content(node: str, volume: str) -> str:
+    return f"/nodes/{node}/storage/{volume.partition(':')[0]}/content/{quote(volume, safe='')}"
 
 
 def _create_there(client: PveClient, node: str, form: dict[str, Any]) -> int:
@@ -391,10 +462,8 @@ def clean(client: PveClient) -> list[str]:
     """Remove what copies that were cut left on the server."""
 
     def delete(node: str, volume: str) -> None:
-        storage = volume.partition(":")[0]
-        path = f"/nodes/{node}/storage/{storage}/content/{quote(volume, safe='')}"
         try:
-            client.wait(client.delete(path))
+            client.wait(client.delete(_content(node, volume)))
         except ApiException as exc:
             if exc.code == "pve.unreachable":
                 raise OSError(exc.detail) from exc  # kept for the next connection

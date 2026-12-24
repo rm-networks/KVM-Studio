@@ -7,6 +7,7 @@ console. Nothing here names a file of this computer.
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Annotated, Literal
@@ -58,6 +59,8 @@ class GiveRequest(BaseModel):
 class Given(BaseModel):
     id: str
     vm: HandedVm
+    # Another value once the VM has run: what was copied of it before is worth nothing.
+    version: str = ""
 
 
 class TakeRequest(BaseModel):
@@ -104,7 +107,9 @@ def give(ctx: Context, request: Request, body: GiveRequest) -> Given:
     confined = getattr(request.state, "role", "owner") != "owner"
     found = _all(request).give(ctx.backend, ctx.config, body.uuid, confined=confined)
     activity.about(found.source.name)
-    return Given(id=found.id, vm=_described(found.source))
+    # Its paths are the business of this computer.
+    version = hashlib.sha256(found.source.version.encode()).hexdigest()
+    return Given(id=found.id, vm=_described(found.source), version=version)
 
 
 @router.post("/out/{id_}/disks/{number}", status_code=202)

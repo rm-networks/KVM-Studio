@@ -25,11 +25,13 @@ from ..services.copies import (
     SourceDisk,
     Tell,
     Written,
+    taken_up,
     with_disks,
     working_space,
 )
 from ..services.patience import UNREACHABLE, Patience
 from ..services.tasks import Task
+from ..services.unfinished import Leftovers
 from .peers import PeerClient
 
 BLOCK = 1024 * 1024
@@ -168,6 +170,7 @@ def from_peer(client: PeerClient, backend: Backend, uuid: str) -> tuple[Source, 
                 ]
             ),
             firmware=firmware if vm["uefi"] else None,
+            version=str(given.get("version", "")),
         )
     except BaseException as exc:
         close()
@@ -187,9 +190,11 @@ def closing(job: Job, close: Callable[[], None]) -> Job:
     return run
 
 
-def _send(client: PeerClient, task: Task, base: str, number: int, path: Path, tell: Tell) -> str:
+def _send(
+    client: PeerClient, task: Task, base: str, number: int, path: Path, held: int, tell: Tell
+) -> str:
     """Sends a disk in pieces, going on from what arrived when the connection breaks."""
-    size, held, digest = path.stat().st_size, 0, hashlib.sha256()
+    size, digest = path.stat().st_size, hashlib.sha256()
     hashed, patience = 0, Patience(task)
     with path.open("rb") as file:
         while held < size:
@@ -235,6 +240,7 @@ def to_peer(
     name: str,
     folder: str,
     network: str | None,
+    cut: Leftovers | None = None,
 ) -> Job:
     """Check a copy to the peer; the job makes it."""
     space = working_space(config, source)
@@ -252,43 +258,70 @@ def to_peer(
         "disks": [{"bus": d.bus, "size": d.size} for d in source.disks],
     }
     asked = {"vm": vm, "name": name, "folder": folder, "network": network}
-    base = f"/handover/in/{_ask(client, 'POST', '/handover/in', asked)['id']}"
+    base, held = "", [0] * len(source.disks)
+    if cut is not None and cut.done.get("version") == source.version != "":
+        # The peer keeps what it was sent for half an hour.
+        with contextlib.suppress(ApiException):
+            held = [int(n) for n in _ask(client, "GET", cut.done["base"])["held"]]
+            base = str(cut.done["base"])
+    if not base:
+        base = f"/handover/in/{_ask(client, 'POST', '/handover/in', asked)['id']}"
 
     def job(task: Task) -> dict[str, Any]:
         task.source, task.destination = source.host, client.host
+        left = task.leftovers
+        work = Path(left.done.get("work", ""))
+        if not taken_up(task, source, work):
+            work = Path(tempfile.mkdtemp(prefix=".sending-", dir=space))
+            left.add_folder(work)
+        elif left.done["base"] == base:
+            digests = list(left.done["digests"])
+        if left.done.get("base") != base:
+            digests = []
+            left.mark(
+                version=source.version, work=str(work), base=base, digests=[],
+                written=left.done.get("written", []),
+            )  # fmt: skip
         finished = False
         try:
-            with tempfile.TemporaryDirectory(prefix=".sending-", dir=space) as work:
-                task.leftovers.add_folder(Path(work))
-                total, done = sum(d.size for d in source.disks) or 1, 0
-                digests = []
-                for number, disk in enumerate(source.disks):
-                    path = Path(work) / f"{number}.qcow2"
+            total, done = sum(d.size for d in source.disks) or 1, 0
+            for number, disk in enumerate(source.disks):
+                path = work / f"{number}.qcow2"
 
-                    def tell(part: float, done: int = done, size: int = disk.size) -> None:
-                        task.report(0.75 * (done + part * size) / total, name)
+                def tell(part: float, done: int = done, size: int = disk.size) -> None:
+                    task.report(0.75 * (done + part * size) / total, name)
 
+                done += disk.size
+                if number < len(digests):
+                    continue
+                if number not in left.done["written"]:
                     disk.write(task, path, "qcow2", lambda p, tell=tell: tell(0.3 * p))  # type: ignore[misc]
-                    digests.append(
-                        _send(client, task, base, number, path,
-                              lambda p, tell=tell: tell(0.3 + 0.7 * p))  # type: ignore[misc]
-                    )  # fmt: skip
-                    path.unlink()
-                    done += disk.size
-                if source.uefi and source.firmware is not None:
-                    dump = Path(work) / "firmware.raw"
-                    if source.firmware(dump):
-                        client.request("PUT", f"/api{base}/firmware", dump.read_bytes(),
-                                       kind="application/octet-stream")  # fmt: skip
+                    left.mark(written=[*left.done["written"], number])
+                digests.append(
+                    _send(client, task, base, number, path, held[number],
+                          lambda p, tell=tell: tell(0.3 + 0.7 * p))  # type: ignore[misc]
+                )  # fmt: skip
+                left.mark(digests=digests, written=[n for n in left.done["written"] if n != number])
+                path.unlink()
+            if source.uefi and source.firmware is not None:
+                dump = work / "firmware.raw"
+                if source.firmware(dump):
+                    client.request("PUT", f"/api{base}/firmware", dump.read_bytes(),
+                                   kind="application/octet-stream")  # fmt: skip
             there = _ask(client, "POST", f"{base}/finish", {"digests": digests})
             finished = True  # from here the peer cleans up by itself
+            left.last_step()
             made = _follow(
                 client, task, there, lambda p: task.report(0.75 + 0.25 * min(p, 0.99), name)
             )
-        finally:
-            if not finished:
-                with contextlib.suppress(ApiException):
-                    _ask(client, "DELETE", base)
+        except BaseException as exc:
+            if not task.goes_on(exc):
+                shutil.rmtree(work, ignore_errors=True)
+                if not finished:
+                    with contextlib.suppress(ApiException):
+                        _ask(client, "DELETE", base)
+            raise
+        shutil.rmtree(work, ignore_errors=True)
         warnings = [w for w in made.get("warnings", []) if w in (NO_TPM, NO_FIRMWARE)]
         return {"uuid": made.get("uuid"), "name": name, "warnings": warnings}
 

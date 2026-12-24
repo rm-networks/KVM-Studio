@@ -13,6 +13,8 @@ from ..pve.client import PveClient
 from ..pve.guest_files import RemoteFiles
 from ..services import guest_files
 from ..services.tasks import Task, TaskRegistry
+from ..services.unfinished import Leftovers
+from . import copies
 from .clone import TaskInfo, task_info
 from .guest import FetchFile, SendFile
 from .pve_node import TerminalKey
@@ -231,21 +233,31 @@ def remove_nic(request: Request, server_id: str, vmid: int, key: str, digest: st
 @router.post("/files/send", status_code=202)
 def send_file(request: Request, server_id: str, vmid: int, body: SendFile) -> TaskInfo:
     """Copy files and folders of this computer into the guest: follow /tasks/{id}."""
-    files = RemoteFiles(*_vm(request, server_id, vmid))
-    job = guest_files.prepare_send(
-        files, [Path(p).expanduser() for p in body.paths], body.folder, replace=body.replace
-    )
-    registry: TaskRegistry = request.app.state.tasks
-    return task_info(registry.start("guest_files", job))
+    client, vm = _vm(request, server_id, vmid)
+    files, target = RemoteFiles(client, vm), vm.name
+    paths = [Path(p).expanduser() for p in body.paths]
+
+    def build(cut: Leftovers | None) -> copies.Job:
+        # What was cut may have put some of its files in place.
+        replace = body.replace or cut is not None
+        return guest_files.prepare_send(
+            files, paths, body.folder, replace=replace, vm=f"{server_id}/{vmid}"
+        )
+
+    return copies.start(request, "guest_files", body, target, build)
 
 
 @router.post("/files/fetch", status_code=202)
 def fetch_file(request: Request, server_id: str, vmid: int, body: FetchFile) -> TaskInfo:
     """Copy files of the guest to this computer: follow /tasks/{id}."""
-    files = RemoteFiles(*_vm(request, server_id, vmid))
-    job = guest_files.prepare_fetch(files, body.paths, Path(body.folder).expanduser())
-    registry: TaskRegistry = request.app.state.tasks
-    return task_info(registry.start("guest_files", job))
+    client, vm = _vm(request, server_id, vmid)
+    files, target = RemoteFiles(client, vm), vm.name
+    folder = Path(body.folder).expanduser()
+
+    def build(_cut: Leftovers | None) -> copies.Job:
+        return guest_files.prepare_fetch(files, body.paths, folder, vm=f"{server_id}/{vmid}")
+
+    return copies.start(request, "guest_files", body, target, build)
 
 
 @router.post("/terminal")

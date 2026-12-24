@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -14,6 +15,26 @@ from . import appliance, foreign, qemu_img
 
 # A disk read over the network: how long QEMU waits for its connection to come back.
 RECONNECT_S = 120
+
+
+# A disk read over the network is written by this much: one that is cut goes on
+# from the last of them.
+SEGMENT = 512 * 1024**2
+
+
+def _part_of(image: dict[str, Any], offset: int = 0, size: int | None = None) -> str:
+    """What QEMU calls a part of an image."""
+    part: dict[str, Any] = {"driver": "raw", "offset": offset, "file": image}
+    if size is not None:
+        part["size"] = size
+    return "json:" + json.dumps(part)
+
+
+def _to_disk(image: Path) -> None:
+    """An image, with the pieces it may be made of."""
+    for path in (image, *image.parent.glob(f"{image.stem}-*{image.suffix}")):
+        with path.open("rb+") as file:
+            os.fsync(file.fileno())
 
 
 class Storage:
@@ -47,17 +68,48 @@ class Storage:
         self._copy(src, src_fmt, dest, fmt, on_progress)
 
     def copy_from_socket(
-        self, socket: Path, dest: Path, fmt: str, on_progress: Callable[[float], None]
+        self,
+        socket: Path,
+        dest: Path,
+        fmt: str,
+        on_progress: Callable[[float], None],
+        held: int,
+        on_held: Callable[[int], None],
     ) -> None:
         served = {
-            "driver": "raw",
-            "file": {
-                "driver": "nbd",
-                "server": {"type": "unix", "path": str(socket)},
-                "reconnect-delay": RECONNECT_S,
-            },
+            "driver": "nbd",
+            "server": {"type": "unix", "path": str(socket)},
+            "reconnect-delay": RECONNECT_S,
         }
-        self._copy("json:" + json.dumps(served), None, dest, fmt, on_progress)
+        made = {"driver": fmt, "file": {"driver": "file", "filename": str(dest)}}
+        info = qemu_img.image_info(_part_of(served), None)
+        size = int(info["virtual-size"]) if info else 0
+        if not size:
+            raise Failed("storage.failed", f"{dest.name}: the disk served cannot be read")
+        try:
+            if not (held and dest.exists() and qemu_img.is_sound(dest, fmt)):
+                held = 0
+                dest.unlink(missing_ok=True)
+                qemu_img.create_empty(dest, fmt, size)
+            while held < size:
+                count, start = min(SEGMENT, size - held), held
+
+                def tell(part: float, start: int = start, count: int = count) -> None:
+                    on_progress((start + part * count) / size)
+
+                qemu_img.convert_progress(
+                    _part_of(served, held, count),
+                    None,
+                    _part_of(made, held, count),
+                    fmt,
+                    tell,
+                    into=True,
+                )
+                held += count
+                _to_disk(dest)
+                on_held(held)
+        except (qemu_img.QemuImgError, OSError) as exc:
+            raise Failed("storage.failed", str(exc)) from exc
 
     def read_appliance(self, path: Path) -> Appliance:
         return appliance.read(path)

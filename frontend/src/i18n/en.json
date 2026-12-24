@@ -603,6 +603,9 @@
     },
     "storage": {
       "failed": "A disk of the virtual machine could not be copied."
+    },
+    "copy": {
+      "not_found": "This copy is over or already running."
     }
   },
   "about": {
@@ -965,7 +968,8 @@
     "rendering": "Drawing of the window",
     "renderingAuto": "Automatic",
     "renderingSoftware": "Without the graphics card",
-    "renderingHint": "Change it if black squares appear when something moves in a console."
+    "renderingHint": "Change it if black squares appear when something moves in a console.",
+    "renderingOpengl": "OpenGL"
   },
   "iso": {
     "title": "Choose an ISO Image",
@@ -1471,7 +1475,7 @@
     "auto": "Automatic snapshots",
     "autoEvery": "How often",
     "autoKeep": "Keep the last",
-    "autoHint": "Taken while the virtual machine runs and {{app}} is open. The virtual machine is slowed down, or stops for a few seconds, while its memory is written. The oldest one goes when a new one comes; one that you name is kept.",
+    "autoHint": "Taken while the virtual machine runs, even when {{app}} is closed, as long as your session is open. The virtual machine is slowed down, or stops for a few seconds, while its memory is written. The oldest one goes when a new one comes; one that you name is kept.",
     "littleRoom": "Little room is left on this disk ({{free}}). The memory can take up to {{needed}}, then the disks grow with each change.",
     "every": {
       "never": "Never",
@@ -1869,7 +1873,7 @@
     "guestFolder": "Folder of the virtual machine",
     "copy": "Copy",
     "replace": "Replace",
-    "hint": "Goes through the QEMU guest agent, not the network: it must run in the virtual machine (VM > Install Guest Tools). It works as the administrator of the guest. What is copied is compared with the original when the guest allows it. Made for documents, not for very large files.",
+    "hint": "Goes through the QEMU guest agent, not the network: it must run in the virtual machine (VM > Install Guest Tools). It works as the administrator of the guest. What is copied is compared with the original when the guest allows it. A copy that is cut can be taken up from the home page.",
     "task": "Copy of {{file}} ({{name}})",
     "sent": "{{file}} is in {{name}}",
     "fetched": "{{file}} was copied from {{name}}",
@@ -2095,7 +2099,7 @@
     "every": "How often",
     "manual": "On demand",
     "keep": "Number to keep",
-    "scheduleHint": "They are made while {{app}} is open. The oldest go once the new one is complete; those made on demand stay.",
+    "scheduleHint": "They are made even when {{app}} is closed, as long as your session is open. The oldest go once the new one is complete; those made on demand stay.",
     "size": "Size",
     "origin": "Origin",
     "scheduled": "Scheduled",
@@ -2181,5 +2185,25 @@
     "noIommu": "No device can be given. Turn on VT-d (Intel) or AMD-Vi (AMD) in the settings of the firmware; on Intel, also add intel_iommu=on to the kernel options.",
     "given": "This computer gets the device back when the virtual machine stops.",
     "confirmRemove": "Take this device back, with those that go with it?"
+  },
+  "cutCopies": {
+    "title": "Interrupted copies",
+    "intro": "They go on from where they stopped, once the server or the virtual machine is reachable.",
+    "resume": "Resume",
+    "giveUp": "Give up…",
+    "giveUpTitle": "Give up the copy of {{name}}?",
+    "giveUpText": "What was already copied is deleted. The original does not change.",
+    "giveUpFiles": "What was already copied stays in the target folder, in a file that ends in .part. The original does not change.",
+    "giveUpAction": "Give up",
+    "task": "Copy of {{name}}",
+    "done": "{{name}} is copied",
+    "kind": {
+      "guest_files": "Files of a virtual machine",
+      "pve_upload": "To a server",
+      "pve_download": "From a server",
+      "pve_transfer": "From one server to another",
+      "peer_upload": "To another computer",
+      "peer_download": "From another computer"
+    }
   }
 }

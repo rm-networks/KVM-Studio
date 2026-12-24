@@ -11,6 +11,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import itertools
+import os
 import secrets
 import shutil
 import tempfile
@@ -38,6 +39,7 @@ from ..services.copies import (
     Tell,
     Written,
     powered_off,
+    taken_up,
     with_disks,
     working_space,
 )
@@ -50,6 +52,8 @@ from .stream import unpack
 
 # The server ends a lease it has not heard of for five minutes.
 RENEW_S = 60.0
+# How often what is read of a disk is written down, for a copy that is cut.
+NOTED = 256 * 1024 * 1024
 _POLL = 0.25
 # ESXi needs a key provider to give a VM a TPM, so none is made there.
 _NICS = {"vmxnet3": "vmxnet3", "e1000": "e1000", "e1000e": "e1000e"}
@@ -163,7 +167,13 @@ def source(client: EsxiClient, backend: Backend, vmid: int) -> Source:
         used=used,
         # Each disk is received whole before it is converted.
         passing=used,
+        version=_version(client, vm),
     )
+
+
+def _version(client: EsxiClient, vm: RemoteVm) -> str:
+    """Another value once the VM has run, or its disks changed."""
+    return text(client.value(vms.vm_ref(vm), "config"), "changeVersion")
 
 
 def _fetch(
@@ -173,7 +183,11 @@ def _fetch(
 
     def write(task: Task, dest: Path, written: Written, tell: Tell) -> None:
         stream, whole = dest.with_suffix(".part.vmdk"), dest.with_suffix(".part.raw")
-        patience = Patience(task)
+        patience, left, mark = Patience(task), task.leftovers, f"held {dest.name}"
+
+        def clear() -> None:
+            stream.unlink(missing_ok=True)
+            whole.unlink(missing_ok=True)
 
         def export() -> None:
             digest, done = hashlib.sha1(usedforsecurity=False), 0
@@ -198,6 +212,7 @@ def _fetch(
         def read_on(data: str, held: int) -> None:
             """The rest, from the file of the disk, empty places included."""
             datastore, _, path = data.removeprefix("[").partition("] ")
+            noted = held
             with whole.open("r+b") as file:
                 file.seek(held)
                 while held < size:
@@ -211,34 +226,52 @@ def _fetch(
                             patience.went_on()
                             task.measure("receiving", held, size)
                             tell(0.6 * held / size)
+                            if held - noted >= NOTED:
+                                file.flush()
+                                os.fsync(file.fileno())
+                                noted = held
+                                left.mark(**{mark: held})
                     except ApiException as exc:
                         patience.wait(exc)
 
         try:
             came = ForeignDisk(stream.name, stream, "vmdk", 0, size)
+            # What a copy that was cut left here: a part of the stream, or of the disk.
+            held = int(left.done.get(mark, 0)) if whole.exists() else 0
+            cut = held > 0 or stream.exists()
             while True:
-                try:
-                    export()
-                    break
-                except ApiException as exc:
-                    patience.wait(exc)
-                held = unpack(stream, whole, size) if disk.data and stream.exists() else 0
+                if not cut:
+                    try:
+                        export()
+                        break
+                    except ApiException as exc:
+                        patience.wait(exc)
+                cut = False
+                if not held and disk.data and stream.exists():
+                    held = unpack(stream, whole, size)
+                    with whole.open("rb+") as file:
+                        os.fsync(file.fileno())
                 # Empty places are not left out there: from the start again, it may be shorter.
-                if disk.data and size - held <= stream.stat().st_size:
-                    stream.unlink()
+                if disk.data and (not stream.exists() or size - held <= stream.stat().st_size):
+                    left.mark(**{mark: held})
+                    stream.unlink(missing_ok=True)
                     read_on(disk.data, held)
                     came = ForeignDisk(whole.name, whole, "raw", size, size)
                     break
+                held = 0
                 whole.unlink(missing_ok=True)
 
             def step(part: float) -> None:
                 task.measure("converting", int(part * size), size)
                 tell(0.6 + 0.4 * part)
 
+            dest.unlink(missing_ok=True)
             backend.storage.convert_foreign(came, dest, step, written)
-        finally:
-            stream.unlink(missing_ok=True)
-            whole.unlink(missing_ok=True)
+        except BaseException as exc:
+            if not task.goes_on(exc):
+                clear()
+            raise
+        clear()
 
     return write
 
@@ -278,7 +311,11 @@ def _send(
     index = image.read_text(encoding="latin-1")
     pieces = sorted(image.parent.glob(f"{image.stem}-*.vmdk"))
     total, before = sum(p.stat().st_size for p in pieces) or 1, 0
-    patience = Patience(task)
+    patience, left = Patience(task), task.leftovers
+    # The name each piece took there, those of a copy that was cut included.
+    names: dict[str, str] = dict(left.done.get("pieces", {}))
+    began = left.done.get("sending") == image.name
+    left.mark(sending=image.name)
 
     def put(file: Path) -> str:
         for attempt in itertools.count():
@@ -291,7 +328,8 @@ def _send(
                 task.measure("sending", done, total)
                 tell(min(1.0, done / total))
 
-            name = f"{file.stem}-{attempt}.vmdk" if attempt else file.name
+            again = f"{file.stem}-{secrets.token_hex(3)}.vmdk"
+            name = again if attempt or began else file.name
             try:
                 client.put(storage, f"{folder}/{name}", file, on_sent)
                 return name
@@ -300,9 +338,12 @@ def _send(
         raise AssertionError  # sent, or given up
 
     for piece in pieces:
-        index = index.replace(f'"{piece.name}"', f'"{put(piece)}"')
+        names[piece.name] = put(piece)
+        left.mark(pieces=names)
         before += piece.stat().st_size
         piece.unlink()
+    for name, there in names.items():
+        index = index.replace(f'"{name}"', f'"{there}"')
     image.write_text(index, encoding="latin-1")
     return f"[{storage}] {folder}/{put(image)}"
 
@@ -331,54 +372,76 @@ def to_server(
         told = [NO_TPM] if source.tpm else []
         if source.uefi:
             told.append(NO_FIRMWARE)
-        work = Path(tempfile.mkdtemp(prefix=".transfer-", dir=space))
-        task.leftovers.add_folder(work)
+        left = task.leftovers
         task.source, task.destination = source.host, client.host
-        folder = f"kvmstudio-{secrets.token_hex(6)}"
-        waiting = Sent(client.host, client.port, "", f"dir:[{storage}] {folder}")
         half_made = Sent(client.host, client.port, "", f"vm:{identifier}")
-        task.leftovers.add_sent(waiting)
+        work = Path(left.done.get("work", ""))
+        if not taken_up(task, source, work):
+            for sent in list(left.sent):
+                _remove(client, sent, task)
+            work = Path(tempfile.mkdtemp(prefix=".transfer-", dir=space))
+            left.add_folder(work)
+            folder = f"kvmstudio-{secrets.token_hex(6)}"
+            left.add_sent(Sent(client.host, client.port, "", f"dir:[{storage}] {folder}"))
+            left.mark(version=source.version, work=str(work), folder=folder, written=0, disks=[])
+        folder = left.done["folder"]
+        waiting = next(s for s in left.sent if s.volume == f"dir:[{storage}] {folder}")
+
+        def clear() -> None:
+            _remove(client, waiting, task)
+            shutil.rmtree(work, ignore_errors=True)
+
         try:
-            files.make_folder(client, f"[{storage}] {folder}")
-            share, disks = 0.96 / len(source.disks), []
+            if "made" not in left.done:
+                files.make_folder(client, f"[{storage}] {folder}")
+                left.mark(made=True)
+            share = 0.96 / len(source.disks)
             for i, disk in enumerate(source.disks):
+                if i < len(left.done["disks"]):
+                    continue
 
                 def tell(part: float, i: int = i) -> None:
                     task.report(share * (i + part), name)
 
                 tell(0)
                 image = work / f"{i}.vmdk"
-                disk.write(task, image, "vmdk", lambda p, tell=tell: tell(0.3 * p))  # type: ignore[misc]
-                # The pieces, then the disk the server makes of them.
-                _room(client, storage, 2 * sum(p.stat().st_size for p in work.iterdir()))
+                if i >= left.done["written"]:
+                    disk.write(task, image, "vmdk", lambda p, tell=tell: tell(0.3 * p))  # type: ignore[misc]
+                    # The pieces, then the disk the server makes of them.
+                    _room(client, storage, 2 * sum(p.stat().st_size for p in work.iterdir()))
+                    left.mark(written=i + 1, pieces={}, sending="")
                 index = _send(
                     client, task, image, storage, folder,
                     lambda p, tell=tell: tell(0.3 + 0.5 * p),  # type: ignore[misc]
                 )  # fmt: skip
                 task.enter("creating")
-                disks.append(f"[{storage}] {folder}/disk-{i}.vmdk")
+                # A name of its own: the server may still be making the one of a cut copy.
+                made_disk = f"[{storage}] {folder}/{secrets.token_hex(3)}-{i}.vmdk"
                 files.copy_disk(
-                    client, index, disks[-1], lambda tell=tell: tell(0.8)  # type: ignore[misc]
+                    client, index, made_disk, lambda tell=tell: tell(0.8)  # type: ignore[misc]
                 )  # fmt: skip
+                left.mark(disks=[*left.done["disks"], made_disk])
                 files.delete(client, index)
-            task.leftovers.add_sent(half_made)
+                image.unlink()
+            left.last_step()
+            left.add_sent(half_made)
             made = client.run("CreateVM_Task", FOLDER, wanted, ref("pool", POOL))
             vmid = int(made.text or 0) if made is not None else 0
             vm = vms.find(client, vmid)
             home = text(client.value(vms.vm_ref(vm), "config.files"), "vmPathName").rpartition("/")
             plan = devices.Plan([])
-            for i, disk_file in enumerate(disks):
+            for i, disk_file in enumerate(left.done["disks"]):
                 # SATA: read by every system without a driver to add.
                 plan.attach_disk("sata", f"{home[0]}/disk-{i}.vmdk")
                 files.move_disk(client, disk_file, f"{home[0]}/disk-{i}.vmdk")
             client.run("ReconfigVM_Task", vms.vm_ref(vm), el("spec", *plan.changes))
             task.leftovers.removed(half_made.volume)
-        except BaseException:
-            _remove(client, half_made, task)
+        except BaseException as exc:
+            if not task.goes_on(exc):
+                _remove(client, half_made, task)
+                clear()
             raise
-        finally:
-            _remove(client, waiting, task)
-            shutil.rmtree(work, ignore_errors=True)
+        clear()
         return {"vmid": vmid, "name": name, "warnings": told}
 
     return job

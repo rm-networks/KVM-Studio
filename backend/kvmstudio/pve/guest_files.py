@@ -85,16 +85,16 @@ class RemoteFiles:
             raise
         return True
 
-    def read(self, path: str) -> Iterator[bytes]:
+    def read(self, path: str, at: int = 0) -> Iterator[bytes]:
         if not path.isascii():
             guest = Guest(self, windows=not path.startswith("/"))
             alias = guest.make_alias(path)
             try:
-                yield from self.read(alias)
+                yield from self.read(alias, at)
             finally:
                 guest.remove(alias)
             return
-        offset, more = 0, True
+        offset, more = at, True
         while more:
             block, more = self._read(path, offset, READ_BLOCK)
             offset += len(block)
@@ -102,12 +102,14 @@ class RemoteFiles:
                 return
             yield block
 
-    def write(self, path: str, blocks: Iterator[bytes]) -> None:
-        if path.isascii():
+    def write(self, path: str, blocks: Iterator[bytes], at: int = 0) -> None:
+        if at:
+            pass  # what is there stays
+        elif path.isascii():
             self._call("POST", "file-write", {"file": path, "content": ""})  # emptied, or made
         else:
             Guest(self, windows=not path.startswith("/")).empty(path)
-        number = 0
+        number = at // PIECE
         with ThreadPoolExecutor(AT_ONCE) as pool:
             for block in blocks:
                 pieces = [block[at : at + PIECE] for at in range(0, len(block), PIECE)]

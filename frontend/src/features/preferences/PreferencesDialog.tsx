@@ -617,7 +617,7 @@ export function PreferencesDialog({ onClose, onSaved, onScan }: Props) {
                       }
                     >
                       <option value="auto">{t("prefs.renderingAuto")}</option>
-                      <option value="opengl">OpenGL</option>
+                      <option value="opengl">{t("prefs.renderingOpengl")}</option>
                       <option value="software">{t("prefs.renderingSoftware")}</option>
                     </select>
                   </label>

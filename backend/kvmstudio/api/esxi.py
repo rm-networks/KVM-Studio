@@ -20,6 +20,7 @@ from ..pve.vms import ConsoleTickets, NewRemoteVm, RemoteVm
 from ..services import activity
 from ..services.copies import from_computer, to_computer
 from ..services.tasks import Task, TaskRegistry
+from ..services.unfinished import Leftovers
 from . import copies
 from .clone import TaskInfo, task_info
 from .pve import (
@@ -364,10 +365,19 @@ def download(
 ) -> TaskInfo:
     """Copy a VM of the server to this computer: follow /tasks/{id}."""
     source = copies.from_server(ctx, request, server_id, vmid, body.accepted_key)
-    job = to_computer(
-        source, ctx.backend, ctx.config, name=body.name, folder=body.folder, network=body.network
-    )
-    return copies.start(request, "pve_download", job)
+
+    def build(cut: Leftovers | None) -> copies.Job:
+        return to_computer(
+            source,
+            ctx.backend,
+            ctx.config,
+            name=body.name,
+            folder=body.folder,
+            network=body.network,
+            cut=cut,
+        )
+
+    return copies.start(request, "pve_download", body, body.name, build)
 
 
 @router.post("/{server_id}/vms/{vmid}/transfer", status_code=202)
@@ -377,8 +387,13 @@ def transfer_vm(
     """Copy a VM of the server to another server: follow /tasks/{id}."""
     source = copies.from_server(ctx, request, server_id, vmid, body.accepted_key)
     there = body.model_dump(include={"node", "storage", "bridge", "name", "accepted_key"})
-    job = copies.into_server(ctx, request, source, body.server, **there)
-    return copies.start(request, "pve_transfer", job)
+    return copies.start(
+        request,
+        "pve_transfer",
+        body,
+        body.name,
+        lambda _cut: copies.into_server(ctx, request, source, body.server, **there),
+    )
 
 
 @router.post("/{server_id}/upload", status_code=202)
@@ -386,5 +401,10 @@ def upload(ctx: Context, request: Request, server_id: str, body: UploadRequest) 
     """Copy a VM of this computer to the server: follow /tasks/{id}."""
     source = from_computer(ctx.backend, body.uuid)
     there = body.model_dump(include={"node", "storage", "bridge", "name", "accepted_key"})
-    job = copies.into_server(ctx, request, source, server_id, **there)
-    return copies.start(request, "pve_upload", job)
+    return copies.start(
+        request,
+        "pve_upload",
+        body,
+        body.name,
+        lambda _cut: copies.into_server(ctx, request, source, server_id, **there),
+    )

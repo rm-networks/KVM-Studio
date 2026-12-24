@@ -1,8 +1,10 @@
-"""The title bar of the window, on this Windows."""
+"""The window and the programs it starts, on this Windows."""
 
 from __future__ import annotations
 
+import subprocess
 import sys
+import time
 
 import pytest
 
@@ -35,3 +37,33 @@ def test_the_graphics_cards_have_names() -> None:
 
     assert all(isinstance(name, str) and name for name in winapi.graphics_cards())
     assert winapi.dark_theme() in (True, False)
+
+
+def test_a_program_ends_with_the_one_that_started_it() -> None:
+    script = (
+        "import subprocess, sys; from kvmstudio.winapi import end_with_us; "
+        "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], "
+        "stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); "
+        "end_with_us(p.pid); print(p.pid, flush=True); sys.stdin.read()"
+    )
+    parent = subprocess.Popen(  # noqa: S603
+        [sys.executable, "-c", script], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+    )
+    assert parent.stdout is not None
+    child = parent.stdout.readline().strip()
+    assert _runs(child)
+    parent.kill()
+    parent.wait()
+    for _ in range(100):
+        if not _runs(child):
+            return
+        time.sleep(0.05)
+    raise AssertionError("it still runs")
+
+
+def _runs(pid: str) -> bool:
+    listed = subprocess.run(  # noqa: S603
+        ["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"],  # noqa: S607
+        capture_output=True, text=True, check=True,
+    )  # fmt: skip
+    return f'"{pid}"' in listed.stdout

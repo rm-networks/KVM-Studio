@@ -5,6 +5,9 @@ so when KVM Studio is killed, or when the server it copies to stops answering.
 Each one therefore keeps a small file with the folders it made here and the
 files it sent there. The file is locked while the operation runs: one that is
 found unlocked at the next start belongs to an operation that was cut.
+
+A copy that can go on also keeps what was asked, and how far it is: nothing of
+it is removed until the person takes it up again or gives it up.
 """
 
 from __future__ import annotations
@@ -17,7 +20,7 @@ import shutil
 import sys
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import IO, TYPE_CHECKING, Any
 
@@ -36,8 +39,8 @@ _SENT = re.compile(
 _LOCK_AT = 1 << 30
 
 
-def _lock(file: IO[str]) -> bool:
-    """False when a running operation, of this process or another, holds it."""
+def lock_file(file: IO[str]) -> bool:
+    """False when someone else, of this process or another, holds it."""
     try:
         if sys.platform == "win32":
             import msvcrt
@@ -68,6 +71,18 @@ class Sent:
     volume: str
 
 
+@dataclass(frozen=True, slots=True)
+class Asked:
+    """The request a copy answers, to make it again. It never holds a password."""
+
+    kind: str
+    path: str
+    body: dict[str, Any]
+    # What is copied, as a person names it.
+    target: str
+    since: float
+
+
 @dataclass(slots=True)
 class Leftovers:
     """What one running operation would leave behind."""
@@ -75,6 +90,9 @@ class Leftovers:
     id: str
     folders: list[Path] = field(default_factory=list)
     sent: list[Sent] = field(default_factory=list)
+    # Only for a copy that can go on: what was asked, and what is done of it.
+    asked: Asked | None = None
+    done: dict[str, Any] = field(default_factory=dict)
     _file: IO[str] | None = None
     _guard: threading.Lock = field(default_factory=threading.Lock)
 
@@ -97,10 +115,42 @@ class Leftovers:
             self.sent = [s for s in self.sent if s.volume != volume]
             self._write()
 
+    def can_go_on(self, asked: Asked) -> None:
+        with self._guard:
+            self.asked = asked
+            self._write()
+
+    def mark(self, **done: Any) -> None:
+        """Notes how far the copy is; what it speaks of must be on the disk already."""
+        with self._guard:
+            self.done.update(done)
+            self._write()
+
+    def start_over(self) -> None:
+        """What was copied is no longer worth anything."""
+        with self._guard:
+            for path in self.folders:
+                shutil.rmtree(path, ignore_errors=True)
+            self.folders, self.done = [], {}
+            self._write()
+
+    def last_step(self) -> None:
+        """From here the copy ends or is undone: it cannot be cut and go on."""
+        with self._guard:
+            self.asked = None
+            self._write()
+
+    def leave(self) -> None:
+        """The copy stops here, to be taken up later."""
+        with self._guard:
+            if self._file is not None:
+                self._file.close()
+                self._file = None
+
     def close(self) -> None:
         """The operation is over: only what could not be removed there is kept."""
         with self._guard:
-            self.folders = []
+            self.folders, self.asked, self.done = [], None, {}
             if self._file is None:
                 return
             if self.sent:
@@ -117,45 +167,86 @@ class Leftovers:
                 folder().mkdir(parents=True, exist_ok=True, mode=0o700)
                 fd = os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o600)
                 self._file = os.fdopen(fd, "r+", encoding="utf-8")
-                _lock(self._file)
+                lock_file(self._file)
+            # In this order, being killed here loses nothing: what follows is not read.
             self._file.seek(0)
-            self._file.truncate()
             self._file.write(self.as_json())
             self._file.flush()
+            self._file.truncate()
 
     def as_json(self) -> str:
         return json.dumps(
             {
                 "folders": [str(f) for f in self.folders],
                 "sent": [[s.host, s.port, s.node, s.volume] for s in self.sent],
+                "asked": asdict(self.asked) if self.asked else None,
+                "done": self.done,
             }
         )
 
 
 def _read(file: IO[str], operation: str) -> Leftovers | None:
     try:
-        data: dict[str, Any] = json.load(file)
+        data: dict[str, Any] = json.JSONDecoder().raw_decode(file.read())[0]
         return Leftovers(
             operation,
             [Path(f) for f in data["folders"]],
             [Sent(str(h), int(p), str(n), str(v)) for h, p, n, v in data["sent"]],
+            Asked(**data["asked"]) if data.get("asked") else None,
+            dict(data.get("done") or {}),
         )
     except (ValueError, KeyError, TypeError):
         return None
 
 
-def _each(change: Callable[[Leftovers], None]) -> None:
-    """Apply change to every operation that was cut, and forget those left with nothing."""
+def can_go_on() -> list[Leftovers]:
+    """The copies that were cut and can be taken up again, oldest first."""
+    found = []
+    for path in _files():
+        with contextlib.suppress(OSError), path.open("r+", encoding="utf-8") as file:
+            if lock_file(file):
+                read = _read(file, path.stem)
+                if read is not None and read.asked is not None:
+                    found.append(read)
+    return sorted(found, key=lambda cut: cut.asked.since if cut.asked else 0)
+
+
+def take_up(operation: str) -> Leftovers | None:
+    """This copy, now ours; None when it is over, or running."""
+    for path in _files():
+        if path.stem != operation:
+            continue
+        with contextlib.suppress(OSError):
+            file = path.open("r+", encoding="utf-8")
+            if lock_file(file):
+                read = _read(file, path.stem)
+                if read is not None and read.asked is not None:
+                    read._file = file
+                    return read
+            file.close()
+    return None
+
+
+def _files() -> list[Path]:
     try:
-        paths = sorted(folder().glob("*.json"))
+        return sorted(folder().glob("*.json"))
     except OSError:
-        return
-    for path in paths:
+        return []
+
+
+def _each(change: Callable[[Leftovers], None]) -> None:
+    """Apply change to every operation that was cut, and forget those left with nothing.
+
+    One that can go on is left as it is.
+    """
+    for path in _files():
         with contextlib.suppress(OSError):
             with path.open("r+", encoding="utf-8") as file:
-                if not _lock(file):
+                if not lock_file(file):
                     continue
                 found = _read(file, path.stem)
+                if found is not None and found.asked is not None:
+                    continue
                 if found is not None:
                     change(found)
                     file.seek(0)

@@ -8,6 +8,9 @@ Where the agent may also start commands, folders are made, a file only takes
 its place once complete, and what arrived is compared with what was sent.
 Some systems forbid it: single files still go, and the result says that they
 were not compared.
+
+A file that is cut stays beside its place, as "name.xxxxxxxx.part", and the same
+copy goes on from it once its beginning has been compared.
 """
 
 from __future__ import annotations
@@ -25,10 +28,12 @@ import time
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol
+from typing import IO, Any, Protocol
 
+from ..backend.errors import BackendError
 from ..errors import ApiException
 from ..names import is_file_name
+from .patience import Patience, is_lost
 from .tasks import Task
 
 # What one message to the agent may carry: it fails to read larger ones.
@@ -51,10 +56,10 @@ Ask = Callable[[str, dict[str, Any]], Any]
 class GuestFiles(Protocol):
     def exists(self, path: str) -> bool: ...
 
-    def read(self, path: str) -> Iterator[bytes]: ...
+    def read(self, path: str, at: int = 0) -> Iterator[bytes]: ...
 
-    def write(self, path: str, blocks: Iterator[bytes]) -> None:
-        """Replaces the file."""
+    def write(self, path: str, blocks: Iterator[bytes], at: int = 0) -> None:
+        """Replaces the file, or what follows this many blocks of it."""
 
     def run(self, command: Sequence[str]) -> tuple[int, str]:
         """A command of the guest, to its end: its exit code and what it wrote."""
@@ -92,9 +97,14 @@ class AgentFiles:
         self._ask("guest-file-close", {"handle": handle})
         return True
 
-    def read(self, path: str) -> Iterator[bytes]:
+    def _seek(self, handle: Any, at: int) -> None:
+        if at:
+            self._ask("guest-file-seek", {"handle": handle, "offset": at, "whence": 0})
+
+    def read(self, path: str, at: int = 0) -> Iterator[bytes]:
         handle = self._ask("guest-file-open", {"path": path, "mode": "rb"})
         try:
+            self._seek(handle, at)
             while True:
                 answer = self._ask("guest-file-read", {"handle": handle, "count": BLOCK})
                 if answer.get("count"):
@@ -104,9 +114,11 @@ class AgentFiles:
         finally:
             self._ask("guest-file-close", {"handle": handle})
 
-    def write(self, path: str, blocks: Iterator[bytes]) -> None:
-        handle = self._ask("guest-file-open", {"path": path, "mode": "wb"})
+    def write(self, path: str, blocks: Iterator[bytes], at: int = 0) -> None:
+        mode = "r+b" if at else "wb"
+        handle = self._ask("guest-file-open", {"path": path, "mode": mode})
         try:
+            self._seek(handle, at)
             for block in blocks:
                 while block:
                     answer = self._ask(
@@ -158,6 +170,18 @@ _WINDOWS_SHA256 = (
     "try { $sum = [BitConverter]::ToString("
     "[Security.Cryptography.SHA256]::Create().ComputeHash($f)).Replace('-', '') } "
     "finally { $f.Close() }; "
+)
+
+
+# The first $p[1] bytes of a file: its digest, or nothing when it is shorter.
+_WINDOWS_FIRST = (
+    "$f = [IO.File]::OpenRead($p[0]); try { $left = [int64]$p[1]; "
+    "if ($f.Length -lt $left) { exit 1 }; "
+    "$h = [Security.Cryptography.SHA256]::Create(); $b = New-Object byte[] 1048576; "
+    "while ($left -gt 0) { $n = $f.Read($b, 0, [Math]::Min($b.Length, $left)); "
+    "if ($n -le 0) { exit 1 }; $null = $h.TransformBlock($b, 0, $n, $b, 0); $left -= $n }; "
+    "$null = $h.TransformFinalBlock($b, 0, 0); "
+    "[BitConverter]::ToString($h.Hash).Replace('-', '') } finally { $f.Close() }"
 )
 
 
@@ -244,6 +268,26 @@ class Guest:
         code, said = self._run('sha256sum < "$1"', script, [path])
         return said.partition(" ")[0].strip().lower() if code == 0 else ""
 
+    def size(self, path: str) -> int:
+        """Of a plain file; 0 when there is none."""
+        code, said = self._run(
+            '[ -f "$1" ] && [ ! -L "$1" ] && wc -c < "$1"',
+            "$i = New-Object IO.FileInfo($p[0]); "
+            "if (-not $i.Exists -or $i.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) "
+            "{ exit 1 }; $i.Length",
+            [path],
+        )
+        return int(said) if code == 0 and said.strip().isdigit() else 0
+
+    def begins_with(self, path: str, count: int, digest: str) -> bool:
+        """Whether the first bytes of a file are those."""
+        code, said = self._run(
+            '[ "$(wc -c < "$1")" -ge "$2" ] && head -c "$2" -- "$1" | sha256sum',
+            _WINDOWS_FIRST,
+            [path, str(count)],
+        )
+        return code == 0 and said.partition(" ")[0].strip().lower() == digest
+
 
 @dataclass(frozen=True, slots=True)
 class _Sent:
@@ -293,7 +337,7 @@ def _raise(exc: OSError) -> None:
 
 
 def prepare_send(
-    files: GuestFiles, sources: Sequence[Path], folder: str, *, replace: bool
+    files: GuestFiles, sources: Sequence[Path], folder: str, *, replace: bool, vm: str
 ) -> Callable[[Task], dict[str, Any]]:
     """Check a copy to the guest now; the returned job does it."""
     if not is_guest_path(folder):
@@ -320,10 +364,10 @@ def prepare_send(
         total, before, verified = sum(f.size for f in plan) or 1, 0, guest.runs
         guest.make_folders(folders)
         for number, item in enumerate(plan, 1):
-            step = (
-                item.source.name if len(plan) == 1 else f"{item.source.name} ({number}/{len(plan)})"
+            step = _step(item.source.name, number, len(plan))
+            verified &= _insist(
+                task, functools.partial(_send, files, guest, task, item, before, total, step, vm)
             )
-            verified &= _send(files, guest, task, item, before, total, step)
             before += item.size
         return {
             "path": _inside(folder, sources[0].name),
@@ -338,14 +382,58 @@ def _step(name: str, number: int, count: int) -> str:
     return name if count == 1 else f"{name} ({number}/{count})"
 
 
+def _insist(task: Task, copy: Callable[[Patience], bool]) -> bool:
+    """Goes on by itself when the guest or its server is only away for a moment."""
+    patience = Patience(task)
+    while True:
+        try:
+            return copy(patience)
+        except BackendError as exc:
+            patience.wait(exc)
+
+
+def _part_name(name: str, *what: object) -> str:
+    """The same for the same copy: this is how it is found again."""
+    key = hashlib.sha256("\0".join(map(str, what)).encode()).hexdigest()[:8]
+    return f"{name}.{key}.part"
+
+
+def _digest_of(stream: IO[bytes], count: int) -> hashlib._Hash:
+    """Of the first bytes of a file, which is left right after them."""
+    digest = hashlib.sha256()
+    while count > 0 and (block := stream.read(min(count, BLOCK))):
+        digest.update(block)
+        count -= len(block)
+    return digest
+
+
 def _send(
-    files: GuestFiles, guest: Guest, task: Task, item: _Sent, before: int, total: int, step: str
+    files: GuestFiles,
+    guest: Guest,
+    task: Task,
+    item: _Sent,
+    before: int,
+    total: int,
+    step: str,
+    vm: str,
+    patience: Patience,
 ) -> bool:
     """One file to its place; whether it was compared."""
-    digest = hashlib.sha256()
-    target = f"{item.path}.{task.id[:8]}.part" if guest.runs else item.path
-    done = before
+    changed = item.source.stat().st_mtime_ns
+    target = _part_name(item.path, vm, item.source, item.size, changed)
+    if not guest.runs:
+        target = item.path
     with item.source.open("rb") as stream:
+        held = 0
+        if guest.runs and item.size > BLOCK:
+            # The last block may have holes: its pieces do not arrive in order.
+            held = (guest.size(target) - 1) // BLOCK * BLOCK
+        digest = _digest_of(stream, held)
+        if held > 0 and not guest.begins_with(target, held, digest.hexdigest()):
+            held, digest = 0, hashlib.sha256()
+        held = max(0, held)
+        stream.seek(held)
+        done = before + held
 
         def blocks() -> Iterator[bytes]:
             nonlocal done
@@ -354,16 +442,17 @@ def _send(
                 task.report(done / total, step)
                 digest.update(block)
                 yield block
+                patience.went_on()
                 done += len(block)
 
         try:
-            files.write(target, blocks())
+            files.write(target, blocks(), held)
             if not guest.runs:
                 return False
             task.report(min(1.0, done / total), step)
             return guest.finish(target, item.path, digest.hexdigest())
-        except BaseException:
-            if guest.runs:
+        except BaseException as exc:
+            if guest.runs and not is_lost(exc):
                 guest.remove(target)
             raise
 
@@ -389,7 +478,7 @@ def _name_here(path: str) -> str:
 
 
 def prepare_fetch(
-    files: GuestFiles, paths: Sequence[str], folder: Path
+    files: GuestFiles, paths: Sequence[str], folder: Path, *, vm: str
 ) -> Callable[[Task], dict[str, Any]]:
     """Check a copy from the guest now; the returned job does it."""
     if not folder.is_absolute() or not folder.is_dir():
@@ -403,27 +492,52 @@ def prepare_fetch(
     def job(task: Task) -> dict[str, Any]:
         verified, made, before = guest.runs, [], 0
         for number, (path, name) in enumerate(zip(paths, names, strict=True), 1):
-            step = _step(name, number, len(paths))
-            part = folder / f".{name[:60]}.{task.id[:8]}.part"
-            digest = hashlib.sha256()
-            try:
-                with part.open("xb") as stream:
-                    for block in files.read(path):
-                        # The size is not known before the end: only the amount is told.
-                        before += len(block)
-                        task.measure("receiving", before)
-                        task.report((number - 1) / len(paths), step)
-                        if shutil.disk_usage(folder).free < KEEP_FREE + len(block):
-                            raise ApiException(409, "files.disk_full", f"{folder} is almost full")
-                        digest.update(block)
-                        stream.write(block)
-                # A log written meanwhile differs without being damaged: told, not refused.
-                verified = verified and guest.sha256(path) == digest.hexdigest()
-                target = _free_name(folder, name)
-                part.rename(target)
-                made.append(str(target))
-            finally:
-                part.unlink(missing_ok=True)
+            step, start = _step(name, number, len(paths)), before
+            part = folder / _part_name(f".{name[:60]}", vm, path)
+
+            def copy(
+                patience: Patience,
+                path: str = path,
+                name: str = name,
+                part: Path = part,
+                step: str = step,
+                start: int = start,
+                share: float = (number - 1) / len(paths),
+            ) -> bool:
+                nonlocal before
+                try:
+                    with part.open("a+b") as stream:
+                        held = stream.tell() if guest.runs else 0
+                        stream.seek(0)
+                        digest = _digest_of(stream, held)
+                        if held and not guest.begins_with(path, held, digest.hexdigest()):
+                            held, digest = 0, hashlib.sha256()
+                        stream.truncate(held)
+                        before = start + held
+                        for block in files.read(path, held):
+                            # The size is not known before the end: only the amount is told.
+                            before += len(block)
+                            patience.went_on()
+                            task.measure("receiving", before)
+                            task.report(share, step)
+                            if shutil.disk_usage(folder).free < KEEP_FREE + len(block):
+                                raise ApiException(
+                                    409, "files.disk_full", f"{folder} is almost full"
+                                )
+                            digest.update(block)
+                            stream.write(block)
+                    # A log written meanwhile differs without being damaged: told, not refused.
+                    same = guest.runs and guest.sha256(path) == digest.hexdigest()
+                    target = _free_name(folder, name)
+                    part.rename(target)
+                    made.append(str(target))
+                    return same
+                except BaseException as exc:
+                    if not (guest.runs and is_lost(exc)):
+                        part.unlink(missing_ok=True)
+                    raise
+
+            verified &= _insist(task, copy)
         return {"path": made[0], "files": len(made), "verified": verified}
 
     return job

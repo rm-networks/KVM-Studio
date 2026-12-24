@@ -155,6 +155,7 @@ class State:
         self.lock = threading.RLock()
         self._ids = itertools.count(1)
         self.reachable = True
+        self.works_when_closed = False
         self.usb: list[UsbDevice] = []
         self.pci_groups: list[PciGroup] = []
         self.pci: dict[str, list[int]] = {}
@@ -362,7 +363,13 @@ class FakeStorage:
         dest.write_bytes(data)
 
     def copy_from_socket(
-        self, socket: Path, dest: Path, fmt: str, on_progress: Callable[[float], None]
+        self,
+        socket: Path,
+        dest: Path,
+        fmt: str,
+        on_progress: Callable[[float], None],
+        held: int,
+        on_held: Callable[[int], None],
     ) -> None:
         self._write(socket.read_bytes(), dest, fmt)
         on_progress(1.0)
@@ -865,6 +872,9 @@ class FakeNetworks:
 
 
 class FakePlatform:
+    def __init__(self, state: State) -> None:
+        self._state = state
+
     def usage(self, folder: Path) -> HostUsage:
         return HostUsage(
             12.5, 4 * GIB, 16 * GIB, 100 * GIB, 400 * GIB, Processor("Fake CPU", 8, 16), (1000, 500)
@@ -884,6 +894,9 @@ class FakePlatform:
 
     def uninstall_in_terminal(self, config: Config) -> int:
         raise Unsupported("uninstall.unsupported", "nothing to uninstall")
+
+    def work_when_closed(self, wanted: bool) -> None:
+        self._state.works_when_closed = wanted
 
     def close_lan_port(self) -> None:
         return None
@@ -1108,7 +1121,7 @@ class FakeBackend:
         self.folders = FakeFolders(self.state)
         self.snapshots = FakeSnapshots(self.state)
         self.networks = FakeNetworks(self.state)
-        self.platform = FakePlatform()
+        self.platform = FakePlatform(self.state)
         self.isos = FakeIsos(self.state)
         self.scan = FakeScan(self.state)
         self.console = FakeConsole(self.state)

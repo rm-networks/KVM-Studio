@@ -11,8 +11,9 @@ from ..backend import BackendError
 from ..backend.types import WINDOWS_INSTALLER, GuestFamily, VirtioState
 from ..context import AppContext, Context
 from ..services import guest_files
-from ..services.tasks import TaskRegistry
-from .clone import TaskInfo, task_info
+from ..services.unfinished import Leftovers
+from . import copies
+from .clone import TaskInfo
 
 router = APIRouter(prefix="/vms", tags=["guest"])
 
@@ -112,19 +113,26 @@ def _files(ctx: AppContext, uuid: str) -> guest_files.AgentFiles:
 @router.post("/{uuid}/files/send", status_code=202)
 def send_file(ctx: Context, request: Request, uuid: str, body: SendFile) -> TaskInfo:
     """Copy files and folders of this computer into the guest: follow /tasks/{id}."""
-    job = guest_files.prepare_send(
-        _files(ctx, uuid),
-        [Path(p).expanduser() for p in body.paths],
-        body.folder,
-        replace=body.replace,
-    )
-    registry: TaskRegistry = request.app.state.tasks
-    return task_info(registry.start("guest_files", job))
+    files = _files(ctx, uuid)
+    target = ctx.backend.vms.record(uuid).summary.name
+    paths = [Path(p).expanduser() for p in body.paths]
+
+    def build(cut: Leftovers | None) -> copies.Job:
+        # What was cut may have put some of its files in place.
+        replace = body.replace or cut is not None
+        return guest_files.prepare_send(files, paths, body.folder, replace=replace, vm=uuid)
+
+    return copies.start(request, "guest_files", body, target, build)
 
 
 @router.post("/{uuid}/files/fetch", status_code=202)
 def fetch_file(ctx: Context, request: Request, uuid: str, body: FetchFile) -> TaskInfo:
     """Copy files of the guest to this computer: follow /tasks/{id}."""
-    job = guest_files.prepare_fetch(_files(ctx, uuid), body.paths, Path(body.folder).expanduser())
-    registry: TaskRegistry = request.app.state.tasks
-    return task_info(registry.start("guest_files", job))
+    files = _files(ctx, uuid)
+    target = ctx.backend.vms.record(uuid).summary.name
+    folder = Path(body.folder).expanduser()
+
+    def build(_cut: Leftovers | None) -> copies.Job:
+        return guest_files.prepare_fetch(files, body.paths, folder, vm=uuid)
+
+    return copies.start(request, "guest_files", body, target, build)

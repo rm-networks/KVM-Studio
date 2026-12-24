@@ -950,6 +950,46 @@
     "title": "Created",
     "type": "object"
    },
+   "CutCopy": {
+    "description": "A copy that was cut, and the request that takes it up with ?resume=<id>.",
+    "properties": {
+     "body": {
+      "additionalProperties": true,
+      "title": "Body",
+      "type": "object"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "since": {
+      "title": "Since",
+      "type": "number"
+     },
+     "target": {
+      "title": "Target",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "kind",
+     "path",
+     "body",
+     "target",
+     "since"
+    ],
+    "title": "CutCopy",
+    "type": "object"
+   },
    "DefaultNetwork": {
     "properties": {
      "exists": {
@@ -2048,6 +2088,11 @@
     "properties": {
      "id": {
       "title": "Id",
+      "type": "string"
+     },
+     "version": {
+      "default": "",
+      "title": "Version",
       "type": "string"
      },
      "vm": {
@@ -8875,6 +8920,187 @@
     "summary": "Redeem",
     "tags": [
      "auth"
+    ]
+   }
+  },
+  "/api/copies/unfinished": {
+   "get": {
+    "operationId": "cut_copies_api_copies_unfinished_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/CutCopy"
+         },
+         "title": "Response Cut Copies Api Copies Unfinished Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Cut Copies",
+    "tags": [
+     "copies"
+    ]
+   }
+  },
+  "/api/copies/unfinished/{operation}": {
+   "delete": {
+    "description": "Forget a copy that was cut, with what it had made.",
+    "operationId": "give_up_api_copies_unfinished__operation__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "operation",
+      "required": true,
+      "schema": {
+       "title": "Operation",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Give Up",
+    "tags": [
+     "copies"
     ]
    }
   },

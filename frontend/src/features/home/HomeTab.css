@@ -23,3 +23,42 @@
   height: 32px;
   padding: 0 var(--space-4);
 }
+
+.home-copies {
+  width: min(560px, 100%);
+  margin: var(--space-3) 0;
+}
+
+.home-copies h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.home-copies ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-copies li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+
+.home-copies li > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.home-copies strong {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

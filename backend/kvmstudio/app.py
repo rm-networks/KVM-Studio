@@ -26,6 +26,7 @@ from .api import (
 from .api import (
     auth,
     clone,
+    copies,
     create,
     display,
     esxi,
@@ -122,6 +123,7 @@ def _routes() -> list[BaseRoute]:
     private.include_router(activity_api.router)
     private.include_router(create.router)
     private.include_router(clone.router)
+    private.include_router(copies.router)
     private.include_router(vms.router)
     private.include_router(export.router)
     private.include_router(imports.router)

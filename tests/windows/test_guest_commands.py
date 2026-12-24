@@ -22,10 +22,10 @@ class Here:
     def exists(self, path: str) -> bool:
         raise AssertionError(path)
 
-    def read(self, path: str) -> Iterator[bytes]:
+    def read(self, path: str, at: int = 0) -> Iterator[bytes]:
         raise AssertionError(path)
 
-    def write(self, path: str, blocks: Iterator[bytes]) -> None:
+    def write(self, path: str, blocks: Iterator[bytes], at: int = 0) -> None:
         raise AssertionError(path)
 
     def run(self, command: Sequence[str]) -> tuple[int, str]:
@@ -59,3 +59,16 @@ def test_what_a_copy_does_there(tmp_path: Path) -> None:
     guest.remove(str(part))
     assert not Path(alias).exists()
     assert not part.exists()
+
+
+def test_how_a_cut_copy_is_found_again(tmp_path: Path) -> None:
+    guest = Guest(Here(), windows=True)
+    part = tmp_path / "l'été.part"
+    assert guest.size(str(part)) == 0
+    data = bytes(range(256)) * 6000  # more than one read
+    part.write_bytes(data)
+    assert guest.size(str(part)) == len(data)
+    for count in (1, 1_100_000, len(data)):
+        assert guest.begins_with(str(part), count, hashlib.sha256(data[:count]).hexdigest())
+    assert not guest.begins_with(str(part), 5, "0" * 64)
+    assert not guest.begins_with(str(part), len(data) + 1, hashlib.sha256(data).hexdigest())

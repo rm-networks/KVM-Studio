@@ -52,6 +52,7 @@ class FakePve:
         self.changes = ""
         self.lock = threading.Lock()
         self.guest_files: dict[str, bytes] = {}
+        self.tasks: list[dict[str, Any]] = []
         self.snapshots: list[dict[str, Any]] = [{"name": "current"}]
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(self.cert, key)
@@ -127,6 +128,8 @@ class FakePve:
                           "avail": 50 * GIB, "total": 90 * GIB}]  # fmt: skip
         if path.startswith("/nodes/pve/journal"):
             return 200, ["s=first", "pvedaemon: one", "pvedaemon: two", "s=last"]
+        if path == "/nodes/pve/tasks":
+            return 200, self.tasks
         if path.startswith("/nodes/pve/tasks/"):
             return 200, {"status": "stopped", "exitstatus": self.task_result}
         if path.startswith("/nodes/pve/storage/local/content"):
@@ -285,6 +288,13 @@ class FakePve:
                 return 200, {"pid": 7}
             if script == "exit 0":
                 return 200, {"pid": 7}
+            if script.startswith("[ -f"):
+                self.said = f"{len(self.guest_files.get(given[1], b''))}\n"
+                return 200, {"pid": 9 if given[1] in self.guest_files else 8}
+            if "head -c" in script:
+                data = self.guest_files[given[1]][: int(given[2])]
+                self.said = hashlib.sha256(data).hexdigest() + "  -\n"
+                return 200, {"pid": 9}
             if "known" in script:
                 part, path, digest = given[1:]
                 data = self.guest_files.pop(part)

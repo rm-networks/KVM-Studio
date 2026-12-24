@@ -15,6 +15,7 @@ from ..peers import transfer
 from ..peers.peers import DEFAULT_PORT, Peer, Peers
 from ..services import activity
 from ..services.copies import from_computer, to_computer
+from ..services.unfinished import Leftovers
 from . import copies, keyring
 from .clone import TaskInfo
 from .vms import VmName
@@ -118,35 +119,45 @@ class PeerDownload(BaseModel):
 def download(ctx: Context, request: Request, peer_id: str, body: PeerDownload) -> TaskInfo:
     """Copy a VM of the peer to this computer: follow /tasks/{id}."""
     activity.about(body.name)
-    source, close = transfer.from_peer(_peers(request).client(peer_id), ctx.backend, body.uuid)
-    try:
-        job = to_computer(
-            source,
-            ctx.backend,
-            ctx.config,
-            name=body.name,
-            folder=body.folder,
-            network=body.network,
-        )
-    except BaseException:
-        close()
-        raise
-    return copies.start(request, "peer_download", transfer.closing(job, close))
+
+    def build(cut: Leftovers | None) -> copies.Job:
+        client = _peers(request).client(peer_id)
+        source, close = transfer.from_peer(client, ctx.backend, body.uuid)
+        try:
+            job = to_computer(
+                source,
+                ctx.backend,
+                ctx.config,
+                name=body.name,
+                folder=body.folder,
+                network=body.network,
+                cut=cut,
+            )
+        except BaseException:
+            close()
+            raise
+        return transfer.closing(job, close)
+
+    return copies.start(request, "peer_download", body, body.name, build)
 
 
 @router.post("/{peer_id}/upload", status_code=202)
 def upload(ctx: Context, request: Request, peer_id: str, body: PeerDownload) -> TaskInfo:
     """Copy a VM of this computer to the peer, in a folder and on a network of the peer."""
     activity.about(body.name)
-    job = transfer.to_peer(
-        from_computer(ctx.backend, body.uuid),
-        _peers(request).client(peer_id),
-        ctx.config,
-        name=body.name,
-        folder=body.folder,
-        network=body.network,
-    )
-    return copies.start(request, "peer_upload", job)
+
+    def build(cut: Leftovers | None) -> copies.Job:
+        return transfer.to_peer(
+            from_computer(ctx.backend, body.uuid),
+            _peers(request).client(peer_id),
+            ctx.config,
+            name=body.name,
+            folder=body.folder,
+            network=body.network,
+            cut=cut,
+        )
+
+    return copies.start(request, "peer_upload", body, body.name, build)
 
 
 async def relay(request: Request, peer_id: str, path: str) -> Response:

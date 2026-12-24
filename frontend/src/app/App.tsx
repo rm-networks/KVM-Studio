@@ -567,6 +567,7 @@ function MainWindow() {
                         <HomeTab
                           onNewVm={openWizard}
                           onConnect={pve ? () => pve.connect() : undefined}
+                          manages={info != null && !guest}
                           showUsage={info != null && !guest && activeTab === HOME_TAB}
                         />
                       </div>
