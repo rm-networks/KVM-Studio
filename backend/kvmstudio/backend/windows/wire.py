@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import contextlib
 import ctypes
-import io
 import os
 import struct
 import sys
@@ -22,7 +21,7 @@ import time
 from collections.abc import Callable
 from ctypes import POINTER, byref, c_char_p, c_int, c_long, c_uint, c_void_p
 from pathlib import Path
-from typing import BinaryIO, Protocol
+from typing import Protocol
 
 from ..errors import BackendError, Denied, Failed, Unsupported
 from . import local_socket
@@ -30,6 +29,10 @@ from . import local_socket
 ETHERNET = 1
 # A frame of an ordinary network, with its header.
 MAX_FRAME = 1514
+# The same with a VLAN tag: nothing longer leaves.
+LONGEST = MAX_FRAME + 4
+# What is taken from the switch at once, and leaves together.
+CHUNK = 256 * 1024
 # What a card may hand over at once (see segments).
 SNAP = 65535 + 14
 BUFFER = 8 * 1024 * 1024
@@ -51,11 +54,15 @@ class _Program(ctypes.Structure):
     _fields_ = [("length", c_uint), ("instructions", c_void_p)]
 
 
+class _Queue(ctypes.Structure):
+    _fields_ = [("room", c_uint), ("used", c_uint), ("buffer", c_void_p)]
+
+
 class Card(Protocol):
     def read(self) -> bytes | None:
         """The next frame, None when nothing came for a while."""
 
-    def send(self, frame: bytes) -> None: ...
+    def send(self, frames: list[bytes]) -> None: ...
 
     def listen_for(self, addresses: set[bytes]) -> None:
         """The cards of the VMs: frames for them, and for everyone, are read."""
@@ -97,6 +104,14 @@ def _library() -> ctypes.CDLL:
     library.pcap_freecode.restype = None
     library.pcap_next_ex.argtypes = [c_void_p, POINTER(POINTER(_Header)), POINTER(c_void_p)]
     library.pcap_sendpacket.argtypes = [c_void_p, c_char_p, c_int]
+    if sys.platform == "win32":
+        library.pcap_sendqueue_alloc.restype = POINTER(_Queue)
+        library.pcap_sendqueue_alloc.argtypes = [c_uint]
+        library.pcap_sendqueue_queue.argtypes = [POINTER(_Queue), POINTER(_Header), c_char_p]
+        library.pcap_sendqueue_transmit.restype = c_uint
+        library.pcap_sendqueue_transmit.argtypes = [c_void_p, POINTER(_Queue), c_int]
+        library.pcap_sendqueue_destroy.argtypes = [POINTER(_Queue)]
+        library.pcap_sendqueue_destroy.restype = None
     return library
 
 
@@ -156,9 +171,24 @@ class PcapCard:
             raise OSError(self._error())
         return ctypes.string_at(data.value, header.contents.caplen)
 
-    def send(self, frame: bytes) -> None:
+    def send(self, frames: list[bytes]) -> None:
         # Refused while the cable is out: lost, as on any network.
-        self._pcap.pcap_sendpacket(self._handle, frame, len(frame))
+        if sys.platform != "win32" or len(frames) == 1:
+            for frame in frames:
+                self._pcap.pcap_sendpacket(self._handle, frame, len(frame))
+            return
+        # Each call goes down to the driver and waits: one for all is several times faster.
+        room = sum(len(f) + ctypes.sizeof(_Header) for f in frames)
+        together = self._pcap.pcap_sendqueue_alloc(room)
+        if not together:
+            return
+        try:
+            for frame in frames:
+                header = _Header(0, 0, len(frame), len(frame))
+                self._pcap.pcap_sendqueue_queue(together, byref(header), frame)
+            self._pcap.pcap_sendqueue_transmit(self._handle, together, 0)
+        finally:
+            self._pcap.pcap_sendqueue_destroy(together)
 
     def close(self) -> None:
         handle, self._handle = self._handle, None
@@ -225,21 +255,37 @@ class Wire:
         # The card is never closed under a thread that uses it.
         self._lock = threading.Lock()
 
-    def from_switch(self, stream: BinaryIO) -> None:
+    def from_switch(self, receive: Callable[[int], bytes]) -> None:
         """Pass on what the VMs send; returns when the switch is gone."""
-        while len(size := stream.read(4)) == 4:
-            frame = stream.read(int.from_bytes(size, "big"))
-            sender = frame[6:12]
-            # A VM that took the address of the computer would cut it off.
-            if len(frame) < 14 or sender == self._own or sender[0] & 1:
-                continue
-            with self._lock:
-                if sender not in self._cards and len(self._cards) < MAX_CARDS:
-                    self._cards.add(sender)
-                    if self._card is not None:
-                        self._card.listen_for(self._cards)
+        held = b""
+        while data := receive(CHUNK):
+            held += data
+            frames, at = [], 0
+            while len(held) >= (start := at + 4):
+                end = start + int.from_bytes(held[at:start], "big")
+                if end - start > SNAP:
+                    return  # this is no switch any more
+                if len(held) < end:
+                    break
+                frames.append(held[start:end])
+                at = end
+            held = held[at:]
+            if frames := [f for f in frames if self._allowed(f)]:
+                self._send(frames)
+
+    def _allowed(self, frame: bytes) -> bool:
+        # A VM that took the address of the computer would cut it off.
+        return 14 <= len(frame) <= LONGEST and frame[6:12] != self._own and not frame[6] & 1
+
+    def _send(self, frames: list[bytes]) -> None:
+        with self._lock:
+            new = {f[6:12] for f in frames} - self._cards
+            if new and len(self._cards) < MAX_CARDS:
+                self._cards.update(sorted(new)[: MAX_CARDS - len(self._cards)])
                 if self._card is not None:
-                    self._card.send(frame)
+                    self._card.listen_for(self._cards)
+            if self._card is not None:
+                self._card.send(frames)
 
     def from_card(self, write: Callable[[bytes], None]) -> None:
         """Pass on what the network sends; returns when the switch is gone."""
@@ -294,4 +340,4 @@ def main(arguments: list[str]) -> None:
     wire = Wire(lambda: PcapCard(device, own), own)
     threading.Thread(target=wire.from_card, args=(sock.sendall,), daemon=True).start()
     with contextlib.suppress(OSError):
-        wire.from_switch(io.BufferedReader(sock.makefile("rb", buffering=0), 1024 * 1024))
+        wire.from_switch(sock.recv)

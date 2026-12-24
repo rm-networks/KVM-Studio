@@ -6,8 +6,8 @@ import io
 import queue
 import struct
 import threading
+from collections.abc import Callable
 from pathlib import Path
-from typing import BinaryIO
 
 import pytest
 
@@ -76,8 +76,8 @@ class FakeCard:
             raise OSError("the card was taken out")
         return frame
 
-    def send(self, frame: bytes) -> None:
-        self.sent.append(frame)
+    def send(self, frames: list[bytes]) -> None:
+        self.sent += frames
 
     def listen_for(self, addresses: set[bytes]) -> None:
         self.heard.append(set(addresses))
@@ -86,8 +86,10 @@ class FakeCard:
         self.closed = True
 
 
-def _stream(*frames: bytes) -> BinaryIO:
-    return io.BytesIO(b"".join(struct.pack("!I", len(f)) + f for f in frames))
+def _stream(*frames: bytes, piece: int = 11) -> Callable[[int], bytes]:
+    """A switch whose frames arrive in pieces of any size."""
+    data = io.BytesIO(b"".join(struct.pack("!I", len(f)) + f for f in frames))
+    return lambda room: data.read(min(room, piece))
 
 
 def test_both_ways_and_a_card_that_comes_back(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -111,7 +113,8 @@ def test_both_ways_and_a_card_that_comes_back(monkeypatch: pytest.MonkeyPatch) -
     good = OTHER + VM + b"\x08\x00" + b"data"
     posing = OTHER + OWN + b"\x08\x00" + b"data"
     shared = OTHER + b"\xff" * 6 + b"\x08\x00"
-    line.from_switch(_stream(good, posing, shared, b"short", good))
+    long = OTHER + VM + b"\x08\x00" + bytes(wire.LONGEST)
+    line.from_switch(_stream(good, posing, long, shared, b"short", good))
     assert cards[0].sent == [good, good]
     assert cards[0].heard == [set(), {VM}]
 
@@ -130,6 +133,23 @@ def test_made_up_addresses_do_not_pile_up() -> None:
     line = wire.Wire(FakeCard, OWN)
     line.from_switch(_stream(*(OTHER + b"\2" + i.to_bytes(5, "big") + b"\0\0" for i in range(500))))
     assert len(line._cards) == wire.MAX_CARDS
+
+
+def test_what_waits_leaves_together() -> None:
+    card = FakeCard()
+    calls: list[int] = []
+    card.send = lambda frames: calls.append(len(frames))  # type: ignore[method-assign]
+    line = wire.Wire(lambda: card, OWN)
+    line._card = card
+    frames = [OTHER + VM + bytes([i]) * 50 for i in range(20)]
+    line.from_switch(_stream(*frames, piece=wire.CHUNK))
+    assert calls == [20]
+
+
+def test_a_length_no_switch_gives_ends_it() -> None:
+    line = wire.Wire(FakeCard, OWN)
+    line.from_switch(lambda _: b"\xff" * 100)
+    assert not line._cards
 
 
 WIRED = Adapter("{1}", "Ethernet", "Gigabit", OWN, False, True, True)
