@@ -185,6 +185,7 @@ def test_the_answers_of_windows() -> None:
     last = made[answers.SETUP_SCRIPT]
     assert "AutoAdminLogon /t REG_SZ /d 0" in last
     assert last.index("DefaultPassword") < last.index("shutdown")
+    assert last.index("unattend-original.xml") < last.index("shutdown")
     bios = answers.windows(given(uefi=False), server=False)["autounattend.xml"]
     assert "<PartitionID>1</PartitionID>" in bios
     assert "AdministratorPassword" not in bios
