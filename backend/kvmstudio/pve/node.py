@@ -138,8 +138,7 @@ def usage(client: PveClient, node: str) -> NodeUse:
                 total=int(s.get("total") or 0),
                 shared=bool(s.get("shared")),
             )
-            for s in client.get(f"{_base(node)}/storage", enabled=1) or []
-            if s.get("active")
+            for s in remote.storage_rows(client, node)
         ],
     )
 
@@ -158,7 +157,7 @@ def images(client: PveClient, node: str) -> list[Image]:
             found.append(
                 Image(volume, volume.rpartition("/")[2], storage.name, int(row.get("size") or 0))
             )
-    return sorted(found, key=lambda i: i.name.lower())
+    return sorted(found, key=lambda i: (i.name.lower(), i.volume))
 
 
 def prepare_image(
@@ -317,7 +316,7 @@ def discard_networks(client: PveClient, node: str) -> None:
 
 
 def tasks(client: PveClient, node: str) -> list[TaskRow]:
-    return [
+    rows = [
         TaskRow(
             id=str(t["upid"]),
             kind=str(t.get("type", "")),
@@ -329,6 +328,7 @@ def tasks(client: PveClient, node: str) -> list[TaskRow]:
         )
         for t in client.get(f"{_base(node)}/tasks", limit=LATEST_TASKS, source="all") or []
     ]
+    return sorted(rows, key=lambda t: (-t.started, t.id))
 
 
 def log(client: PveClient, node: str) -> list[LogRow]:

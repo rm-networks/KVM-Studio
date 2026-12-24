@@ -64,7 +64,7 @@ def _datastores(client: EsxiClient) -> list[tuple[Ref, StorageUse]]:
                 ),
             )
         )
-    return sorted(rows, key=lambda row: row[1].name)
+    return sorted(rows, key=lambda row: (row[1].name.lower(), row[1].name))
 
 
 def usage(client: EsxiClient) -> NodeUse:
@@ -131,7 +131,7 @@ def images(client: EsxiClient) -> list[Image]:
             for file in folder.iterfind("file"):
                 name = text(file, "path")
                 found.append(Image(f"{at}{name}", name, use.name, number(file, "fileSize")))
-    return sorted(found, key=lambda i: i.name.lower())
+    return sorted(found, key=lambda i: (i.name.lower(), i.volume))
 
 
 def prepare_image(
@@ -293,7 +293,7 @@ def tasks(client: EsxiClient) -> list[TaskRow]:
                 status=text(info, "error/localizedMessage") or ("OK" if done else ""),
             )
         )
-    return sorted(rows, key=lambda row: -row.started)
+    return sorted(rows, key=lambda row: (-row.started, row.id))
 
 
 def log(client: EsxiClient) -> list[LogRow]:

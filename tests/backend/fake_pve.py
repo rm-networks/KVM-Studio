@@ -54,6 +54,7 @@ class FakePve:
         self.lock = threading.Lock()
         self.guest_files: dict[str, bytes] = {}
         self.tasks: list[dict[str, Any]] = []
+        self.more_storages: list[str] = []
         self.snapshots: list[dict[str, Any]] = [{"name": "current"}]
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(self.cert, key)
@@ -125,7 +126,11 @@ class FakePve:
         if path.endswith("/download-url"):
             return 200, UPID
         if path == "/nodes/pve/storage":
-            return 200, [{"storage": "local", "content": self.content, "active": 1,
+            # In any order, as the real one does.
+            self.more_storages.reverse()
+            return 200, [*({"storage": name, "active": 1, "content": "backup"}
+                           for name in self.more_storages),
+                         {"storage": "local", "content": self.content, "active": 1,
                           "avail": self.free, "total": 90 * GIB}]  # fmt: skip
         if path.startswith("/nodes/pve/journal"):
             return 200, ["s=first", "pvedaemon: one", "pvedaemon: two", "s=last"]

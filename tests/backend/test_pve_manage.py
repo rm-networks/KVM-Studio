@@ -24,6 +24,22 @@ def test_the_page_of_a_server(studio: Studio, pve: FakePve) -> None:  # noqa: F8
     assert [s["name"] for s in shown["storages"]] == ["local"]
 
 
+def test_the_lists_of_a_server_keep_their_order(studio: Studio, pve: FakePve) -> None:  # noqa: F811
+    base = studio.connect()
+    pve.more_storages = ["zfs", "Backup", "nas"]
+    pve.tasks = [
+        {"upid": upid, "starttime": start} for upid, start in (("b", 5), ("c", 9), ("a", 5))
+    ]
+    for _ in range(3):
+        used = studio.http.get(f"{base}{NODE}/usage").json()["storages"]
+        offered = studio.http.get(f"{base}{NODE}").json()["storages"]
+        for shown in (used, offered):
+            assert [s["name"] for s in shown] == ["Backup", "local", "nas", "zfs"]
+        pve.tasks.reverse()
+        tasks = studio.http.get(f"{base}{NODE}/tasks").json()
+        assert [t["id"] for t in tasks] == ["c", "a", "b"]
+
+
 def test_the_journal_of_a_server(studio: Studio, pve: FakePve) -> None:  # noqa: F811
     base = studio.connect()
     rows = studio.http.get(f"{base}{NODE}/log").json()

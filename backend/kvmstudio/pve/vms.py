@@ -318,6 +318,15 @@ def next_id(client: PveClient) -> int:
     return int(client.get("/cluster/nextid"))
 
 
+def storage_rows(client: PveClient, node: str) -> list[dict[str, Any]]:
+    """The storages that can be used, by name: the server gives them in any order."""
+    rows = client.get(f"/nodes/{check_id(node)}/storage", enabled=1) or []
+    return sorted(
+        (r for r in rows if r.get("active")),
+        key=lambda r: (str(r["storage"]).lower(), str(r["storage"])),
+    )
+
+
 def storages(client: PveClient, node: str) -> list[Storage]:
     return [
         Storage(
@@ -326,8 +335,7 @@ def storages(client: PveClient, node: str) -> list[Storage]:
             free=int(s.get("avail") or 0),
             total=int(s.get("total") or 0),
         )
-        for s in client.get(f"/nodes/{check_id(node)}/storage", enabled=1) or []
-        if s.get("active")
+        for s in storage_rows(client, node)
     ]
 
 

@@ -46,7 +46,7 @@ def all_of(client: PveClient, vm: RemoteVm) -> list[RemoteSnapshot]:
             for r in rows
             if r.get("name") != "current"
         ),
-        key=lambda s: s.created,
+        key=lambda s: (s.created, s.name),
     )
 
 

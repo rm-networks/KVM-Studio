@@ -70,7 +70,7 @@ def list_vms(client: EsxiClient) -> list[RemoteVm]:
                 memory_mib=number(config, "memorySizeMB"),
             )
         )
-    return sorted(vms, key=lambda v: v.name.lower())
+    return sorted(vms, key=lambda v: (v.name.lower(), v.vmid))
 
 
 def find(client: EsxiClient, vmid: int) -> RemoteVm:
@@ -158,7 +158,7 @@ def _snapshots(client: EsxiClient, vm: RemoteVm) -> tuple[str, dict[str, RemoteS
 
 
 def snapshots(client: EsxiClient, vm: RemoteVm) -> list[RemoteSnapshot]:
-    return sorted(_snapshots(client, vm)[1].values(), key=lambda s: s.created)
+    return sorted(_snapshots(client, vm)[1].values(), key=lambda s: (s.created, s.name))
 
 
 def take_snapshot(
