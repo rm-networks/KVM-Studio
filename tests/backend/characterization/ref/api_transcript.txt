@@ -2962,8 +2962,8 @@ task: {
  "target": "Debian",
  "total_bytes": 4294967296
 }
-host: /usr/bin/qemu-img convert -p -f qcow2 -O qcow2 <TMP>/data/KVM-Studio/VM/Lab/Debian/Debian.qcow2 <TMP>/data/KVM-Studio/VM/Servers/Debian full/Debian full.qcow2
-host: /usr/bin/qemu-img convert -p -f qcow2 -O qcow2 <TMP>/data/KVM-Studio/VM/Lab/Debian/Debian-1.qcow2 <TMP>/data/KVM-Studio/VM/Servers/Debian full/Debian full-2.qcow2
+host: /usr/bin/setpriv --pdeathsig KILL -- /usr/bin/qemu-img convert -p -f qcow2 -O qcow2 <TMP>/data/KVM-Studio/VM/Lab/Debian/Debian.qcow2 <TMP>/data/KVM-Studio/VM/Servers/Debian full/Debian full.qcow2
+host: /usr/bin/setpriv --pdeathsig KILL -- /usr/bin/qemu-img convert -p -f qcow2 -O qcow2 <TMP>/data/KVM-Studio/VM/Lab/Debian/Debian-1.qcow2 <TMP>/data/KVM-Studio/VM/Servers/Debian full/Debian full-2.qcow2
 libvirt: virConnect.defineXML[](
 <domain type="test">
   <name>Debian full</name>

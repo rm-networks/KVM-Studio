@@ -75,6 +75,11 @@
     "snapshotManager": "Snapshot Manager",
     "sendKey": "Send Key"
   },
+  "serverFolders": {
+    "move": "Move to Folder",
+    "out": "Out of the Folder",
+    "empty": "Remove Folder"
+  },
   "library": {
     "title": "Library",
     "close": "Close the library",

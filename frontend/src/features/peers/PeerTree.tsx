@@ -9,7 +9,8 @@ import { type DragEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { PeerInfo, VmSummary } from "../../api/client";
-import { DRAG_TYPE, PEER_TYPE } from "../library/drag";
+import type { MenuEntry } from "../../components/menuModel";
+import { DRAG_TYPE, PEER_TYPE, SERVER_TYPE } from "../library/drag";
 import { RowMenu } from "../library/RowMenu";
 import { StateDot } from "../library/StateDot";
 import { onRowKey } from "../library/treeKeys";
@@ -25,17 +26,33 @@ interface Props {
   active: string;
   query: string;
   runningOnly: boolean;
+  /** The servers shown: those of a folder of the library. */
+  only: ReadonlySet<string>;
+  /** How deep that folder puts them. */
+  depth: number;
+  /** What the library adds to the menu of a server. */
+  menu: (id: string) => MenuEntry[];
   onOpen: (uuid: string, name: string) => void;
 }
 
 /** The other KVM Studio and their VMs, under the servers in the library. */
-export function PeerTree({ localVms, active, query, runningOnly, onOpen }: Props) {
+export function PeerTree({
+  localVms,
+  active,
+  query,
+  runningOnly,
+  only,
+  depth,
+  menu,
+  onOpen,
+}: Props) {
   const { t } = useTranslation();
   const resources = useResourcesLine();
   const peers = usePeersContext();
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [dropOn, setDropOn] = useState<string | null>(null);
-  if (!peers || peers.peers.length === 0) return null;
+  const shown = peers?.peers.filter((peer) => only.has(peer.id)) ?? [];
+  if (!peers || shown.length === 0) return null;
   // A VM dropped on another computer is copied there.
   const dropProps = (peer: PeerInfo) => ({
     onDragOver: (e: DragEvent) => {
@@ -56,7 +73,7 @@ export function PeerTree({ localVms, active, query, runningOnly, onOpen }: Props
 
   return (
     <ul className="tree" role="tree" aria-label={t("peers.title")}>
-      {peers.peers.map((peer) => {
+      {shown.map((peer) => {
         const known = peers.vms.get(peer.id);
         const open = peer.connected && !closed.has(peer.id);
         const vms = (known ?? []).filter(
@@ -81,15 +98,20 @@ export function PeerTree({ localVms, active, query, runningOnly, onOpen }: Props
             : "";
         return (
           <li key={peer.id} role="none">
-            <RowMenu entries={peerMenu(peer, peers, t)}>
+            <RowMenu entries={[...peerMenu(peer, peers, t), ...menu(peer.id)]}>
               <div
                 className={dropOn === peer.id ? "tree-row drop-target" : "tree-row"}
                 {...(peer.connected ? dropProps(peer) : {})}
                 role="treeitem"
-                aria-level={1}
+                aria-level={depth + 1}
                 aria-expanded={open}
                 tabIndex={0}
-                style={{ paddingLeft: 4 }}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData(SERVER_TYPE, peer.id);
+                  e.dataTransfer.effectAllowed = "move";
+                }}
+                style={{ paddingLeft: 4 + depth * 16 }}
                 title={`${t("peers.kind")}, ${peer.host}:${peer.port}${state}`}
                 onClick={toggle}
                 onKeyDown={(e) => onRowKey(e, toggle)}
@@ -114,7 +136,7 @@ export function PeerTree({ localVms, active, query, runningOnly, onOpen }: Props
                         <div
                           className={here ? "tree-row selected" : "tree-row"}
                           role="treeitem"
-                          aria-level={2}
+                          aria-level={depth + 2}
                           aria-selected={here}
                           tabIndex={0}
                           draggable={vm.state === "shutoff" && !vm.template}
@@ -122,7 +144,7 @@ export function PeerTree({ localVms, active, query, runningOnly, onOpen }: Props
                             e.dataTransfer.setData(PEER_TYPE, vm.uuid);
                             e.dataTransfer.effectAllowed = "copy";
                           }}
-                          style={{ paddingLeft: 38 }}
+                          style={{ paddingLeft: 38 + depth * 16 }}
                           title={`${vm.name}, ${peer.host} (${t(vm.template ? "template.label" : `state.${vm.state}`)})${resources(vm)}`}
                           onClick={show}
                           onKeyDown={(e) => onRowKey(e, show)}

@@ -75,6 +75,11 @@
     "snapshotManager": "Gestionnaire d'instantanés",
     "sendKey": "Envoyer une touche"
   },
+  "serverFolders": {
+    "move": "Ranger dans un dossier",
+    "out": "Sortir du dossier",
+    "empty": "Retirer le dossier"
+  },
   "library": {
     "title": "Bibliothèque",
     "close": "Fermer la bibliothèque",

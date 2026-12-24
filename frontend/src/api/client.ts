@@ -441,6 +441,10 @@ export const api = {
   removeIsoLibrary: (path: string) =>
     request<IsoLibraryChange>("POST", "/api/preferences/iso-libraries/remove", { path }),
   /** Of both kinds. */
+  /** The folder of each server that has one, by server id. */
+  serverFolders: () => request<Record<string, string>>("GET", "/api/server-folders"),
+  fileServers: (servers: string[], folder: string) =>
+    request<Record<string, string>>("PUT", "/api/server-folders", { servers, folder }),
   pveServers: async () =>
     (await Promise.all([PVE, ESXI].map((at) => request<PveServer[]>("GET", at)))).flat(),
   pveConnect: (body: PveConnect) => request<PveServer>("POST", PVE, body),

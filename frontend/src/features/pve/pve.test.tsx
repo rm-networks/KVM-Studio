@@ -150,11 +150,13 @@ describe("an ESXi server", () => {
   });
 });
 
+const filed = { only: new Set(["s1", "s2", "esxi-1"]), depth: 0, menu: () => [] };
+
 describe("the servers in the library", () => {
   const show = (pve: PveActions, query = "") =>
     render(
       <PveContext.Provider value={pve}>
-        <PveTree localVms={null} active="" query={query} runningOnly={false} />
+        <PveTree {...filed} localVms={null} active="" query={query} runningOnly={false} />
       </PveContext.Provider>,
     );
 
@@ -166,7 +168,7 @@ describe("the servers in the library", () => {
     expect(pve.openTab).toHaveBeenCalledWith({ server, vm: vm() });
     rerender(
       <PveContext.Provider value={pve}>
-        <PveTree localVms={null} active="" query="bas" runningOnly={false} />
+        <PveTree {...filed} localVms={null} active="" query="bas" runningOnly={false} />
       </PveContext.Provider>,
     );
     expect(screen.queryByText("web")).toBeNull();
@@ -188,7 +190,7 @@ describe("the servers in the library", () => {
     expect(pve.connect).toHaveBeenCalledWith(away);
     unmount();
     const { container } = render(
-      <PveTree localVms={null} active="" query="" runningOnly={false} />,
+      <PveTree {...filed} localVms={null} active="" query="" runningOnly={false} />,
     );
     expect(container.innerHTML).toBe("");
   });
@@ -210,7 +212,7 @@ describe("drag and drop", () => {
     const pve = { ...actions([vm()], [server, other]), copyTo: vi.fn() };
     render(
       <PveContext.Provider value={pve}>
-        <PveTree localVms={[here]} active="" query="" runningOnly={false} />
+        <PveTree {...filed} localVms={[here]} active="" query="" runningOnly={false} />
       </PveContext.Provider>,
     );
     const dragged = {};

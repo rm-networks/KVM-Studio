@@ -7,9 +7,8 @@ import { type ApiError, isPeerId, type LibraryInfo, type VmSummary } from "../..
 import { ErrorMessage } from "../../components/ErrorMessage";
 import type { VmFilter, VmSort } from "./filter";
 import { isRemoteTab } from "../pve/pveContext";
-import { PveTree } from "../pve/PveTree";
-import { PeerTree } from "../peers/PeerTree";
 import { LibraryTree } from "./LibraryTree";
+import { ServerTrees } from "./ServerTrees";
 import { buildTree } from "./tree";
 import "./LibraryPanel.css";
 
@@ -146,13 +145,7 @@ export function LibraryPanel({
             vmsByUuid={vmsByUuid}
           />
         )}
-        <PveTree
-          localVms={vms}
-          active={activeTab}
-          query={query}
-          runningOnly={filter === "running"}
-        />
-        <PeerTree
+        <ServerTrees
           localVms={vms}
           active={activeTab}
           query={query}

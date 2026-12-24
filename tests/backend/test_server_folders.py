@@ -1,0 +1,55 @@
+"""Servers filed in folders of the library."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from kvmstudio.app import create_app
+from kvmstudio.config import Config, config_dir
+from kvmstudio.peers.peers import Peer
+from kvmstudio.pve.servers import Server
+
+from .answers import code
+from .fake_backend import FakeBackend
+
+URL = "/api/server-folders"
+
+
+def test_servers_of_every_kind_are_filed() -> None:
+    app = create_app(Config(), FakeBackend(), "t", mode="web")
+    http = TestClient(app, base_url="http://127.0.0.1", headers={"Authorization": "Bearer t"})
+    app.state.pve_servers._save([Server(id="p", host="pve.lan", username="root@pam")])
+    app.state.esxi_servers._save([Server(id="esxi-e", host="esxi.lan", username="root")])
+    app.state.peers._save([Peer(id="k", host="desk.lan")])
+
+    def put(servers: list[str], folder: str) -> dict[str, str]:
+        answer = http.put(URL, json={"servers": servers, "folder": folder})
+        assert answer.status_code == 200, answer.text
+        found: dict[str, str] = answer.json()
+        return found
+
+    assert http.get(URL).json() == {}
+    assert put(["p", "k"], "Paris") == {"p": "Paris", "k": "Paris"}
+    assert put(["esxi-e"], "Lab é") == {"p": "Paris", "k": "Paris", "esxi-e": "Lab é"}
+    assert put(["k"], "") == {"p": "Paris", "esxi-e": "Lab é"}
+    assert http.get(URL).json() == {"p": "Paris", "esxi-e": "Lab é"}
+
+    assert code(http.put(URL, json={"servers": ["x"], "folder": "Paris"})) == "pve.no_server"
+    bad = http.put(URL, json={"servers": ["p"], "folder": "a/b"})
+    assert (bad.status_code, code(bad)) == (422, "library.invalid_name")
+
+    # A server forgotten leaves its folder at the next change.
+    assert http.delete("/api/pve/servers/p").status_code == 204
+    assert put(["k"], "Paris") == {"esxi-e": "Lab é", "k": "Paris"}
+
+
+def test_a_damaged_file_files_nothing() -> None:
+    from kvmstudio.services import server_folders
+
+    path: Path = config_dir() / "server-folders.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    for text in ("{", "[]", '{"a": 1, "b": "../x"}'):
+        path.write_text(text)
+        assert server_folders.load() == {}

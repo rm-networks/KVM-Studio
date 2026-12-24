@@ -50,6 +50,7 @@ from .api import (
     pve_hardware,
     pve_node,
     scan,
+    server_folders,
     session,
     setup,
     snapshots,
@@ -148,6 +149,7 @@ def _routes() -> list[BaseRoute]:
     private.include_router(isos.router)
     private.include_router(files.router)
     private.include_router(scan.router)
+    private.include_router(server_folders.router)
     private.include_router(setup.router)
     private.include_router(sharing_api.router)
     private.include_router(uninstall.router)

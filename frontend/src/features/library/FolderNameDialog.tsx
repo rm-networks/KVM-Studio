@@ -7,7 +7,8 @@ import { isValidName } from "./names";
 
 interface Props {
   title: string;
-  parent: string;
+  /** Where the folder is, for those of the disk. */
+  parent?: string;
   initial: string;
   confirmLabel: string;
   onSubmit: (name: string) => Promise<unknown>;
@@ -60,9 +61,11 @@ export function FolderNameDialog({
       }
     >
       <form onSubmit={submit}>
-        <p className="dialog-muted">
-          {t("library.inFolder", { folder: parent || t("library.myComputer") })}
-        </p>
+        {parent !== undefined && (
+          <p className="dialog-muted">
+            {t("library.inFolder", { folder: parent || t("library.myComputer") })}
+          </p>
+        )}
         <label className="field">
           <span>{t("library.folderName")}</span>
           <input
