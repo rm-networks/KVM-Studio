@@ -18,12 +18,12 @@ import logging
 import socket
 import threading
 from collections.abc import Callable, Iterable
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
 from uuid import uuid4
 
-from ..common.network_rules import NAME_RE, RESERVED_NUMBERS, check_spec, fit_range
+from ..common.network_rules import NAME_RE, RESERVED_NUMBERS, check_card, check_spec, fit_range
 from ..errors import BackendError, Conflict, Invalid, NotFound, Unsupported
 from ..types import (
     BRIDGE_PREFIX,
@@ -40,9 +40,11 @@ from ..types import (
     default_dhcp,
     default_gateway,
 )
+from . import wire
 from .qmp import QmpBusy
 from .store import Card, Machine, Store, write_json
-from .switch import Forward, Switch, Uplink
+from .switch import Forward, Joined, Switch, Uplink
+from .system import Adapter
 
 log = logging.getLogger(__name__)
 
@@ -58,13 +60,15 @@ class Network:
     uuid: str
     name: str
     number: int
-    kind: EditableKind
+    kind: EditableKind | Literal["bridged"]
     subnet: str | None
     host_ip: str | None
     dhcp: tuple[str, str] | None
     autostart: bool = True
     active: bool = True
     forwards: list[dict[str, Any]] = field(default_factory=list)
+    # Bridged only: the card of the computer it joins (Adapter.id).
+    card: str | None = None
 
     @property
     def bridge(self) -> str:
@@ -119,6 +123,7 @@ class Networks:
         store: Store,
         running: Callable[[], list[Machine]],
         host_subnets: HostSubnets,
+        adapters: Callable[[], list[Adapter]],
     ) -> None:
         self._file = file
         self._run = run
@@ -126,6 +131,7 @@ class Networks:
         self._store = store
         self._running = running
         self._host_subnets = host_subnets
+        self._adapters = adapters
         self._lock = threading.RLock()
         self._switches: dict[str, Switch] = {}
         # The cards of the running VMs: address -> network.
@@ -168,13 +174,22 @@ class Networks:
     def all(self) -> list[NetworkInfo]:
         with self._lock:
             networks, users = self._load(), self._users()
+        bridged = any(n.kind == "bridged" for n in networks)
+        cards = {a.id: a.name for a in self._adapters()} if bridged else {}
         return sorted(
-            (_info(n, tuple(sorted(users.get(n.name, ())))) for n in networks),
+            (
+                replace(
+                    _info(n, tuple(sorted(users.get(n.name, ())))),
+                    # A card taken out has no name any more.
+                    interface=cards.get(n.card, n.card) if n.card else None,
+                )
+                for n in networks
+            ),
             key=lambda n: n.name.casefold(),
         )
 
     def bridges(self) -> dict[str, str]:
-        return {n.name: n.bridge for n in self._load()}
+        return {n.name: n.bridge for n in self._load() if n.kind != "bridged"}
 
     def free_number(self) -> int:
         used = {n.number for n in self._load()} | RESERVED_NUMBERS
@@ -223,7 +238,7 @@ class Networks:
         return name
 
     def plan_update(self, name: str, spec: NetworkSpec) -> UpdatePlan:
-        _named(self._load(), name)
+        _editable(_named(self._load(), name))
         self._check_overlap(fitted(spec), name)
         # The switch takes new settings while the cards stay plugged.
         return UpdatePlan(restart=False, running=())
@@ -238,6 +253,7 @@ class Networks:
         del stop_vms  # never needed here
         spec = fitted(spec)
         with self._edit(name) as network:
+            _editable(network)
             self._check_overlap(spec, name)
             before = network.uplink()
             _apply(network, spec)
@@ -254,10 +270,40 @@ class Networks:
                 self._open_ports(switch, network)
 
     def host_cards(self) -> list[HostCard]:
-        return []
+        wire.available()
+        cards = [
+            HostCard(a.name, a.description, a.wireless, a.connected, a.default)
+            for a in self._adapters()
+        ]
+        return sorted(cards, key=lambda c: (not c.default, c.wireless, c.name.casefold()))
 
     def set_bridged(self, name: str, card: str) -> None:
-        raise Unsupported("net.no_bridged", "No bridged network on this system")
+        if not NAME_RE.match(name):
+            raise Invalid("net.bad_name", f"invalid network name: {name}")
+        check_card(card, self.host_cards())
+        adapter = next(a for a in self._adapters() if a.name == card)
+        wire.check(_device(adapter.id), adapter.mac)
+        with self._lock:
+            networks = self._load()
+            network = next((n for n in networks if n.name == name), None)
+            if network is None:
+                network = Network(str(uuid4()), name, 0, "bridged", None, None, None)
+                networks.append(network)
+            elif network.kind != "bridged":
+                raise Conflict("net.exists", f"{name} already exists")
+            elif running := self._running_users(name):
+                raise Conflict("net.in_use", "Running VMs use it: " + ", ".join(running))
+            network.card = adapter.id
+            self._save(networks)
+
+    def _uplink(self, network: Network) -> Uplink | Joined | None:
+        if network.kind != "bridged":
+            return network.uplink()
+        adapter = next((a for a in self._adapters() if a.id == network.card), None)
+        if adapter is None:
+            raise Conflict("net.no_card", f"{network.name}: the network card is not there")
+        wire.check(_device(adapter.id), adapter.mac)
+        return Joined(_device(adapter.id), adapter.mac)
 
     def rename(self, name: str, new_name: str) -> None:
         if not NAME_RE.match(new_name):
@@ -417,7 +463,8 @@ class Networks:
             ) from exc
         if left is not None:
             left.stop()
-        switch = Switch.start(self._program, control, control.with_suffix(".log"), network.uplink())
+        uplink = self._uplink(network)
+        switch = Switch.start(self._program, control, control.with_suffix(".log"), uplink)
         self._switches[network.name] = switch
         self._open_ports(switch, network)
         # A switch that crashed: the VMs come back to the new one by themselves.
@@ -461,6 +508,16 @@ def _named(networks: list[Network], name: str) -> Network:
     raise NotFound("libvirt.no_network", f"network {name} not found")
 
 
+def _editable(network: Network) -> None:
+    if network.kind == "bridged":
+        raise Conflict("net.not_editable", f"{network.name} is not a host-only or NAT network")
+
+
+def _device(adapter: str) -> str:
+    """The name Npcap gives to a card."""
+    return rf"\Device\NPF_{adapter}"
+
+
 def _apply(network: Network, spec: NetworkSpec) -> None:
     network.kind = spec.kind
     network.subnet = str(spec.subnet) if spec.subnet else None
@@ -473,8 +530,8 @@ def _info(network: Network, users: tuple[str, ...]) -> NetworkInfo:
         name=network.name,
         uuid=network.uuid,
         kind=network.kind,
-        forward_mode="nat" if network.kind == "nat" else None,
-        bridge=network.bridge,
+        forward_mode={"nat": "nat", "bridged": "bridge"}.get(network.kind),
+        bridge=network.bridge if network.kind != "bridged" else None,
         active=network.active,
         autostart=network.autostart,
         persistent=True,

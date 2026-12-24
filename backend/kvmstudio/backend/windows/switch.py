@@ -10,13 +10,14 @@ from __future__ import annotations
 
 import contextlib
 import ipaddress
+import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from ..errors import Conflict, Failed
-from . import process
+from . import process, wire
 from .command import Sockets
 from .qmp import Qmp, QmpClosed, QmpError
 
@@ -63,9 +64,18 @@ class Uplink:
         }
 
 
+@dataclass(frozen=True, slots=True)
+class Joined:
+    """A card of the computer, which the network is one with (see wire.py)."""
+
+    device: str
+    mac: bytes
+
+
 class Switch:
     def __init__(self, qmp: Qmp, sockets: Path) -> None:
         self._qmp = qmp
+        self._wire: subprocess.Popen[bytes] | None = None
         self._sockets = sockets
 
     @classmethod
@@ -74,7 +84,7 @@ class Switch:
         program: str,
         control: Path,
         log: Path,
-        uplink: Uplink | None,
+        uplink: Uplink | Joined | None,
         on_close: Callable[[], None] | None = None,
     ) -> Switch:
         args = [program, "-machine", "none", "-nodefaults", "-no-user-config", "-display", "none"]
@@ -82,7 +92,10 @@ class Switch:
                  "server=on,wait=off", "-mon", "chardev=control,mode=control"]  # fmt: skip
         switch = cls(process.launch(args, control, log, on_close=on_close), control.parent)
         try:
-            switch.set_uplink(uplink)
+            if isinstance(uplink, Joined):
+                switch.join(uplink, control.with_suffix(".u"))
+            else:
+                switch.set_uplink(uplink)
         except Failed:
             switch.stop()
             raise
@@ -97,6 +110,14 @@ class Switch:
         self._leave(UPLINK)
         if uplink is not None:
             self._join(UPLINK, uplink.netdev())
+
+    def join(self, card: Joined, path: Path) -> None:
+        with contextlib.suppress(FileNotFoundError):
+            path.unlink()
+        self._join(UPLINK, _listening(UPLINK, path))
+        self._wire = process.accompany(
+            wire.command(path, card.device, card.mac), path.parent, path.with_suffix(".wire.log")
+        )
 
     @classmethod
     def find(cls, control: Path, on_close: Callable[[], None] | None = None) -> Switch | None:
@@ -124,15 +145,7 @@ class Switch:
         path = Sockets(self._sockets, "").card(mac)
         with contextlib.suppress(OSError):
             path.unlink()
-        self._join(
-            _end(mac),
-            {
-                "type": "stream",
-                "id": _end(mac),
-                "server": True,
-                "addr": {"type": "unix", "path": str(path)},
-            },
-        )
+        self._join(_end(mac), _listening(_end(mac), path))
 
     def unplug(self, mac: str) -> None:
         self._leave(_end(mac))
@@ -159,10 +172,22 @@ class Switch:
         with contextlib.suppress(QmpError, QmpClosed):
             self._qmp.execute("quit")
         self._qmp.close()
+        if self._wire is not None:
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                self._wire.wait(5)
 
     def release(self) -> None:
         """Leave it running, for the VMs that use it."""
         self._qmp.close()
+
+
+def _listening(name: str, path: Path) -> dict[str, Any]:
+    return {
+        "type": "stream",
+        "id": name,
+        "server": True,
+        "addr": {"type": "unix", "path": str(path)},
+    }
 
 
 def _end(mac: str) -> str:

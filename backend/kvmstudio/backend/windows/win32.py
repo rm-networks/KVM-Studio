@@ -15,15 +15,17 @@ import platform
 import socket
 import struct
 import winreg
-from ctypes import wintypes
+from ctypes import byref, wintypes
 from pathlib import Path
 
 from ...winapi import process, rows, table
 from ..errors import Denied, Failed
+from .system import Adapter
 
 _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 _shell32 = ctypes.WinDLL("shell32", use_last_error=True)
 _psapi = ctypes.WinDLL("psapi", use_last_error=True)
+_iphlpapi = ctypes.WinDLL("iphlpapi")
 
 _ERROR_CANCELLED = 1223
 _REBOOT_REQUIRED = 3010
@@ -31,6 +33,9 @@ _AF_INET = 2
 _RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 _RUN_NAME = "kvm-studio"  # also in packaging/windows/kvm-studio.iss
 _AF_INET6 = 23
+_ERROR_BUFFER_OVERFLOW = 111
+_ETHERNET, _WIFI = 6, 71
+_NO_ADDRESSES = 0x2F  # none of the lists of addresses
 
 
 class _MemoryStatus(ctypes.Structure):
@@ -51,6 +56,28 @@ class _ProcessMemory(ctypes.Structure):
         ("working_set", ctypes.c_size_t),
         ("others", ctypes.c_size_t * 6),
     ]
+
+
+class _Adapter(ctypes.Structure):
+    """The start of IP_ADAPTER_ADDRESSES: the rest is not read."""
+
+
+_Adapter._fields_ = [
+    ("length", wintypes.ULONG),
+    ("index", wintypes.DWORD),
+    ("next", ctypes.POINTER(_Adapter)),
+    ("name", ctypes.c_char_p),
+    ("lists", ctypes.c_void_p * 4),
+    ("dns_suffix", wintypes.LPCWSTR),
+    ("description", wintypes.LPCWSTR),
+    ("friendly_name", wintypes.LPCWSTR),
+    ("mac", ctypes.c_ubyte * 8),
+    ("mac_length", wintypes.ULONG),
+    ("flags", wintypes.ULONG),
+    ("mtu", wintypes.ULONG),
+    ("type", wintypes.DWORD),
+    ("status", ctypes.c_int),
+]
 
 
 class _ShellExecute(ctypes.Structure):
@@ -142,6 +169,35 @@ class Win32System:
             )
             if not interface.is_loopback and not interface.is_unspecified:
                 found.append((names.get(index, str(index)), interface))
+        return found
+
+    def adapters(self) -> list[Adapter]:
+        usual = wintypes.DWORD()
+        # Only asks which way the packets would go; nothing is sent.
+        _iphlpapi.GetBestInterface(int.from_bytes(bytes([8, 8, 8, 8]), "little"), byref(usual))
+        size = wintypes.ULONG(16 * 1024)
+        while True:
+            buffer = ctypes.create_string_buffer(size.value)
+            code = _iphlpapi.GetAdaptersAddresses(0, _NO_ADDRESSES, None, buffer, byref(size))
+            if code != _ERROR_BUFFER_OVERFLOW:
+                break
+        found: list[Adapter] = []
+        item = ctypes.cast(buffer, ctypes.POINTER(_Adapter)) if code == 0 else None
+        while item:
+            a = item.contents
+            if a.type in (_ETHERNET, _WIFI) and a.mac_length == 6:
+                found.append(
+                    Adapter(
+                        id=a.name.decode(),
+                        name=a.friendly_name,
+                        description=a.description,
+                        mac=bytes(a.mac[:6]),
+                        wireless=a.type == _WIFI,
+                        connected=a.status == 1,
+                        default=a.index == usual.value,
+                    )
+                )
+            item = a.next
         return found
 
     def listening_ports(self) -> dict[str, list[int]]:

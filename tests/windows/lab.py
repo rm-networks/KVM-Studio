@@ -9,6 +9,7 @@ from pathlib import Path
 
 from kvmstudio.backend.windows import WindowsBackend
 from kvmstudio.backend.windows.programs import Programs, find_programs
+from kvmstudio.backend.windows.system import Adapter
 
 # Fedora, then Debian and Ubuntu.
 FIRMWARE = [
@@ -23,6 +24,7 @@ class FakeSystem:
     def __init__(self) -> None:
         self.fast = False
         self.enabled = 0
+        self.cards: list[Adapter] = []
         self.with_session: list[bool] = []
 
     def account(self) -> str:
@@ -39,6 +41,9 @@ class FakeSystem:
 
     def addresses(self) -> list[tuple[str, ipaddress.IPv4Interface]]:
         return [("Ethernet", ipaddress.IPv4Interface("10.20.0.5/24"))]
+
+    def adapters(self) -> list[Adapter]:
+        return self.cards
 
     def listening_ports(self) -> dict[str, list[int]]:
         return {"tcp": [445], "udp": [5353]}

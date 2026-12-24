@@ -23,6 +23,9 @@ from ..types import (
     HostUsage,
     IsoAccess,
     KvmState,
+    PciDevice,
+    PciGroup,
+    SharedFolder,
     UsbDevice,
 )
 from .hardware import drive
@@ -176,6 +179,37 @@ class Usb:
 
     def disconnect(self, uuid: str, bus: int, device: int) -> None:
         raise Unsupported("usb.unsupported", "USB devices cannot be connected here")
+
+
+class Pci:
+    """Windows gives none of its devices away."""
+
+    def groups(self) -> list[PciGroup]:
+        return []
+
+    def of_vm(self, uuid: str) -> list[PciDevice]:
+        return []
+
+    def add(self, uuid: str, group: int) -> None:
+        raise Unsupported("pci.unsupported", "PCI devices cannot be given here")
+
+    def remove(self, uuid: str, address: str) -> None:
+        raise Unsupported("pci.unsupported", "PCI devices cannot be given here")
+
+
+class Folders:
+    """QEMU has no virtiofs on Windows."""
+
+    def all(self, uuid: str) -> list[SharedFolder]:
+        return []
+
+    def add(
+        self, config: Config, uuid: str, name: str, path: str, *, read_only: bool
+    ) -> SharedFolder:
+        raise Unsupported("folder.unsupported", "Folders cannot be shared here")
+
+    def remove(self, uuid: str, name: str) -> None:
+        raise Unsupported("folder.unsupported", "Folders cannot be shared here")
 
 
 class Setup:

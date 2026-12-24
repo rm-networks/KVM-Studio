@@ -3,7 +3,21 @@
 from __future__ import annotations
 
 import ipaddress
+from dataclasses import dataclass
 from typing import Protocol
+
+
+@dataclass(frozen=True, slots=True)
+class Adapter:
+    """A network card of the computer."""
+
+    id: str  # "{GUID}", which stays when the card is renamed
+    name: str
+    description: str
+    mac: bytes
+    wireless: bool
+    connected: bool
+    default: bool  # the one the computer reaches the outside with
 
 
 class System(Protocol):
@@ -21,6 +35,9 @@ class System(Protocol):
 
     def addresses(self) -> list[tuple[str, ipaddress.IPv4Interface]]:
         """The IPv4 addresses of the host, loopback left out, with their interface."""
+
+    def adapters(self) -> list[Adapter]:
+        """The Ethernet and Wi-Fi cards, plugged in or not."""
 
     def listening_ports(self) -> dict[str, list[int]]:
         """TCP ports something listens on, and UDP ports in use."""

@@ -69,6 +69,23 @@ def launch(
     raise Failed("libvirt.error", _reason(log) or "QEMU does not answer")
 
 
+def accompany(args: list[str], folder: Path, log: Path) -> subprocess.Popen[bytes]:
+    """Start a program of ours that ends with the QEMU process it serves."""
+    with log.open("wb") as errors:
+        proc = subprocess.Popen(  # type: ignore[call-overload]  # noqa: S603
+            args,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=errors,
+            close_fds=True,
+            cwd=folder,
+            **_detached(),
+        )
+    if sys.platform == "win32":
+        proc.returncode = 0  # it outlives us, as in launch()
+    return proc  # type: ignore[no-any-return]
+
+
 def wait_gone(pid: int, seconds: float) -> None:
     """Windows keeps the files of a process from being deleted until it is gone."""
     if sys.platform == "win32" and pid:

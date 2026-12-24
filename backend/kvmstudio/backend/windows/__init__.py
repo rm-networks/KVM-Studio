@@ -27,7 +27,7 @@ from .creation import Creation
 from .disks import Disks
 from .guest_tools import GuestTools
 from .hardware import HardwareOf
-from .host import Host, Isos, Platform, Setup, Usb
+from .host import Folders, Host, Isos, Pci, Platform, Setup, Usb
 from .networks import Networks
 from .options import OptionsOf
 from .programs import Programs, version_of
@@ -44,6 +44,7 @@ CAPABILITIES = Capabilities(
     snapshots=True,
     linked_clones=True,
     live_backup=True,
+    bridged_network=True,
     serial_console=True,
     account_setup=True,
 )
@@ -117,7 +118,9 @@ class WindowsBackend:
         def running() -> list[Machine]:
             return [v.machine for v in self._runtime.running()]
 
-        networks = Networks(folder / "networks.json", run, qemu, store, running, subnets)
+        networks = Networks(
+            folder / "networks.json", run, qemu, store, running, subnets, system.adapters
+        )
         self._runtime = runtime = Runtime(store, run, qemu, engine, networks)
         self._system = system
         self._with_session = any(m.autostart for m in store.all())
@@ -134,6 +137,8 @@ class WindowsBackend:
         self.disks = Disks(store, runtime, self.vms)
         self.options = OptionsOf(store, runtime)
         self.usb = Usb()
+        self.pci = Pci()
+        self.folders = Folders()
         self.snapshots = Snapshots(
             store, runtime, self.vms, lambda: self.capabilities.snapshots_with_memory
         )

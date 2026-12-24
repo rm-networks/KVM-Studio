@@ -37,7 +37,7 @@ class Lab:
     def open(self) -> Networks:
         return Networks(
             self.folder / "networks.json", self.folder, str(QEMU), self.store,
-            lambda: self.running, lambda: self.host,
+            lambda: self.running, lambda: self.host, list,
         )  # fmt: skip
 
     def vm(self, *cards: Card, name: str = "web") -> Machine:
