@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.2.1 (2026-12-24)
+
+What 1.2.0 left aside or did in part.
+
+New:
+
+- Bridged networks on Windows, through Npcap, a free driver you install once.
+- Shared folders between a Linux computer and its VMs (VM settings > Add). A VM writes
+  there with your rights, never as root.
+- PCI devices given to a VM: graphics, sound and network cards, controllers. Only
+  devices this computer does not use are offered.
+- Several accounts for sharing on the local network, each with its password. An
+  account can be limited to looking: consoles are then shown without mouse or keyboard.
+- Signed APT, DNF and pacman repositories, and a package for Arch Linux. Updates come
+  with those of the system.
+
+Better:
+
+- A copy from or to Proxmox VE or ESXi cut by the network goes on from where it was.
+- Export to OVF, or of the disks alone in QCOW2, VMDK, VDI, VHDX or raw.
+- On Windows, a VM can run during its backup.
+- Every USB device can be connected to a VM on Linux, not only storage. What this
+  computer uses stays with it; a keyboard or a mouse asks first.
+- Each file of a release has an attestation of the build it comes from.
+
+The single guest password of former versions becomes the account "guest". A KVM Studio
+older than 1.2.1 connects with that account.
+
 ## 1.2.0 (2026-12-24)
 
 Copies between every kind of server, backups, and a closer look at what KVM Studio

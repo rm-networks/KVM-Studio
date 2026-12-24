@@ -20,7 +20,7 @@ A useful report includes:
 
 - the KVM Studio version, the distribution and its version, and the
   interface mode (window, web, LAN sharing);
-- what an attacker needs beforehand (a local account, the guest password,
+- what an attacker needs beforehand (a local account, the password of a sharing account,
   access to the local network, a VM they control...);
 - the steps to reproduce, with the smallest setup that shows the problem;
 - what happens, and what you expected instead;
@@ -42,14 +42,17 @@ Please keep the details private until a fixed release is published.
 - Its internal web server listens on 127.0.0.1 only, requires a per-session
   token, and refuses connections made by other accounts of the computer.
 - With LAN sharing turned on, a second listener serves HTTPS on the local
-  network to a single guest account protected by a password. The guest
-  manages virtual machines but not the host: preferences, the network
-  editor, ISO access rights, USB devices, imports and host files outside the
+  network to accounts protected by a password. They manage virtual machines, or
+  only look at them, but never the host: preferences, the network
+  editor, ISO access rights, USB and PCI devices, shared folders, imports and host files outside the
   VM library are refused on every route.
 - KVM Studio never writes the password of a server, or the secret of a token, in
   its own files. On request, it hands it to the keyring of the system. Nothing
   is sent to a server before its certificate, or its SSH key, is known or
   accepted by the user.
+- A folder shared with a VM is served with the rights of its owner, never those of
+  root. A PCI device given to a VM is under the control of that VM: give one only to a
+  system you trust.
 - A disk that comes from elsewhere (import, server, other KVM Studio) is checked
   before QEMU opens it: an image that refers to another file is refused.
 - The members of the `libvirt` group control QEMU, and through it files of the

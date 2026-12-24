@@ -6,7 +6,7 @@ this computer. Each has its own connector and shows only what it can do.
 | | Proxmox VE | ESXi | Another KVM Studio |
 | --- | --- | --- | --- |
 | Tested with | 9.3.1 | 9.0.0 | 1.2.0 |
-| Sign-in | user and password (with a TOTP code if any), or API token | user and password | guest password |
+| Sign-in | user and password (with a TOTP code if any), or API token | user and password | an account of that computer |
 | Power, pause, reset | yes | yes | yes |
 | Console | yes | yes | yes |
 | New VMs, settings | yes | yes, with a paid licence | yes |
@@ -62,14 +62,16 @@ server does not answer, its last known VMs stay in the library, greyed out.
 - A host under the free licence refuses every change made through its API. KVM
   Studio can then only show it. This is a limit of the product, not of the
   account.
-- VMs are copied over HTTPS with the checksum of each disk. They have to be off.
+- VMs are copied over HTTPS with the checksum of each disk. They have to be off. A copy
+  cut by the network goes on from where it was.
 - The network the host itself is managed through is never offered for a change.
 - vCenter is not supported: connect to each host.
 
 ## Another KVM Studio
 
-On the other computer, turn on sharing in Preferences > Interface, and set a
-guest password there. From here, its VMs do what a guest may do there: use and
+On the other computer, make an account in Preferences > Interface and turn on
+sharing. Here, sign in with that name and password (`guest` for a KVM Studio older than
+1.2.1). Its VMs do what this account may do there: use and
 change VMs, not the settings of that computer, its networks or its files.
 
 VMs are copied both ways when both sides run 1.2.0 or later. Each disk is sent

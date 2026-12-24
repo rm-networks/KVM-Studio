@@ -20,7 +20,13 @@ and no service is installed.
 
 3. Run it. It asks for an administrator, because it writes to Program Files.
    The installer is not signed: SmartScreen shows a warning, with
-   "More info" then "Run anyway".
+   "More info" then "Run anyway". With the GitHub command line, this says whether the
+   file was built by the CI of this repository:
+
+   ```powershell
+   gh attestation verify .\kvm-studio-<version>-x64-setup.exe --repo rm-networks/KVM-Studio
+   ```
+
 4. Keep "Turn on the hypervisor of Windows" ticked, and restart when asked.
 
 Without the hypervisor, VMs run in emulation: they work, but very slowly. The
@@ -39,11 +45,11 @@ close KVM Studio first: the installer refuses to replace programs in use.
 | Snapshots | Of a VM that is off: disks, UEFI variables and settings. The memory is not saved. |
 | Suspending VMs on close | Not available: they keep running, or are shut down. |
 | USB devices of the host | Not available. |
-| Bridged networks | Not available, see below. |
-| Networks | NAT and host-only, with DHCP and port forwarding. The addresses of the gateway and of the host are not chosen, and no network card is added to Windows. |
+| PCI devices, shared folders | Not available. |
+| Bridged networks | With Npcap, see below. |
+| Other networks | NAT and host-only, with DHCP and port forwarding. The addresses of the gateway and of the host are not chosen, and no network card is added to Windows. |
 | Host-only networks | Between VMs only: Windows itself is not on them. |
 | Proxmox VE | Copying a VM from a Proxmox VE server, to this computer or to another server, is not available. The rest works, copies from ESXi and from another KVM Studio included. |
-| Backups | Of a VM that is off. |
 | Automatic snapshots | Not available: they hold the memory of a running VM. |
 | Uninstall | See below. |
 
@@ -65,13 +71,22 @@ that process also gives them addresses and reaches the outside in your name:
 A forwarded port on 127.0.0.1 needs nothing more. On any other address, Windows
 asks once whether QEMU may pass its firewall.
 
-### Why no bridged network
+### Bridged networks
 
-It takes a driver between the card of the computer and the VMs. The known ones are
-either tied to another product, or not signed for current Windows versions, or have
-to join the main card in a bridge, which cuts the network of the computer when it
-goes wrong. None can be installed, updated and removed safely by KVM Studio today. To
-reach a VM from the local network, forward a port on `0.0.0.0`.
+The VMs of a bridged network are on the same network as this computer. Windows lets no
+program do that alone: it takes [Npcap](https://npcap.com), a free driver signed by
+Microsoft, which KVM Studio neither ships nor installs.
+
+1. Install Npcap with its default options. "Restrict Npcap driver's access to
+   Administrators only" has to stay unticked.
+2. In the Virtual Network Editor, Add Bridged asks for a wired card.
+
+The card keeps its address and its settings, and no bridge is made in Windows: removing
+the network or KVM Studio leaves nothing to put back. As on Linux, a VM and this
+computer do not reach each other through that network, and Wi-Fi cards are not offered.
+
+With Npcap open to every account, any program you run can read and send frames on the
+network. If that matters on this computer, forward a port on `0.0.0.0` instead.
 
 ## Files
 

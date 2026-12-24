@@ -229,16 +229,23 @@ restart).
 | Local web | 127.0.0.1:60080 | token required, link printed at start |
 | Shared web (`share_on_lan = true`) | LAN, self-signed HTTPS on 60443 | guest account with a password, otherwise refuses to start |
 
-### Guest account
+### Accounts
 
-A single guest account, usable by several people at once. Its password is set
-in Preferences > Interface and stored as an argon2 hash. Login attempts are
-limited (`login_max_attempts`). A session ends after 30 minutes without activity and
+Accounts are made in Preferences > Interface and kept in `accounts.json`, each with a
+name, a role and the argon2 hash of its password. An unknown name takes as long to
+refuse as a wrong password. Changing or removing an account ends its sessions. The
+single password of versions before 1.2.1 (`guest.hash`) is read as the account `guest`,
+which is also who signs in without a name. Login attempts are limited (`login_max_attempts`). A session ends after 30 minutes without activity and
 after 24 hours in any case; its consoles close with it (code 4401). The owner lists
 the sessions and ends one.
 
-Two roles: `owner` (window mode session or login from 127.0.0.1) and `guest`.
-The backend checks the rights on every route.
+Three roles: `owner` (window mode session or login from 127.0.0.1), `guest` and
+`viewer`. The backend checks the rights on every route.
+
+A viewer is a guest limited to what reads: any other method than GET answers 403.
+In their graphical console the server drops keys, mouse, clipboard and resize requests,
+and closes the connection on a message it does not know; in the serial console it
+drops what is typed.
 
 - Allowed to the guest: creating, deleting, changing, starting and stopping
   VMs, console, snapshots, clones, picking ISO images from the libraries and
@@ -249,11 +256,12 @@ The backend checks the rights on every route.
   (`/api/sharing`), the access fix of an ISO (`/api/isos/access/fix`), first
   run, uninstall, restart and closing actions (`/api/setup`, `/api/uninstall`,
   `/api/restart`, `/api/session`), importing a VM's disks from outside the
-  root (`/api/vms/{uuid}/import`), the host's USB storage devices and their
+  root (`/api/vms/{uuid}/import`), the host's USB devices and their
   connection to a VM (`/api/usb`, `/api/vms/{uuid}/usb`; a device the owner
   connected stays usable in the guest system), opening a library folder in
-  the host's file manager (`/api/library/folders/open`). There is no raw XML editor nor
-  PCI passthrough route, and every path stays confined.
+  the host's file manager (`/api/library/folders/open`). PCI devices and shared
+  folders (`/api/pci`, `/api/vms/{uuid}/passthrough`) are refused too. There is no raw
+  XML editor, and every path stays confined.
 
 The owner's token is only accepted from a loopback address; a guest's session
 cookie (HttpOnly, Secure, SameSite=Strict) only on the HTTPS listener. Both
@@ -406,14 +414,40 @@ running VM is detached, and the config and the file change only once the
 guest has released it. New q35 VMs get 14 `pcie-root-port` controllers so
 that hotplugged devices find a slot.
 
-## USB storage
+## USB devices
 
-`services/usb.py` reads `/sys`: USB devices with a mass storage interface
-(class 08), the block devices below them, their mount points
-(`/proc/self/mountinfo`), swap (`/proc/swaps`) and device mapper holders. A
+`backend/linux/usb.py` reads `/sys`: USB devices except hubs, the block devices below
+them, their mount points (`/proc/self/mountinfo`), swap (`/proc/swaps`), device mapper
+holders, and the network cards that are up. What the host uses is refused. A
 device is attached live as `<hostdev type='usb' managed='yes'>` by bus and
 device number; libvirt sets the owner and SELinux label of the device node,
 so the helper is not involved.
+
+## PCI devices
+
+`backend/linux/pci.py` lists the IOMMU groups. A group is given whole, in the definition
+of a VM that is off, as `<hostdev type='pci' managed='yes'>`: libvirt takes the devices
+from their drivers at the start and gives them back at the stop. A group is refused
+when it holds the boot screen, a network card that is up, a disk in use, a USB
+controller with a keyboard or a mouse, or a part of the computer itself. Clones do not
+keep PCI devices.
+
+## Shared folders
+
+A shared folder is a libvirt `<filesystem>` with the virtiofs driver. libvirt starts
+virtiofsd as root, so the definition names `/usr/bin/kvm-studio-virtiofsd` instead: it
+becomes the owner of the folder, without any capability and without a way back, then
+starts virtiofsd. Whoever writes in the guest writes as that person, a file of root
+stays closed, and no device node can be made. The folder has to belong to the person;
+the whole home folder, the VM library, and a folder that contains either are refused. An
+ISO library is shared read only.
+
+## Bridged networks on Windows
+
+`backend/windows/wire.py` runs in a process of its own next to the switch of the
+network, and carries frames between it and a card opened with Npcap. It hides from the
+VMs what is meant for the computer, refuses frames with the address of the computer, and
+ends with the switch. Npcap is loaded from `System32\Npcap` only.
 
 ## Proxmox VE servers
 
@@ -476,7 +510,8 @@ source goes to any destination.
 
 `services/backups.py` writes an OVA and a small JSON note beside it. On Linux,
 `backend/linux/live_copy.py` asks libvirt for a push backup of a running VM
-(`virDomainBackupBegin`), which gives the disks at one instant. The schedule is in
+(`virDomainBackupBegin`), which gives the disks at one instant; on Windows, QEMU is asked
+for the same through QMP. The schedule is in
 the metadata of the VM, so it follows it. Restoring is an ordinary import.
 
 ## Passwords of servers
@@ -499,8 +534,8 @@ server's own WebSocket (`webmks` ticket), which speaks RFB.
 
 ## Another KVM Studio
 
-`peers/` signs in to the HTTPS sharing of another computer with its guest
-password, and relays an allow-list of routes and the two console WebSockets
+`peers/` signs in to the HTTPS sharing of another computer with one of
+its accounts, and relays an allow-list of routes and the two console WebSockets
 under `/api/peers/{id}/api/`. Copies are in `peers/transfer.py`. The other computer applies the rights of its
 guest account: nothing more is possible from here than from a browser.
 
@@ -574,6 +609,12 @@ The core also runs on an in-memory backend (`tests/backend/fake_backend.py`),
 and the characterization tests (`tests/backend/characterization`) freeze the
 HTTP answers and every change sent to libvirt, with its XML.
 
+## Package repositories
+
+`packaging/repository.sh` builds the APT, DNF and pacman repositories in the release job
+of the CI, which signs them with a key kept as a secret of the repository. They are
+deployed to GitHub Pages and hold the latest release. The .rpm is signed as well.
+
 ## Installation
 
 The package installs `/opt/kvm-studio`, the `.desktop` launcher, the
@@ -596,7 +637,7 @@ questions in a terminal.
    shown and refuses it when anything changed in between. The rules are those
    of deleting a VM; a network still used by a kept VM stays.
 3. The package is removed by the `remove_package` helper operation, which runs
-   `dnf remove` (or `apt-get remove`) in a transient systemd unit
+   `dnf remove` (or `apt-get remove`, or `pacman -R`) in a transient systemd unit
    `kvm-studio-removal`: removing the package stops the helper itself.
 
 A plain `dnf remove` only removes the package files and prints a line pointing

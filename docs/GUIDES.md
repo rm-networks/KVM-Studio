@@ -9,6 +9,8 @@
 - [Connecting to another KVM Studio](#connecting-to-another-kvm-studio)
 - [Copying a VM from one place to another](#copying-a-vm-from-one-place-to-another)
 - [Files in and out of a VM](#files-in-and-out-of-a-vm)
+- [A folder shared with a VM](#a-folder-shared-with-a-vm)
+- [A graphics card, or another PCI device, for a VM](#a-graphics-card-or-another-pci-device-for-a-vm)
 - [Snapshots and backups](#snapshots-and-backups)
 - [A lab that starts in order](#a-lab-that-starts-in-order)
 - [Troubleshooting](#troubleshooting)
@@ -49,7 +51,7 @@ deleted, the editor names the VMs that use it.
 
 ## A VM on the local network (bridged)
 
-Linux only. In the Virtual Network Editor, Add Bridged asks for a wired card. A VM
+On Windows, install [Npcap](WINDOWS.md#bridged-networks) first. In the Virtual Network Editor, Add Bridged asks for a wired card. A VM
 plugged into this network gets its address from your router and is reached like
 any other computer. The settings of the card do not change.
 
@@ -92,11 +94,11 @@ licence can only be looked at.
 
 ## Connecting to another KVM Studio
 
-1. On the other computer, Edit > Preferences > Interface: set a guest password,
-   tick the sharing box, restart KVM Studio. Its address and fingerprint are shown
+1. On the other computer, Edit > Preferences > Interface: add an account, tick the
+   sharing box, restart KVM Studio. Its address and fingerprint are shown
    there.
 2. Here, File > Connect to Server, KVM Studio of another computer. Type the
-   address and the guest password, and compare the fingerprint.
+   address, the name and the password of the account, and compare the fingerprint.
 
 ## Copying a VM from one place to another
 
@@ -121,7 +123,28 @@ Copy Files sends or fetches several files and folders at once. They are compared
 once copied. A file that exists already is only replaced if you say so.
 
 Files travel through the agent, a few megabytes per second at best. For tens of
-gigabytes, use a network share between the VM and this computer.
+gigabytes, share a folder.
+
+## A folder shared with a VM
+
+On Linux, with the VM off: VM settings > Add > Shared folder. Choose a folder of yours
+and the name it has in the VM. In a Linux guest, the settings show the command that
+opens it:
+
+```bash
+sudo mount -t virtiofs docs /mnt
+```
+
+The VM writes there with your rights. Tick "Read only" when it should not write.
+
+## A graphics card, or another PCI device, for a VM
+
+On Linux. VT-d or AMD-Vi has to be on in the firmware settings of the computer, and on
+some Intel systems `intel_iommu=on` in the options of the kernel.
+
+With the VM off: VM settings > Add > PCI device. Devices listed together go together. Those
+this computer uses are greyed out, with the reason. The device leaves this computer when
+the VM starts and comes back when it stops.
 
 ## Snapshots and backups
 
@@ -131,7 +154,7 @@ lost with that disk. VM > Snapshot Manager takes them, by hand or automatically.
 A backup is a whole copy in another folder, best on another disk. VM > Backups sets
 the folder, how often, and how many to keep. Check reads a backup again and
 compares it with its digest. Restore makes a new VM and leaves the present one
-alone. On Linux the VM can run meanwhile. Scheduled backups are only made while KVM
+alone. The VM can run meanwhile. Scheduled backups are only made while KVM
 Studio is open.
 
 A backup holds neither the state of the TPM nor the UEFI variables.

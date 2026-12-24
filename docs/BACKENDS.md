@@ -21,6 +21,8 @@ read-only facets, each grouping the operations of one area:
 | `disks` | `size`, `expand`, `default_dir`, `add`, `remove` |
 | `options` | `get`, `update`, `after_reboot` |
 | `usb` | `devices`, `connect`, `disconnect` |
+| `pci` | `groups`, `of_vm`, `add`, `remove` |
+| `folders` | `all`, `add`, `remove` |
 | `snapshots` | `all`, `limits`, `check_new`, `take`, `revert`, `delete` |
 | `networks` | `all`, `bridges`, `free_number`, `free_subnet`, `create`, `plan_update`, `update`, `rename`, `set_state`, `delete`, `restore_defaults`, `port_forwards`, `set_port_forwards` |
 | `isos` | `access`, `fix_access`, `cdroms`, `declared_libraries`, `declare_library`, `withdraw_library` |

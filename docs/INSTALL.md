@@ -2,6 +2,53 @@
 
 This page is about Linux. For Windows, see [WINDOWS.md](WINDOWS.md).
 
+## Package repositories
+
+The simplest way: KVM Studio is then updated with the rest of the system. The
+repositories are signed with the key
+`B91A 9953 D58F 8A1A CDDB 059F B6CC 78F3 8084 05D8` and hold the latest release.
+
+Debian 13, Ubuntu 26.04 LTS (the file holds the key, trusted for this repository only):
+
+```bash
+sudo curl -fsSLo /etc/apt/sources.list.d/kvm-studio.sources https://rm-networks.github.io/KVM-Studio/kvm-studio.sources
+```
+
+```bash
+sudo apt update && sudo apt install kvm-studio
+```
+
+Fedora (dnf shows the fingerprint of the key and asks once):
+
+```bash
+sudo curl -fsSLo /etc/yum.repos.d/kvm-studio.repo https://rm-networks.github.io/KVM-Studio/kvm-studio.repo
+```
+
+```bash
+sudo dnf install kvm-studio
+```
+
+Arch Linux:
+
+```bash
+curl -fsSL https://rm-networks.github.io/KVM-Studio/kvm-studio.asc | sudo pacman-key --add -
+```
+
+```bash
+sudo pacman-key --lsign-key B91A9953D58F8A1ACDDB059FB6CC78F3808405D8
+```
+
+```bash
+printf '\n[kvm-studio]\nServer = https://rm-networks.github.io/KVM-Studio/arch\n' | sudo tee -a /etc/pacman.conf
+```
+
+```bash
+sudo pacman -Syu kvm-studio
+```
+
+To stop using a repository, delete its `kvm-studio.sources` or `kvm-studio.repo` file, or
+its section in `/etc/pacman.conf`.
+
 ## .rpm package (Fedora)
 
 Each release (tag `vX.Y.Z`) has its .rpm in the GitHub Releases; the CI also
@@ -26,6 +73,7 @@ Contents:
 | --- | --- |
 | `/opt/kvm-studio` | application, built interface, Python modules missing from the repositories (`vendor/`) |
 | `/usr/bin/kvm-studio` | launcher |
+| `/usr/bin/kvm-studio-virtiofsd` | starts the service of shared folders with the rights of their owner |
 | `/usr/share/applications/kvm-studio.desktop` | applications menu entry |
 | `/usr/share/applications/kvm-studio-uninstall.desktop` | "Uninstall KVM Studio" entry |
 | `kvmstudio-helper.socket` / `.service` | root helper, started on demand |
@@ -95,6 +143,27 @@ is used for the LAN sharing port when firewalld is not running.
 `sudo apt purge kvm-studio` removes them too. VMs and networks stay unless
 "Uninstall KVM Studio" was used.
 
+## Arch Linux
+
+The releases also carry a `.pkg.tar.zst`:
+
+```bash
+sudo pacman -U ./kvm-studio-*.pkg.tar.zst
+```
+
+Arch starts no service by itself. Turn libvirt on, and give your account access to it
+(the first-run assistant offers the second), then log in again:
+
+```bash
+sudo systemctl enable --now libvirtd.socket
+```
+
+```bash
+sudo usermod -aG libvirt "$USER"
+```
+
+`sudo pacman -R kvm-studio` removes the package files; VMs, networks and settings stay.
+
 ## System updates
 
 KVM Studio relies on the kernel (KVM modules), QEMU, libvirt, NetworkManager
@@ -123,7 +192,7 @@ and the firewall. What to know when they are updated:
   `kvmnet` bridge is created. The LAN sharing port is
   opened in firewalld permanently, so a reload keeps it.
 - **KVM Studio.** `dnf upgrade` (or `rpm -U`, `apt`, `dpkg -i`) keeps the
-  settings (`~/.config/kvm-studio`), the guest account, `helper.toml`, the
+  settings (`~/.config/kvm-studio`), the sharing accounts, `helper.toml`, the
   declared ISO libraries, the record of access rights and the port
   forwarding rules (`/var/lib/kvm-studio`); the helper restarts with the new
   code and the forwarding table is written again.

@@ -52,6 +52,9 @@ addresses from the local network, and other computers reach them directly.
   switch that accepts one address per port refuses them too.
 - A running VM moves to or from a bridged network at its next start.
 
+On Windows, the same button needs Npcap: see
+[WINDOWS.md](WINDOWS.md#bridged-networks).
+
 ## Addresses and DHCP
 
 - **Host address.** The host's own address can be anywhere in the subnet (for
@@ -155,6 +158,7 @@ nmcli device status
 | NAT | `<forward mode='nat'/>` with DHCP | MVP |
 | NAT port forwarding | nftables table `inet kvmstudio` managed by the helper; other tables are never changed | V1 |
 | Bridged (wired) | `<forward mode='bridge'>` with macvtap | 1.1.9 |
+| Bridged on Windows (wired) | frames carried by Npcap | 1.2.1 |
 | Transparent Bridged for Wi-Fi (proxy ARP and DHCP relay) | to prototype | V2 |
 
 VM cards are named `ks-<id>-<n>` (15 characters at most). The prefixes reserved

@@ -1,9 +1,9 @@
-# Tests of 1.2.0
+# Tests of 1.2.1
 
 What was tested, how, and what was not. Two kinds of tests are told apart:
 
-- **automatic**: run by the CI at each change, on Fedora 44, Debian 13, Ubuntu 26.04 and
-  Windows Server 2025, with real QEMU processes on Windows and libvirt's test driver
+- **automatic**: run by the CI at each change, on Fedora 44, Debian 13, Ubuntu 26.04,
+  Arch Linux and Windows Server 2025, with real QEMU processes on Windows and libvirt's test driver
   on Linux; the servers are imitated;
 - **real**: done by hand or by a script against real systems, before the release.
 
@@ -14,9 +14,30 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | This computer | Fedora 45, QEMU 11.1.3, libvirt 12.6 |
 | Proxmox VE | 9.3.1, one node |
 | ESXi | 9.0.0, one host |
+| Windows 10 | with Npcap 1.90 |
 | Two computers with KVM Studio | Debian 13, system libvirt with AppArmor, as VMs of the Proxmox VE server |
 
-## Real tests
+## Real tests of 1.2.1
+
+| Test | Result |
+| --- | --- |
+| Copies from and to Proxmox VE and ESXi, network cut for 40 s in the middle | go on, disks identical, nothing left behind |
+| Bridged on Windows 10: address asked to a real DHCP server, then 3000 large packets to the gateway and back | address given, 3000 out of 3000 come back; the network of the computer works before, during and after; nothing left running |
+| Speed of the same | 10 Mbit/s each way, in a test machine whose own network stack reached 21 Mbit/s one way. Not measured on a real computer |
+| Shared folder, Debian 13 with AppArmor and Fedora 45 with SELinux | root and an ordinary account of the guest write as the owner; a file of root and a device node are refused |
+| Shared folder, read only | every write refused |
+| Memory saved and restored while a folder is mounted | the guest goes on writing, open files included |
+| PCI: a sound card alone in its group | seen in the VM, given back to its driver at the stop |
+| PCI: group with the disk and the network cards of the computer, USB controller with a keyboard | refused |
+| USB: storage and keyboard connected to a running VM, then taken back | works |
+| USB: mounted storage, network card that is up | refused |
+| APT, DNF and pacman repositories added on Debian 13, Fedora 45 and Arch Linux | signatures accepted, package downloaded |
+| Package on Arch Linux, in a container | installs, starts, leaves nothing behind |
+
+The PCI and USB devices were those of a virtual machine used as a computer, not real
+hardware. No graphics card was given to a VM.
+
+## Real tests of 1.2.0
 
 | Test | Result |
 | --- | --- |
@@ -44,9 +65,11 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 
 ## Not tested for real
 
-- The Windows version on a desktop Windows 10 or 11: 1.2.0 was only run by the CI,
-  on Windows Server 2025, installation and removal included. 1.1.8 was tested on a
-  Windows 10.
+- A graphics card given to a VM, and a real USB device other than storage.
+- A shared folder in a Windows guest.
+- VMs on a real Arch Linux computer.
+- Npcap over a real network card.
+- Windows 11.
 - Clusters of Proxmox VE with several nodes, and versions older than 9.
 - ESXi 7 and 8, and a host under the free licence.
 - KWallet: only GNOME Keyring was.
@@ -56,7 +79,7 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 
 ## Where each request stands
 
-**There**: worked before 1.2.0. **New** or **better**: done and tested in 1.2.0.
+**There**: worked before 1.2.0. **New** or **better**: done and tested in 1.2.0 or 1.2.1.
 **Partial**: read the last column. **No**: not done.
 
 | Subject | State | What remains |
@@ -69,30 +92,30 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | ESXi administration | better | what its licence refuses |
 | Copies between all systems | better | the VM must be off |
 | Progress, speed, cancel, digests, room, cleanup | new | |
-| Taking up a cut copy | partial | only between two KVM Studio |
+| Taking up a cut copy | new | not after KVM Studio is closed |
 | Import of OVA, OVF and disks | new | |
-| Export | partial | OVA only, no OVF nor disk alone |
+| Export: OVA, OVF, disks alone | better | |
 | Virtual hardware | there | |
 | Snapshots: tree, names, sizes, lost, automatic | better | |
 | Bridged on Linux | there | no Wi-Fi |
-| Bridged on Windows | no | needs a signed driver, see [WINDOWS.md](WINDOWS.md#why-no-bridged-network) |
+| Bridged on Windows | new | needs Npcap; no Wi-Fi |
 | Network editor, reservations | better | VLAN only on servers |
 | Network diagram | new | view only |
 | Speed of the console | there | not measured again |
 | Copy and paste, display that follows, time | there | Wayland guests, Windows display |
-| Shared folders | no | see [LIMITATIONS.md](LIMITATIONS.md) |
+| Shared folders | new | Linux computers only |
 | Notices that stay closed | there | |
 | Files in and out of guests | better | a cut transfer starts again |
 | HTTPS sharing apart from web mode | there | |
 | Other KVM Studio | better | |
 | Sessions listed and ended | new | |
-| Accounts and roles for sharing | no | studied, planned |
+| Accounts and roles for sharing | new | no right for each VM |
 | Certificates, login limits, request origin checks | there | |
 | Passwords in the keyring | new | |
 | Activity log | new | |
 | Labs | new | no dependencies beyond the order |
-| Backups | new | on Windows, VM off |
-| USB | partial | storage devices only |
-| PCI and graphics card | no | |
+| Backups | new | |
+| USB | better | Linux computers only |
+| PCI and graphics card | new | Linux computers only; no graphics card tested |
 | Signed Windows installer | no | needs a certificate |
-| APT, COPR, AUR | no | |
+| APT, DNF and pacman repositories | new | our own, not COPR nor AUR |

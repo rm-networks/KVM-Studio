@@ -129,19 +129,21 @@ reservations (F-79), labs (F-121), backups (F-122), guests listed and logged out
 (F-126, F-127). What was tested, and how: [TESTS.md](TESTS.md). What does not
 work: [LIMITATIONS.md](LIMITATIONS.md).
 
+## 1.2.1: done
+
+What 1.2.0 left aside: bridged networks on Windows (F-75), shared folders (F-65), PCI and
+all USB devices (F-57), accounts and a role that only looks (F-100, F-128), copies with
+servers that go on after a cut (F-119), exports to OVF and to disk images (F-86), backups
+of a running VM on Windows (F-122), package repositories and Arch Linux.
+
 ## Next
 
 In this order:
 
 1. A signed installer for Windows. Without a certificate, SmartScreen warns.
-2. Bridged networks on Windows. It takes a signed driver that others maintain, and a
-   way back that never leaves the computer without its network. Not before both.
-3. Shared folders (virtiofs, F-65) and copy and paste out of a Wayland session.
-4. Several accounts for sharing, some of which only look.
-5. Easy Install (F-26), network diagnostics (F-78), USB devices other than
-   storage.
+2. Copy and paste out of a Wayland session.
+3. Easy Install (F-26), network diagnostics (F-78).
 
 ## Later
 
-Bridged over Wi-Fi (F-74), thumbnails, PCI passthrough, COPR and APT repositories,
-other distributions.
+Bridged over Wi-Fi (F-74), thumbnails, rights for each VM, other distributions.

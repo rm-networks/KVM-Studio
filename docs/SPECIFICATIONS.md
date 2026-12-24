@@ -15,7 +15,7 @@ Oct 22, 2026 · @Romain
 1. The organization of Workstation: library tree, VM tabs, summary, assistants, same menus and dialogs.
 2. Running either as desktop software (native window) or as a web interface that can be shared on the LAN with a guest account, never both at once.
 3. Every location can be changed: existing ISO folders (subfolders included, without import or copy), VM location.
-4. NAT and Host-only networks as precise as the Virtual Network Editor, working without tinkering; Bridged on wired cards (1.1.9, Linux).
+4. NAT and Host-only networks as precise as the Virtual Network Editor, working without tinkering; Bridged on wired cards (1.1.9, Windows 1.2.1).
 5. Virtual disks with the same range of choices as Workstation.
 6. Native text copy and paste between the host and the VMs, and guest tools installed in one click.
 7. A clean computer: no virtual card in the network applet, no Docker, complete uninstall.
@@ -69,7 +69,7 @@ A single Python backend drives libvirt; the same frontend shows either in a nati
 | Answer files | autounattend.xml (Windows), kickstart (Fedora/RHEL), preseed / autoinstall (Debian/Ubuntu) templates | Easy install with guest tools |
 | Privileged helper | `kvmstudio-helper`: root systemd service, Unix socket, polkit authorizations | The only root component: joining the libvirt group, opening the web port in the firewall, NAT port forwarding, ISO libraries and their access rights, uninstall |
 | OS detection | Internal profiles | Good defaults (virtio, UEFI, TPM) |
-| Packaging | .rpm and .deb packages built by the CI (nfpm), published in the GitHub Releases, then COPR and APT repositories | Double click to install, dependencies and uninstall handled by the distribution |
+| Packaging | .rpm and .deb packages built by the CI (nfpm), published in the GitHub Releases, and signed APT, DNF and pacman repositories (1.2.1) | Double click to install, dependencies and uninstall handled by the distribution |
 | Tests | pytest + `test:///default` URI, Playwright | Tests without a real VM, in GitHub Actions CI |
 
 **Interface modes (exclusive).** Chosen in Preferences > Interface, applied when the application restarts.
@@ -86,7 +86,7 @@ A single Python backend drives libvirt; the same frontend shows either in a nati
 
 Everything is set in Preferences and in the first-run assistant; the settings are stored as readable TOML, and installation goes through a .rpm or .deb package.
 
-**Files.** User settings in `$XDG_CONFIG_HOME/kvm-studio/config.toml`; helper settings in `/etc/kvm-studio/helper.toml`, its own state (declared ISO libraries, access rights it added) in `/var/lib/kvm-studio`; guest password stored hashed (argon2) in `$XDG_CONFIG_HOME/kvm-studio/guest.hash`. `kvm-studio --check` validates the configuration and tests libvirt, pools and ISO rights.
+**Files.** User settings in `$XDG_CONFIG_HOME/kvm-studio/config.toml`; helper settings in `/etc/kvm-studio/helper.toml`, its own state (declared ISO libraries, access rights it added) in `/var/lib/kvm-studio`; sharing accounts, their passwords hashed (argon2), in `$XDG_CONFIG_HOME/kvm-studio/accounts.json`. `kvm-studio --check` validates the configuration and tests libvirt, pools and ISO rights.
 
 ```toml
 [interface]
@@ -128,7 +128,7 @@ language = "en"           # "en" | "fr"
 1. Download `kvm-studio-<version>.x86_64.rpm` (Fedora) or `kvm-studio_<version>_amd64.deb` (Debian/Ubuntu) from the GitHub Releases.
 2. Double click: Discover or Software installs it with its dependencies (libvirt, qemu, python3-libvirt, edk2/OVMF, swtpm…). On the command line: `sudo dnf install ./kvm-studio-*.rpm` or `sudo apt install ./kvm-studio_*.deb`.
 3. The package installs `/opt/kvm-studio` (code + frontend), the launcher and the icon, the `kvmstudio-helper` service, the polkit rules, the NetworkManager hiding file and the firewall service definition.
-4. Updates: a new package from the Releases; later, COPR (Fedora) and APT (Debian/Ubuntu) repositories for automatic updates.
+4. Updates: the signed APT, DNF and pacman repositories (1.2.1), or a new package from the Releases.
 5. Uninstall: "Uninstall KVM Studio" assistant (see below); a plain `dnf remove` / `apt remove` only removes the package files.
 
 **First-run assistant** (the counterpart of the Workstation setup assistant): Welcome and license → Checks (VT-x/AMD-V, KVM module, nested virtualization, libvirt service) → Joining the `libvirt` group → Locations (VMs, ISO libraries) → Interface mode → Creating kvmnet1 and kvmnet8 → Done. It can be started again from Help.
@@ -163,7 +163,7 @@ The interface follows the layout, menus and dialogs of Workstation 17 (from scre
 | Virtual network editor | Section 6.8 |
 | Preferences | Section list on the left, settings on the right |
 | ISO picker | Tree of the ISO libraries, search, size, detected OS |
-| Login (shared web mode) | Guest account password, message during a temporary lockout; "Logged in as guest" banner afterwards |
+| Login (shared web mode) | Name and password of an account, message during a temporary lockout; "Logged in as guest" banner afterwards |
 
 Only what works is shown: an entry, a tile or a setting that is not available yet is hidden, never shown disabled with a "coming later" notice.
 
@@ -184,7 +184,7 @@ The Power submenu holds: Start, Shut Down Guest, Restart Guest, Suspend, Resume,
 
 The context menu of a VM in the library holds Open in a Tab, the power actions, Snapshot Manager…, Clone…, Rename, Move To, Delete, then Settings… (Ctrl+D) last, after a separator, as in the VM menu. The context menu of a folder, or of My Computer, starts with New Virtual Machine…, which opens the assistant with that folder chosen.
 
-Removable Devices lists the CD/DVD drives of the VM, then the USB storage devices plugged into the host (F-57).
+Removable Devices lists the CD/DVD drives of the VM, then the USB devices plugged into the host (F-57).
 
 Every dialog over the main window (settings, Preferences, network editor, snapshot manager, assistants) moves by its title bar, part of it always staying on screen, and opens centred again each time.
 
@@ -283,7 +283,7 @@ The library folders are real folders on disk: what the user sees in the tree mat
 - **F-54** Display (virtio-gpu, qxl, vga), sound card, USB controller, serial port, TPM.
 - **F-55** Firmware and boot: boot order, boot menu, Secure Boot. When a VM started on a CD placed first in the boot order reboots (end of an installation), the first disk moves ahead of the CD and the VM starts again on it; the CD stays inserted, second. Done by the backend while it runs.
 - **F-56** Raw XML editor with validation before applying (owner only).
-- **F-57** USB passthrough, owner only. USB storage (1.1): VM > Removable Devices lists the host's USB devices with a mass storage interface (never a SATA or NVMe disk, removable or not), with name, size and mount point; a click connects one to the running VM by bus and device number, live only, or disconnects it. A device whose disk or partitions are mounted, used as swap or held by device mapper stays with the host, and the refusal names the mount point; KVM Studio never unmounts. A VM without a USB controller gets a qemu-xhci one. libvirt hands the device to QEMU (owner, SELinux label): no root operation. Other USB devices and "connect at every start" (V2). PCI passthrough (later).
+- **F-57** USB passthrough, owner only. USB storage (1.1): VM > Removable Devices lists the host's USB devices with a mass storage interface (never a SATA or NVMe disk, removable or not), with name, size and mount point; a click connects one to the running VM by bus and device number, live only, or disconnects it. A device whose disk or partitions are mounted, used as swap or held by device mapper stays with the host, and the refusal names the mount point; KVM Studio never unmounts. A VM without a USB controller gets a qemu-xhci one. libvirt hands the device to QEMU (owner, SELinux label): no root operation. The other USB devices (1.2.1) follow the same rules; a network card that is up stays with the host, a keyboard or a mouse asks first. PCI devices (1.2.1): VM settings > Add, VM off, by whole IOMMU groups that the host does not use. "Connect at every start" (V2).
 
 ### 6.7 Console and guest integration
 
@@ -292,7 +292,7 @@ The library folders are real folders on disk: what the user sees in the tree mat
 - **F-62** Send Key: the key combinations of Preferences > Hotkeys (added, changed, renamed, removed, defaults restored; by default Ctrl+Alt+Del, Ctrl+Shift+Esc, Win, Win+R, Win+L, Win+D, Alt+Tab, Alt+F4, Ctrl+Alt+F1…F7, Print Screen), sent as key presses (keysym and physical key), never as typed text. A LAN guest uses the default list. Grab Input (Ctrl+G).
 - **F-63** Serial console (xterm.js) for firewalls and appliances: a running VM with a serial console shows Screen and Serial Console views above its console, and opens on the serial one when it has no display. The stream comes from libvirt (`virDomainOpenConsole`), without taking over a console already open elsewhere (`virsh console`), so the VM keeps working in virt-manager.
 - **F-64** Install the guest tools on an existing VM (VM > Install Guest Tools): KVM Studio builds a small CD (label `KS_TOOLS`) in its own folder `<location>/KVM-Studio/Tools`, never in an ISO library, and inserts it in one CD/DVD drive of the VM: a drive that already holds it, else an empty one, else one holding something (the Windows setup ISO, for instance); on a running VM a drive that is only in the config comes last. What the drive held before is written in `<metadata>` and put back at eject. A SATA drive is added only when the VM has none; on a running VM it appears after the VM is shut down and started again (a reboot inside the guest is not enough), and the dialog says so. Windows: the CD holds `autorun.inf`, `Install-Tools.bat` and `virtio-win-guest-tools.exe`, copied with `xorriso` from the `defaults.virtio_win_iso` ISO, which is only read; this installer includes the virtio drivers, qemu-guest-agent and spice-vdagent. `Install-Tools.bat` asks for elevation and runs the installer with `/quiet /norestart` from its own drive, or from another drive when it is not there; `/unattended` skips the pauses (guest-exec), and the exit code is the installer's (0 or 3010 give 0). In Preferences > Virtual machines, the virtio-win ISO is chosen with Browse (the ISO picker of the libraries, in window and web mode alike) or typed; a path outside the libraries offers to add its folder as a library (helper, administrator password), and a ? button explains what the ISO is for and links to two stable documentation pages, the Fedora guide on Windows virtual machines with the virtio drivers and the README of the virtio-win project, opened in the default browser; there is no direct link to the ISO and no download button: KVM Studio downloads nothing, and the user alone is responsible for what they download. Before inserting, the dialog tells apart a virtio-win ISO that is not set, no longer exists, is outside the ISO libraries (with a button to add its folder as a library), or has no installer at its root. Linux: `install.sh` detects the package manager (apt, dnf, zypper, pacman), installs qemu-guest-agent and spice-vdagent and enables the services. The user starts the installation inside the VM (double click, autorun, or a short command shown with a Copy button): nothing depends on the guest keyboard layout. The agent channel is added to the VM when missing. The dialog shows the real state of each step (installer copied, drive used, installation, agent), asks qemu-guest-agent every 5 s for 10 min at most, then offers to eject the CD.
-- **F-65** Shared folders host → VM through virtiofs.
+- **F-65** Shared folders through virtiofs (1.2.1, Linux, owner only): a folder of the user, read only or not, served with their rights and never those of root.
 - **F-66** VM screenshot (clipboard and/or file).
 - **F-67** Live thumbnails of the running VMs.
 - **F-68** Copy Files (owner only): files and folders, several at once, between this computer and a running VM, through the guest agent; compared once copied. A file already there is only replaced on request.
@@ -304,7 +304,7 @@ The library folders are real folders on disk: what the user sees in the tree mat
 - **F-72** Host-only: isolated network, "Connect a host virtual adapter" box (the host has an IP on this network or not), optional DHCP. The host address can be anywhere in the subnet (the DHCP range moves off it); DHCP Settings choose the gateway DHCP announces (none, which is libvirt's default, the host, or another address such as a firewall VM); KVM Studio reserves no DHCP address. Changes that restart the network list the running VMs that use it and ask before stopping and starting them again (details in NETWORKING.md).
 - **F-73** NAT: outside access through the host IP, DHCP, NAT settings (gateway, TCP/UDP port forwarding) handled in an nftables table of KVM Studio's own. NAT Settings > Port Forwarding as in Workstation (Host port, Type, VM IP address, VM port, Description; Add, Remove, Properties): the administrator writes the VM address, KVM Studio neither looks it up nor reserves it; the host address is 127.0.0.1 by default and can be any address, 0.0.0.0 included, without a confirmation; a host port already in use is only mentioned. The helper checks protocol, ports, addresses and that the VM address is in the network's subnet read from libvirt (details in NETWORKING.md, with the limit of libvirt's own rules for connections from other machines).
 - **F-74** Transparent Bridged (V2): small transparent router with proxy ARP + DHCP relay, for Wi-Fi, without touching the user's connection. To prototype before committing (boxes refusing the DHCP relay, corporate networks with port security).
-- **F-75** Bridged on a wired card (1.1.9, Linux): a libvirt network in bridge mode on a card the user chooses. The card keeps its settings, nothing appears in the network applet, and a VM and the host do not reach each other through it (macvtap).
+- **F-75** Bridged on a wired card (1.1.9, Linux): a libvirt network in bridge mode on a card the user chooses. The card keeps its settings, nothing appears in the network applet, and a VM and the host do not reach each other through it (macvtap). On Windows (1.2.1), frames are carried by Npcap, which the user installs.
 - **F-76** Quick lab segments (LAN-1, LAN-2, DMZ…) = Host-only without a host adapter.
 - **F-77** Clean computer: every network created by KVM Studio has a bridge named `kvmnetN`, whatever its displayed name (for example Host-Only-3); VM cards `ks-*`; they and the `vnet*` cards libvirt names itself are declared unmanaged in NetworkManager → invisible in the network applet (`virbr*` and the other interfaces are left alone). `kvm-studio --check` reports a missing `/etc/NetworkManager/conf.d/90-kvm-studio.conf` and prints the sudo command installing it.
 - **F-78** Network diagnostics: IP routing, nftables, subnet overlap with the LAN, Docker or a firewall blocking forwarding, with a fix offered.
@@ -318,7 +318,7 @@ The library folders are real folders on disk: what the user sees in the tree mat
 - **F-83** Automatic snapshots (1.2.0): taken while the VM runs and KVM Studio is open, with the number to keep.
 - **F-84** Full clone and linked clone (details in 6.9.1).
 - **F-85** Import (1.2.0, owner only) of OVA, OVF and disks alone (VMDK, VDI, VHD, VHDX, QCOW2, raw): checksums compared, hardware translated, what has no equivalent listed. The file is only read, and an image that refers to another file is refused.
-- **F-86** Export to OVA (1.1.7), owner only: VM > Manage > Export to OVA… writes one `.ova` file (OVF descriptor, compressed VMDK disks, SHA-256 manifest) in a folder of the host, in the background. The VM must be powered off and stays unchanged. Snapshots, the TPM state and the UEFI variables are not part of the format.
+- **F-86** Export (OVA 1.1.7, OVF and disks alone in QCOW2, VMDK, VDI, VHDX or raw 1.2.1), owner only: VM > Manage > Export… writes, in OVA, one `.ova` file (OVF descriptor, compressed VMDK disks, SHA-256 manifest) in a folder of the host, in the background. The VM must be powered off and stays unchanged. Snapshots, the TPM state and the UEFI variables are not part of the format.
 - **F-87** Templates (1.1.7): VM > Manage > Convert to Template on a powered-off VM without snapshots. A template never starts, its disks are read only and its hardware is not changed; it is only cloned, linked by default. Convert to Virtual Machine undoes it, except while linked clones depend on it.
 
 #### 6.9.1 Cloning (F-84)
@@ -343,12 +343,13 @@ The library folders are real folders on disk: what the user sees in the tree mat
 
 ### 6.11 LAN sharing and guest account (web mode, window mode since 1.1.9)
 
-- **F-100** A single guest account, password set by the owner in Preferences > Interface, usable by several people at once.
+- **F-100** Accounts made by the owner in Preferences > Interface (1.2.1; a single guest account before), each with its password, usable by several people at once.
 - **F-101** The guest manages VMs like the owner: create, delete, change the settings, start/stop, console, snapshots, clones.
-- **F-102** The guest does not touch the host: no access to Preferences, the network editor, the ISO libraries or LAN sharing; no raw XML editor; no passthrough (physical disk, PCI), and no listing, connecting or disconnecting of host USB devices (a device the owner connected stays usable in the guest system); no import of a VM's disks from outside the root; VM cards on `kvmnet` networks only. Their Edit menu shows these entries greyed out, and Language, whose choice stays in their browser and never changes the host's language.
+- **F-102** The guest does not touch the host: no access to Preferences, the network editor, the ISO libraries or LAN sharing; no raw XML editor; no passthrough (physical disk, PCI, shared folder), and no listing, connecting or disconnecting of host USB devices (a device the owner connected stays usable in the guest system); no import of a VM's disks from outside the root; VM cards on `kvmnet` networks only. Their Edit menu shows these entries greyed out, and Language, whose choice stays in their browser and never changes the host's language.
 - **F-103** Path confinement: a guest can only attach disks from the `KVM-Studio` root and ISO images from the declared libraries. Checked by the backend, not only in the interface.
 - **F-104** Shared console: several people on the same VM see the same screen and share keyboard and mouse; "N people connected" indicator. From two people on, the guest resolution is not changed (Autofit Guest greyed out, resize requests dropped by the server); each one sees the picture scaled to the window. With one person left, Autofit Guest applies again.
 - **F-105** Login security: self-signed HTTPS (TLS 1.2 or later, AEAD suites), hashed password, temporary lockout after 5 attempts counted before the check, sessions expired after inactivity.
+- **F-128** Read-only accounts (1.2.1): every change is refused by the server, consoles are shown without passing keys, mouse or clipboard on.
 - **F-106** Port opened and closed automatically in the firewall (firewalld or ufw) when LAN sharing is turned on or off.
 
 ### 6.12 Servers and other computers (1.1.7, extended in 1.1.9)
@@ -361,13 +362,13 @@ Owner only, like everything that concerns other computers.
 - **F-113** Copy a VM to a server: disks and UEFI variables are uploaded through the API to a storage with the content type Import (Proxmox VE 8.4 or later), imported, then the uploads are removed.
 - **F-114** Copy a VM from a server: Proxmox VE has no API to download a disk, so the disks are read over SSH as root, which takes a connection as `root@pam` with its password. The SSH key is confirmed like the certificate.
 - **F-115** ESXi servers (1.1.9): signing in as for Proxmox VE. Power, console, settings, snapshots, new VMs, datastores, disc images and networks (port groups); the network the server itself uses is never changed. No clone, guest files or shell. Copies: F-119. A free licence only allows looking.
-- **F-116** The KVM Studio of another computer (1.1.9): with its guest password, its VMs are in the library and do what its guest may do there. Copies: F-123.
+- **F-116** The KVM Studio of another computer (1.1.9): with one of its accounts, its VMs are in the library and do what that account may do there. Copies: F-123.
 - **F-117** Drag and drop (1.1.9): a VM dropped on a Proxmox VE server is copied there, from this computer or from another server; dropped on a folder, it is copied here. A dialog asks for the storage, the network and the name first.
 - **F-118** Activity (1.2.0, owner only): Help > Activity shows the operations under way (speed, amount, time left, cancel) and the log of what was done, by whom, and what failed. No password nor content is written there.
 - **F-119** Copies of VMs from and to ESXi (1.2.0), over HTTPS, each disk compared with its checksum; also between ESXi and Proxmox VE.
 - **F-120** Care of snapshots (1.2.0): free names and descriptions, tree, sizes, snapshots found in a disk but unknown to the hypervisor, room checked first.
 - **F-121** Labs (1.2.0): the VMs of a library folder start in ranks with a pause between them, and shut down in the opposite order.
-- **F-122** Backups (1.2.0, owner only): whole copies in OVA in a chosen folder, on demand or scheduled, checked, restored as a new VM. Of a running VM on Linux, of a VM that is off on Windows.
+- **F-122** Backups (1.2.0, owner only): whole copies in OVA in a chosen folder, on demand or scheduled, checked, restored as a new VM. Of a running VM too, on Windows since 1.2.1.
 - **F-123** Copies of VMs between two KVM Studio (1.2.0), both ways, with the rights of the guest account. Each disk goes with its SHA-256 digest, goes on after a cut, and is checked before QEMU opens it.
 - **F-124** Who is logged in (1.2.0): the owner sees the guests and logs one out, consoles included.
 - **F-125** Password of a server kept by the keyring of the system (1.2.0), only when the box is ticked.
@@ -386,8 +387,8 @@ The MVP is Romain's personal tool on Fedora: installed from the .rpm, it builds 
 | MVP | Romain, Fedora | F-01, F-02, F-03, F-04, F-10, F-12, F-20, F-22, F-24, F-30, F-31, F-33, F-34, F-35, F-40, F-41, F-52, F-53, F-60, F-61, F-62, F-64, F-70, F-71, F-72, F-73 (without port forwarding), F-76, F-77, F-90, F-93, F-94 (window + local web), F-95 (.rpm + first run) | OPNsense 3 NIC lab + Windows 11 installed, guest tools in one click, copy and paste OK, clean network applet |
 | Before V1 | Romain, Fedora | F-36, F-84, English as the source language, redesign of the interface, vnet* hidden from NetworkManager | Acceptance feedback of 0.1.0 handled |
 | V1 | Friends, Fedora + Debian/Ubuntu | F-05, F-11, F-13, F-21, F-23, F-25, F-42 to F-45, F-50, F-51, F-54, F-55, F-63, F-73 (port forwarding), F-80 to F-82, F-91, F-92, F-95 (.deb), F-100 to F-106 (LAN sharing + guest account) | A friend installs the .deb or the .rpm and builds their lab alone; working together on the LAN |
-| V2 | Public | F-26 (Easy Install), F-44 (host mount), F-46, F-56, F-57 (other USB devices), F-65 (virtiofs), F-66, F-67, F-74 (Bridged over Wi-Fi), F-78, COPR/APT repositories | A former Workstation user moves their VMs over for good |
-| Later | Public | Other distributions (Arch, openSUSE), PCI passthrough, shareable lab templates | - |
+| V2 | Public | F-26 (Easy Install), F-44 (host mount), F-46, F-56, F-66, F-67, F-74 (Bridged over Wi-Fi), F-78 | A former Workstation user moves their VMs over for good |
+| Later | Public | Other distributions, shareable lab templates | - |
 
 Advised order in the MVP: foundation → UTF-8 copy and paste prototype → list and states → life cycle → library folders → kvmnet + hiding → ISO picker → assistant → console + copy and paste + guest tools → several NICs → .rpm package.
 
@@ -431,10 +432,10 @@ Advised order in the MVP: foundation → UTF-8 copy and paste prototype → list
 
 - Name KVM Studio; no reverse engineering.
 - Path personal → friends → public; MVP Fedora, V1 Fedora + Debian/Ubuntu.
-- Exclusive window and web modes; LAN sharing in V1 with a single guest account, self-signed HTTPS.
+- Exclusive window and web modes; LAN sharing in V1 with a single guest account, self-signed HTTPS; several accounts since 1.2.1.
 - Guest: full VM management, no access to the host settings, confined paths.
 - Text copy and paste only, through qemu-vdagent; guest tools from a small CD started by the user, and Easy Install (answer files).
-- NAT and Host-only networks (kvmnet1, kvmnet8); Bridged on wired cards since 1.1.9.
+- NAT and Host-only networks (kvmnet1, kvmnet8); Bridged on wired cards since 1.1.9, on Windows since 1.2.1.
 - No Docker; interfaces hidden in NetworkManager.
 - GPL-3.0 license; code and commits in English, English interface with French.
 - V1 target Ubuntu: 26.04 LTS.
@@ -449,7 +450,7 @@ Advised order in the MVP: foundation → UTF-8 copy and paste prototype → list
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
 | Scope too wide for a project run by one person | Never a usable version | Strict MVP, next phase only after the acceptance of the previous one |
-| Guest account = libvirt access ≈ root access to the host | Takeover of the PC | Rights limited to the VMs, paths confined and checked by the backend, no raw XML or passthrough |
+| Guest account = libvirt access ≈ root access to the host | Takeover of the PC | Rights limited to the VMs, paths confined and checked by the backend, no raw XML, passthrough or shared folder |
 | Guest tools installation | Command typed wrongly (AZERTY/QWERTY layout) | Nothing is typed in the guest: a CD started by the user, checked through the agent afterwards |
 | Answer files specific to each OS version | Easy install failing | Templates tested per version, manual installation as a fallback |
 | Root helper | Attack surface | Minimal API, validated inputs, polkit, mandatory review of the PRs touching it |

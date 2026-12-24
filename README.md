@@ -25,13 +25,14 @@ On both, VMs keep running when KVM Studio closes.
 - Virtual network editor: NAT, host-only and bridged networks, DHCP, NAT port
   forwarding. The host network applet stays free of KVM Studio's interfaces.
 - Import of OVA and OVF files, and of VMDK, VDI, VHD, VHDX, QCOW2 and raw disks.
-- Backups: whole copies on another disk, on demand or scheduled, while the VM runs on
-  Linux.
+- Backups: whole copies on another disk, on demand or scheduled, while the VM runs.
 - Labs: a folder of VMs that start in order.
 - Snapshots (with or without the memory, by hand or automatic), clones, disks added, removed and
-  expanded, USB storage devices of the host connected to a running VM.
+  expanded.
+- On Linux: folders of the computer shared with a VM, and its USB and PCI devices given
+  to one.
 - Templates that only serve to make full or linked clones, and export of a VM
-  to an OVA file.
+  to OVA, OVF or disk images.
 - Proxmox VE and ESXi servers in the library: consoles, settings, new VMs,
   snapshots, networks and disc images.
 - The KVM Studio of a colleague, shared on the local network, in the same
@@ -62,6 +63,9 @@ package first (the command prints `OK` for the downloaded file):
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
+On Debian, Ubuntu, Fedora and Arch Linux, a signed repository brings the updates with
+those of the system: [docs/INSTALL.md](docs/INSTALL.md#package-repositories).
+
 Fedora:
 
 ```bash
@@ -72,6 +76,12 @@ Debian and Ubuntu:
 
 ```bash
 sudo apt install ./kvm-studio_*.deb
+```
+
+Arch Linux:
+
+```bash
+sudo pacman -U ./kvm-studio-*.pkg.tar.zst
 ```
 
 Windows: run `kvm-studio-<version>-x64-setup.exe`. A few features do not exist
@@ -93,8 +103,8 @@ virtual networks.
 - **Web mode**: the same interface in a browser on the same computer, with an
   icon in the notification area.
 - **Sharing on the local network** (in both modes): other computers reach the
-  VMs over HTTPS with a guest account protected by a password. The guest
-  manages virtual machines, not the host.
+  VMs over HTTPS with accounts you make, each with its password. They manage
+  virtual machines, or only look at them, and never reach the host.
 
 The mode is chosen in Edit > Preferences > Interface.
 
@@ -102,8 +112,8 @@ The mode is chosen in Edit > Preferences > Interface.
 
 The only component running as root is a small helper with a fixed list of
 operations, each authorized by polkit. The interface runs as the user and
-its server listens on 127.0.0.1 with a per-session token, plus HTTPS with a
-guest account when LAN sharing is on. See [SECURITY.md](SECURITY.md).
+its server listens on 127.0.0.1 with a per-session token, plus HTTPS with
+password-protected accounts when LAN sharing is on. See [SECURITY.md](SECURITY.md).
 
 ## Documentation
 
