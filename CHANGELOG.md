@@ -28,6 +28,9 @@ Fixed:
 
 - Copying a disk over 2 GB to ESXi failed in 1.2.3: the disk was sent in pieces, which
   ESXi refuses. It is sent in one file again. If it is cut, that disk starts again.
+- On Windows, starting a VM while others used the same virtual network could end that
+  network, port forwarding included, until the next VM was started.
+- A VM just copied to a slow storage was refused as an unreadable image.
 - A disc image too large for a Proxmox VE server filled its system disk. The room is now
   checked before anything is sent.
 

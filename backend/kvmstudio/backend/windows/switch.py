@@ -128,6 +128,10 @@ class Switch:
         """Create a network end and plug it into the hub."""
         try:
             self._qmp.execute("netdev_add", **netdev)
+            if netdev["type"] == "stream":
+                # QEMU ends when a frame comes before it listens there. Down, the end takes
+                # none; QEMU puts it up when the VM connects.
+                self._qmp.execute("set_link", name=name, up=False)
             self._qmp.execute(
                 "netdev_add", type="hubport", id=f"hub-{name}", hubid=HUB, netdev=name
             )

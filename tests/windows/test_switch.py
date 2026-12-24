@@ -7,6 +7,7 @@ import ipaddress
 import shutil
 import socket
 import struct
+import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -128,6 +129,29 @@ def test_two_vms_of_a_network_reach_each_other(folder: Path, nat: Switch) -> Non
     a, b = Cable(folder, A), Cable(folder, B)
     frame = b.mac + a.mac + b"\x88\xb5" + b"hello".ljust(46, b"\0")
     assert a.reaches(b, frame)
+
+
+def test_a_card_is_plugged_while_another_vm_talks(folder: Path, nat: Switch) -> None:
+    nat.plug(A)
+    a = Cable(folder, A)
+    frame = BROADCAST + a.mac + b"\x88\xb5" + bytes(46)
+    over = threading.Event()
+
+    def talk() -> None:
+        with contextlib.suppress(OSError):
+            while not over.is_set():
+                a.send(frame)
+
+    talking = threading.Thread(target=talk)
+    talking.start()
+    try:
+        for _ in range(60):
+            nat.unplug(B)
+            nat.plug(B)
+        assert Cable(folder, B).receive() == frame
+    finally:
+        over.set()
+        talking.join()
 
 
 def test_dhcp_gives_the_first_address_of_the_range(folder: Path, nat: Switch) -> None:
