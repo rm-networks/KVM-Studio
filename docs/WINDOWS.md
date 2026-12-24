@@ -88,6 +88,12 @@ computer do not reach each other through that network, and Wi-Fi cards are not o
 With Npcap open to every account, any program you run can read and send frames on the
 network. If that matters on this computer, forward a port on `0.0.0.0` instead.
 
+## Backups while KVM Studio is closed
+
+With a backup or a snapshot scheduled, KVM Studio adds a task named "KVM Studio" to the
+Task Scheduler. It starts every fifteen minutes in your session, without a window, does
+what is due and ends. The task goes with the last schedule, or with the program.
+
 ## Files
 
 | | |

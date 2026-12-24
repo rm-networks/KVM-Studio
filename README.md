@@ -17,15 +17,18 @@ On both, VMs keep running when KVM Studio closes.
 - VM library with folders, tabs, and a New Virtual Machine assistant with
   profiles (Windows 11, Windows 10, Windows Server, Linux, firewall with three
   network cards and a serial console, nested hypervisor).
+- Easy Install: Windows 11, Windows Server and Ubuntu Server install themselves, without
+  questions.
 - ISO picker over read-only ISO libraries.
 - Console with full screen, copy and paste of text, and a guest display that
   follows the window; serial console for firewalls and appliances. Several
-  people can share the console of a VM. A guest running a Wayland session does
-  not send its copies to the host yet.
+  people can share the console of a VM. In a guest with GNOME on Wayland,
+  copies do not reach the host.
 - Virtual network editor: NAT, host-only and bridged networks, DHCP, NAT port
-  forwarding. The host network applet stays free of KVM Studio's interfaces.
+  forwarding, and a diagnosis in plain words. The host network applet stays free of KVM Studio's interfaces.
 - Import of OVA and OVF files, and of VMDK, VDI, VHD, VHDX, QCOW2 and raw disks.
-- Backups: whole copies on another disk, on demand or scheduled, while the VM runs.
+- Backups: whole copies on another disk, on demand or scheduled, while the VM runs, KVM Studio
+  open or not.
 - Labs: a folder of VMs that start in order.
 - Snapshots (with or without the memory, by hand or automatic), clones, disks added, removed and
   expanded.

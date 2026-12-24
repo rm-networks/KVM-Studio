@@ -122,6 +122,17 @@ package deletes the table.
   network. KVM Studio does not change that table: opening a forwarded port to
   the LAN needs a rule of the administrator's.
 
+## Diagnosis
+
+Edit > Virtual Network Editor > Diagnose (owner only) reads the state of the computer and
+of the virtual networks, and says what is wrong in plain words: cards without cable or
+address, no gateway, a gateway that does not answer, names not found, a virtual network
+stopped or that gave no address, two networks with the same addresses, traffic blocked by
+another program. Type an address, and a port if you like, to try it.
+
+Everything is only read: `ping`, a name lookup and one connection. Nothing is changed.
+A gateway may refuse ping and work well; the result says so.
+
 ## Hidden from the network applet
 
 The package installs `/etc/NetworkManager/conf.d/90-kvm-studio.conf`, which

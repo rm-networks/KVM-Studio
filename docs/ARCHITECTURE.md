@@ -323,10 +323,19 @@ updates and resolution changes made by the guest itself are not affected.
   on Linux. Nothing is typed for them, so the keyboard layout does not matter.
   qemu-guest-agent then confirms that the agent answers, and ejecting puts back
   what the drives held before.
-- **Easy install.** The assistant collects user, password, language, keyboard
-  and an optional product key, then generates the answer file (autounattend.xml,
-  kickstart, preseed, autoinstall) on a small separate ISO. The source ISO is
-  never changed. Targets: Windows 10/11/Server, Fedora/RHEL, Debian, Ubuntu.
+- **Easy install.** `services/install_media.py` reads which system an image holds, and
+  in which editions: the label of the volume for Ubuntu, the description inside
+  `install.wim` for Windows, on UDF. `services/answers.py` writes the answers
+  (`autounattend.xml`, or `autoinstall` for Ubuntu) and `services/easy_install.py` puts
+  them on a small CD of their own; the source image is only read. Windows finds the file
+  by itself, after a few presses of Enter for its "press any key". Ubuntu only skips its
+  question when the kernel is started with `autoinstall`, so the first start uses the
+  kernel of the image directly, without changing the definition of the VM.
+  The installer powers the VM off when it is done. The CDs are then taken out, the
+  answers deleted and the VM started. What says that an installation is under way is
+  the CD file itself, `install-<uuid>.iso` in the tools folder: nothing is lost when
+  KVM Studio closes in between. The CD holds the password (hashed for Ubuntu, readable
+  for Windows, which takes nothing else): it is readable by this account and QEMU only.
 
 ## Copy and paste
 
@@ -339,7 +348,8 @@ runs. Guest to host depends on the agent seeing the copy:
 | Guest session | Host to guest | Guest to host |
 |---|---|---|
 | Linux, X11 (Plasma X11, GNOME on Xorg, Xfce...) | Yes | Yes |
-| Linux, Wayland (Plasma, GNOME) | Yes | No: only text copied from an X11 (XWayland) application |
+| Linux, Wayland, Plasma and the compositors with a data control protocol | Yes | Yes, with the guest tools of 1.2.4 |
+| Linux, Wayland, GNOME | Yes | No: only text copied from an X11 (XWayland) application |
 | Windows, with the guest tools | Yes | Yes |
 
 Why Wayland differs: `spice-vdagent` (0.22 in Debian 13) is an X11 client, and
@@ -353,14 +363,14 @@ available`), so nothing arrives. After that first failure the guest stops
 announcing for the rest of the session: a second copy produces nothing at all.
 The same test in a Plasma X11 session delivers the text, accents included.
 
-What that means in use: copying in a Wayland guest looks as if nothing
-happened, and the host keeps whatever it had before. Workarounds: log in to an
-X11 session (on Plasma: "Plasma (X11)" at the login screen), or copy from an
-X11 application (a terminal started with `QT_QPA_PLATFORM=xcb`, for example). A
-script that copies the Wayland clipboard into the X11 one (`wl-paste --watch`)
-was tried and works only some of the time, so it is not provided; a Wayland
-agent of our own, delivered on the `KS_TOOLS` CD, is the real answer and is not
-part of this version.
+The guest tools therefore bring an agent of our own, `kvm-studio-clipboard`, started
+with the session. In a Wayland session it takes the place of `spice-vdagent`: it speaks
+the same protocol with the `spice-vdagentd` service, and reads and writes the clipboard
+with `wl-paste` and `wl-copy`. That takes a compositor that lets a program without a
+window see the clipboard (`ext-data-control` or `wlr-data-control`): Plasma, Sway,
+Hyprland and others do, GNOME does not. There, and in an X11 session, the agent ends at
+once and `spice-vdagent` works as before. Under GNOME, use an X11 application for the
+copy.
 
 The Linux guest tools install `spice-vdagent` and `qemu-guest-agent`; the
 agent starts with the next graphical session. On Windows, the virtio-win guest
@@ -497,14 +507,26 @@ source goes to any destination.
   another file.
 - What an operation makes, here or on a server, is written down in a small locked
   file (`services/unfinished.py`). One found unlocked at the next start belongs to
-  an operation that was cut, and is cleaned up; on a server, at the next
-  connection.
+  an operation that was cut. A copy between machines, or of a file to a VM, keeps what
+  it needs to go on: it is offered again on Home, and goes on from the last piece both
+  sides have. Anything else is cleaned up; on a server, at the next connection.
+- ESXi refuses a disk in several pieces, so a disk sent there is one file. When its
+  sending is cut, that disk starts again; the disks already sent are kept.
 - Between two KVM Studio, one side only answers requests (`services/handover.py`,
   `/api/handover`), so that a computer behind a firewall can still copy both ways.
   Disks travel as qcow2 in pieces with their place, which is how a cut copy goes
   on, and with a SHA-256 digest. A copy nobody asks about for 30 minutes is
   dropped. The routes are open to guests, held to the same limits as the creation
   of a VM.
+
+## Work without a window
+
+Backups and automatic snapshots follow `services/scheduled.py`. While KVM Studio is open
+it does them itself. Closed, the system starts `kvm-studio --scheduled` every fifteen
+minutes: a systemd user timer on Linux, a scheduled task on Windows. It does what is due
+and ends. A lock file makes sure that only one of the two works; opening KVM Studio stops
+the other between two operations. The timer is turned on with the first schedule and
+turned off with the last. It only exists for an installed package.
 
 ## Backups
 

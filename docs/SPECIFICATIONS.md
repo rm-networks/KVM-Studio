@@ -66,7 +66,7 @@ A single Python backend drives libvirt; the same frontend shows either in a nati
 | Web mode | Same frontend served over HTTPS, guest account | Working together on the LAN |
 | Graphical console | noVNC + QEMU `qemu-vdagent` channel, VNC in shared mode | Native text copy and paste; several people on the same console |
 | Serial console | xterm.js | Firewalls and appliances without a GUI |
-| Answer files | autounattend.xml (Windows), kickstart (Fedora/RHEL), preseed / autoinstall (Debian/Ubuntu) templates | Easy install with guest tools |
+| Answer files | autounattend.xml (Windows), autoinstall (Ubuntu) | Easy install with guest tools |
 | Privileged helper | `kvmstudio-helper`: root systemd service, Unix socket, polkit authorizations | The only root component: joining the libvirt group, opening the web port in the firewall, NAT port forwarding, ISO libraries and their access rights, uninstall |
 | OS detection | Internal profiles | Good defaults (virtio, UEFI, TPM) |
 | Packaging | .rpm and .deb packages built by the CI (nfpm), published in the GitHub Releases, and signed APT, DNF and pacman repositories (1.2.2) | Double click to install, dependencies and uninstall handled by the distribution |
@@ -157,7 +157,7 @@ The interface follows the layout, menus and dialogs of Workstation 17 (from scre
 | VM summary | Actions (start, settings), device list, description, details (state, folder, IP through the guest agent, linked clones depending on it) |
 | Console | Console inside the tab, scaling, full screen |
 | VM settings | Hardware and Options tabs, "Device / Summary" list on the left, details on the right, Add… / Remove buttons |
-| New VM assistant | Typical / Custom, with Easy Install (section 6.3) |
+| New VM assistant | Typical / Custom; Easy Install apart (section 6.3) |
 | Clone assistant | Source VM, clone type (full or linked), name, library folder, summary (F-84) |
 | Snapshot manager | Tree, "You are here" marker, Take / Revert / Delete / Clone |
 | Virtual network editor | Section 6.8 |
@@ -250,7 +250,7 @@ The library folders are real folders on disk: what the user sees in the tree mat
 - **F-23** OS detection from the ISO name (internal profiles), manual choice as a fallback.
 - **F-24** OS profiles: Windows 11 (UEFI + Secure Boot + TPM 2.0), Windows Server, Linux, firewall/BSD (pfSense, OPNsense, FortiGate VM, Stormshield EVA…: 3 NICs + serial console by default), nested hypervisor (host-passthrough CPU).
 - **F-25** Windows: a second CD drive with the virtio-win ISO when it is configured.
-- **F-26** Easy install (the counterpart of Workstation's Easy Install): the assistant asks for a user name, password, language, keyboard and, for Windows, the product key (optional). KVM Studio generates an answer file (autounattend.xml, kickstart, preseed or autoinstall) on a small separate ISO, without touching the original ISO. The OS installs without intervention, guest tools included. Targets: Windows 10/11, Windows Server, Fedora/RHEL, Debian, Ubuntu.
+- **F-26** Easy Install (1.2.4, owner only), apart from the New VM assistant: File > Easy Install asks for an installation image, an account and its password, a region and, for Windows, the edition and an optional product key. The answers go on a small separate CD, without touching the image; the CD is deleted at the end, since it holds the password. The system installs without intervention, guest tools included when the virtio-win image is set. For Windows 11, Windows Server and Ubuntu Server; Windows 10 images are accepted. Not covered: Fedora, RHEL, Debian.
 
 ### 6.4 Storage and ISO libraries
 
@@ -307,7 +307,7 @@ The library folders are real folders on disk: what the user sees in the tree mat
 - **F-75** Bridged on a wired card (1.1.9, Linux): a libvirt network in bridge mode on a card the user chooses. The card keeps its settings, nothing appears in the network applet, and a VM and the host do not reach each other through it (macvtap). On Windows (1.2.2), frames are carried by Npcap, which the user installs.
 - **F-76** Quick lab segments (LAN-1, LAN-2, DMZ…) = Host-only without a host adapter.
 - **F-77** Clean computer: every network created by KVM Studio has a bridge named `kvmnetN`, whatever its displayed name (for example Host-Only-3); VM cards `ks-*`; they and the `vnet*` cards libvirt names itself are declared unmanaged in NetworkManager → invisible in the network applet (`virbr*` and the other interfaces are left alone). `kvm-studio --check` reports a missing `/etc/NetworkManager/conf.d/90-kvm-studio.conf` and prints the sudo command installing it.
-- **F-78** Network diagnostics: IP routing, nftables, subnet overlap with the LAN, Docker or a firewall blocking forwarding, with a fix offered.
+- **F-78** Network diagnosis (1.2.4, owner only): cards, gateway, DNS, DHCP, state and addresses of the virtual networks, overlap between networks, forwarding blocked by another program, ping and port of a chosen address. Results in plain words with a hint; nothing is changed.
 - **F-79** Network diagram (1.2.0): which VMs and cards on which network. It shows, it does not edit.
 
 ### 6.9 Snapshots, clones, import
@@ -315,7 +315,7 @@ The library folders are real folders on disk: what the user sees in the tree mat
 - **F-80** Take, revert, delete a snapshot, with a name and a description. A name takes letters without accents, digits, "-", "_" and "." (not first), up to 100 characters: QEMU refuses anything else in the job of a running VM's snapshot. The dialog says which character is refused as the name is typed.
 - **F-81** Tree manager with "You are here".
 - **F-82** Internal qcow2 snapshots: with libvirt 12 they work for UEFI VMs whose firmware variables are stored as qcow2, TPM included, powered off (disks) or running (disks and memory, the VM goes on). Where libvirt refuses (raw disk, raw firmware variables of older VMs), the Take Snapshot dialog says so beforehand and libvirt's message is shown. A snapshot taken powered off does not hold the TPM state, which the dialog mentions. "Include RAM" is greyed out and unchecked for a powered-off VM, checked for a running one (tooltip: without the memory, restoring is like pulling the plug); libvirt only snapshots a running VM internally with its memory, so unchecking it asks to shut the VM down first (a disk-only snapshot would be an external one, whose restore leaves overlay files in the VM folder). A snapshot runs in the background: the manager can be closed, the status bar shows it with a Cancel button and a discreet notification tells when it ends. libvirt 12 reports no progress for an internal snapshot and cannot abort it: the bar moves without a percentage, and Cancel deletes the snapshot as soon as it is written. Other actions on the VM meanwhile wait for libvirt, which after 30 s answers that another operation holds the VM, shown in plain words. Take, Restore and Delete with a name and a description, from the toolbar and the Snapshot Manager (VM menu and the VM's context menu in the library) (tree with "You are here"); Restore and Delete ask first. A VM whose disks back linked clones can neither take, restore nor delete snapshots, and a VM with snapshots is not moved to another folder (libvirt keeps the disk paths in them).
-- **F-83** Automatic snapshots (1.2.0): taken while the VM runs and KVM Studio is open, with the number to keep.
+- **F-83** Automatic snapshots (1.2.0): taken while the VM runs, with the number to keep. Since 1.2.4, also while KVM Studio is closed.
 - **F-84** Full clone and linked clone (details in 6.9.1).
 - **F-85** Import (1.2.0, owner only) of OVA, OVF and disks alone (VMDK, VDI, VHD, VHDX, QCOW2, raw): checksums compared, hardware translated, what has no equivalent listed. The file is only read, and an image that refers to another file is refused.
 - **F-86** Export (OVA 1.1.7, OVF and disks alone in QCOW2, VMDK, VDI, VHDX or raw 1.2.2), owner only: VM > Manage > Export… writes, in OVA, one `.ova` file (OVF descriptor, compressed VMDK disks, SHA-256 manifest) in a folder of the host, in the background. The VM must be powered off and stays unchanged. Snapshots, the TPM state and the UEFI variables are not part of the format.
@@ -368,7 +368,9 @@ Owner only, like everything that concerns other computers.
 - **F-119** Copies of VMs from and to ESXi (1.2.0), over HTTPS, each disk compared with its checksum; also between ESXi and Proxmox VE.
 - **F-120** Care of snapshots (1.2.0): free names and descriptions, tree, sizes, snapshots found in a disk but unknown to the hypervisor, room checked first.
 - **F-121** Labs (1.2.0): the VMs of a library folder start in ranks with a pause between them, and shut down in the opposite order.
-- **F-122** Backups (1.2.0, owner only): whole copies in OVA in a chosen folder, on demand or scheduled, checked, restored as a new VM. Of a running VM too, on Windows since 1.2.2.
+- **F-122** Backups (1.2.0, owner only): whole copies in OVA in a chosen folder, on demand or scheduled (while KVM Studio is closed too since 1.2.4), checked, restored as a new VM. Of a running VM too, on Windows since 1.2.2.
+- **F-124** Copies taken up after KVM Studio was closed (1.2.4, owner only): copies between machines and files on their way to a VM are offered again on Home and go on from the last piece both sides have, checksum included. A disk on its way to ESXi starts again.
+- **F-125** Folders of servers (1.2.4, owner only): Proxmox VE, ESXi and other KVM Studio filed in folders of the library, by drag and drop or from their menu.
 - **F-123** Copies of VMs between two KVM Studio (1.2.0), both ways, with the rights of the guest account. Each disk goes with its SHA-256 digest, goes on after a cut, and is checked before QEMU opens it.
 - **F-124** Who is logged in (1.2.0): the owner sees the guests and logs one out, consoles included.
 - **F-125** Password of a server kept by the keyring of the system (1.2.0), only when the box is ticked.

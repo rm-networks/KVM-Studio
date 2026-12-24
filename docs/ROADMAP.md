@@ -141,13 +141,18 @@ of a running VM on Windows (F-122), package repositories and Arch Linux.
 Cores, threads, model and network on Home, disks on the page of each VM, the known causes
 of a VM that does not start, the reason of failures in the activity log (F-118).
 
+## 1.2.4: done
+
+Easy Install (F-26), network diagnosis (F-78), copy and paste out of a Wayland session,
+copies taken up after KVM Studio was closed (F-124), backups and snapshots while it is
+closed, servers in folders (F-125), title bar of the theme on Windows.
+
 ## Next
 
 In this order:
 
 1. A signed installer for Windows. Without a certificate, SmartScreen warns.
-2. Copy and paste out of a Wayland session.
-3. Easy Install (F-26), network diagnostics (F-78).
+2. Easy Install for Debian and Fedora.
 
 ## Later
 

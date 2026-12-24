@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.2.4 (2026-12-24)
+
+Systems that install themselves, and work that survives the end of KVM Studio.
+
+New:
+
+- Easy Install (File menu and Home): Windows 11, Windows Server and Ubuntu Server install
+  themselves. Choose the image, an account and a region; nothing else is asked. The New
+  Virtual Machine assistant does not change.
+- Diagnosis of the network, in the Virtual Network Editor: cards, gateway, names, DHCP,
+  virtual networks, and an address or a port of your choice, with a hint for each problem.
+- Scheduled backups and automatic snapshots are made while KVM Studio is closed too.
+- A copy cut by the end of KVM Studio is offered again on Home and goes on from where it
+  was: between machines, and files on their way to a VM.
+- Copy and paste out of a Linux VM in a Wayland session (Plasma, Sway and others, not
+  GNOME). Install the guest tools again in the VM to have it.
+- Servers of the library can be put in folders.
+
+Better:
+
+- On Windows, the title bar follows the theme of KVM Studio.
+- On Windows, the display goes through OpenGL on the graphics cards where Direct3D leaves
+  black squares while something moves fast.
+
+Fixed:
+
+- Copying a disk over 2 GB to ESXi failed in 1.2.3: the disk was sent in pieces, which
+  ESXi refuses. It is sent in one file again. If it is cut, that disk starts again.
+
 ## 1.2.3 (2026-12-24)
 
 More to read at a glance, and errors that say why.

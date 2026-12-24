@@ -66,6 +66,10 @@ folder in the file manager of the desktop (owner only). Help > Documentation
 opens the project page in the default browser. When the running VMs hold more
 host memory than the limit of Preferences > Memory, a notice says so once.
 
+Servers and other computers of the library can be put in folders, by drag and drop or
+with Move to Folder in their menu (owner only). Copies that were cut are offered again on
+Home.
+
 Help > Activity (owner only) shows the operations under way and the log of what was
 done. Closing its window stops nothing.
 
@@ -75,7 +79,8 @@ The menu entries are detailed in section 5 of the
 ## Dialogs
 
 - VM settings (Hardware and Options tabs).
-- New VM assistant (Typical, Custom, Easy Install).
+- New VM assistant.
+- Easy Install, for a system that installs itself (owner only).
 - Snapshot manager.
 - Virtual network editor.
 - Preferences: Workspace, ISO Libraries, Virtual Machines, Interface,

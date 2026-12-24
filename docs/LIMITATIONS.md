@@ -1,6 +1,6 @@
 # Limitations
 
-What KVM Studio 1.2.3 does not do, or only in part. The differences of the Windows
+What KVM Studio 1.2.4 does not do, or only in part. The differences of the Windows
 version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 
 ## Virtual machines
@@ -10,7 +10,9 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 - A backup leaves the UEFI variables behind. A Windows 11 VM comes back with the
   Windows 10 profile, because the OVF format has no name for it: choose the system
   again in the restore window.
-- Scheduled backups and automatic snapshots only happen while KVM Studio is open.
+- With KVM Studio closed, scheduled backups and automatic snapshots take an open session
+  (or `loginctl enable-linger` on Linux) and an installed package. They start up to fifteen
+  minutes late.
 - Snapshots are inside the qcow2 disk: none on raw disks, none on a VM whose disks
   back linked clones.
 - On Windows, neither USB nor PCI devices of the computer are passed to a VM.
@@ -18,14 +20,17 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
   from each other go together, and a group this computer uses is refused. The graphics
   card of the main screen is never given.
 - KVM Studio does not hide from a graphics driver that it runs in a VM.
-- No Easy Install: the system is installed by hand.
+- Easy Install covers Windows 11, Windows 10, Windows Server and Ubuntu Server 22.04 or
+  later, in 64 bits. See [TESTS.md](TESTS.md) for the versions really tried. Other systems
+  are installed by hand.
 
 ## Between the computer and its VMs
 
 - Shared folders exist on Linux only, need virtiofsd 1.13 or later, and are added while
   the VM is off. In a Windows guest they take WinFsp, which was not tested.
 - Files travel through the guest agent, slowly. It has to be installed.
-- A Wayland session in a guest does not send its copied text to the computer.
+- A GNOME session on Wayland in a guest does not send its copied text to the computer:
+  GNOME lets no program see the clipboard. Plasma and others do, with the guest tools.
 - The display of a Windows guest does not follow the window by itself.
 
 ## Networks
@@ -41,7 +46,10 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 - No live migration, and no copy of a running VM.
 - Containers are not created, copied nor set up. Groups, custom roles, tokens and other
   realms of Proxmox VE stay in its web interface.
-- A copy goes on by itself after a cut of the network, not after KVM Studio is closed.
+- A copy cut by the end of KVM Studio is taken up from Home, not by itself. A disk on its
+  way to ESXi starts again from its beginning. Another KVM Studio keeps what it received
+  for 30 minutes.
+- A file copy to a VM that is given up leaves its `.part` file in the VM.
 
 ## Sharing
 

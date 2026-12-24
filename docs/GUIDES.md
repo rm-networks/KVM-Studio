@@ -30,6 +30,25 @@
 A Windows 11 VM needs a TPM, which the Linux version provides. See
 [WINDOWS.md](WINDOWS.md) for the Windows version.
 
+## A system that installs itself
+
+File > Easy Install, for Windows 11, Windows Server and Ubuntu Server. The usual
+assistant is still there for everything else.
+
+1. Choose the installation image. KVM Studio says what it found; for Windows, choose the
+   edition.
+2. Type the name and the password of the account to create, and choose the region. The
+   display language of Windows is the one of the image.
+3. Install. The installation asks nothing. The VM turns off once at the end, then starts
+   ready to use.
+
+For Windows, set the virtio-win image in the Preferences first: the guest tools are then
+installed too. Without a product key, Windows is installed but not activated.
+
+Until the end, the password is on a small temporary CD in the tools folder, readable by
+your account only. It is deleted when the installation ends. If KVM Studio is closed at
+that moment, this happens when it is opened again.
+
 ## Networks of a lab
 
 Edit > Virtual Network Editor lists the networks. Two exist from the start:
@@ -116,6 +135,9 @@ asks for the name, the storage or folder, and the network.
 - A copy between two servers goes through this computer, which needs the room for
   the largest disk.
 
+- Cut by the network, a copy goes on by itself. Cut by the end of KVM Studio, it is
+  offered again on Home. A disk on its way to ESXi starts again from its beginning.
+
 ## Files in and out of a VM
 
 The VM has to run with the QEMU guest agent, which the guest tools install. VM >
@@ -154,8 +176,10 @@ lost with that disk. VM > Snapshot Manager takes them, by hand or automatically.
 A backup is a whole copy in another folder, best on another disk. VM > Backups sets
 the folder, how often, and how many to keep. Check reads a backup again and
 compares it with its digest. Restore makes a new VM and leaves the present one
-alone. The VM can run meanwhile. Scheduled backups are only made while KVM
-Studio is open.
+alone. The VM can run meanwhile. Scheduled backups and
+automatic snapshots are also made while KVM Studio is closed, as long as your session is
+open. On Linux, to have them made even after you log out:
+`sudo loginctl enable-linger $USER`.
 
 A backup holds neither the state of the TPM nor the UEFI variables.
 
@@ -173,11 +197,13 @@ Machines follows that order, Shut Down the Machines follows it backwards.
 | No VM can be created, "not in the libvirt group" | Accept the first-run assistant's offer, then log out of the session and in again. |
 | VMs are very slow | Turn on VT-x or AMD-V in the firmware of the computer. On Windows, turn on Windows Hypervisor Platform. |
 | No network in the VMs (Linux with Docker) | Docker blocks forwarded traffic. KVM Studio reports it and changes nothing: allow the `kvmnet` bridges in the `DOCKER-USER` chain. |
-| Copy and paste does not leave a Linux VM | A Wayland session does not send its copies yet. Use an X11 session in the VM. |
+| Copy and paste does not leave a Linux VM | In a Wayland session, install the guest tools again (VM > Install Guest Tools), then log out and in: they bring what is missing since 1.2.4. GNOME does not allow it: use an X11 session there. |
+| A VM has no network, or a network does not work | Edit > Virtual Network Editor > Diagnose checks the cards, DHCP, the gateway and the names, and tries the address and the port you type. |
 | "The certificate has changed" | The server was reinstalled or its certificate renewed. If you know of neither, do not go on. |
 | A copy to Proxmox VE is refused for want of a storage | Accept the content type Import on a storage: Summary tab of the server. |
 | ESXi refuses every change | The host has the free licence. |
-| An operation was cut short | What it left behind is removed at the next start, and on a server at the next connection. |
+| A copy was cut by the end of KVM Studio | Home offers to take it up where it was, or to give it up. To or from a server, connect to it first. |
+| Another operation was cut short | What it left behind is removed at the next start, and on a server at the next connection. |
 
 `kvm-studio --check` checks the computer and the configuration. Help > Activity
 keeps what was done and what failed.

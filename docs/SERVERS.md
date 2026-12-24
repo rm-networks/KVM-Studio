@@ -63,7 +63,8 @@ server does not answer, its last known VMs stay in the library, greyed out.
   Studio can then only show it. This is a limit of the product, not of the
   account.
 - VMs are copied over HTTPS with the checksum of each disk. They have to be off. A copy
-  cut by the network goes on from where it was.
+  cut by the network goes on from where it was, except the disk on its way to ESXi, which
+  starts again.
 - The network the host itself is managed through is never offered for a change.
 - vCenter is not supported: connect to each host.
 
