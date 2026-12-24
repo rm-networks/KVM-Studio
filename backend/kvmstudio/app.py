@@ -76,7 +76,7 @@ from .errors import (
 from .esxi.client import EsxiServers
 from .events import EventHub, events_socket
 from .frontend import find_frontend_dir
-from .limits import BodyLimit, SocketLimit, SocketOrigin
+from .limits import BodyLimit, SocketLimit, SocketOrigin, SocketSession
 from .peers.console import peer_serial, peer_vnc
 from .peers.peers import Peers
 from .pve.console import esxi_console, pve_console
@@ -260,6 +260,7 @@ def create_app(
     app.state.peers = Peers()
     app.state.link_codes = LinkCodes()
     app.add_middleware(ActivityLog)
+    app.add_middleware(SocketSession)
     app.add_middleware(SocketLimit)
     app.add_middleware(SocketOrigin)
     app.add_middleware(BodyLimit)

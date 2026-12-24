@@ -367,7 +367,8 @@
       "dev_kvm_denied": "/dev/kvm n'est pas accessible à ce compte. Fermez puis rouvrez la session ; si cela persiste, vérifiez : ls -l /dev/kvm"
     },
     "sharing": {
-      "bad_password": "Pas d'espace au début ni à la fin du mot de passe."
+      "bad_password": "Pas d'espace au début ni à la fin du mot de passe.",
+      "no_session": "Cette session est déjà terminée."
     },
     "serial": {
       "none": "Cette machine virtuelle n'a pas de console série.",
@@ -1417,7 +1418,12 @@
     "active_other": "Partagé en ce moment, {{count}} invités connectés, aux adresses :",
     "fingerprint": "Certificat (autosigné), empreinte SHA-256 à comparer dans le navigateur :",
     "firewallOpened": "Port ouvert dans {{firewall}}, refermé à l'arrêt de {{app}}.",
-    "firewallNone": "Aucun port n'a été ouvert dans le pare-feu (ni firewalld ni ufw, ou le helper n'a pas répondu)."
+    "firewallNone": "Aucun port n'a été ouvert dans le pare-feu (ni firewalld ni ufw, ou le helper n'a pas répondu).",
+    "address": "Adresse",
+    "since": "Connecté depuis",
+    "lastSeen": "Dernière activité",
+    "disconnect": "Déconnecter",
+    "disconnectHint": "Un invité déconnecté perd aussi ses consoles ouvertes. S'il connaît le mot de passe, il peut revenir : changez-le pour l'en empêcher. Une session dure 24 heures au plus."
   },
   "serial": {
     "views": "Vues de la console",
@@ -1867,7 +1873,8 @@
         "delete": "Réseau supprimé"
       },
       "sharing": {
-        "password": "Mot de passe invité modifié"
+        "password": "Mot de passe invité modifié",
+        "close": "Invité déconnecté"
       },
       "server": {
         "connect": "Serveur connecté",

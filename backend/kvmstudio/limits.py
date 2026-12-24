@@ -4,11 +4,12 @@ Request bodies: a small cap for anyone not signed in (the login form), a
 larger one for the owner and guests (a network import, notes, an XML
 definition). Both the announced Content-Length and what really arrives are
 counted, before anything is parsed. WebSockets: a cap per guest session, or
-per address without one.
+per address without one, closed when the session ends.
 """
 
 from __future__ import annotations
 
+import asyncio
 from collections import Counter
 
 from starlette.requests import HTTPConnection
@@ -16,10 +17,13 @@ from starlette.responses import PlainTextResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .auth.guest import COOKIE
+from .context import get_context
 
 PUBLIC_BODY = 64 * 1024
 SIGNED_IN_BODY = 8 * 1024 * 1024
 SOCKETS_PER_SESSION = 32
+# How soon a guest logged out loses an open console.
+SESSION_CHECK_S = 1.0
 
 
 def _signed_in(scope: Scope) -> bool:
@@ -115,6 +119,62 @@ class SocketLimit:
             self.open[key] -= 1
             if self.open[key] <= 0:
                 del self.open[key]
+
+
+class SocketSession:
+    """Ends the WebSockets of a guest whose session is over.
+
+    A console is let in once, when it opens: without this it would outlive a
+    logout, an expiry, or a new password. What the guest types in it counts as
+    use of the session; only watching does not.
+    """
+
+    def __init__(self, app: ASGIApp, every: float = SESSION_CHECK_S) -> None:
+        self.app = app
+        self.every = every
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        from .auth.roles import on_lan_listener
+
+        conn = HTTPConnection(scope) if scope["type"] == "websocket" else None
+        sharing = get_context(conn).sharing if conn and on_lan_listener(conn) else None
+        sid = conn.cookies.get(COOKIE) if conn else None
+        if sharing is None or sid is None or not sharing.sessions.alive(sid):
+            await self.app(scope, receive, send)  # refused there, if it has to be
+            return
+
+        async def over() -> None:
+            while sharing.sessions.alive(sid):
+                await asyncio.sleep(self.every)
+
+        ended = asyncio.create_task(over())
+        told = False
+
+        async def watched_receive() -> Message:
+            nonlocal told
+            if not ended.done():
+                message = asyncio.ensure_future(receive())
+                try:
+                    await asyncio.wait({message, ended}, return_when=asyncio.FIRST_COMPLETED)
+                    if message.done():
+                        if message.result()["type"] == "websocket.receive":
+                            sharing.sessions.touch(sid)
+                        return message.result()
+                finally:
+                    message.cancel()
+            if not told:
+                told = True
+                await send({"type": "websocket.close", "code": 4401})
+            return {"type": "websocket.disconnect", "code": 4401}
+
+        async def watched_send(message: Message) -> None:
+            if not ended.done():
+                await send(message)
+
+        try:
+            await self.app(scope, watched_receive, watched_send)
+        finally:
+            ended.cancel()
 
 
 def expected_origins(scope: Scope) -> set[str]:

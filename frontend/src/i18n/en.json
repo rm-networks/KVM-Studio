@@ -367,7 +367,8 @@
       "dev_kvm_denied": "/dev/kvm is not accessible to this account. Log out and back in; if it persists, check: ls -l /dev/kvm"
     },
     "sharing": {
-      "bad_password": "No spaces at the start or the end of the password."
+      "bad_password": "No spaces at the start or the end of the password.",
+      "no_session": "This session is already over."
     },
     "serial": {
       "none": "This virtual machine has no serial console.",
@@ -1417,7 +1418,12 @@
     "active_other": "Shared now, {{count}} guests connected, at:",
     "fingerprint": "Certificate (self-signed), SHA-256 fingerprint to compare in the browser:",
     "firewallOpened": "Port opened in {{firewall}}, closed when {{app}} stops.",
-    "firewallNone": "No firewall port was opened (no firewalld or ufw, or the helper did not answer)."
+    "firewallNone": "No firewall port was opened (no firewalld or ufw, or the helper did not answer).",
+    "address": "Address",
+    "since": "Logged in since",
+    "lastSeen": "Last activity",
+    "disconnect": "Disconnect",
+    "disconnectHint": "A guest you disconnect loses their open consoles too. They can come back if they know the password: change it to prevent that. A session lasts 24 hours at most."
   },
   "serial": {
     "views": "Console views",
@@ -1867,7 +1873,8 @@
         "delete": "Network deleted"
       },
       "sharing": {
-        "password": "Guest password changed"
+        "password": "Guest password changed",
+        "close": "Guest disconnected"
       },
       "server": {
         "connect": "Server connected",

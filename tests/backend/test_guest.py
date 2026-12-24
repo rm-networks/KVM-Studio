@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import re
 import stat
+import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi import FastAPI
@@ -23,6 +25,7 @@ from kvmstudio.config import Config
 from .conftest import TOKEN
 
 PASSWORD = "correct horse"
+OWNER = {"Authorization": f"Bearer {TOKEN}"}
 LAN = "https://192.168.1.20:60443"
 
 
@@ -273,3 +276,55 @@ def test_local_events_socket_checks_the_origin(client: TestClient) -> None:
     ):
         pass
     assert exc.value.code == 1008
+
+
+def _closing_code(socket: Any) -> int:
+    """What was still on its way is read first."""
+    try:
+        while True:
+            socket.receive_text()
+    except WebSocketDisconnect as exc:
+        return exc.code
+
+
+def test_the_owner_sees_the_guests_and_logs_one_out(
+    guest_client: TestClient, app_with_sharing: FastAPI, sharing: Sharing
+) -> None:
+    owner = TestClient(app_with_sharing, base_url="http://127.0.0.1", headers=OWNER)
+    other = sharing.sessions.open("192.168.1.31")
+    listed = owner.get("/api/sharing/sessions").json()
+    assert {s["address"] for s in listed} == {"testclient", "192.168.1.31"}
+    # What opens a session is never shown, and guests see nothing of this.
+    assert other not in str(listed)
+    assert guest_client.get("/api/sharing/sessions").status_code == 403
+    (mine,) = [s["id"] for s in listed if s["address"] == "testclient"]
+    assert guest_client.delete(f"/api/sharing/sessions/{mine}").status_code == 403
+
+    with guest_client.websocket_connect(
+        "wss://192.168.1.20:60443/ws/events", subprotocols=["kvmstudio.events"]
+    ) as socket:
+        assert owner.delete(f"/api/sharing/sessions/{mine}").status_code == 204
+        assert _closing_code(socket) == 4401
+    assert guest_client.get("/api/vms").status_code == 401
+    assert sharing.sessions.alive(other)
+    assert owner.delete(f"/api/sharing/sessions/{mine}").status_code == 404
+
+
+def test_a_new_password_closes_the_open_sockets(
+    guest_client: TestClient, app_with_sharing: FastAPI
+) -> None:
+    owner = TestClient(app_with_sharing, base_url="http://127.0.0.1", headers=OWNER)
+    with guest_client.websocket_connect(
+        "wss://192.168.1.20:60443/ws/events", subprotocols=["kvmstudio.events"]
+    ) as socket:
+        changed = owner.put("/api/sharing/password", json={"password": "another one"})
+        assert changed.status_code == 204
+        assert _closing_code(socket) == 4401
+
+
+def test_a_session_ends_even_in_use() -> None:
+    sessions = GuestSessions(longest=0.05)
+    sid = sessions.open("10.0.0.2")
+    assert sessions.touch(sid)
+    time.sleep(0.06)
+    assert not sessions.touch(sid)

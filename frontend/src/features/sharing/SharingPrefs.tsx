@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { api, type Config, type SharingState } from "../../api/client";
 import { useNotifier } from "../../components/notifier";
 
+import { GuestList } from "./GuestList";
+
 const MIN_PASSWORD = 8;
 
 interface Props {
@@ -101,6 +103,7 @@ export function SharingPrefs({ web, onChange }: Props) {
               </li>
             ))}
           </ul>
+          <GuestList onChange={() => void load()} />
           <p className="prefs-muted">
             {t("sharing.fingerprint")} <span className="mono">{state.fingerprint}</span>
           </p>

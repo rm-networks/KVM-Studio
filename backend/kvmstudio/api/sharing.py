@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
@@ -9,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from ..auth import guest
 from ..context import Context
 from ..errors import ApiException
+from ..services import activity
 
 router = APIRouter(prefix="/sharing", tags=["sharing"])
 
@@ -29,6 +32,14 @@ class SharingState(BaseModel):
     firewall: str | None
 
 
+class GuestSession(BaseModel):
+    id: str
+    address: str
+    # Unix times of the login and of the last request.
+    since: float
+    last_seen: float
+
+
 class GuestPassword(BaseModel):
     password: str = Field(min_length=guest.MIN_PASSWORD, max_length=guest.MAX_PASSWORD)
 
@@ -47,6 +58,26 @@ async def state(ctx: Context) -> SharingState:
         guests=sharing.sessions.count() if sharing else 0,
         firewall=sharing.firewall if sharing else None,
     )
+
+
+@router.get("/sessions")
+async def sessions(ctx: Context) -> list[GuestSession]:
+    """Who is logged in with the guest account, the latest login first."""
+    now, found = time.time(), ctx.sharing.sessions.all() if ctx.sharing else []
+    return [
+        GuestSession(id=s.ref, address=s.address, since=now - s.age, last_seen=now - s.idle)
+        for s in sorted(found, key=lambda s: s.age)
+    ]
+
+
+@router.delete("/sessions/{ref}", status_code=204)
+async def close_session(ctx: Context, ref: str) -> Response:
+    """Log one guest out: its consoles close too."""
+    address = ctx.sharing.sessions.close_ref(ref) if ctx.sharing else None
+    if address is None:
+        raise ApiException(404, "sharing.no_session", "This session is already over")
+    activity.about(address)
+    return Response(status_code=204)
 
 
 @router.put("/password", status_code=204)

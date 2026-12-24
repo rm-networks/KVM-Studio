@@ -75,6 +75,7 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
         ("PUT", r"^/api/preferences", "preferences"),
         ("POST", r"^/api/preferences/iso-libraries(?:/remove)?", "preferences"),
         ("PUT", r"^/api/sharing/password", "sharing.password"),
+        ("DELETE", r"^/api/sharing/sessions/[^/]+", "sharing.close"),
         ("POST", r"^/api/isos/access/fix|^/api/setup/libvirt-group", "privileged"),
         ("POST", r"^/api/uninstall(?:/package)?", "uninstall"),
         ("POST", r"^/api/(?:pve|esxi)/servers|^/api/peers", "server.connect"),

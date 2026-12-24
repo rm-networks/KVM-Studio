@@ -24,6 +24,8 @@ from ..private_files import write_private
 
 COOKIE = "kvmstudio_session"
 SESSION_IDLE_S = 30 * 60
+# Even in use, a session ends: the password is asked again the next day.
+SESSION_MAX_S = 24 * 60 * 60
 LOCKOUT_S = 5 * 60
 MAX_ADDRESSES = 4096
 # argon2id takes 64 MiB per check: a few at a time, whatever comes in.
@@ -65,13 +67,30 @@ class Session:
     address: str
     created: float
     seen: float
+    # Names it to the owner: the id itself would open the session.
+    ref: str
+
+
+@dataclass(frozen=True, slots=True)
+class OpenSession:
+    """A session as the owner sees it; the times are ages in seconds."""
+
+    ref: str
+    address: str
+    age: float
+    idle: float
 
 
 class GuestSessions:
-    """Open guest sessions, by random id, forgotten after SESSION_IDLE_S without a request."""
+    """Open guest sessions, by random id.
 
-    def __init__(self, idle: float = SESSION_IDLE_S) -> None:
+    One is forgotten after SESSION_IDLE_S without a request, or SESSION_MAX_S
+    after the login.
+    """
+
+    def __init__(self, idle: float = SESSION_IDLE_S, longest: float = SESSION_MAX_S) -> None:
         self._idle = idle
+        self._longest = longest
         self._sessions: dict[str, Session] = {}
         self._lock = threading.Lock()
 
@@ -79,7 +98,7 @@ class GuestSessions:
         sid = secrets.token_urlsafe(32)
         now = time.monotonic()
         with self._lock:
-            self._sessions[sid] = Session(address, now, now)
+            self._sessions[sid] = Session(address, now, now, secrets.token_hex(8))
         return sid
 
     def touch(self, sid: str | None) -> bool:
@@ -94,6 +113,30 @@ class GuestSessions:
                 return False
             session.seen = now
             return True
+
+    def alive(self, sid: str) -> bool:
+        """Whether it is open, without making it last."""
+        with self._lock:
+            self._expire(time.monotonic())
+            return sid in self._sessions
+
+    def all(self) -> list[OpenSession]:
+        now = time.monotonic()
+        with self._lock:
+            self._expire(now)
+            return [
+                OpenSession(s.ref, s.address, now - s.created, now - s.seen)
+                for s in self._sessions.values()
+            ]
+
+    def close_ref(self, ref: str) -> str | None:
+        """The address of the session it closed."""
+        with self._lock:
+            for sid, session in self._sessions.items():
+                if session.ref == ref:
+                    del self._sessions[sid]
+                    return session.address
+        return None
 
     def close(self, sid: str | None) -> bool:
         """False when there was no such session."""
@@ -110,7 +153,11 @@ class GuestSessions:
             return len(self._sessions)
 
     def _expire(self, now: float) -> None:
-        for sid in [s for s, v in self._sessions.items() if now - v.seen > self._idle]:
+        for sid in [
+            s
+            for s, v in self._sessions.items()
+            if now - v.seen > self._idle or now - v.created > self._longest
+        ]:
             del self._sessions[sid]
 
 

@@ -61,6 +61,7 @@ export type BootDevice = components["schemas"]["BootDevice"];
 export type Reservation = Required<components["schemas"]["Reservation"]>;
 export type NetworkMap = components["schemas"]["NetworkMap"];
 export type LabVm = components["schemas"]["LabVm"];
+export type GuestSession = components["schemas"]["GuestSession"];
 export type VmBackups = components["schemas"]["VmBackups"];
 export type BackupSettings = Required<components["schemas"]["BackupSettings"]>;
 export type PortForward = components["schemas"]["PortForward"];
@@ -216,6 +217,9 @@ export const api = {
   login: (password: string) => request<undefined>("POST", "/api/auth/login", { password }),
   logout: () => request<undefined>("POST", "/api/auth/logout"),
   sharing: () => request<SharingState>("GET", "/api/sharing"),
+  guestSessions: () => request<GuestSession[]>("GET", "/api/sharing/sessions"),
+  closeGuestSession: (id: string) =>
+    request<undefined>("DELETE", `/api/sharing/sessions/${encodeURIComponent(id)}`),
   setGuestPassword: (password: string) =>
     request<undefined>("PUT", "/api/sharing/password", { password }),
   listVms: (scope?: string) =>

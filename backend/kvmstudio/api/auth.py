@@ -9,7 +9,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from ..auth.guest import COOKIE, MAX_CHECKS, MAX_PASSWORD, SESSION_IDLE_S, check_password
+from ..auth.guest import COOKIE, MAX_CHECKS, MAX_PASSWORD, SESSION_MAX_S, check_password
 from ..auth.roles import bearer_ok, is_loopback, on_lan_listener, role_of
 from ..auth.token import LINK_COPY_S, LINK_OPEN_S, LinkCodes
 from ..context import Context
@@ -93,7 +93,7 @@ async def login(ctx: Context, request: Request, body: Login) -> Response:
     response.set_cookie(
         COOKIE,
         sharing.sessions.open(address),
-        max_age=SESSION_IDLE_S * 48,
+        max_age=SESSION_MAX_S,
         httponly=True,
         secure=True,
         samesite="strict",
