@@ -29,13 +29,14 @@ from ..services.copies import (
     with_disks,
     working_space,
 )
+from ..services.patience import Patience
 from ..services.tasks import Task
 from ..services.unfinished import Sent
 from . import ssh
 from . import vms as remote
 from .client import PveClient
 from .servers import Server, Servers
-from .upload import send_file
+from .upload import checksum, send_file
 
 # Highest number of disks Proxmox VE takes on each bus.
 _SLOTS: dict[remote.Bus, int] = {"scsi": 31, "virtio": 16, "sata": 6, "ide": 4}
@@ -71,6 +72,20 @@ def _volume(client: PveClient, vm: remote.RemoteVm, volid: str) -> dict[str, Any
 _Read = Callable[[str, str, Path, str, Tell], None]
 
 
+def _ssh_key(servers: Servers, server: Server, address: str, accepted_key: str | None) -> str:
+    """The key of the server, once the person has accepted it."""
+    key = server.ssh_keys.get(address)
+    shown = ssh.host_key(address)
+    if shown != key:
+        print_ = ssh.key_fingerprint(shown)
+        if accepted_key != print_:
+            code = "pve.ssh_changed" if key else "pve.ssh_unknown"
+            # Which server: a copy between two of them asks for each in turn.
+            raise ApiException(409, code, f"{print_} {address}")
+        servers.accept_ssh_key(server.id, address, shown)
+    return shown
+
+
 def _reader(
     servers: Servers,
     server: Server,
@@ -83,20 +98,77 @@ def _reader(
     if not backend.capabilities.remote_disk_copy:
         raise ApiException(409, "pve.no_copy_here", "Disks cannot be copied to this computer")
     address = _address(client, node)
-    key = server.ssh_keys.get(address)
-    shown = ssh.host_key(address)
-    if shown != key:
-        print_ = ssh.key_fingerprint(shown)
-        if accepted_key != print_:
-            code = "pve.ssh_changed" if key else "pve.ssh_unknown"
-            raise ApiException(409, code, print_)
-        servers.accept_ssh_key(server.id, address, shown)
+    key = _ssh_key(servers, server, address, accepted_key)
 
     def copy(volume: str, fmt: str, dest: Path, dest_fmt: str, tell: Tell) -> None:
-        with ssh.remote_volume(address, shown, client.secret, volume, fmt) as socket:
+        with ssh.remote_volume(address, key, client.secret, volume, fmt) as socket:
             backend.storage.copy_from_socket(socket, dest, dest_fmt, tell)
 
     return copy
+
+
+# Sends a file to a storage of a node, telling how far it is; the volume it became.
+_Send = Callable[[Task, str, Path, Tell], str]
+
+
+def _sender(
+    servers: Servers,
+    server: Server,
+    backend: Backend,
+    client: PveClient,
+    node: str,
+    accepted_key: str | None,
+) -> _Send:
+    """Over SSH when root can: a broken connection is then taken up where it was."""
+
+    def through_the_api(task: Task, storage: str, file: Path, tell: Tell) -> str:
+        return send_file(client, task, node, storage, "import", file, tell)
+
+    if (
+        client.is_token
+        or client.username != "root@pam"
+        or not backend.capabilities.remote_disk_copy
+    ):
+        return through_the_api
+    address = _address(client, node)
+    try:
+        key = _ssh_key(servers, server, address, accepted_key)
+    except ApiException as exc:
+        if exc.code in ("pve.no_ssh", "pve.ssh_unreachable"):
+            return through_the_api
+        raise
+
+    def over_ssh(task: Task, storage: str, file: Path, tell: Tell) -> str:
+        volume, size, patience = (
+            f"{storage}:import/{file.name}",
+            file.stat().st_size,
+            Patience(task),
+        )
+        login, last = (address, key, client.secret), -1
+
+        def on_sent(held: int) -> None:
+            nonlocal last
+            if held > last:
+                last = held
+                patience.went_on()
+            task.measure("sending", held, size)
+            tell(held / size)
+
+        expected = checksum(file, task)
+        while True:
+            try:
+                if last < size:
+                    ssh.send_file(*login, volume, file, on_sent)
+                task.enter("checking")
+                found = ssh.file_sum(*login, volume)
+                break
+            except ApiException as exc:
+                patience.wait(exc)
+        if found != expected:
+            raise ApiException(409, "pve.damaged", f"{volume}: {expected} expected, {found} found")
+        return volume
+
+    return over_ssh
 
 
 def source(
@@ -192,9 +264,12 @@ def _places(disks: list[SourceDisk]) -> list[str]:
 
 def to_server(
     source: Source,
-    client: PveClient,
+    servers: Servers,
+    server: Server,
+    backend: Backend,
     config: Config,
     *,
+    accepted_key: str | None,
     node: str,
     storage: str,
     bridge: str | None,
@@ -204,10 +279,12 @@ def to_server(
     for value in (node, storage, *([bridge] if bridge else [])):
         remote.check_id(value)
     remote.check_name(name)
+    client = servers.client(server.id)
     places = _places(source.disks)
     space = working_space(config, source)
     staging = import_storage(client, node).name
     source.unlock()
+    deliver = _sender(servers, server, backend, client, node, accepted_key)
 
     form = remote.definition(
         remote.NewRemoteVm(
@@ -250,7 +327,7 @@ def to_server(
                 volume = f"{staging}:import/{file.name}"
                 sent.append(volume)
                 task.leftovers.add_sent(Sent(client.host, client.port, node, volume))
-                return send_file(client, task, node, staging, "import", file, on_part)
+                return deliver(task, staging, file, on_part)
 
             share = 0.9 / len(source.disks)
             for i, (place, disk) in enumerate(zip(places, source.disks, strict=True)):

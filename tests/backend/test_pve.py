@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import subprocess
 import time
 from collections.abc import Iterator
@@ -15,10 +16,12 @@ from fastapi.testclient import TestClient
 from kvmstudio.app import create_app
 from kvmstudio.backend.types import DiskRef
 from kvmstudio.config import Config
+from kvmstudio.errors import ApiException
 from kvmstudio.pve import client as pve_client
 from kvmstudio.pve import ssh, upload
 from kvmstudio.pve import vms as remote
 from kvmstudio.pve.servers import Servers
+from kvmstudio.services import patience
 from kvmstudio.services.unfinished import Leftovers, Sent
 
 from .answers import code
@@ -39,6 +42,11 @@ def certificate(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def pve(tmp_path: Path, certificate: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FakePve]:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     monkeypatch.setattr(pve_client, "_TASK_POLL", 0.01)
+
+    def no_ssh(address: str) -> str:
+        raise ApiException(503, "pve.ssh_unreachable", address)
+
+    monkeypatch.setattr(ssh, "host_key", no_ssh)
     fake = FakePve(certificate)
     yield fake
     fake.close()
@@ -283,6 +291,62 @@ def test_an_upload_cut_on_the_way_starts_again(
     assert (task["state"], task["error_code"]) == ("failed", "pve.upload_cut")
 
 
+def _sha1(data: bytes) -> str:
+    return hashlib.sha1(data, usedforsecurity=False).hexdigest()
+
+
+def test_a_disk_sent_over_ssh_goes_on_where_it_was_cut(
+    studio: Studio, pve: FakePve, library: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    uuid = _local_vm(studio, library)
+    base = studio.connect()
+    there: dict[str, bytes] = {}
+    starts: list[int] = []
+
+    def send(address: str, key: str, password: str, volume: str, file: Path, on_sent: Any) -> None:
+        assert (address, key, password) == ("127.0.0.1", SSH_KEY, PASSWORD)
+        starts.append(len(there.get(volume, b"")))
+        there[volume] = file.read_bytes()[: 4 if len(starts) == 1 else None]
+        on_sent(len(there[volume]))
+        if len(starts) == 1:
+            raise ApiException(503, "pve.unreachable", "cut")
+
+    monkeypatch.setattr(patience, "RETRY_S", 0.01)
+    monkeypatch.setattr(ssh, "host_key", lambda _address: SSH_KEY)
+    monkeypatch.setattr(ssh, "send_file", send)
+    monkeypatch.setattr(ssh, "file_sum", lambda _a, _k, _p, volume: _sha1(there[volume]))
+    body = {"uuid": uuid, "node": "pve", "storage": "local", "name": "Web"}
+    asked = studio.http.post(f"{base}/upload", json=body)
+    assert code(asked) == "pve.ssh_unknown"
+    body["accepted_key"] = ssh.key_fingerprint(SSH_KEY)
+    task = studio.finish(studio.http.post(f"{base}/upload", json=body))
+    assert task["state"] == "done", task
+    assert starts == [0, 4]
+    assert list(there.values()) == [b"local disk"]
+
+    monkeypatch.setattr(ssh, "file_sum", lambda *_args: "another")
+    task = studio.finish(studio.http.post(f"{base}/upload", json=body))
+    assert (task["state"], task["error_code"]) == ("failed", "pve.damaged")
+
+
+def test_the_server_writes_a_file_from_where_it_stands(tmp_path: Path) -> None:
+    """The script of the server, run here with a stand-in for its storages."""
+    tools, file = tmp_path / "bin", tmp_path / "a file.qcow2"
+    tools.mkdir()
+    (tools / "perl").write_text(f"#!/bin/sh\necho '{file}'\n")
+    (tools / "perl").chmod(0o755)
+
+    def run(data: bytes) -> bytes:
+        return subprocess.run(  # noqa: S602 - as sshd runs it
+            ssh._write_script("local:import/x"), shell=True, input=data, capture_output=True,
+            env={"PATH": f"{tools}:/usr/bin:/bin"}, timeout=20, check=True,
+        ).stdout  # fmt: skip
+
+    assert run(b"first ") == b"0\n"
+    assert run(b"second") == b"6\n"
+    assert file.read_bytes() == b"first second"
+
+
 @pytest.fixture
 def served(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[tuple[str, ...]]:
     asked: list[tuple[str, ...]] = []
@@ -291,13 +355,18 @@ def served(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[tuple[str, .
     def volume(address: str, key: str, password: str, name: str, fmt: str) -> Iterator[Path]:
         asked.append((address, key, password, name, fmt))
         if "broken" in name:
-            from kvmstudio.errors import ApiException
-
             raise ApiException(502, "pve.ssh_failed", "gone")
         file = tmp_path / "served"
         file.write_bytes(b"remote disk")
         yield file
 
+    def send(_a: str, _k: str, _p: str, volume: str, file: Path, on_sent: Any) -> None:
+        sent[volume] = file.read_bytes()
+        on_sent(len(sent[volume]))
+
+    sent: dict[str, bytes] = {}
+    monkeypatch.setattr(ssh, "send_file", send)
+    monkeypatch.setattr(ssh, "file_sum", lambda _a, _k, _p, volume: _sha1(sent[volume]))
     monkeypatch.setattr(ssh, "remote_volume", volume)
     monkeypatch.setattr(ssh, "host_key", lambda _address: SSH_KEY)
     return asked
@@ -312,8 +381,8 @@ def test_a_vm_comes_from_the_server(
     body = {"name": "From PVE"}
     asked = studio.http.post(f"{base}/vms/100/download", json=body)
     assert code(asked) == "pve.ssh_unknown"
-    assert asked.json()["error"]["detail"] == ssh.key_fingerprint(SSH_KEY)
-    body["accepted_key"] = asked.json()["error"]["detail"]
+    assert asked.json()["error"]["detail"] == f"{ssh.key_fingerprint(SSH_KEY)} 127.0.0.1"
+    body["accepted_key"] = ssh.key_fingerprint(SSH_KEY)
     task = studio.finish(studio.http.post(f"{base}/vms/100/download", json=body))
     assert task["state"] == "done", task
     assert served == [("127.0.0.1", SSH_KEY, PASSWORD, "local:100/a.qcow2", "qcow2")]
@@ -364,7 +433,7 @@ def test_the_export_of_a_volume_ends_with_the_connection(tmp_path: Path) -> None
         timeout=20,
         check=False,
     )
-    assert done.stdout == ssh.READY, done.stderr
+    assert done.stdout == b"ready\n", done.stderr
     assert (tmp_path / "volume").read_text() == volume
     assert not folder.exists()
     stat = Path("/proc") / (tmp_path / "pid").read_text().strip() / "stat"

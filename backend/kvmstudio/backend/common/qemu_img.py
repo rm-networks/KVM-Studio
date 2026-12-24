@@ -8,10 +8,12 @@ disk is written freely by its VM, which could put a qcow2 header there.
 from __future__ import annotations
 
 import json
+import queue
 import re
 import shutil
 import subprocess
 import tempfile
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
@@ -24,7 +26,12 @@ MAX_CHAIN = 64
 _PERCENT = re.compile(rb"\((\d+(?:\.\d+)?)/100%\)")
 
 _STREAM = "subformat=streamOptimized,adapter_type=lsilogic,compat6"
+# How a format is written when it is not QEMU's usual way. A VMDK goes to an ESXi
+# server, which puts it together from an index and pieces of 2 GB at most.
+OPTIONS = {"vmdk": "subformat=twoGbMaxExtentSparse,adapter_type=lsilogic"}
 SECTOR = 512
+# How often a conversion that says nothing looks whether it was cancelled.
+_TICK_S = 0.5
 # Place of the size of what precedes the data, in the header of a VMDK.
 _OVERHEAD_AT = 64
 
@@ -182,14 +189,31 @@ def convert_progress(
     out = proc.stdout
     if out is None:  # never: stdout is a pipe
         raise QemuImgError("no output from qemu-img")
-    buffer = b""
-    try:
+    # Read aside: a source that no longer answers must not hold a cancellation.
+    said: queue.SimpleQueue[bytes] = queue.SimpleQueue()
+
+    def listen() -> None:
         while chunk := out.read(64):
+            said.put(chunk)
+        said.put(b"")
+
+    threading.Thread(target=listen, name="qemu-img", daemon=True).start()
+    buffer, part = b"", 0.0
+    try:
+        while True:
+            try:
+                chunk = said.get(timeout=_TICK_S)
+            except queue.Empty:
+                on_progress(part)
+                continue
+            if not chunk:
+                break
             buffer += chunk
             *lines, buffer = re.split(rb"[\r\n]", buffer)
             for line in lines:
                 if match := _PERCENT.search(line):
-                    on_progress(float(match.group(1)) / 100)
+                    part = float(match.group(1)) / 100
+                    on_progress(part)
         proc.wait()
     except BaseException:
         proc.kill()

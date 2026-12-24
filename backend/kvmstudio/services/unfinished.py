@@ -26,11 +26,12 @@ from ..config import state_dir
 if TYPE_CHECKING:
     from ..backend import Backend
 
-# Only names KVM Studio gives are ever deleted on a server: a disk on its way, or
-# a VM half made, by the identifier it was given.
+# Only names KVM Studio gives are ever deleted on a server: a disk on its way, the
+# folder of its pieces, or a VM half made, by the identifier it was given.
 _SENT = re.compile(
     r"^(?:[A-Za-z0-9_.-]+:import/kvmstudio-[0-9a-f]{12}-[a-z0-9]+\.(?:qcow2|raw)"
-    r"|vm:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$"
+    r"|vm:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+    r"|dir:\[[^\[\]/\\]+\] kvmstudio-[0-9a-f]{12})$"
 )
 _LOCK_AT = 1 << 30
 

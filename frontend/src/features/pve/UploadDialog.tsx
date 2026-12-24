@@ -30,7 +30,7 @@ export function UploadDialog({ source, servers, initial, onDone, onClose }: Prop
   const [serverId, setServerId] = useState((initial ?? servers[0])?.id ?? "");
   const remote = "remote" in source ? source.remote : null;
   const vm = "remote" in source ? source.remote.vm : source.local;
-  // The SSH key of the server it comes from, when it was never seen or changed.
+  // The SSH key of one of the servers, when it was never seen or changed.
   const [unknown, setUnknown] = useState<UnknownKey | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const choice = useNode(serverId);
@@ -52,12 +52,17 @@ export function UploadDialog({ source, servers, initial, onDone, onClose }: Prop
   const submit = () => {
     setBusy(true);
     setError(null);
-    const there = { node: choice.node, storage: into, bridge: plug || null, name };
+    const there = {
+      node: choice.node,
+      storage: into,
+      bridge: plug || null,
+      name,
+      accepted_key: unknown?.fingerprint ?? null,
+    };
     ("remote" in source
       ? api.pveTransfer(source.remote.server.id, source.remote.vm.vmid, {
           ...there,
           server: serverId,
-          accepted_key: unknown?.fingerprint ?? null,
         })
       : api.pveUpload(serverId, { ...there, uuid: source.local.uuid })
     ).then(
@@ -106,8 +111,8 @@ export function UploadDialog({ source, servers, initial, onDone, onClose }: Prop
         </>
       }
     >
-      {remote && unknown ? (
-        <SshKeyNote host={remote.server.host} unknown={unknown} />
+      {unknown ? (
+        <SshKeyNote unknown={unknown} />
       ) : (
         <>
           {error && <ErrorMessage error={error} />}

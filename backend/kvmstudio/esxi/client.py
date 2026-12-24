@@ -17,7 +17,14 @@ from typing import Any
 from urllib.parse import quote, urlencode
 
 from ..errors import ApiException
-from ..pve.client import CHUNK, MAX_ANSWER, TIMEOUT, tls_context, unreachable
+from ..pve.client import (
+    CHUNK,
+    MAX_ANSWER,
+    TASK_SILENCE_S,
+    TIMEOUT,
+    tls_context,
+    unreachable,
+)
 from ..pve.servers import Connections
 
 DEFAULT_PORT = 443
@@ -27,6 +34,8 @@ FOLDER = ("Folder", "ha-folder-vm")
 POOL = ("ResourcePool", "ha-root-pool")
 DATACENTER = "ha-datacenter"
 _TASK_POLL = 0.5
+# A file on its way: without a byte for this long, the connection is broken.
+SILENCE_S = 60.0
 _ENVELOPE = (
     '<?xml version="1.0" encoding="UTF-8"?>'
     '<e:Envelope xmlns:e="http://schemas.xmlsoap.org/soap/envelope/" '
@@ -90,6 +99,11 @@ def _parse(raw: bytes) -> ET.Element:
         for key in [k for k in node.attrib if k.endswith("}type")]:
             node.set("xsi:type", node.attrib.pop(key).rpartition(":")[2])
     return root
+
+
+def file_path(datastore: str, path: str) -> str:
+    """Where a file of a datastore is read and written."""
+    return f"/folder/{quote(path)}?{urlencode({'dcPath': DATACENTER, 'dsName': datastore})}"
 
 
 class EsxiClient:
@@ -245,8 +259,18 @@ class EsxiClient:
     ) -> ET.Element | None:
         """A method that starts a task, followed to its end; what it made."""
         task = ("Task", text(self.call(method, target, *args), "returnval"))
+        since = time.monotonic()
         while True:
-            info = self.value(task, "info")
+            try:
+                info = self.value(task, "info")
+                since = time.monotonic()
+            except ApiException as exc:
+                # The server goes on without us: its task is asked for again.
+                if exc.code != "pve.unreachable" or time.monotonic() - since > TASK_SILENCE_S:
+                    raise
+                tick()
+                time.sleep(_TASK_POLL)
+                continue
             state = text(info, "state")
             if state == "success":
                 return info.find("result")
@@ -263,34 +287,30 @@ class EsxiClient:
 
     def put(self, datastore: str, path: str, file: Path, on_sent: Callable[[int], None]) -> None:
         """Send a file, streamed; on_sent hears how many bytes went, and may raise."""
-        query = urlencode({"dcPath": DATACENTER, "dsName": datastore})
-        where = f"/folder/{quote(path)}?{query}"
-        self.send("PUT", where, file, lambda chunk: on_sent(len(chunk)))
 
-    def send(
-        self,
-        method: str,
-        where: str,
-        file: Path,
-        on_sent: Callable[[bytes], None],
-        kind: str = "application/octet-stream",
-    ) -> None:
         def body() -> Iterator[bytes]:
             with file.open("rb") as f:
                 while chunk := f.read(CHUNK):
                     yield chunk
-                    on_sent(chunk)
+                    on_sent(len(chunk))
 
-        length = {"Content-Length": str(file.stat().st_size), "Content-Type": kind}
-        with self._answer(method, where, body(), length) as response:
+        length = {
+            "Content-Length": str(file.stat().st_size),
+            "Content-Type": "application/octet-stream",
+        }
+        with self._answer("PUT", file_path(datastore, path), body(), length) as response:
             response.read(MAX_ANSWER)
 
-    def fetch(self, where: str, dest: Path, on_read: Callable[[bytes], None]) -> None:
-        """Write a file of the server here; on_read hears each part, and may raise."""
-        with self._answer("GET", where) as response, dest.open("wb") as f:
+    def fetch(self, where: str, start: int = 0) -> Iterator[bytes]:
+        """What the server has at this path, from this byte on, part by part."""
+        asked = {"Range": f"bytes={start}-"} if start else {}
+        with self._answer("GET", where, None, asked) as response:
+            if start and response.status != 206:
+                raise ApiException(502, "pve.bad_answer", "the server sent it from the start")
             while chunk := response.read(CHUNK):
-                f.write(chunk)
-                on_read(chunk)
+                yield chunk
+            if response.length:  # cut, which http.client says nothing of
+                raise http.client.IncompleteRead(b"", response.length)
 
     @contextlib.contextmanager
     def _answer(
@@ -300,11 +320,11 @@ class EsxiClient:
         body: Iterator[bytes] | None = None,
         headers: dict[str, str] | None = None,
     ) -> Iterator[http.client.HTTPResponse]:
-        conn = self._connection(timeout=600)
+        conn = self._connection(timeout=SILENCE_S)
         try:
             conn.request(method, where, body, {**self.headers(), **(headers or {})})
             response = conn.getresponse()
-            if response.status not in (200, 201):
+            if response.status not in (200, 201, 206):
                 said = " ".join(response.read(2000).decode(errors="replace").split())
                 reason = f"HTTP {response.status} {said or response.reason}"
                 raise ApiException(409, "pve.refused", reason)

@@ -130,10 +130,14 @@ class Plan:
         self.changes.append(_change("add", controller))
         return number(controller, "key"), 0
 
-    def add_disk(
-        self, bus: str, datastore: str, size_gib: int = 0, *, size: int | None = None
-    ) -> None:
-        """A new disk, its size in GiB or, for the copy of another one, in bytes."""
+    def add_disk(self, bus: str, datastore: str, size_gib: int) -> None:
+        self._disk(bus, f"[{check_datastore(datastore)}]", size_gib * GIB_KIB, "create")
+
+    def attach_disk(self, bus: str, file: str) -> None:
+        """A disk that exists, "[datastore] folder/name.vmdk"."""
+        self._disk(bus, file, 0, None)
+
+    def _disk(self, bus: str, file: str, size_kib: int, operation: str | None) -> None:
         if bus not in _NEW:
             raise _bad(f"no {bus} bus on this server")
         controller, unit = self._slot(bus)
@@ -142,19 +146,18 @@ class Plan:
             el("key", self._key()),
             el(
                 "backing",
-                el("fileName", f"[{check_datastore(datastore)}]"),
+                el("fileName", file),
                 el("diskMode", "persistent"),
                 el("thinProvisioned", True),
                 kind="VirtualDiskFlatVer2BackingInfo",
             ),
             el("controllerKey", controller),
             el("unitNumber", unit),
-            el("capacityInKB", size_gib * GIB_KIB if size is None else -(-size // 1024)),
-            el("capacityInBytes", size) if size is not None else None,
+            el("capacityInKB", size_kib),
             kind="VirtualDisk",
         )
         self.devices.append(disk)
-        self.changes.append(_change("add", disk, "create"))
+        self.changes.append(_change("add", disk, operation))
 
     def add_cdrom(self, volume: str | None) -> None:
         controller, unit = self._slot("sata")
@@ -209,8 +212,25 @@ def _places(devices: list[ET.Element]) -> dict[str, ET.Element]:
     return found
 
 
-def exported_disks(config: ET.Element) -> list[tuple[str, int]]:
-    """Its disks: the key an export gives each one, and its size in bytes."""
+@dataclass(frozen=True, slots=True)
+class ExportedDisk:
+    # The name an export gives it.
+    key: str
+    # Bytes the VM sees.
+    size: int
+    # Its data, "[datastore] folder/name-flat.vmdk", when one file holds it all.
+    data: str | None
+
+
+def _data_file(disk: ET.Element) -> str | None:
+    file = text(disk, "backing/fileName")
+    plain = kind_of(disk.find("backing")) == "VirtualDiskFlatVer2BackingInfo"  # type: ignore[arg-type]
+    if not plain or disk.find("backing/parent") is not None or not file.endswith(".vmdk"):
+        return None
+    return f"{file.removesuffix('.vmdk')}-flat.vmdk"
+
+
+def exported_disks(config: ET.Element) -> list[ExportedDisk]:
     found = config.findall("hardware/device")
     controllers = {
         number(d, "key"): f"{kind_of(d)}{number(d, 'busNumber')}"
@@ -218,9 +238,10 @@ def exported_disks(config: ET.Element) -> list[tuple[str, int]]:
         if kind_of(d) in _BUSES
     }
     return [
-        (
+        ExportedDisk(
             f"{controllers.get(_on(d) or 0, '?')}:{number(d, 'unitNumber')}",
             number(d, "capacityInKB") * 1024,
+            _data_file(d),
         )
         for d in found
         if kind_of(d) == "VirtualDisk"

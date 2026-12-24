@@ -31,6 +31,8 @@ CHUNK = 256 * 1024
 # A ticket lasts two hours; it is renewed well before.
 RENEW_AFTER = 3600.0
 MAX_ANSWER = 32 * 1024 * 1024
+# A server that stops answering while it works is waited for this long.
+TASK_SILENCE_S = 120.0
 _TASK_POLL = 1.0
 _USER_RE = re.compile(r"^[^\s:/@!]+@[A-Za-z][A-Za-z0-9.\-_]+(![A-Za-z][A-Za-z0-9.\-_]*)?$")
 
@@ -346,8 +348,18 @@ class PveClient:
             return  # done at once
         node = upid.split(":")[1]
         path = f"/nodes/{quote(node)}/tasks/{quote(upid, safe='')}"
+        since = time.monotonic()
         while True:
-            status = self.get(f"{path}/status")
+            try:
+                status = self.get(f"{path}/status")
+                since = time.monotonic()
+            except ApiException as exc:
+                # The server goes on without us: its task is asked for again.
+                if exc.code != "pve.unreachable" or time.monotonic() - since > TASK_SILENCE_S:
+                    raise
+                tick()
+                time.sleep(_TASK_POLL)
+                continue
             if status.get("status") == "stopped":
                 result = str(status.get("exitstatus", ""))
                 if result == "OK" or result.startswith("WARNINGS"):

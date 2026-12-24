@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import time
 from collections.abc import Iterator
@@ -13,11 +14,14 @@ from fastapi.testclient import TestClient
 
 from kvmstudio.app import create_app
 from kvmstudio.backend.common import qemu_img
-from kvmstudio.backend.types import DiskRef
+from kvmstudio.backend.types import DiskRef, ForeignDisk
 from kvmstudio.config import Config
+from kvmstudio.errors import ApiException
 from kvmstudio.esxi import client as esxi_client
-from kvmstudio.esxi import transfer
+from kvmstudio.esxi import devices, transfer
 from kvmstudio.pve import client as pve_client
+from kvmstudio.pve import ssh
+from kvmstudio.services import patience
 from kvmstudio.services.unfinished import Leftovers, Sent
 
 from .conftest import TOKEN
@@ -97,8 +101,8 @@ def test_a_vm_goes_to_the_server(lab: Lab, library: Path) -> None:
     assert (vm["name"], vm["cpus"], vm["memory"], vm["guest"]) == (
         "Été", 2, 2048, "other6xLinux64Guest",
     )  # fmt: skip
-    assert list(lab.esxi.disks.values()) == [b"local disk"]
-    assert [lease["state"] for lease in lab.esxi.leases.values()] == ["complete"]
+    assert lab.esxi.files == {"Été/disk-0.vmdk": b"local disk"}  # and no piece of it
+    assert lab.esxi.folders == []
     assert not list(library.glob(".transfer-*"))
     assert (library / "Web.qcow2").read_bytes() == b"local disk"
 
@@ -115,18 +119,82 @@ def test_a_vm_goes_to_the_server(lab: Lab, library: Path) -> None:
     assert code(refused) == "vm.not_shut_off"
 
 
-def test_a_damaged_copy_is_removed(lab: Lab, library: Path) -> None:
+def test_only_the_piece_that_was_cut_is_sent_again(
+    lab: Lab, library: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(patience, "RETRY_S", 0.01)
     uuid = lab.local_vm(library)
-    lab.esxi.wrong_sum = True
+    sent: list[str] = []
+    real = esxi_client.EsxiClient.put
+
+    def put(self: Any, datastore: str, path: str, file: Path, on_sent: Any) -> None:
+        sent.append(path.rpartition("/")[2])
+        if len(sent) == 2:
+            lab.esxi.cuts.append(1)
+        real(self, datastore, path, file, on_sent)
+
+    monkeypatch.setattr(esxi_client.EsxiClient, "put", put)
     task = lab.finish(lab.http.post(f"{lab.base}/upload", json=there(uuid=uuid)))
-    assert (task["state"], task["error_code"]) == ("failed", "esxi.damaged")
-    assert lab.esxi.vms == {}  # the lease was given up: the server removes the VM
-    assert not list(library.glob(".transfer-*"))
+    assert task["state"] == "done", (task["error_code"], task["error_detail"])
+    # Under another name: the server keeps the first one locked.
+    assert sent == ["0-s001.vmdk", "0-s002.vmdk", "0-s002-1.vmdk", "0.vmdk"]
+    assert lab.esxi.files == {"Été/disk-0.vmdk": b"local disk"}
+
+
+def test_a_failed_copy_leaves_nothing(lab: Lab, library: Path) -> None:
+    uuid = lab.local_vm(library)
+    for step in ("CopyVirtualDisk_Task", "MoveVirtualDisk_Task", "ReconfigVM_Task"):
+        lab.esxi.faults[step] = "FileFault"
+        task = lab.finish(lab.http.post(f"{lab.base}/upload", json=there(uuid=uuid)))
+        assert (task["state"], task["error_code"]) == ("failed", "pve.refused"), step
+        assert lab.esxi.vms == {}
+        assert lab.esxi.folders == []
+        assert not list(library.glob(".transfer-*"))
+
+
+@pytest.mark.parametrize("whole", [True, False], ids=["one-file", "snapshots"])
+def test_a_disk_read_goes_on_after_a_cut(
+    lab: Lab, library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, whole: bool
+) -> None:
+    monkeypatch.setattr(patience, "RETRY_S", 0.01)
+    uuid = lab.local_vm(library)
+    vmid = lab.finish(lab.http.post(f"{lab.base}/upload", json=there(uuid=uuid)))["result"]["vmid"]
+    # A full disk of 1 MiB, as the server streams it and as it holds it.
+    raw, stream = tmp_path / "a.raw", tmp_path / "a.vmdk"
+    raw.write_bytes(os.urandom(1024 * 1024))
+    qemu_img.convert_to_stream(raw, "raw", stream, lambda _p: None)
+    lab.esxi.files = {"Été/disk-0.vmdk": stream.read_bytes()}
+    if whole:
+        lab.esxi.files["Été/disk-0-flat.vmdk"] = raw.read_bytes()
+    else:
+        monkeypatch.setattr(devices, "_data_file", lambda _disk: None)
+    size = next(d for d in map(_capacity, lab.esxi.vms[vmid]["devices"]) if d is not None)
+    size.text = "1024"
+    lab.esxi.cuts = [800_000, 100_000] if whole else [800_000]
+    given: list[tuple[str, bytes]] = []
+    storage = lab.backend.storage
+
+    def convert(disk: ForeignDisk, dest: Path, _tell: Any, _fmt: str = "qcow2") -> None:
+        given.append((disk.format, disk.path.read_bytes()))
+        dest.write_bytes(b"")
+
+    monkeypatch.setattr(storage, "convert_foreign", convert)
+    answer = lab.http.post(f"{lab.base}/vms/{vmid}/download", json={"name": "Back"})
+    task = lab.finish(answer)
+    assert task["state"] == "done", (task["error_code"], task["error_detail"])
+    assert given == ([("raw", raw.read_bytes())] if whole else [("vmdk", stream.read_bytes())])
+    assert lab.esxi.cuts == []
+    assert [p.name for p in (library / "Back").iterdir()] == ["Back.qcow2"]
+
+
+def _capacity(device: Any) -> Any:
+    return device.find("capacityInKB")
 
 
 def test_a_vm_comes_from_the_server_and_goes_to_another(
-    lab: Lab, library: Path, tmp_path_factory: pytest.TempPathFactory
-) -> None:
+    lab: Lab, library: Path, tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
     uuid = lab.local_vm(library, profile="windows10", vcpus=2, memory_mib=4096)
     sent = lab.finish(lab.http.post(f"{lab.base}/upload", json=there(uuid=uuid)))
     vmid = sent["result"]["vmid"]
@@ -134,7 +202,7 @@ def test_a_vm_comes_from_the_server_and_goes_to_another(
 
     body = {"name": "Back", "network": "default"}
     task = lab.finish(lab.http.post(f"{vm}/download", json=body))
-    assert task["state"] == "done", task
+    assert task["state"] == "done", (task["error_code"], task["error_detail"])
     assert (library / "Back" / "Back.qcow2").read_bytes() == b"local disk"
     assert [p.name for p in (library / "Back").iterdir()] == ["Back.qcow2"]
     back = lab.backend.state.vm(task["result"]["uuid"])
@@ -146,12 +214,16 @@ def test_a_vm_comes_from_the_server_and_goes_to_another(
     assert not (library / "Damaged").exists()
     lab.esxi.wrong_sum = False
 
+    def no_ssh(address: str) -> str:
+        raise ApiException(503, "pve.ssh_unreachable", address)
+
+    monkeypatch.setattr(ssh, "host_key", no_ssh)
     pve = FakePve(tmp_path_factory.mktemp("pve-cert"))
     try:
         target = lab.connect("pve", pve.port, PVE_PASSWORD).rpartition("/")[2]
         body = {"server": target, "node": "pve", "storage": "local", "name": "web"}
         task = lab.finish(lab.http.post(f"{vm}/transfer", json=body))
-        assert task["state"] == "done", task
+        assert task["state"] == "done", (task["error_code"], task["error_detail"])
         form = pve.called("POST", "/nodes/pve/qemu")[0]
         assert form["sata0"].startswith("local:0,import-from=local:import/kvmstudio-")
         assert (form["boot"], form["ostype"]) == ("order=sata0", "win10")
@@ -167,16 +239,17 @@ def test_a_lease_is_renewed_while_it_lasts(
     lab: Lab, library: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(transfer, "RENEW_S", 0.01)
-    storage = lab.backend.storage
-    real = storage.copy_with_progress
-
-    def slow(*args: Any) -> None:
-        time.sleep(0.2)
-        real(*args)
-
-    monkeypatch.setattr(storage, "copy_with_progress", slow)
     uuid = lab.local_vm(library)
-    assert lab.finish(lab.http.post(f"{lab.base}/upload", json=there(uuid=uuid)))["state"] == "done"
+    vmid = lab.finish(lab.http.post(f"{lab.base}/upload", json=there(uuid=uuid)))["result"]["vmid"]
+    real = esxi_client.EsxiClient.fetch
+
+    def slow(*args: Any) -> Any:
+        time.sleep(0.2)
+        return real(*args)
+
+    monkeypatch.setattr(esxi_client.EsxiClient, "fetch", slow)
+    answer = lab.http.post(f"{lab.base}/vms/{vmid}/download", json={"name": "Back"})
+    assert lab.finish(answer)["state"] == "done"
     assert lab.esxi.calls.count("HttpNfcLeaseProgress") > 1
 
 
@@ -187,6 +260,9 @@ def test_a_vm_left_half_made_goes_at_the_next_connection(lab: Lab) -> None:
     lab.esxi.vms[1]["identifier"], lab.esxi.vms[2]["identifier"] = ours, other
     left = Leftovers("cut")
     left.add_sent(Sent("127.0.0.1", lab.esxi.port, "", f"vm:{ours}"))
+    left.add_sent(Sent("127.0.0.1", lab.esxi.port, "", "dir:[ds 1] kvmstudio-0123456789ab"))
+    left.add_sent(Sent("127.0.0.1", lab.esxi.port, "", "dir:[ds 1] someone"))
+    lab.esxi.folders = ["kvmstudio-0123456789ab", "someone"]
     left.close()
     lab.http.post(
         "/api/esxi/servers",
@@ -197,6 +273,7 @@ def test_a_vm_left_half_made_goes_at_the_next_connection(lab: Lab) -> None:
             break
         time.sleep(0.02)
     assert list(lab.esxi.vms) == [2]
+    assert lab.esxi.folders == ["someone"]
     assert not left.path.exists()
 
 

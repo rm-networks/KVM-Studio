@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import ssl
 import threading
 import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 from xml.sax.saxutils import escape
 
 GIB = 1024**3
@@ -33,16 +35,6 @@ class Fault(Exception):
         self.kind = kind
 
 
-def _renamed(args: ET.Element) -> ET.Element:
-    """An import as a creation: the same specification under another name."""
-    spec = args.find("spec/configSpec")
-    assert spec is not None
-    spec.tag = "config"
-    creation = ET.Element("CreateVM_Task")
-    creation.append(spec)
-    return creation
-
-
 class FakeEsxi:
     def __init__(self, folder: Path) -> None:
         from kvmstudio.tls import ensure_certificate
@@ -55,9 +47,10 @@ class FakeEsxi:
         self.faults: dict[str, str] = {}
         self.vms: dict[int, dict[str, Any]] = {}
         self.files: dict[str, bytes] = {}
-        # Disks of the VMs by the path they are read or written at.
-        self.disks: dict[str, bytes] = {}
-        # Leases by identifier: the VM, "open", "complete" or "aborted", and what it imports.
+        self.folders: list[str] = []
+        # Bytes after which files are cut on their way, one after the other.
+        self.cuts: list[int] = []
+        # Leases by identifier: the VM, "open", "complete" or "aborted".
         self.leases: dict[str, dict[str, Any]] = {}
         # Says another checksum than the one of what went through.
         self.wrong_sum = False
@@ -119,25 +112,20 @@ class FakeEsxi:
             return "<returnval>collector-1</returnval>"
         elif method == "DestroyCollector":
             self.collectors.remove(target)
-        elif method in ("ExportVm", "ImportVApp"):
-            made = method == "ImportVApp"
-            if made:
-                self._task("CreateVM_Task", "", _renamed(args))
-            vmid = max(self.vms) if made else int(target)
+        elif method == "MakeDirectory":
+            self.folders.append(arg("name").removeprefix("[ds 1] "))
+        elif method == "ExportVm":
             lease = f"lease-{len(self.leases)}"
-            self.leases[lease] = {"vmid": vmid, "state": "open", "made": made}
+            self.leases[lease] = {"vmid": int(target), "state": "open"}
             return f"<returnval>{lease}</returnval>"
         elif method == "HttpNfcLeaseGetManifest":
             vmid = self.leases[target]["vmid"]
             return "".join(
                 f"<returnval><key>{key}</key><sha1>{self._sum(path)}</sha1></returnval>"
                 for key, path in self._urls(vmid)
-                if path in self.disks
             )
         elif method == "HttpNfcLeaseAbort":
             self.leases[target]["state"] = "aborted"
-            if self.leases[target]["made"]:  # as the real one does
-                del self.vms[self.leases[target]["vmid"]]
         elif method == "HttpNfcLeaseComplete":
             self.leases[target]["state"] = "complete"
         elif method.endswith("_Task"):
@@ -158,11 +146,12 @@ class FakeEsxi:
             elif kind == "VirtualDisk":
                 at = controllers[device.findtext("controllerKey")]
                 unit = device.findtext("unitNumber")
-                found.append((f"/{vmid}/{at}:{unit}", f"/ha-nfc/{vmid}/disk-{unit}.vmdk"))
+                file = (device.findtext("backing/fileName") or "").removeprefix("[ds 1] ")
+                found.append((f"/{vmid}/{at}:{unit}", f"/ha-nfc/{file}"))
         return found
 
     def _sum(self, path: str) -> str:
-        data = b"another" if self.wrong_sum else self.disks[path]
+        data = b"another" if self.wrong_sum else self.files[path.removeprefix("/ha-nfc/")]
         return hashlib.sha1(data, usedforsecurity=False).hexdigest()
 
     def _task(self, method: str, target: str, args: ET.Element) -> str:
@@ -180,8 +169,26 @@ class FakeEsxi:
                 "<result><HostDatastoreBrowserSearchResults><folderPath>[ds 1] ISO/</folderPath>"
                 f"{rows}</HostDatastoreBrowserSearchResults></result>"
             )
+
+        def at(name: str) -> str:
+            return (args.findtext(name) or "").removeprefix("[ds 1] ")
+
         if method == "DeleteDatastoreFile_Task":
-            del self.files[(args.findtext("name") or "").removeprefix("[ds 1] ")]
+            path = at("name")
+            if path in self.folders:
+                self.folders.remove(path)
+                self.files = {p: d for p, d in self.files.items() if not p.startswith(f"{path}/")}
+            else:
+                del self.files[path]
+            return ""
+        if method == "CopyVirtualDisk_Task":
+            index = at("sourceName")
+            names = re.findall('"(.+)"', self.files[index].decode())
+            folder = index.rpartition("/")[0]
+            self.files[at("destName")] = b"".join(self.files[f"{folder}/{n}"] for n in names)
+            return ""
+        if method == "MoveVirtualDisk_Task":
+            self.files[at("destName")] = self.files.pop(at("sourceName"))
             return ""
         if target.startswith("snap-"):
             for vm in self.vms.values():
@@ -232,6 +239,9 @@ class FakeEsxi:
                 on = device.find("controllerKey")
                 if on is not None:
                     on.text = given.get(on.text or "", on.text)
+                size = device.find("capacityInKB")
+                if size is not None and size.text == "0":  # a disk that exists
+                    size.text = "1"
                 vm["devices"].append(device)
                 continue
             at = next(i for i, d in enumerate(vm["devices"]) if d.findtext("key") == number.text)
@@ -339,7 +349,10 @@ class FakeEsxi:
             "</rootSnapshotList>"
             for s in vm["snapshots"]
         )
-        found = {"config": config}
+        found = {
+            "config": config,
+            "config.files": f"<vmPathName>[ds 1] {vm['name']}/x.vmx</vmPathName>",
+        }
         if tree:
             last = vm["snapshots"][-1]
             found["snapshot"] = f"<currentSnapshot>snap-{last}</currentSnapshot>{tree}"
@@ -363,11 +376,6 @@ class FakeEsxi:
 
             def do_POST(self) -> None:
                 raw = self.rfile.read(int(self.headers["Content-Length"]))
-                if self.path.startswith("/ha-nfc/"):
-                    known = self.headers.get("Cookie") in fake.sessions
-                    fake.disks[self.path] = raw
-                    self._reply(201 if known else 401, "")
-                    return
                 root = ET.fromstring(raw)  # noqa: S314
                 for node in root.iter():
                     node.tag = node.tag.rpartition("}")[2]
@@ -408,22 +416,32 @@ class FakeEsxi:
                 self._reply(200, _ENVELOPE % body, cookie)
 
             def do_GET(self) -> None:
-                data = fake.disks.get(self.path)
+                path = unquote(self.path.partition("?")[0]).split("/", 2)[2]
+                data = fake.files.get(path)
                 if data is None or self.headers.get("Cookie") not in fake.sessions:
                     self._reply(404, "")
                     return
-                self.send_response(200)
-                self.send_header("Content-Length", str(len(data)))
+                start = int(self.headers.get("Range", "bytes=0-")[6:-1])
+                self.send_response(206 if start else 200)
+                self.send_header("Content-Length", str(len(data) - start))
                 self.end_headers()
-                self.wfile.write(data)
+                if fake.cuts:
+                    self.wfile.write(data[start : start + fake.cuts.pop(0)])
+                    self.connection.close()
+                    return
+                self.wfile.write(data[start:])
 
             def do_PUT(self) -> None:
+                if fake.cuts:
+                    self.rfile.read(fake.cuts.pop(0))
+                    self.connection.close()
+                    return
                 data = self.rfile.read(int(self.headers["Content-Length"]))
                 if self.headers.get("Cookie") not in fake.sessions:
                     self._reply(401, "")
                     return
                 assert self.path.endswith("?dcPath=ha-datacenter&dsName=ds+1")
-                fake.files[self.path.partition("?")[0].removeprefix("/folder/")] = data
+                fake.files[unquote(self.path.partition("?")[0]).removeprefix("/folder/")] = data
                 self._reply(201, "")
 
         return Handler

@@ -47,6 +47,7 @@ def into_server(
     storage: str,
     bridge: str | None,
     name: str,
+    accepted_key: str | None,
 ) -> Job:
     if is_esxi(server_id):
         esxi: EsxiServers = request.app.state.esxi_servers
@@ -61,8 +62,11 @@ def into_server(
     pve: Servers = request.app.state.pve_servers
     return pve_transfer.to_server(
         source,
-        pve.client(server_id),
+        pve,
+        pve.server(server_id),
+        ctx.backend,
         ctx.config,
+        accepted_key=accepted_key,
         node=node,
         storage=storage,
         bridge=bridge,

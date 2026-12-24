@@ -28,15 +28,13 @@ from ..services.copies import (
     with_disks,
     working_space,
 )
+from ..services.patience import UNREACHABLE, Patience
 from ..services.tasks import Task
 from .peers import PeerClient
 
 BLOCK = 1024 * 1024
 # A piece sent at once: under what the other side takes in one request.
 PIECE = 4 * 1024 * 1024
-# A connection that breaks is tried again for this long, as long as nothing comes.
-PATIENCE_S = 90.0
-RETRY_S = 2.0
 POLL_S = 0.5
 
 Job = Callable[[Task], dict[str, Any]]
@@ -62,26 +60,9 @@ def _ask(client: PeerClient, method: str, path: str, body: Any = None) -> Any:
     )
 
 
-class _Patience:
-    """How long to insist on a connection that breaks: from the last thing that went through."""
-
-    def __init__(self, task: Task) -> None:
-        self._task = task
-        self._since = time.monotonic()
-
-    def went_on(self) -> None:
-        self._since = time.monotonic()
-
-    def wait(self, exc: Exception) -> None:
-        if time.monotonic() - self._since > PATIENCE_S:
-            raise exc
-        self._task.cancel.wait(RETRY_S)
-        self._task.report(self._task.progress)  # ends here when it was cancelled
-
-
 def _follow(client: PeerClient, task: Task, there: dict[str, Any], tell: Tell) -> dict[str, Any]:
     """Waits for a task of the peer, telling how far it is as if it were ours."""
-    path, patience = f"/tasks/{there['id']}", _Patience(task)
+    path, patience = f"/tasks/{there['id']}", Patience(task)
     try:
         while there["state"] == "running":
             time.sleep(POLL_S)
@@ -89,8 +70,6 @@ def _follow(client: PeerClient, task: Task, there: dict[str, Any], tell: Tell) -
                 there = _ask(client, "GET", path)
                 patience.went_on()
             except ApiException as exc:
-                if exc.code != "pve.unreachable":
-                    raise
                 patience.wait(exc)
                 continue
             if there.get("total_bytes"):
@@ -110,7 +89,7 @@ def _follow(client: PeerClient, task: Task, there: dict[str, Any], tell: Tell) -
 
 def _fetch(client: PeerClient, task: Task, path: str, dest: Path, size: int, tell: Tell) -> str:
     """Reads a file of the peer, going on where it was when the connection breaks; its digest."""
-    digest, held, patience = hashlib.sha256(), 0, _Patience(task)
+    digest, held, patience = hashlib.sha256(), 0, Patience(task)
     with dest.open("wb") as file:
         while held < size:
             try:
@@ -125,10 +104,8 @@ def _fetch(client: PeerClient, task: Task, path: str, dest: Path, size: int, tel
                 if held < size:
                     raise http.client.IncompleteRead(b"", size - held)
             except (OSError, http.client.HTTPException) as exc:
-                patience.wait(ApiException(503, "pve.unreachable", f"{client.address}: {exc}"))
+                patience.wait(ApiException(503, UNREACHABLE, f"{client.address}: {exc}"))
             except ApiException as exc:
-                if exc.code != "pve.unreachable":
-                    raise
                 patience.wait(exc)
     return digest.hexdigest()
 
@@ -158,13 +135,8 @@ def from_peer(client: PeerClient, backend: Backend, uuid: str) -> tuple[Source, 
                 task.enter("converting")
                 # From another computer: checked before QEMU opens it.
                 foreign = ForeignDisk(came.name, came, "qcow2", size, capacity)
-                if written == "qcow2":
-                    backend.storage.convert_foreign(foreign, dest, lambda p: tell(0.8 + 0.2 * p))
-                    return
-                plain = Path(space) / "plain.qcow2"
-                backend.storage.convert_foreign(foreign, plain, lambda p: tell(0.8 + 0.1 * p))
-                backend.storage.copy_with_progress(
-                    plain, "qcow2", dest, written, lambda p: tell(0.9 + 0.1 * p)
+                backend.storage.convert_foreign(
+                    foreign, dest, lambda p: tell(0.8 + 0.2 * p), written
                 )
 
         return write
@@ -218,7 +190,7 @@ def closing(job: Job, close: Callable[[], None]) -> Job:
 def _send(client: PeerClient, task: Task, base: str, number: int, path: Path, tell: Tell) -> str:
     """Sends a disk in pieces, going on from what arrived when the connection breaks."""
     size, held, digest = path.stat().st_size, 0, hashlib.sha256()
-    hashed, patience = 0, _Patience(task)
+    hashed, patience = 0, Patience(task)
     with path.open("rb") as file:
         while held < size:
             file.seek(held)
@@ -231,8 +203,6 @@ def _send(client: PeerClient, task: Task, base: str, number: int, path: Path, te
                     kind="application/octet-stream",
                 )
             except ApiException as exc:
-                if exc.code != "pve.unreachable":
-                    raise
                 patience.wait(exc)
                 with contextlib.suppress(ApiException):  # it may have come, but not the answer
                     held = int(_ask(client, "GET", base)["held"][number])

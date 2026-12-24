@@ -106,7 +106,7 @@ export function DownloadDialog({ remote, initialFolder = "", library, taken, onC
       }
     >
       {unknown ? (
-        <SshKeyNote host={server.host} unknown={unknown} />
+        <SshKeyNote unknown={unknown} />
       ) : (
         <>
           {error && <ErrorMessage error={error} />}

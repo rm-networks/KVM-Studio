@@ -147,10 +147,14 @@ def has_gpt(disk: ForeignDisk) -> bool:
     return qemu_img.has_gpt(where, fmt)
 
 
-def convert(disk: ForeignDisk, dest: Path, on_progress: Callable[[float], None]) -> None:
+def convert(
+    disk: ForeignDisk, dest: Path, on_progress: Callable[[float], None], fmt: str = "qcow2"
+) -> None:
     check(disk)  # again: the file may have changed since it was shown
-    where, fmt = _source(disk)
+    where, source_fmt = _source(disk)
     try:
-        qemu_img.convert_progress(where, fmt, dest, "qcow2", on_progress)
+        qemu_img.convert_progress(
+            where, source_fmt, dest, fmt, on_progress, options=qemu_img.OPTIONS.get(fmt)
+        )
     except (qemu_img.QemuImgError, OSError) as exc:
         raise Failed("import.failed", f"{disk.name}: {exc}") from exc

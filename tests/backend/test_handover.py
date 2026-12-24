@@ -18,6 +18,7 @@ from kvmstudio.backend.common.storage import Storage
 from kvmstudio.errors import ApiException
 from kvmstudio.peers import transfer
 from kvmstudio.peers.peers import PeerClient
+from kvmstudio.services import patience
 from kvmstudio.services.handover import IDLE_S, Handovers
 
 from .answers import code
@@ -101,7 +102,7 @@ def _qemu(*args: str) -> None:
 @pytest.fixture
 def two(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Two:
     monkeypatch.setattr(transfer, "POLL_S", 0.01)
-    monkeypatch.setattr(transfer, "RETRY_S", 0.01)
+    monkeypatch.setattr(patience, "RETRY_S", 0.01)
     monkeypatch.setattr(transfer, "PIECE", 2 * MIB)
     monkeypatch.setattr("kvmstudio.services.handover.KEEP_FREE", 0)
     return Two(tmp_path)

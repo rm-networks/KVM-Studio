@@ -15,7 +15,8 @@ from ..pve.node import Image, LogRow, NodePower, NodeUse, StorageUse, TaskRow
 from ..pve.upload import stored_name
 from ..pve.vms import MIB, NodeResources, Storage
 from ..services.tasks import Task
-from .client import DATACENTER, HOST, EsxiClient, Ref, el, number, ref, text
+from . import files
+from .client import HOST, EsxiClient, Ref, el, number, text
 from .devices import check_iso
 
 EVENTS = ("EventManager", "ha-eventmgr")
@@ -150,12 +151,7 @@ def prepare_image(
 
     def job(task: Task) -> dict[str, object]:
         with contextlib.suppress(ApiException):  # it is there already
-            client.call(
-                "MakeDirectory",
-                ("FileManager", "ha-nfc-file-manager"),
-                el("name", f"[{storage}] {IMAGE_FOLDER}"),
-                ref("datacenter", ("Datacenter", DATACENTER)),
-            )
+            files.make_folder(client, f"[{storage}] {IMAGE_FOLDER}")
         done = 0
 
         def on_sent(count: int) -> None:
@@ -176,12 +172,7 @@ def prepare_image(
 
 
 def delete_image(client: EsxiClient, volume: str) -> None:
-    client.run(
-        "DeleteDatastoreFile_Task",
-        ("FileManager", "ha-nfc-file-manager"),
-        el("name", check_iso(volume)),
-        ref("datacenter", ("Datacenter", DATACENTER)),
-    )
+    files.delete(client, check_iso(volume))
 
 
 # Networks

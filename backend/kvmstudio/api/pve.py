@@ -156,6 +156,8 @@ class UploadRequest(BaseModel):
     storage: str
     bridge: str | None = None
     name: str
+    # The SSH key of the server, shown and accepted.
+    accepted_key: str | None = None
 
 
 class TransferRequest(BaseModel):
@@ -165,7 +167,7 @@ class TransferRequest(BaseModel):
     storage: str
     bridge: str | None = None
     name: str
-    # The SSH key of the server it comes from, shown and accepted.
+    # The SSH key of one of the servers, shown and accepted.
     accepted_key: str | None = None
 
 
@@ -386,7 +388,7 @@ def transfer_vm(
 ) -> TaskInfo:
     """Copy a VM of the server to another server: follow /tasks/{id}."""
     source = copies.from_server(ctx, request, server_id, vmid, body.accepted_key)
-    there = body.model_dump(include={"node", "storage", "bridge", "name"})
+    there = body.model_dump(include={"node", "storage", "bridge", "name", "accepted_key"})
     job = copies.into_server(ctx, request, source, body.server, **there)
     return copies.start(request, "pve_transfer", job)
 
@@ -395,6 +397,6 @@ def transfer_vm(
 def upload(ctx: Context, request: Request, server_id: str, body: UploadRequest) -> TaskInfo:
     """Copy a VM of this computer to the server: follow /tasks/{id}."""
     source = from_computer(ctx.backend, body.uuid)
-    there = body.model_dump(include={"node", "storage", "bridge", "name"})
+    there = body.model_dump(include={"node", "storage", "bridge", "name", "accepted_key"})
     job = copies.into_server(ctx, request, source, server_id, **there)
     return copies.start(request, "pve_upload", job)

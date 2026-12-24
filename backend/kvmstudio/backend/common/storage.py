@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
 
 from ..errors import Failed
 from ..types import Appliance, ForeignDisk
 from . import appliance, foreign, qemu_img
+
+# A disk read over the network: how long QEMU waits for its connection to come back.
+RECONNECT_S = 120
 
 
 class Storage:
@@ -46,7 +49,15 @@ class Storage:
     def copy_from_socket(
         self, socket: Path, dest: Path, fmt: str, on_progress: Callable[[float], None]
     ) -> None:
-        self._copy(f"nbd+unix:///?socket={quote(str(socket))}", "raw", dest, fmt, on_progress)
+        served = {
+            "driver": "raw",
+            "file": {
+                "driver": "nbd",
+                "server": {"type": "unix", "path": str(socket)},
+                "reconnect-delay": RECONNECT_S,
+            },
+        }
+        self._copy("json:" + json.dumps(served), None, dest, fmt, on_progress)
 
     def read_appliance(self, path: Path) -> Appliance:
         return appliance.read(path)
@@ -57,18 +68,25 @@ class Storage:
         appliance.verify(disk, expected, on_read)
 
     def convert_foreign(
-        self, disk: ForeignDisk, dest: Path, on_progress: Callable[[float], None]
+        self,
+        disk: ForeignDisk,
+        dest: Path,
+        on_progress: Callable[[float], None],
+        fmt: str = "qcow2",
     ) -> None:
-        foreign.convert(disk, dest, on_progress)
+        foreign.convert(disk, dest, on_progress, fmt)
 
     @staticmethod
     def _copy(
-        src: Path | str, src_fmt: str, dest: Path, fmt: str, on_progress: Callable[[float], None]
+        src: Path | str,
+        src_fmt: str | None,
+        dest: Path,
+        fmt: str,
+        on_progress: Callable[[float], None],
     ) -> None:
         try:
-            if fmt == "vmdk":
-                qemu_img.convert_to_stream(src, src_fmt, dest, on_progress)
-            else:
-                qemu_img.convert_progress(src, src_fmt, dest, fmt, on_progress)
+            qemu_img.convert_progress(
+                src, src_fmt, dest, fmt, on_progress, options=qemu_img.OPTIONS.get(fmt)
+            )
         except (qemu_img.QemuImgError, OSError) as exc:
             raise Failed("storage.failed", str(exc)) from exc

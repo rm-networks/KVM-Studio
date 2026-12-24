@@ -1,15 +1,17 @@
 """Copies of a VM from and to an ESXi server (see services.copies).
 
-The server hands out the disks of a VM, and takes those of a new one, over
-HTTPS under a lease: a permission that lasts as long as it is renewed. A lease
-to import that ends before it is complete removes the VM it was making.
+The server hands out the disks of a VM over HTTPS under a lease: a permission
+that lasts as long as it is renewed. It could take those of a new VM the same
+way, but would then keep nothing of a disk that is cut. So each disk is put in a
+folder of the datastore in pieces of 2 GB, which the server puts together.
 """
 
 from __future__ import annotations
 
 import contextlib
 import hashlib
-import re
+import itertools
+import secrets
 import shutil
 import tempfile
 import threading
@@ -20,6 +22,7 @@ from collections.abc import Callable
 from pathlib import Path
 from types import TracebackType
 from typing import Any
+from urllib.parse import quote
 
 from ..backend import Backend
 from ..backend.types import ForeignDisk
@@ -38,65 +41,58 @@ from ..services.copies import (
     with_disks,
     working_space,
 )
+from ..services.patience import Patience
 from ..services.tasks import Task
 from ..services.unfinished import Sent
-from . import devices, host, vms
-from .client import FOLDER, HOST, POOL, EsxiClient, Ref, el, number, ref, text
+from . import devices, files, host, vms
+from .client import FOLDER, HOST, POOL, EsxiClient, Ref, el, file_path, number, ref, text
+from .stream import unpack
 
 # The server ends a lease it has not heard of for five minutes.
 RENEW_S = 60.0
 _POLL = 0.25
-_UNIT = re.compile(r":(\d+)$")
 # ESXi needs a key provider to give a VM a TPM, so none is made there.
 _NICS = {"vmxnet3": "vmxnet3", "e1000": "e1000", "e1000e": "e1000e"}
 
 
 class Lease:
-    """The disks of a VM to read or to write, while this is entered."""
+    """The disks of a VM to read, while this is entered."""
 
-    def __init__(self, client: EsxiClient, method: str, target: Ref, *args: ET.Element) -> None:
+    def __init__(self, client: EsxiClient, vm: Ref) -> None:
         self._client = client
-        answer = client.call(method, target, *args)
-        self._ref: Ref = ("HttpNfcLease", text(answer, "returnval"))
+        self._ref: Ref = ("HttpNfcLease", text(client.call("ExportVm", vm), "returnval"))
         self._over = threading.Event()
-        self.percent = 0
-        # Key of each disk -> where it is read or written.
+        # Key of each disk -> where it is read.
         self.disks: dict[str, str] = {}
-        self.vmid = 0
 
     def __enter__(self) -> Lease:
         try:
             info = self._ready()
         except BaseException:
-            self._give_up()
+            self._end("HttpNfcLeaseAbort")
             raise
         for row in info.iterfind("deviceUrl"):
             if text(row, "disk") == "true":
                 # The server names itself "*": it is the one we talk to.
-                path = "/" + text(row, "url").split("/", 3)[-1]
-                self.disks[text(row, "importKey") or text(row, "key")] = path
-                self.disks[text(row, "key")] = path
-        self.vmid = int(text(info, "entity") or 0)
+                path = text(row, "url").split("/", 3)[-1]
+                self.disks[text(row, "key")] = "/" + quote(path, safe="/%?&=:")
         threading.Thread(target=self._renew, name="esxi-lease", daemon=True).start()
         return self
 
     def _ready(self) -> ET.Element:
         while True:
-            state = text(self._read("state"), ".") or ""
+            state = text(self._client.value(self._ref, "state"), ".")
             if state == "ready":
-                return self._read("info")
+                return self._client.value(self._ref, "info")
             if state != "initializing":
                 error = self._client.get(self._ref, "error").get("error")
                 raise ApiException(409, "pve.task_failed", text(error, "localizedMessage") or state)
             time.sleep(_POLL)
 
-    def _read(self, path: str) -> ET.Element:
-        return self._client.value(self._ref, path)
-
     def _renew(self) -> None:
         while not self._over.wait(RENEW_S):
             with contextlib.suppress(ApiException):
-                self._client.call("HttpNfcLeaseProgress", self._ref, el("percent", self.percent))
+                self._client.call("HttpNfcLeaseProgress", self._ref, el("percent", 0))
 
     def sums(self) -> dict[str, str]:
         """SHA-1 of the disks that went through, by key, from the servers that work it out."""
@@ -109,9 +105,9 @@ class Lease:
             }
         return {}
 
-    def _give_up(self) -> None:
+    def _end(self, method: str) -> None:
         with contextlib.suppress(ApiException):
-            self._client.call("HttpNfcLeaseAbort", self._ref)
+            self._client.call(method, self._ref)
 
     def __exit__(
         self,
@@ -120,15 +116,7 @@ class Lease:
         _trace: TracebackType | None,
     ) -> None:
         self._over.set()
-        if kind is None:
-            self._client.call("HttpNfcLeaseComplete", self._ref)
-        else:
-            self._give_up()
-
-
-def _check_sum(name: str, expected: str | None, found: str) -> None:
-    if expected is not None and expected != found:
-        raise ApiException(409, "esxi.damaged", f"{name}: {expected} expected, {found} found")
+        self._end("HttpNfcLeaseComplete" if kind is None else "HttpNfcLeaseAbort")
 
 
 def _ostype(guest: str) -> str:
@@ -155,8 +143,8 @@ def source(client: EsxiClient, backend: Backend, vmid: int) -> Source:
     hardware, used = devices.get(client, vm), number(found.get("summary.storage"), "committed")
     disks = [
         # A system that runs there may lack the drivers of our own buses.
-        SourceDisk("sata", size, _fetch(client, backend, vm, key, size))
-        for key, size in devices.exported_disks(config)
+        SourceDisk("sata", d.size, _fetch(client, backend, vm, d))
+        for d in devices.exported_disks(config)
     ]
     return Source(
         host=client.host,
@@ -179,58 +167,92 @@ def source(client: EsxiClient, backend: Backend, vmid: int) -> Source:
 
 
 def _fetch(
-    client: EsxiClient, backend: Backend, vm: RemoteVm, key: str, size: int
+    client: EsxiClient, backend: Backend, vm: RemoteVm, disk: devices.ExportedDisk
 ) -> Callable[[Task, Path, Written, Tell], None]:
+    size = disk.size
+
     def write(task: Task, dest: Path, written: Written, tell: Tell) -> None:
-        file = dest if written == "vmdk" else dest.with_suffix(".part.vmdk")
-        share = 1.0 if written == "vmdk" else 0.6
-        digest, done = hashlib.sha1(usedforsecurity=False), 0
+        stream, whole = dest.with_suffix(".part.vmdk"), dest.with_suffix(".part.raw")
+        patience = Patience(task)
 
-        def on_read(chunk: bytes) -> None:
-            nonlocal done
-            digest.update(chunk)
-            done += len(chunk)
-            # Compressed on the way: its size is not known before the end.
-            task.measure("receiving", done)
-            tell(share * min(1.0, done / size))
-
-        try:
-            with Lease(client, "ExportVm", vms.vm_ref(vm)) as lease:
-                full = f"/{vm.vmid}/{key}"
-                path = lease.disks.get(full)
+        def export() -> None:
+            digest, done = hashlib.sha1(usedforsecurity=False), 0
+            with Lease(client, vms.vm_ref(vm)) as lease, stream.open("wb") as file:
+                key = f"/{vm.vmid}/{disk.key}"
+                path = lease.disks.get(key)
                 if path is None:
                     raise ApiException(409, "pve.unsupported_disk", f"{key} cannot be exported")
-                client.fetch(path, file, on_read)
-                _check_sum(key, lease.sums().get(full), digest.hexdigest())
-            if written != "vmdk":
+                for part in client.fetch(path):
+                    file.write(part)
+                    digest.update(part)
+                    done += len(part)
+                    patience.went_on()
+                    # Compressed on the way: its size is not known before the end.
+                    task.measure("receiving", done)
+                    tell(0.6 * min(1.0, done / size))
+                expected = lease.sums().get(key, digest.hexdigest())
+            if expected != digest.hexdigest():
+                found = f"{expected} expected, {digest.hexdigest()} found"
+                raise ApiException(409, "esxi.damaged", f"{key}: {found}")
 
-                def step(part: float) -> None:
-                    task.measure("converting", int(part * size), size)
-                    tell(share + (1 - share) * part)
+        def read_on(data: str, held: int) -> None:
+            """The rest, from the file of the disk, empty places included."""
+            datastore, _, path = data.removeprefix("[").partition("] ")
+            with whole.open("r+b") as file:
+                file.seek(held)
+                while held < size:
+                    try:
+                        for part in client.fetch(file_path(datastore, path), held):
+                            if part.strip(b"\0"):
+                                file.write(part)
+                            else:
+                                file.seek(len(part), 1)
+                            held += len(part)
+                            patience.went_on()
+                            task.measure("receiving", held, size)
+                            tell(0.6 * held / size)
+                    except ApiException as exc:
+                        patience.wait(exc)
 
-                disk = ForeignDisk(file.name, file, "vmdk", file.stat().st_size, size)
-                backend.storage.convert_foreign(disk, dest, step)
+        try:
+            came = ForeignDisk(stream.name, stream, "vmdk", 0, size)
+            while True:
+                try:
+                    export()
+                    break
+                except ApiException as exc:
+                    patience.wait(exc)
+                held = unpack(stream, whole, size) if disk.data and stream.exists() else 0
+                # Empty places are not left out there: from the start again, it may be shorter.
+                if disk.data and size - held <= stream.stat().st_size:
+                    stream.unlink()
+                    read_on(disk.data, held)
+                    came = ForeignDisk(whole.name, whole, "raw", size, size)
+                    break
+                whole.unlink(missing_ok=True)
+
+            def step(part: float) -> None:
+                task.measure("converting", int(part * size), size)
+                tell(0.6 + 0.4 * part)
+
+            backend.storage.convert_foreign(came, dest, step, written)
         finally:
-            if file != dest:
-                file.unlink(missing_ok=True)
+            stream.unlink(missing_ok=True)
+            whole.unlink(missing_ok=True)
 
     return write
 
 
-def _spec(
-    source: Source, name: str, storage: str, network: str | None, identifier: str
-) -> ET.Element:
+def _config(source: Source, name: str, storage: str, network: str | None, id_: str) -> ET.Element:
+    """The VM without its disks."""
     plan = devices.Plan([])
-    for disk in source.disks:
-        # SATA: read by every system without a driver to add.
-        plan.add_disk("sata", storage, size=disk.size)
     linux = source.ostype in ("l24", "l26")
     for model in source.nics if network else []:
         plan.add_nic(_NICS.get(model, "vmxnet3" if linux else "e1000e"), network or "")
-    config = el(
-        "configSpec",
+    return el(
+        "config",
         el("name", name),
-        el("instanceUuid", identifier),
+        el("instanceUuid", id_),
         el("guestId", vms.GUESTS.get(source.ostype, vms.GUESTS["other"])),
         el("annotation", source.notes) if source.notes else None,
         el("files", el("vmPathName", f"[{storage}]")),
@@ -243,7 +265,46 @@ def _spec(
         else None,
         el("firmware", "efi" if source.uefi else "bios"),
     )
-    return el("spec", config, kind="VirtualMachineImportSpec")
+
+
+def _send(
+    client: EsxiClient, task: Task, image: Path, storage: str, folder: str, tell: Tell
+) -> str:
+    """Sends a disk in its pieces, then the index that names them; where the index is.
+
+    A piece that was cut is sent again, alone and under another name: the server
+    keeps the first one locked for a while.
+    """
+    index = image.read_text(encoding="latin-1")
+    pieces = sorted(image.parent.glob(f"{image.stem}-*.vmdk"))
+    total, before = sum(p.stat().st_size for p in pieces) or 1, 0
+    patience = Patience(task)
+
+    def put(file: Path) -> str:
+        for attempt in itertools.count():
+            done = before
+
+            def on_sent(count: int) -> None:
+                nonlocal done
+                done += count
+                patience.went_on()
+                task.measure("sending", done, total)
+                tell(min(1.0, done / total))
+
+            name = f"{file.stem}-{attempt}.vmdk" if attempt else file.name
+            try:
+                client.put(storage, f"{folder}/{name}", file, on_sent)
+                return name
+            except ApiException as exc:
+                patience.wait(exc)
+        raise AssertionError  # sent, or given up
+
+    for piece in pieces:
+        index = index.replace(f'"{piece.name}"', f'"{put(piece)}"')
+        before += piece.stat().st_size
+        piece.unlink()
+    image.write_text(index, encoding="latin-1")
+    return f"[{storage}] {folder}/{put(image)}"
 
 
 def to_server(
@@ -262,7 +323,7 @@ def to_server(
         raise ApiException(409, "vm.exists", f"{name} already exists on {client.host}")
     _room(client, storage, source.used)
     identifier = str(uuid.uuid4())
-    spec = _spec(source, name, storage, network, identifier)
+    wanted = _config(source, name, storage, network, identifier)
     space = working_space(config, source)
     source.unlock()
 
@@ -273,77 +334,84 @@ def to_server(
         work = Path(tempfile.mkdtemp(prefix=".transfer-", dir=space))
         task.leftovers.add_folder(work)
         task.source, task.destination = source.host, client.host
-        # Were this cut, the server would keep the VM half made.
+        folder = f"kvmstudio-{secrets.token_hex(6)}"
+        waiting = Sent(client.host, client.port, "", f"dir:[{storage}] {folder}")
         half_made = Sent(client.host, client.port, "", f"vm:{identifier}")
-        task.leftovers.add_sent(half_made)
+        task.leftovers.add_sent(waiting)
         try:
-            with Lease(
-                client, "ImportVApp", POOL, spec, ref("folder", FOLDER), ref("host", HOST)
-            ) as lease:
-                places = {
-                    int(unit[1]): (key, path)
-                    for key, path in lease.disks.items()
-                    if (unit := _UNIT.search(key))
-                }
-                share = 0.96 / len(source.disks)
-                for i, disk in enumerate(source.disks):
-                    image = work / f"{i}.vmdk"
+            files.make_folder(client, f"[{storage}] {folder}")
+            share, disks = 0.96 / len(source.disks), []
+            for i, disk in enumerate(source.disks):
 
-                    def converted(part: float, i: int = i) -> None:
-                        task.report(share * (i + 0.4 * part), name)
+                def tell(part: float, i: int = i) -> None:
+                    task.report(share * (i + part), name)
 
-                    converted(0)
-                    disk.write(task, image, "vmdk", converted)
-                    _room(client, storage, image.stat().st_size)
-                    _send(task, lease, image, *places[i], share * i, share)
-                    image.unlink()
+                tell(0)
+                image = work / f"{i}.vmdk"
+                disk.write(task, image, "vmdk", lambda p, tell=tell: tell(0.3 * p))  # type: ignore[misc]
+                # The pieces, then the disk the server makes of them.
+                _room(client, storage, 2 * sum(p.stat().st_size for p in work.iterdir()))
+                index = _send(
+                    client, task, image, storage, folder,
+                    lambda p, tell=tell: tell(0.3 + 0.5 * p),  # type: ignore[misc]
+                )  # fmt: skip
                 task.enter("creating")
-                vmid = lease.vmid
-                task.leftovers.removed(half_made.volume)
-        except ApiException as exc:
-            if exc.code != "pve.unreachable":
-                task.leftovers.removed(half_made.volume)  # the lease took it away
-            raise
-        except BaseException:
+                disks.append(f"[{storage}] {folder}/disk-{i}.vmdk")
+                files.copy_disk(
+                    client, index, disks[-1], lambda tell=tell: tell(0.8)  # type: ignore[misc]
+                )  # fmt: skip
+                files.delete(client, index)
+            task.leftovers.add_sent(half_made)
+            made = client.run("CreateVM_Task", FOLDER, wanted, ref("pool", POOL))
+            vmid = int(made.text or 0) if made is not None else 0
+            vm = vms.find(client, vmid)
+            home = text(client.value(vms.vm_ref(vm), "config.files"), "vmPathName").rpartition("/")
+            plan = devices.Plan([])
+            for i, disk_file in enumerate(disks):
+                # SATA: read by every system without a driver to add.
+                plan.attach_disk("sata", f"{home[0]}/disk-{i}.vmdk")
+                files.move_disk(client, disk_file, f"{home[0]}/disk-{i}.vmdk")
+            client.run("ReconfigVM_Task", vms.vm_ref(vm), el("spec", *plan.changes))
             task.leftovers.removed(half_made.volume)
+        except BaseException:
+            _remove(client, half_made, task)
             raise
         finally:
+            _remove(client, waiting, task)
             shutil.rmtree(work, ignore_errors=True)
         return {"vmid": vmid, "name": name, "warnings": told}
-
-    def _send(
-        task: Task, lease: Lease, image: Path, key: str, path: str, at: float, share: float
-    ) -> None:
-        total, done = image.stat().st_size, 0
-        digest = hashlib.sha1(usedforsecurity=False)
-
-        def on_sent(chunk: bytes) -> None:
-            nonlocal done
-            digest.update(chunk)
-            done += len(chunk)
-            task.measure("sending", done, total)
-            task.report(at + share * (0.4 + 0.6 * done / total), name)
-            lease.percent = int(100 * task.progress)
-
-        client.send("POST", path, image, on_sent, "application/x-vnd.vmware-streamVmdk")
-        _check_sum(image.name, lease.sums().get(key), digest.hexdigest())
 
     return job
 
 
+def _remove(client: EsxiClient, left: Sent, task: Task) -> None:
+    """Now, or at the next connection if the server no longer answers."""
+    if left in task.leftovers.sent:
+        with contextlib.suppress(ApiException, OSError):
+            _delete(client, left.volume)
+            task.leftovers.removed(left.volume)
+
+
+def _delete(client: EsxiClient, volume: str) -> None:
+    kind, _, what = volume.partition(":")
+    if kind == "dir":
+        files.delete(client, what)
+        return
+    found = client.read(HOST, "config.instanceUuid", through="vm", of="VirtualMachine")
+    for vm in vms.list_vms(client):
+        given = found.get(str(vm.vmid), {}).get("config.instanceUuid")
+        if given is not None and given.text == what and vm.state == "shutoff":
+            vms.delete(client, vm)
+
+
 def clean(client: EsxiClient) -> list[str]:
-    """Remove the VMs that copies cut on the way left half made on the server."""
+    """Remove what copies that were cut left on the server."""
 
     def delete(_node: str, volume: str) -> None:
-        identifier = volume.removeprefix("vm:")
-        found = client.read(HOST, "config.instanceUuid", through="vm", of="VirtualMachine")
-        for vm in vms.list_vms(client):
-            given = found.get(str(vm.vmid), {}).get("config.instanceUuid")
-            if given is not None and given.text == identifier and vm.state == "shutoff":
-                try:
-                    vms.delete(client, vm)
-                except ApiException as exc:
-                    raise OSError(exc.detail) from exc  # kept for the next connection
+        try:
+            _delete(client, volume)
+        except ApiException as exc:
+            raise OSError(exc.detail) from exc  # kept for the next connection
 
     return unfinished.clean_there(client.host, client.port, delete)
 
