@@ -490,8 +490,12 @@ def prepare_fetch(
     guest = Guest(files, not paths[0].startswith("/"))
 
     def job(task: Task) -> dict[str, Any]:
-        verified, made, before = guest.runs, [], 0
+        # Those that were in place when the copy was cut: path in the guest, file here.
+        there: dict[str, str] = task.leftovers.done.get("fetched", {})
+        verified, before = guest.runs and task.leftovers.done.get("verified", True), 0
         for number, (path, name) in enumerate(zip(paths, names, strict=True), 1):
+            if path in there and Path(there[path]).is_file():
+                continue
             step, start = _step(name, number, len(paths)), before
             part = folder / _part_name(f".{name[:60]}", vm, path)
 
@@ -530,7 +534,7 @@ def prepare_fetch(
                     same = guest.runs and guest.sha256(path) == digest.hexdigest()
                     target = _free_name(folder, name)
                     part.rename(target)
-                    made.append(str(target))
+                    there[path] = str(target)
                     return same
                 except BaseException as exc:
                     if not (guest.runs and is_lost(exc)):
@@ -538,6 +542,7 @@ def prepare_fetch(
                     raise
 
             verified &= _insist(task, copy)
-        return {"path": made[0], "files": len(made), "verified": verified}
+            task.leftovers.mark(fetched=there, verified=verified)
+        return {"path": there[paths[0]], "files": len(there), "verified": verified}
 
     return job

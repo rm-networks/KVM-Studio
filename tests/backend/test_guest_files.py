@@ -415,3 +415,33 @@ def test_a_short_absence_is_waited_for(
     assert _end(http, http.post(f"{url}/send", json=body))["state"] == "done"
     assert agent.files == {"/srv/a.txt": b"a"}
     assert unfinished.can_go_on() == []
+
+
+@needs_agent
+def test_a_file_fetched_before_the_cut_is_not_fetched_again(
+    real: tuple[TestClient, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    http, url = real
+    guest, here = tmp_path / "guest", tmp_path / "here"
+    guest.mkdir()
+    here.mkdir()
+    for name in ("a.txt", "b.txt"):
+        (guest / name).write_text(name)
+    body = {"paths": [str(guest / "a.txt"), str(guest / "b.txt")], "folder": str(here)}
+    asked: list[str] = []
+    read = guest_files.AgentFiles.read
+
+    def cut(self: Any, path: str, at: int = 0) -> Iterator[bytes]:
+        asked.append(Path(path).name)
+        if asked == ["a.txt", "b.txt"]:
+            raise Conflict("guest.no_agent", "stopped")
+        yield from read(self, path, at)
+
+    monkeypatch.setattr(guest_files.AgentFiles, "read", cut)
+    monkeypatch.setattr(patience, "PATIENCE_S", 0)
+    assert _end(http, http.post(f"{url}/fetch", json=body))["state"] == "failed"
+    (left,) = http.get("/api/copies/unfinished").json()
+    task = _end(http, http.post(f"{left['path']}?resume={left['id']}", json=left["body"]))
+    assert task["result"] == {"path": str(here / "a.txt"), "files": 2, "verified": True}
+    assert asked == ["a.txt", "b.txt", "b.txt"]
+    assert sorted(p.name for p in here.iterdir()) == ["a.txt", "b.txt"]

@@ -141,8 +141,8 @@ asks for the name, the storage or folder, and the network.
 ## Files in and out of a VM
 
 The VM has to run with the QEMU guest agent, which the guest tools install. VM >
-Copy Files sends or fetches several files and folders at once. They are compared
-once copied. A file that exists already is only replaced if you say so.
+Copy Files sends several files and folders at once, or fetches several files. They are
+compared once copied. A file that exists already is only replaced if you say so.
 
 Files travel through the agent, a few megabytes per second at best. For tens of
 gigabytes, share a folder.
