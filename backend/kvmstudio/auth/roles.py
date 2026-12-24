@@ -67,6 +67,7 @@ GUEST_FORBIDDEN: list[tuple[frozenset[str] | None, re.Pattern[str]]] = [
     (None, re.compile(r"^/api/peers(/.*)?$")),
     # What everyone did, and the operations of everyone.
     (None, re.compile(r"^/api/activity$")),
+    (None, re.compile(r"^/api/keyring$")),
     (None, re.compile(r"^/api/tasks$")),
     # How busy the host is.
     (None, re.compile(r"^/api/host/usage$")),

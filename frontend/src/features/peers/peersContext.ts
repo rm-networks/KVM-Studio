@@ -17,7 +17,7 @@ export interface PeersActions {
   forget: (peer: PeerInfo) => void;
   create: (peer: PeerInfo) => void;
   /** Asks where a VM of a peer goes on this computer. */
-  download: (vm: VmSummary) => void;
+  download: (vm: VmSummary, folder?: string) => void;
   /** Asks where a VM of this computer goes on a peer. */
   upload: (vm: VmSummary, peer?: PeerInfo) => void;
   refresh: () => void;

@@ -9,7 +9,7 @@ import { type DragEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { PeerInfo, VmSummary } from "../../api/client";
-import { DRAG_TYPE } from "../library/drag";
+import { DRAG_TYPE, PEER_TYPE } from "../library/drag";
 import { RowMenu } from "../library/RowMenu";
 import { StateDot } from "../library/StateDot";
 import { onRowKey } from "../library/treeKeys";
@@ -115,6 +115,11 @@ export function PeerTree({ localVms, active, query, runningOnly, onOpen }: Props
                           aria-level={2}
                           aria-selected={here}
                           tabIndex={0}
+                          draggable={vm.state === "shutoff" && !vm.template}
+                          onDragStart={(e) => {
+                            e.dataTransfer.setData(PEER_TYPE, vm.uuid);
+                            e.dataTransfer.effectAllowed = "copy";
+                          }}
                           style={{ paddingLeft: 38 }}
                           title={`${vm.name}, ${peer.host} (${t(vm.template ? "template.label" : `state.${vm.state}`)})`}
                           onClick={show}

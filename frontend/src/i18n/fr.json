@@ -1789,7 +1789,7 @@
   "peers": {
     "title": "Autres ordinateurs",
     "kind": "{{app}} d'un autre ordinateur",
-    "intro": "Utilisez les machines virtuelles d'un collègue depuis ici. Sur son ordinateur, le partage sur le réseau local doit être activé (Préférences, Partage).",
+    "intro": "Utilisez les machines virtuelles d'un collègue depuis ici. Sur son ordinateur, le partage sur le réseau local doit être activé (Préférences, Interface).",
     "addressExample": "192.0.2.10 ou son-ordinateur",
     "password": "Mot de passe invité",
     "hint": "Le mot de passe invité est celui choisi sur cet ordinateur. Il n'est pas enregistré : il est demandé à chaque connexion.",

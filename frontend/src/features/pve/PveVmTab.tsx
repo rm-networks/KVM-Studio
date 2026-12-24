@@ -4,14 +4,13 @@ import { useTranslation } from "react-i18next";
 
 import { api, isEsxiId, pveSocketPath } from "../../api/client";
 import { useNotifier } from "../../components/notifier";
-import { features } from "../../platform/features";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { type ConsoleSource, VncScreen } from "../console/VmConsole";
 import { HideNotice } from "../console/HideNotice";
 import { useClipboardNotice } from "../console/clipboardNotice";
 import { TerminalView } from "../console/SerialConsole";
 import { socketUrl } from "../console/socketUrl";
-import { type RemoteVm, remoteTab, usePve } from "./pveContext";
+import { copiesFrom, type RemoteVm, remoteTab, usePve } from "./pveContext";
 import { remoteAllows } from "./pveMenu";
 import "../vm/VmTab.css";
 import "./ServerTab.css";
@@ -104,8 +103,7 @@ export function PveVmTab({ remote }: { remote: RemoteVm | null }) {
   const { server, vm } = remote;
   if (vm.container && vm.state === "running") return <ContainerTerminal remote={remote} />;
   if (vm.state === "running" || vm.state === "paused") return <RemoteConsole remote={remote} />;
-  const copies =
-    vm.state === "shutoff" && !vm.container && features().remote_disk_copy && !isEsxiId(server.id);
+  const copies = vm.state === "shutoff" && !vm.container && copiesFrom(server);
   return (
     <div className="vm-summary">
       <h1 className="vm-summary-name">{vm.name}</h1>

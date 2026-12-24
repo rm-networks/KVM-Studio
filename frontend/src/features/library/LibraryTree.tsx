@@ -20,8 +20,9 @@ import {
 import { useTranslation } from "react-i18next";
 
 import type { VmSummary } from "../../api/client";
+import { usePeersContext } from "../peers/peersContext";
 import { findRemote, usePve } from "../pve/pveContext";
-import { DRAG_TYPE, FOLDER_TYPE, REMOTE_TYPE } from "./drag";
+import { DRAG_TYPE, FOLDER_TYPE, PEER_TYPE, REMOTE_TYPE } from "./drag";
 import { useLibraryActions } from "./libraryActionsContext";
 import { StateDot } from "./StateDot";
 import { type FolderNode, folderId, parentOf, ROOT_ID, visibleRows, vmId } from "./tree";
@@ -128,6 +129,7 @@ export function LibraryTree({
   const { t } = useTranslation();
   const actions = useLibraryActions();
   const pve = usePve();
+  const peers = usePeersContext();
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set([""]));
   const [dropTarget, setDropTarget] = useState<{ path: string; where: DropWhere } | null>(null);
   // The folder being dragged: its path cannot be read from the event before the drop.
@@ -244,7 +246,9 @@ export function LibraryTree({
   const dropProps = (path: string) => ({
     onDragOver: (e: DragEvent) => {
       let where: DropWhere | null = null;
-      const copied = pve !== null && e.dataTransfer.types.includes(REMOTE_TYPE);
+      const copied =
+        (pve !== null && e.dataTransfer.types.includes(REMOTE_TYPE)) ||
+        (peers !== null && e.dataTransfer.types.includes(PEER_TYPE));
       if (copied || e.dataTransfer.types.includes(DRAG_TYPE)) where = "into";
       else if (e.dataTransfer.types.includes(FOLDER_TYPE))
         where = whereFor(e, path, draggedFolder.current);
@@ -267,6 +271,12 @@ export function LibraryTree({
       const remote = findRemote(pve, e.dataTransfer.getData(REMOTE_TYPE));
       if (remote) {
         pve?.download(remote, path);
+        return;
+      }
+      const there = e.dataTransfer.getData(PEER_TYPE);
+      if (there) {
+        const found = [...(peers?.vms.values() ?? [])].flat().find((v) => v.uuid === there);
+        if (found) peers?.download(found, path);
         return;
       }
       const vm = vmsByUuid.get(e.dataTransfer.getData(DRAG_TYPE));

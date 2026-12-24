@@ -23,6 +23,8 @@ interface Props {
   /** The KVM Studio it comes from, when it comes here. */
   from?: PeerInfo;
   initial?: PeerInfo;
+  /** The folder it was dropped on. */
+  initialFolder?: string;
   onDone: () => void;
   onClose: () => void;
 }
@@ -31,7 +33,15 @@ const asError = (err: unknown) =>
   err instanceof ApiError ? err : new ApiError(0, "http.error", String(err));
 
 /** Copy a VM between this computer and another KVM Studio: the original stays where it is. */
-export function PeerCopyDialog({ vm, to, from, initial, onDone, onClose }: Props) {
+export function PeerCopyDialog({
+  vm,
+  to,
+  from,
+  initial,
+  initialFolder = "",
+  onDone,
+  onClose,
+}: Props) {
   const { t } = useTranslation();
   const { track } = useTasks();
   const warn = useWarnings();
@@ -40,7 +50,7 @@ export function PeerCopyDialog({ vm, to, from, initial, onDone, onClose }: Props
   const peer = targets.find((p) => p.id === peerId);
   const scope = to === "here" ? undefined : peerScope(peerId);
   const [name, setName] = useState(vm.name);
-  const [folder, setFolder] = useState("");
+  const [folder, setFolder] = useState(initialFolder);
   const [there, setThere] = useState<{
     scope?: string;
     library: LibraryInfo;

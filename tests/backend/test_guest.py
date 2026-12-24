@@ -148,6 +148,7 @@ def test_the_forbidden_list_covers_the_host(app_with_sharing: FastAPI) -> None:
         "/api/pve/servers/x/vms/x/files/send",
         "/api/esxi/servers",
         "/api/esxi/servers/x/vms/x/console",
+        "/api/keyring",
         "/api/peers",
         "/api/peers/x/disconnect",
         "/api/pve/servers/x/nodes/x/shell",

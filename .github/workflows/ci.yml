@@ -275,7 +275,7 @@ jobs:
         run: |
           python -m venv --without-pip $env:RUNNER_TEMP\venv
           $python = "$env:RUNNER_TEMP\venv\Scripts\python.exe"
-          python -m pip --python $python install --quiet pytest
+          python -m pip --python $python install --quiet pytest httpx
           python -m pip --python $python install --quiet --no-deps --require-hashes -r packaging/windows/requirements.txt
           $env:PYTHONPATH = "backend"
           $env:KVMSTUDIO_QEMU = "$PWD\build\windows\qemu"

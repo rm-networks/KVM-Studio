@@ -41,6 +41,7 @@ export function usePeers({ enabled, openTab, askPassword }: Options): {
     vm: VmSummary;
     from?: PeerInfo;
     to?: PeerInfo;
+    folder?: string;
   } | null>(null);
   const { away, answered, failed, reset } = useAway();
   const askRef = useRef(askPassword);
@@ -107,9 +108,9 @@ export function usePeers({ enabled, openTab, askPassword }: Options): {
                 (err: unknown) => notifyError(peer.host, err),
               );
             },
-            download: (vm) => {
+            download: (vm, folder) => {
               const from = peers.find((p) => vm.uuid.startsWith(peerScope(p.id)));
-              if (from) setCopying({ vm, from });
+              if (from) setCopying({ vm, from, folder });
             },
             upload: (vm, to) => setCopying({ vm, to }),
             refresh,
@@ -141,13 +142,14 @@ export function usePeers({ enabled, openTab, askPassword }: Options): {
       />
     );
   } else if (copying) {
-    const { vm, from, to } = copying;
+    const { vm, from, to, folder } = copying;
     dialogs = (
       <PeerCopyDialog
         vm={vm}
         from={from}
         to={from ? "here" : peers.filter((p) => p.connected)}
         initial={to}
+        initialFolder={folder}
         onDone={refresh}
         onClose={() => setCopying(null)}
       />

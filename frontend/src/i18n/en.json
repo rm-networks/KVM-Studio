@@ -1789,7 +1789,7 @@
   "peers": {
     "title": "Other computers",
     "kind": "{{app}} of another computer",
-    "intro": "Use the virtual machines of a colleague from here. On their computer, sharing on the local network must be on (Preferences, Sharing).",
+    "intro": "Use the virtual machines of a colleague from here. On their computer, sharing on the local network must be on (Preferences, Interface).",
     "addressExample": "192.0.2.10 or their-computer",
     "password": "Guest password",
     "hint": "The guest password is the one chosen on that computer. It is not saved: it is asked at each connection.",
