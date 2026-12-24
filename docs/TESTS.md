@@ -1,4 +1,4 @@
-# Tests of 1.2.3
+# Tests of 1.2.4
 
 What was tested, how, and what was not. Two kinds of tests are told apart:
 
@@ -14,8 +14,32 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | This computer | Fedora 45, QEMU 11.1.3, libvirt 12.6 |
 | Proxmox VE | 9.3.1, one node |
 | ESXi | 9.0.0, one host |
-| Windows 10 | with Npcap 1.90 |
+| Windows 10 | with Npcap 1.90, and as a guest |
+| Windows Server 2025 | the machine of the CI |
+| Guests | Debian 13 with Plasma, Ubuntu Server 26.04.1, Windows 11 24H2 and Windows Server 2025 (evaluation) |
 | Two computers with KVM Studio | Debian 13, system libvirt with AppArmor, as VMs of the Proxmox VE server |
+
+## Real tests of 1.2.4
+
+| Test | Result |
+| --- | --- |
+| Easy Install, Ubuntu Server 26.04.1 | nothing asked; login over SSH with the chosen account, keyboard, language, time zone, guest agent; CDs taken out, answer files deleted |
+| Easy Install, Windows 11 24H2 | nothing asked; the password is asked at the first start, login with the chosen account, keyboard, region and time zone right, guest agent there, CD taken out, answer file deleted. A first run had shown that Windows opened the session by itself: fixed |
+| Easy Install, Windows Server 2025 | the same. This run showed that Windows kept a copy of the answers, password included, in the VM: fixed, then installed again from nothing, and no password is left in it |
+| Windows 11 and Windows Server 2025 that froze in the test machine, a virtual machine itself | cause found: the clock of that machine, see [WINDOWS-GUESTS.md](WINDOWS-GUESTS.md#when-this-computer-is-itself-a-virtual-machine). With the other clock, both install and run without freezing |
+| Shared folder in a Windows 10 guest, WinFsp 2.2 | a drive, there again after a restart; written, read, renamed, files identical (SHA-256). Of two folders, only the first shows up |
+| Copy and paste both ways, Windows 10 guest | works, accents included |
+| Copy from Proxmox VE to this computer, KVM Studio killed on the way | taken up, disk identical (SHA-256) |
+| Copy from Proxmox VE to ESXi, KVM Studio killed twice | taken up, disk identical (SHA-256) |
+| Copy from ESXi to this computer, killed while receiving, then while converting | taken up both times, disk identical (SHA-256). A first try found that a new disk was refused on a busy storage: fixed |
+| Files to a VM of Proxmox VE and back, names with accents, spaces and an apostrophe, KVM Studio killed on the way | taken up, files identical. Files fetched before the cut were fetched twice: fixed |
+| Backup and automatic snapshot with KVM Studio closed, Debian 13, package of 1.2.4 over 1.2.1 | the backup made by the timer of the session, the snapshot by the service it starts, nothing left running. A VM with copy and paste takes no snapshot with memory there: its QEMU, 10.0, refuses |
+| Copy and paste both ways, Debian 13 with Plasma | in a Wayland session with the new program, in an X11 session as before |
+| A VM with three cards on three networks | an address on each; the diagnosis names them all, and tells a closed port |
+| Two real servers put in a folder, page reloaded | they stay there |
+| Disc image sent to a Proxmox VE server whose disk is full | refused before anything is sent |
+| Port forwarding on Windows, which failed once in a while | cause found: QEMU ends when a frame reaches a card it does not listen to yet. On Windows Server 2025, under load, 593 rounds out of 780 failed before, none out of 800 after |
+| Code of the bridged network on Windows, alone, without a card | carries 770 Mbit/s to the VMs and 6.8 Gbit/s from them: the 10 Mbit/s of 1.2.2 came from the test machine |
 
 ## Real tests of 1.2.3
 
@@ -79,9 +103,12 @@ hardware. No graphics card was given to a VM.
 ## Not tested for real
 
 - A graphics card given to a VM, and a real USB device other than storage.
-- A shared folder in a Windows guest.
+- The title bar and the display through OpenGL on Windows, on a real screen with a real
+  graphics card: only that the settings are passed on.
 - Npcap over a real network card.
-- Windows 11.
+- KVM Studio on Windows 11: only Windows 10 and Windows Server 2025 were.
+- In 1.2.4, a copy from this computer to Proxmox VE: the disk of the test server was full.
+- Copy and paste out of Sway or another Wayland session than Plasma.
 - Clusters of Proxmox VE with several nodes, and versions older than 9.
 - ESXi 7 and 8, and a host under the free licence.
 - KWallet: only GNOME Keyring was.
@@ -97,14 +124,14 @@ hardware. No graphics card was given to a VM.
 | Subject | State | What remains |
 | --- | --- | --- |
 | Separate connectors, one interface | there | |
-| Library with servers, state, version | there | servers are not put in folders |
+| Library with servers, state, version | better | |
 | Reconnection, silent servers | better | |
 | Page of a server | better | no graph over time |
 | Proxmox VE administration | better | groups, realms and tokens; making containers |
 | ESXi administration | better | what its licence refuses |
 | Copies between all systems | better | the VM must be off |
 | Progress, speed, cancel, digests, room, cleanup | new | |
-| Taking up a cut copy | new | not after KVM Studio is closed |
+| Taking up a cut copy | better | a disk on its way to ESXi starts again |
 | Import of OVA, OVF and disks | new | |
 | Export: OVA, OVF, disks alone | better | |
 | Virtual hardware | there | |
@@ -114,10 +141,12 @@ hardware. No graphics card was given to a VM.
 | Network editor, reservations | better | VLAN only on servers |
 | Network diagram | new | view only |
 | Speed of the console | there | not measured again |
-| Copy and paste, display that follows, time | there | Wayland guests, Windows display |
-| Shared folders | new | Linux computers only |
+| Copy and paste, display that follows, time | better | GNOME on Wayland, Windows display |
+| Shared folders | better | Linux computers only; one folder in a Windows guest |
 | Notices that stay closed | there | |
-| Files in and out of guests | better | a cut transfer starts again |
+| Files in and out of guests | better | folders are sent, not fetched |
+| Easy Install | new | Windows and Ubuntu Server only |
+| Diagnosis of the network | new | |
 | HTTPS sharing apart from web mode | there | |
 | Other KVM Studio | better | |
 | Sessions listed and ended | new | |
@@ -126,7 +155,7 @@ hardware. No graphics card was given to a VM.
 | Passwords in the keyring | new | |
 | Activity log | new | |
 | Labs | new | no dependencies beyond the order |
-| Backups | new | |
+| Backups and automatic snapshots, KVM Studio closed too | better | |
 | USB | better | Linux computers only |
 | PCI and graphics card | new | Linux computers only; no graphics card tested |
 | Signed Windows installer | no | needs a certificate |

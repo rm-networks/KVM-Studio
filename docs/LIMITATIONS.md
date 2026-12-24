@@ -22,6 +22,8 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
   from each other go together, and a group this computer uses is refused. The graphics
   card of the main screen is never given.
 - KVM Studio does not hide from a graphics driver that it runs in a VM.
+- When this computer is itself a VM, Windows 11 and Windows Server 2025 can freeze in it:
+  see [WINDOWS-GUESTS.md](WINDOWS-GUESTS.md#when-this-computer-is-itself-a-virtual-machine).
 - Easy Install covers Windows 11, Windows 10, Windows Server and Ubuntu Server 22.04 or
   later, in 64 bits. See [TESTS.md](TESTS.md) for the versions really tried. Other systems
   are installed by hand.

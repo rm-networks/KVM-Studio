@@ -8,10 +8,10 @@ VMs, and how to check an existing one. Since 1.1.4, telling an existing VM what
 it runs, in Settings > Options > General, applies the enlightenments and the
 clock of that system at its next start; the rest of this page is still manual.
 
-Status: the settings below were checked with libvirt and QEMU (the VM is
-accepted and starts up to its UEFI firmware). They were not validated on a
-Windows guest by the project; the measurement procedure at the end of this
-page is how to do it.
+Status: Windows 11 24H2 and Windows Server 2025 install and run, and Windows 10 runs,
+with the settings below. What each setting brings was not measured on a
+Windows guest by the project; the procedure at the end of this page is how to
+do it.
 
 ## What a new Windows VM gets
 
@@ -104,6 +104,27 @@ Check that libvirt kept the topology:
 ```bash
 virsh -c qemu:///system dumpxml <vm> | grep -E "topology"
 ```
+
+## When this computer is itself a virtual machine
+
+Windows 11 24H2 and Windows Server 2025 can then freeze, processors busy and disk idle,
+during their installation or later. Look at the clock this computer uses:
+
+```bash
+cat /sys/devices/system/clocksource/clocksource0/current_clocksource
+```
+
+With `tsc`, the case of most real computers, Windows reads the time straight from the
+processor. With `kvm-clock`, it asks the hypervisor each time: 56,000 times a second were
+measured on a frozen VM, and it has no time left for the rest. Until the next start of
+this computer, this changes the clock, if `available_clocksource`, next to it, lists `tsc`:
+
+```bash
+echo tsc | sudo tee /sys/devices/system/clocksource/clocksource0/current_clocksource
+```
+
+Then reset the frozen VM: Windows chooses its clock when it starts. In the test, the
+readings went down to none, and Windows started in about a minute.
 
 ## What was measured
 
