@@ -152,6 +152,15 @@ def powershell_text(value: str) -> str:
     return "'" + re.sub("(['\u2018\u2019\u201a\u201b])", r"\1\1", value) + "'"
 
 
+# Without Get-FileHash: old systems lack it, and its module does not always load.
+_WINDOWS_SHA256 = (
+    "$f = [IO.File]::OpenRead($p[0]); "
+    "try { $sum = [BitConverter]::ToString("
+    "[Security.Cryptography.SHA256]::Create().ComputeHash($f)).Replace('-', '') } "
+    "finally { $f.Close() }; "
+)
+
+
 class Guest:
     """The small commands a copy needs in the guest, for its kind of system."""
 
@@ -203,7 +212,7 @@ class Guest:
             '[ "${sum%% *}" = "$3" ] || exit 3; fi; '
             'if [ -e "$2" ]; then cat -- "$1" > "$2" && rm -f -- "$1"; '
             'else mv -- "$1" "$2"; fi || exit 5; [ $known = 0 ] || exit 4',
-            "if ((Get-FileHash -LiteralPath $p[0] -Algorithm SHA256).Hash -ne $p[2]) { exit 3 }; "
+            _WINDOWS_SHA256 + "if ($sum -ne $p[2]) { exit 3 }; "
             "[IO.File]::Copy($p[0], $p[1], $true); [IO.File]::Delete($p[0])",
             [part, path, digest],
         )
@@ -231,7 +240,7 @@ class Guest:
 
     def sha256(self, path: str) -> str:
         """Empty when the guest has nothing to work it out with."""
-        script = "(Get-FileHash -LiteralPath $p[0] -Algorithm SHA256).Hash"
+        script = _WINDOWS_SHA256 + "$sum"
         code, said = self._run('sha256sum < "$1"', script, [path])
         return said.partition(" ")[0].strip().lower() if code == 0 else ""
 
