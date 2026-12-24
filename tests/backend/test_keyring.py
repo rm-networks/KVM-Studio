@@ -12,8 +12,9 @@ import pytest
 from kvmstudio.errors import ApiException
 from kvmstudio.services import keyring
 
+from .answers import code
 from .fake_pve import PASSWORD, FakePve
-from .test_pve import Studio, certificate, code, pve, studio
+from .test_pve import Studio, certificate, pve, studio
 
 __all__ = ["certificate", "pve", "studio"]  # the fixtures of the fake server
 

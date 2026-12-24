@@ -21,6 +21,7 @@ from kvmstudio.pve import vms as remote
 from kvmstudio.pve.servers import Servers
 from kvmstudio.services.unfinished import Leftovers, Sent
 
+from .answers import code
 from .conftest import TOKEN
 from .fake_backend import FakeBackend
 from .fake_pve import PASSWORD, FakePve
@@ -74,10 +75,6 @@ class Studio:
 @pytest.fixture
 def studio(lib_config: Config, frontend_dir: Path, pve: FakePve) -> Studio:
     return Studio(lib_config, frontend_dir, pve)
-
-
-def code(answer: Any) -> str:
-    return str(answer.json()["error"]["code"])
 
 
 def test_nothing_is_sent_to_an_unknown_server(studio: Studio, pve: FakePve) -> None:

@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import pytest
 
+from .answers import code
 from .fake_pve import FakePve
-from .test_pve import Studio, certificate, code, pve, studio
+from .test_pve import Studio, certificate, pve, studio
 
 __all__ = ["certificate", "pve", "studio"]  # the fixtures of the fake server
 

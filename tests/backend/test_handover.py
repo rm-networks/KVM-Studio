@@ -12,14 +12,15 @@ from typing import Any
 
 import pytest
 
+from kvmstudio.backend.common import qemu_img
 from kvmstudio.backend.common.storage import Storage
 from kvmstudio.errors import ApiException
 from kvmstudio.peers import transfer
 from kvmstudio.peers.peers import PeerClient
 from kvmstudio.services.handover import IDLE_S, Handovers
 
+from .answers import code
 from .test_labs import Lab
-from .test_pve import code
 
 MIB = 1024**2
 
@@ -92,7 +93,8 @@ class Two:
 
 
 def _qemu(*args: str) -> None:
-    subprocess.run(["qemu-img", *args], check=True, capture_output=True)  # noqa: S603, S607
+    exe = qemu_img.location or "qemu-img"
+    subprocess.run([str(exe), *args], check=True, capture_output=True)  # noqa: S603
 
 
 @pytest.fixture

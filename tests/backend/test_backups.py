@@ -17,8 +17,8 @@ from kvmstudio.services.activity import Activity
 from kvmstudio.services.backups import ScheduledBackups
 from kvmstudio.services.tasks import Task, TaskRegistry
 
+from .answers import code
 from .test_labs import Lab
-from .test_pve import code
 
 DAY = 86400.0
 

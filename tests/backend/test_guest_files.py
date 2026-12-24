@@ -23,9 +23,10 @@ from kvmstudio.config import Config
 from kvmstudio.services import guest_files
 from kvmstudio.services.guest_files import PIECE
 
+from .answers import code
 from .fake_backend import FakeBackend
 from .fake_pve import FakePve
-from .test_pve import Studio, certificate, code, pve, studio  # noqa: F401 (fixtures)
+from .test_pve import Studio, certificate, pve, studio  # noqa: F401 (fixtures)
 
 
 class Agent:

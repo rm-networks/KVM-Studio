@@ -13,8 +13,8 @@ from kvmstudio.app import create_app
 from kvmstudio.config import Config, StorageSettings
 from kvmstudio.services import labs
 
+from .answers import code
 from .fake_backend import FakeBackend
-from .test_pve import code
 
 
 class Lab:

@@ -10,8 +10,9 @@ import pytest
 from kvmstudio.pve import console, hardware
 from kvmstudio.pve import vms as remote
 
+from .answers import code
 from .fake_pve import FakePve
-from .test_pve import Studio, certificate, code, pve, studio  # noqa: F401 (fixtures)
+from .test_pve import Studio, certificate, pve, studio  # noqa: F401 (fixtures)
 
 NODE = "/nodes/pve"
 
