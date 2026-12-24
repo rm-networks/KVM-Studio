@@ -21,11 +21,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .. import rules
 from ..backend import Backend
 from ..backend.types import ForeignDisk
 from ..config import Config
 from ..errors import ApiException
-from ..paths import library_root
+from ..paths import library_root, resolve
 from . import copies
 from .copies import Source, SourceDisk, Tell, Written
 from .tasks import Task
@@ -75,6 +76,20 @@ class Handover:
     @property
     def firmware(self) -> Path:
         return self.folder / "firmware.raw"
+
+
+def _only_the_library(backend: Backend, config: Config, uuid: str) -> None:
+    """A guest reads what a clone would let them copy: disks of the library, bases included."""
+    for disk in backend.vms.record(uuid).disks:
+        if disk.device != "disk" or not disk.path:
+            continue
+        path = resolve(disk.path)
+        rules.inside_library(path, config, f"{path} is outside the library")
+        stop = rules.chain_stop(config, confined=True)
+        chain = backend.storage.backing_files(path, disk.format, stop)
+        if chain is None:
+            raise ApiException(403, "clone.unreadable_disk", f"Cannot read {path}")
+        rules.backing_chain(path, chain, config, confined=True)
 
 
 class Handovers:
@@ -138,7 +153,11 @@ class Handovers:
 
     # Out
 
-    def give(self, backend: Backend, config: Config, uuid: str) -> Handover:
+    def give(
+        self, backend: Backend, config: Config, uuid: str, *, confined: bool = False
+    ) -> Handover:
+        if confined:
+            _only_the_library(backend, config, uuid)
         return self._add(config, copies.from_computer(backend, uuid))
 
     def write_disk(self, handover: Handover, number: int) -> Job:
@@ -150,7 +169,17 @@ class Handovers:
                 raise ApiException(409, "handover.busy", "This disk is being written")
             try:
                 path.unlink(missing_ok=True)
-                disk.write(task, path, "qcow2", lambda part: task.report(0.9 * part))
+
+                def on_write(part: float) -> None:
+                    if shutil.disk_usage(handover.folder).free < KEEP_FREE:
+                        raise ApiException(409, "handover.no_space", str(handover.folder.parent))
+                    task.report(0.9 * part)
+
+                try:
+                    disk.write(task, path, "qcow2", on_write)
+                except BaseException:
+                    path.unlink(missing_ok=True)
+                    raise
                 size, done = path.stat().st_size, 0
 
                 def on_read(count: int) -> None:

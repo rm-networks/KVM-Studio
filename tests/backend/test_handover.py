@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import io
 import subprocess
 import time
@@ -205,6 +206,41 @@ def test_a_disk_that_reads_another_file_is_refused(two: Two, tmp_path: Path) -> 
     task = _finish(two.there, base, hashlib.sha256(data).hexdigest())
     assert (task["state"], task["error_code"]) == ("failed", "import.unsafe_disk")
     assert not (two.there.root / "Piège").exists()
+    assert two.nothing_left()
+
+
+def test_a_guest_only_reads_disks_of_the_library(two: Two, tmp_path: Path) -> None:
+    """As for a clone (F-103): neither a disk elsewhere, nor one based on a file elsewhere."""
+    backend = two.there.backend
+    config = two.there.http.app.state.context.config  # type: ignore[attr-defined]
+    uuid, raw = two.fill(two.there, "Web")
+    handovers = Handovers()
+    handovers.close(handovers.give(backend, config, uuid, confined=True).id)
+
+    disk = Path(backend.state.vm(uuid).disks[0].path or "")
+    disk.unlink()
+    outside = tmp_path / "outside.raw"
+    raw.replace(outside)
+    _qemu("create", "-f", "qcow2", "-b", str(outside), "-F", "raw", str(disk))
+    with pytest.raises(ApiException) as refused:
+        handovers.give(backend, config, uuid, confined=True)
+    assert (refused.value.status, refused.value.code) == (403, "path.not_allowed")
+
+    ref = backend.state.vm(uuid).disks[0]
+    backend.state.vm(uuid).disks[0] = dataclasses.replace(ref, path=str(outside), format="raw")
+    with pytest.raises(ApiException) as refused:
+        handovers.give(backend, config, uuid, confined=True)
+    assert refused.value.code == "path.not_allowed"
+    # The owner may.
+    handovers.close(handovers.give(backend, config, uuid).id)
+    assert two.nothing_left()
+
+
+def test_a_disk_never_fills_the_computer(two: Two, monkeypatch: pytest.MonkeyPatch) -> None:
+    uuid, _raw = two.fill(two.there, "Web")
+    monkeypatch.setattr("kvmstudio.services.handover.KEEP_FREE", 10**18)
+    task = two.copy("download", uuid)
+    assert (task["state"], task["error_code"]) == ("failed", "handover.no_space")
     assert two.nothing_left()
 
 

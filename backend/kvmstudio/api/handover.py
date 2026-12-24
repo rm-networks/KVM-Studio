@@ -101,7 +101,8 @@ def _described(source: Source) -> HandedVm:
 @router.post("/out", status_code=201)
 def give(ctx: Context, request: Request, body: GiveRequest) -> Given:
     """What a VM is; its disks are asked one by one."""
-    found = _all(request).give(ctx.backend, ctx.config, body.uuid)
+    confined = getattr(request.state, "role", "owner") == "guest"
+    found = _all(request).give(ctx.backend, ctx.config, body.uuid, confined=confined)
     activity.about(found.source.name)
     return Given(id=found.id, vm=_described(found.source))
 
