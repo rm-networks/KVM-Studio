@@ -9,7 +9,7 @@ from pathlib import Path
 from ...paths import rebased, resolve
 from ..common import qemu_img
 from ..errors import BackendError, Conflict, Unsupported
-from ..types import CloseAction, DiskRef, DomainSummary, PowerAction, VmFiles, VmRecord
+from ..types import CloseAction, DirectBoot, DiskRef, DomainSummary, PowerAction, VmFiles, VmRecord
 from .runtime import Runtime
 from .store import Disk, Machine, Store
 
@@ -170,6 +170,15 @@ class Vms:
             with contextlib.suppress(OSError):
                 mode = path.stat().st_mode
                 path.chmod(mode & ~0o222 if template else mode | 0o200)
+
+    def first_start(self, uuid: str, boot: DirectBoot) -> None:
+        self._runtime.start(self._store.get(uuid), boot=boot)
+
+    def press_enter(self, uuid: str) -> None:
+        self._runtime.execute(uuid, "send-key", keys=[{"type": "qcode", "data": "ret"}])
+
+    def ended_by_itself(self, uuid: str) -> bool:
+        return not self._runtime.active(uuid) and not self._runtime.stopped(uuid)
 
     def power(self, uuid: str, action: PowerAction) -> None:
         self._runtime.power(uuid, action)

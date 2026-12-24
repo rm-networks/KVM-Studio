@@ -72,6 +72,7 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
         ("DELETE", r"^/api/library/folders", "folder.delete"),
         ("POST", r"^/api/labs/start", "lab.start"),
         ("POST", r"^/api/labs/stop", "lab.stop"),
+        ("POST", r"^/api/easy-install", "vm.create"),
         ("POST", r"^/api/networks", "network.create"),
         ("DELETE", r"^/api/networks/(?P<target>[^/]+)", "network.delete"),
         ("POST", r"^/api/networks/(?:defaults|import)|^/api/setup/networks", "network.create"),

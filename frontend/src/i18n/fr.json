@@ -63,7 +63,8 @@
     "toPeer": "Copier vers un autre {{app}}…",
     "usbInputTitle": "Connecter {{device}} à {{name}} ?",
     "usbInputBody": "L'hôte ne peut plus utiliser ce clavier ou cette souris jusqu'à sa déconnexion ou l'arrêt de la machine virtuelle. Gardez un autre moyen de commander l'hôte.",
-    "usbInputConfirm": "Connecter"
+    "usbInputConfirm": "Connecter",
+    "easyInstall": "Installation facile…"
   },
   "toolbar": {
     "start": "Démarrer",
@@ -166,7 +167,8 @@
     "cores": "{{cores}}C/{{threads}}T",
     "coresTitle": "{{cores}} cœurs, {{threads}} threads",
     "received": "Réception",
-    "sent": "Émission"
+    "sent": "Émission",
+    "easyInstall": "Installation facile"
   },
   "status": {
     "connected": "Connecté à {{uri}}",
@@ -613,6 +615,16 @@
     },
     "copy": {
       "not_found": "Cette copie est terminée ou déjà en cours."
+    },
+    "easy": {
+      "unknown_media": "Cette image ne peut pas être installée automatiquement. L'installation facile accepte Windows 11, Windows 10 et Windows Server en 64 bits, et Ubuntu Server 22.04 ou plus récent.",
+      "bad_edition": "Cette édition n'est pas dans l'image.",
+      "needs_tpm": "Windows 11 a besoin de l'UEFI et d'un TPM.",
+      "bad_user": "Le système n'accepte pas ce nom de compte. Ubuntu prend des minuscules, des chiffres, - et _.",
+      "bad_password": "Entrez un mot de passe, sans caractère de contrôle.",
+      "weak_password": "Windows Server demande 8 caractères au moins, de trois sortes (minuscules, majuscules, chiffres, symboles), sans le nom du compte.",
+      "bad_region": "Cette région n'est pas connue.",
+      "bad_key": "Une clé de produit est faite de cinq groupes de cinq lettres ou chiffres."
     }
   },
   "about": {
@@ -2313,5 +2325,32 @@
       "peer_upload": "Vers un autre ordinateur",
       "peer_download": "Depuis un autre ordinateur"
     }
+  },
+  "easy": {
+    "title": "Installation facile",
+    "intro": "Le système s'installe tout seul, sans poser de questions. Pour Windows 11, Windows Server et Ubuntu Server ; les images de Windows 10 sont aussi acceptées.",
+    "image": "Image d'installation",
+    "reading": "Lecture de l'image…",
+    "found": "{{name}} reconnu",
+    "edition": "Édition",
+    "account": "Compte à créer",
+    "password": "Mot de passe",
+    "confirm": "Mot de passe à nouveau",
+    "mismatch": "Les deux mots de passe sont différents.",
+    "region": "Région et clavier",
+    "key": "Clé de produit",
+    "keyHint": "facultative",
+    "ssh": "Autoriser l'accès à distance par SSH avec ce mot de passe",
+    "memory": "Mémoire (Mo)",
+    "processors": "Processeurs",
+    "noNetwork": "Aucun réseau",
+    "networkCard": "Réseau",
+    "serverPassword": "C'est aussi le mot de passe d'Administrator : 8 caractères au moins, de trois sortes différentes.",
+    "noTools": "Les outils invité ne seront pas installés : choisissez l'image virtio-win dans les Préférences pour les avoir.",
+    "language": "La langue d'affichage est celle de l'image ; les formats et le clavier suivent la région.",
+    "after": "La machine virtuelle s'éteint une fois à la fin, puis redémarre prête à l'emploi. Le mot de passe est écrit sur un CD temporaire, supprimé à ce moment-là.",
+    "ubuntuNetwork": "Ubuntu récupère l'agent invité sur Internet à son premier démarrage.",
+    "install": "Installer",
+    "installing": "Préparation…"
   }
 }

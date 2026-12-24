@@ -35,6 +35,7 @@ from kvmstudio.backend.types import (
     CloneKind,
     CloseAction,
     DefaultNetwork,
+    DirectBoot,
     DiskRef,
     DiskSize,
     DisplayState,
@@ -295,6 +296,17 @@ class FakeVms:
             v.name for v in self._state.vms.values() if v.metadata.get("linked_to") == uuid
         )
 
+    def first_start(self, uuid: str, boot: DirectBoot) -> None:
+        assert boot.kernel.is_file()
+        assert boot.initrd.is_file()
+        self.power(uuid, "start")
+
+    def press_enter(self, uuid: str) -> None:
+        self._state.vm(uuid)
+
+    def ended_by_itself(self, uuid: str) -> bool:
+        return not self._state.vm(uuid).active
+
     def power(self, uuid: str, action: PowerAction) -> None:
         vm = self._state.vm(uuid)
         if vm.active == (action == "start"):
@@ -414,6 +426,8 @@ class FakeCreation:
             nics=nics,
             profile=vm.profile,
         )
+        if vm.iso:
+            created.cdroms.append(Drive("sda", "sata", vm.iso, "cdrom", "raw"))
         if vm.start:
             created.state = "running"
         return created.uuid

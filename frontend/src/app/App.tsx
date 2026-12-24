@@ -24,6 +24,8 @@ import { VmSettings } from "../features/vm-settings/VmSettings";
 import { PathPicker } from "../features/files/PathPicker";
 import { GuestFilesDialog } from "../features/files/GuestFilesDialog";
 import { ScanDialog } from "../features/scan/ScanDialog";
+import { EasyInstallDialog } from "../features/easy-install/EasyInstallDialog";
+import { features } from "../platform/features";
 import { NewVmWizard } from "../features/wizard/NewVmWizard";
 import { FullscreenBar } from "../features/console/FullscreenBar";
 import { CloseDialog } from "../features/session/CloseDialog";
@@ -108,6 +110,7 @@ function MainWindow() {
   const [firstRunOpen, setFirstRunOpen] = useState(false);
   const [mediaTarget, setMediaTarget] = useState<{ vm: VmSummary; target: string } | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [easyInstallOpen, setEasyInstallOpen] = useState(false);
   // Chosen from a folder's context menu, rather than the selected node.
   const [wizardFolder, setWizardFolder] = useState<string>();
   // File > Open: the disk the wizard starts from, and the browser's listing of files.
@@ -369,6 +372,8 @@ function MainWindow() {
     setWizardDisk(path);
     setWizardOpen(true);
   };
+  const openEasyInstall =
+    guest || !features().easy_install ? undefined : () => setEasyInstallOpen(true);
   const openDisk = () => {
     const native = filePicker("disk");
     if (native) void native(library?.root ?? null).then((path) => path && startFromDisk(path));
@@ -491,6 +496,7 @@ function MainWindow() {
                         : undefined
                     }
                     onNewVm={openWizard}
+                    onEasyInstall={openEasyInstall}
                     onOpenDisk={onlyLooks() ? undefined : openDisk}
                     onImport={guest ? undefined : importFile}
                     onScan={guest ? undefined : () => setScanOpen(true)}
@@ -566,6 +572,7 @@ function MainWindow() {
                       <div className="workspace-content" hidden={activeTab !== HOME_TAB}>
                         <HomeTab
                           onNewVm={openWizard}
+                          onEasyInstall={openEasyInstall}
                           onConnect={pve ? () => pve.connect() : undefined}
                           manages={info != null && !guest}
                           showUsage={info != null && !guest && activeTab === HOME_TAB}
@@ -695,6 +702,18 @@ function MainWindow() {
                         setWizardDisk(undefined);
                         setWizardFolder(undefined);
                       }}
+                    />
+                  )}
+                  {easyInstallOpen && (
+                    <EasyInstallDialog
+                      library={library}
+                      vms={vms ?? []}
+                      initialFolder={selectedNode?.startsWith("f:") ? selectedNode.slice(2) : ""}
+                      onCreated={(uuid, name) => {
+                        refresh();
+                        openVm(uuid, name);
+                      }}
+                      onClose={() => setEasyInstallOpen(false)}
                     />
                   )}
                   {scanOpen && (

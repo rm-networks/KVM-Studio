@@ -51,6 +51,7 @@ CAPABILITIES = Capabilities(
     suspend=True,
     network_addressing=True,
     bridged_network=True,
+    easy_install=True,
     dhcp_reservations=True,
     live_backup=True,
     remote_disk_copy=True,

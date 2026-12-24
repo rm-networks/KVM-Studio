@@ -52,6 +52,8 @@ export type UsbDevice = components["schemas"]["UsbDevice"];
 export type ProfileInfo = components["schemas"]["ProfileInfo"];
 export type HostCapabilities = components["schemas"]["HostInfo"];
 export type NewVmRequest = components["schemas"]["NewVmRequest"];
+export type EasyInstall = components["schemas"]["EasyInstall"];
+export type EasyMedia = components["schemas"]["Media"];
 export type Hardware = components["schemas"]["Hardware"];
 export type Drive = components["schemas"]["Drive"];
 export type HardwareNic = components["schemas"]["Nic"];
@@ -333,6 +335,10 @@ export const api = {
     request<{ uuid: string }>("POST", scoped("/vms", scope), body).then(({ uuid }) => ({
       uuid: withScope(uuid, scope),
     })),
+  easyMedia: (iso: string) =>
+    request<EasyMedia>("GET", `/api/easy-install/media?iso=${encodeURIComponent(iso)}`),
+  easyRegions: () => request<string[]>("GET", "/api/easy-install/regions"),
+  easyInstall: (body: EasyInstall) => request<{ uuid: string }>("POST", "/api/easy-install", body),
   hardware: (uuid: string) => request<Hardware>("GET", `${vmPath(uuid)}/hardware`),
   snapshots: (uuid: string) => request<Snapshot[]>("GET", `${vmPath(uuid)}/snapshots`),
   snapshotLimits: (uuid: string) =>

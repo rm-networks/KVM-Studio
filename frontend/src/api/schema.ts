@@ -2903,6 +2903,60 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/easy-install/regions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Regions */
+    get: operations["regions_api_easy_install_regions_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/easy-install/media": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Media
+     * @description What an image installs; easy.unknown_media when it cannot be done unattended.
+     */
+    get: operations["media_api_easy_install_media_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/easy-install": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Create */
+    post: operations["create_api_easy_install_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/vms/{uuid}/hardware": {
     parameters: {
       query?: never;
@@ -4431,6 +4485,58 @@ export interface components {
       /** Format */
       format: string | null;
     };
+    /** EasyInstall */
+    EasyInstall: {
+      /** Iso */
+      iso: string;
+      /** Name */
+      name: string;
+      /**
+       * Folder
+       * @default
+       */
+      folder: string;
+      /** Memory Mib */
+      memory_mib: number;
+      /** Vcpus */
+      vcpus: number;
+      /** Disk Gib */
+      disk_gib: number;
+      /** Network */
+      network?: string | null;
+      /** User */
+      user: string;
+      /**
+       * Password
+       * Format: password
+       */
+      password: string;
+      /** Region */
+      region: string;
+      /**
+       * Edition
+       * @default 1
+       */
+      edition: number;
+      /**
+       * Product Key
+       * Format: password
+       * @default
+       */
+      product_key: string;
+      /**
+       * Ssh
+       * @default false
+       */
+      ssh: boolean;
+    };
+    /** Edition */
+    Edition: {
+      /** Index */
+      index: number;
+      /** Name */
+      name: string;
+    };
     /** EjectResult */
     EjectResult: {
       /** Drives */
@@ -4538,6 +4644,8 @@ export interface components {
       network_addressing: boolean;
       /** Bridged Network */
       bridged_network: boolean;
+      /** Easy Install */
+      easy_install: boolean;
       /** Pci */
       pci: boolean;
       /** Shared Folders */
@@ -5284,6 +5392,20 @@ export interface components {
       role: ("owner" | "guest" | "viewer") | null;
       /** Sharing */
       sharing: boolean;
+    };
+    /** Media */
+    Media: {
+      /**
+       * System
+       * @enum {string}
+       */
+      system: "windows11" | "windows10" | "windows-server" | "ubuntu";
+      /** Name */
+      name: string;
+      /** Editions */
+      editions: components["schemas"]["Edition"][];
+      /** Guest Tools */
+      guest_tools: boolean;
     };
     /** MediaChange */
     MediaChange: {
@@ -23353,6 +23475,252 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["DisplayChange"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  regions_api_easy_install_regions_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": string[];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  media_api_easy_install_media_get: {
+    parameters: {
+      query: {
+        iso: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Media"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  create_api_easy_install_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["EasyInstall"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Created"];
         };
       };
       /** @description Unauthorized */

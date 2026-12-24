@@ -1,0 +1,12 @@
+.easy-wide {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.easy-image {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

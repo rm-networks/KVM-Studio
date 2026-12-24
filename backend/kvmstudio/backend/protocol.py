@@ -27,6 +27,7 @@ from .types import (
     CloneKind,
     CloseAction,
     DefaultNetwork,
+    DirectBoot,
     DiskSize,
     DisplayState,
     DomainSummary,
@@ -166,6 +167,14 @@ class VmsFacet(Protocol):
 
     def set_template(self, uuid: str, template: bool) -> None:
         """Make a shut-off VM without snapshots a template, its disks read only, or back."""
+
+    def first_start(self, uuid: str, boot: DirectBoot) -> None:
+        """Start with this kernel, this time only; the VM ends instead of restarting."""
+
+    def press_enter(self, uuid: str) -> None: ...
+
+    def ended_by_itself(self, uuid: str) -> bool:
+        """Whether a VM that is off was shut down by its system, not from outside."""
 
     def power(self, uuid: str, action: PowerAction) -> None:
         """Start, shut down, reboot, reset or power off; Conflict if already in that state."""

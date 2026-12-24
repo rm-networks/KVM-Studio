@@ -342,6 +342,15 @@ class NewVm:
 
 
 @dataclass(frozen=True, slots=True)
+class DirectBoot:
+    """A Linux kernel started by the hypervisor itself, once."""
+
+    kernel: Path
+    initrd: Path
+    command_line: str
+
+
+@dataclass(frozen=True, slots=True)
 class ForeignDisk:
     """A disk image made elsewhere, to be converted: a file, or a part of an archive."""
 

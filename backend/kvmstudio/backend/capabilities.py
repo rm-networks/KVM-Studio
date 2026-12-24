@@ -39,6 +39,8 @@ class Capabilities:
     network_addressing: bool = False
     # A network joining a card of this computer: the VMs are on its local network.
     bridged_network: bool = False
+    # A VM whose system installs itself.
+    easy_install: bool = False
     # The disks of a running VM copied as they are at one instant.
     live_backup: bool = False
     # Addresses the DHCP server of a network keeps for a card.

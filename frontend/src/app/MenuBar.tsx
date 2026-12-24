@@ -28,6 +28,8 @@ interface Props {
   /** Guest of LAN sharing: their own language, the only setting they have. */
   guestLanguage?: { current: string; onChange: (language: Language) => void };
   onNewVm: () => void;
+  /** A VM whose system installs itself: the owner's. */
+  onEasyInstall?: () => void;
   /** File > Open: a disk image to build a VM around. */
   onOpenDisk?: () => void;
   /** File > Import: an OVA, an OVF or a disk made elsewhere. */
@@ -69,6 +71,7 @@ export function MenuBar({
   onLogout,
   guestLanguage,
   onNewVm,
+  onEasyInstall,
   onOpenDisk,
   onImport,
   onScan,
@@ -108,6 +111,7 @@ export function MenuBar({
       "file",
       [
         item(m("newVm"), ["Ctrl", "N"], onNewVm),
+        ...(onEasyInstall ? [item(m("easyInstall"), undefined, onEasyInstall)] : []),
         item(m("open"), undefined, onOpenDisk),
         ...(onImport ? [item(m("import"), undefined, onImport)] : []),
         ...(onScan ? [item(m("scan"), undefined, onScan)] : []),

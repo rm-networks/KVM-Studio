@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from ..errors import Invalid
+from ..types import DirectBoot
 from .store import Card, Disk, Machine
 
 # Free PCI Express slots, for the cards and disks added while the VM runs.
@@ -241,6 +242,12 @@ def build(machine: Machine, engine: Engine, sockets: Sockets) -> list[str]:
     b.json("-device", {"driver": "virtio-rng-pci"})
     b.json("-device", {"driver": "virtio-balloon-pci", "id": "balloon"})
     return b.args
+
+
+def direct_boot(boot: DirectBoot) -> list[str]:
+    """This kernel, once: the VM ends where it would restart."""
+    return ["-kernel", str(boot.kernel), "-initrd", str(boot.initrd),
+            "-append", boot.command_line, "-action", "reboot=shutdown"]  # fmt: skip
 
 
 def _drive(b: _Builder, disk: Disk, rank: int | None) -> None:

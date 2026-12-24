@@ -51,6 +51,7 @@ class Features(BaseModel):
     snapshots_with_memory: bool
     network_addressing: bool
     bridged_network: bool
+    easy_install: bool
     # Devices and folders of the host in the settings of a VM.
     pci: bool
     shared_folders: bool
@@ -97,6 +98,7 @@ def info(ctx: Context, request: Request) -> AppInfo:
             snapshots_with_memory=able.snapshots_with_memory,
             network_addressing=able.network_addressing,
             bridged_network=able.bridged_network,
+            easy_install=able.easy_install,
             dhcp_reservations=able.dhcp_reservations,
             live_backup=able.live_backup,
             remote_disk_copy=able.remote_disk_copy,

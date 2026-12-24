@@ -45,6 +45,7 @@ CAPABILITIES = Capabilities(
     linked_clones=True,
     live_backup=True,
     bridged_network=True,
+    easy_install=True,
     serial_console=True,
     account_setup=True,
 )

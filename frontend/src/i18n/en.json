@@ -63,7 +63,8 @@
     "toPeer": "Copy to Another {{app}}…",
     "usbInputTitle": "Connect {{device}} to {{name}}?",
     "usbInputBody": "The host can no longer use this keyboard or mouse until you disconnect it or the virtual machine stops. Keep another way to control the host.",
-    "usbInputConfirm": "Connect"
+    "usbInputConfirm": "Connect",
+    "easyInstall": "Easy Install…"
   },
   "toolbar": {
     "start": "Start",
@@ -166,7 +167,8 @@
     "cores": "{{cores}}C/{{threads}}T",
     "coresTitle": "{{cores}} cores, {{threads}} threads",
     "received": "Received",
-    "sent": "Sent"
+    "sent": "Sent",
+    "easyInstall": "Easy Install"
   },
   "status": {
     "connected": "Connected to {{uri}}",
@@ -613,6 +615,16 @@
     },
     "copy": {
       "not_found": "This copy is over or already running."
+    },
+    "easy": {
+      "unknown_media": "This image cannot be installed automatically. Easy Install takes 64-bit Windows 11, Windows 10, Windows Server, and Ubuntu Server 22.04 or later.",
+      "bad_edition": "This edition is not in the image.",
+      "needs_tpm": "Windows 11 needs UEFI and a TPM.",
+      "bad_user": "This account name is not accepted by the system. Ubuntu takes lowercase letters, digits, - and _.",
+      "bad_password": "Enter a password, without special control characters.",
+      "weak_password": "Windows Server asks for 8 characters or more, of three kinds (lowercase, uppercase, digits, symbols), without the account name.",
+      "bad_region": "This region is not known.",
+      "bad_key": "A product key is five groups of five letters or digits."
     }
   },
   "about": {
@@ -2313,5 +2325,32 @@
       "peer_upload": "To another computer",
       "peer_download": "From another computer"
     }
+  },
+  "easy": {
+    "title": "Easy Install",
+    "intro": "The system installs itself, without questions. For Windows 11, Windows Server and Ubuntu Server; Windows 10 images are accepted too.",
+    "image": "Installation image",
+    "reading": "Reading the image…",
+    "found": "{{name}} found",
+    "edition": "Edition",
+    "account": "Account to create",
+    "password": "Password",
+    "confirm": "Password again",
+    "mismatch": "The two passwords differ.",
+    "region": "Region and keyboard",
+    "key": "Product key",
+    "keyHint": "optional",
+    "ssh": "Allow remote access by SSH with this password",
+    "memory": "Memory (MB)",
+    "processors": "Processors",
+    "noNetwork": "No network",
+    "networkCard": "Network",
+    "serverPassword": "It is also the password of Administrator: 8 characters or more, of three different kinds.",
+    "noTools": "The guest tools will not be installed: choose the virtio-win image in the Preferences to have them.",
+    "language": "The display language is the one of the image; formats and keyboard follow the region.",
+    "after": "The virtual machine turns off once at the end, then starts again ready to use. The password is written on a temporary CD, deleted at that moment.",
+    "ubuntuNetwork": "Ubuntu gets the guest agent from the Internet at its first start.",
+    "install": "Install",
+    "installing": "Preparing…"
   }
 }

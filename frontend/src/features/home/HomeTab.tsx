@@ -1,4 +1,4 @@
-import { Plus, Server } from "lucide-react";
+import { Plus, Server, Zap } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { APP_NAME } from "../../brand";
@@ -8,6 +8,8 @@ import "./HomeTab.css";
 
 interface Props {
   onNewVm: () => void;
+  /** A VM whose system installs itself: the owner's. */
+  onEasyInstall?: () => void;
   onConnect?: () => void;
   /** Home is in sight and its reader manages the host: its resources are read. */
   showUsage: boolean;
@@ -15,7 +17,7 @@ interface Props {
   manages?: boolean;
 }
 
-export function HomeTab({ onNewVm, onConnect, showUsage, manages = false }: Props) {
+export function HomeTab({ onNewVm, onEasyInstall, onConnect, showUsage, manages = false }: Props) {
   const { t } = useTranslation();
   return (
     <div className="home">
@@ -25,6 +27,12 @@ export function HomeTab({ onNewVm, onConnect, showUsage, manages = false }: Prop
         <Plus aria-hidden />
         {t("home.create")}
       </button>
+      {onEasyInstall && (
+        <button type="button" className="button home-action" onClick={onEasyInstall}>
+          <Zap aria-hidden />
+          {t("home.easyInstall")}
+        </button>
+      )}
       {onConnect && (
         <button type="button" className="button home-action" onClick={onConnect}>
           <Server aria-hidden />

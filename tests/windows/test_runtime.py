@@ -13,9 +13,12 @@ import pytest
 from kvmstudio.backend import BackendError, Conflict
 from kvmstudio.backend.common import qemu_img
 from kvmstudio.backend.events import VmEvent
+from kvmstudio.backend.types import DirectBoot
+from kvmstudio.backend.windows import command
 from kvmstudio.backend.windows.command import Engine
 from kvmstudio.backend.windows.runtime import Runtime
 from kvmstudio.backend.windows.store import Card, Disk, Machine, Store
+from kvmstudio.backend.windows.vms import Vms
 
 QEMU = shutil.which("qemu-system-x86_64")
 pytestmark = pytest.mark.skipif(QEMU is None, reason="QEMU is not installed")
@@ -98,6 +101,24 @@ def test_a_vm_starts_and_powers_off(lab: Lab) -> None:
     assert lab.runtime.state(vm.uuid) == "shutoff"
     assert lab.wires.plugged == []
     assert {e.kind for e in lab.heard.events} == {"changed"}
+
+
+def test_a_kernel_given_once(lab: Lab, tmp_path: Path) -> None:
+    vm = lab.add()
+    kernel, initrd = tmp_path / "vmlinuz", tmp_path / "initrd"
+    kernel.write_bytes(bytes(4096))
+    initrd.write_bytes(bytes(16))
+    args = command.direct_boot(DirectBoot(kernel, initrd, "autoinstall"))
+    assert args[args.index("-append") + 1] == "autoinstall"
+    vms = Vms(lab.store, lab.runtime)
+    vms.power(vm.uuid, "start")
+    vms.press_enter(vm.uuid)
+    vms.power(vm.uuid, "poweroff")
+    assert not vms.ended_by_itself(vm.uuid)
+    vms.power(vm.uuid, "start")
+    lab.runtime.execute(vm.uuid, "quit")
+    assert lab.runtime.wait_end(vm.uuid, 15)
+    assert vms.ended_by_itself(vm.uuid)
 
 
 def test_the_wrong_state_is_a_conflict(lab: Lab) -> None:

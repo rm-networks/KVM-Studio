@@ -15,7 +15,7 @@ from ...config import Config
 from ...paths import rebased, resolve
 from .. import errors as e
 from ..common import qemu_img
-from ..types import CloseAction, DomainSummary, PowerAction, VmFiles, VmRecord
+from ..types import CloseAction, DirectBoot, DomainSummary, PowerAction, VmFiles, VmRecord
 from . import domain_xml, firmware, iso_access
 from .connection import LibvirtConnection, summarize
 from .disk_format import set_backing_store
@@ -26,6 +26,8 @@ if TYPE_CHECKING:
     from ...services.library import Placement
 
 _PARSER = etree.XMLParser(resolve_entities=False)
+# KEY_ENTER of Linux.
+_ENTER = 28
 
 
 def record_of(summary: DomainSummary, active: bool, xml: str) -> VmRecord:
@@ -261,6 +263,43 @@ class Vms:
         if action == "start":
             iso_access.open_the_way(self._conn, uuid)
         self._conn.run(op)
+
+    def first_start(self, uuid: str, boot: DirectBoot) -> None:
+        """Start with this kernel, this time only: the definition kept does not change."""
+
+        def op(c: libvirt.virConnect) -> None:
+            dom = c.lookupByUUIDString(uuid)
+            if dom.isActive():
+                raise e.Conflict("libvirt.invalid_state", "The virtual machine is running")
+            flags = libvirt.VIR_DOMAIN_XML_INACTIVE | libvirt.VIR_DOMAIN_XML_SECURE
+            root = etree.fromstring(dom.XMLDesc(flags).encode(), parser=_PARSER)
+            system = root.find("os")
+            if system is None:
+                raise e.Failed("libvirt.error", "This virtual machine has no <os>")
+            for tag, value in (
+                ("kernel", str(boot.kernel)),
+                ("initrd", str(boot.initrd)),
+                ("cmdline", boot.command_line),
+            ):
+                etree.SubElement(system, tag).text = value
+            for end in root.iterfind("on_reboot"):
+                end.text = "destroy"
+            c.createXML(etree.tostring(root).decode(), 0)
+
+        iso_access.open_the_way(self._conn, uuid)
+        self._conn.run(op)
+
+    def press_enter(self, uuid: str) -> None:
+        def op(c: libvirt.virConnect) -> None:
+            c.lookupByUUIDString(uuid).sendKey(libvirt.VIR_KEYCODE_SET_LINUX, 50, [_ENTER], 1, 0)
+
+        self._conn.run(op)
+
+    def ended_by_itself(self, uuid: str) -> bool:
+        state, reason = self._conn.run(lambda c: c.lookupByUUIDString(uuid).state())
+        # Unknown once libvirt was restarted since.
+        by_itself = (libvirt.VIR_DOMAIN_SHUTOFF_SHUTDOWN, libvirt.VIR_DOMAIN_SHUTOFF_UNKNOWN)
+        return state == libvirt.VIR_DOMAIN_SHUTOFF and reason in by_itself
 
     def rename(self, uuid: str, name: str) -> None:
         # libvirt only renames shut-off domains and reports a clear error otherwise.

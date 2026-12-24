@@ -29,6 +29,7 @@ from .api import (
     copies,
     create,
     display,
+    easy_install,
     esxi,
     export,
     files,
@@ -67,6 +68,7 @@ from .auth.roles import Sharing as LanSharing
 from .auth.token import LinkCodes
 from .backend import Backend, BackendError
 from .backend.errors import native_types
+from .backend.events import VmEvent
 from .backend.select import as_backend, open_backend
 from .config import Config, default_config_path, load_config
 from .console.serial import SerialOpener, open_serial, serial_console
@@ -90,6 +92,7 @@ from .pve.servers import Servers
 from .pve.vms import ConsoleTickets
 from .security_headers import SecurityHeaders
 from .services import auto_snapshots, memory_watch, scheduled, unfinished, vm_view
+from .services import easy_install as installs
 from .services.activity import Activity, Entry
 from .services.handover import Handovers
 from .services.scheduled import Scheduler
@@ -141,6 +144,7 @@ def _routes() -> list[BaseRoute]:
     private.include_router(pve_access.router)
     private.include_router(pve_hardware.router)
     private.include_router(display.router)
+    private.include_router(easy_install.router)
     private.include_router(hardware.router)
     private.include_router(options.router)
     private.include_router(session.router)
@@ -187,6 +191,17 @@ def create_app(
     # A VM installed from a CD placed first comes up on its disk after the reboot.
     hub = EventHub(backend, describe, on_reboot=backend.options.after_reboot)
 
+    async def finish_installs() -> None:
+        while True:
+            with contextlib.suppress(ApiException, BackendError, OSError):
+                await run_in_threadpool(
+                    installs.finish,
+                    backend,
+                    app.state.context.config,
+                    lambda uuid: hub.vm_event(VmEvent(uuid, "changed")),
+                )
+            await asyncio.sleep(installs.CHECK_S)
+
     async def watch_memory() -> None:
         watch = memory_watch.MemoryWatch()
         while True:
@@ -228,7 +243,9 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         await hub.start()
-        watching = [asyncio.create_task(watch_memory()), asyncio.create_task(keep_schedules())]
+        watching = [
+            asyncio.create_task(run()) for run in (watch_memory, keep_schedules, finish_installs)
+        ]
         cleaning = asyncio.create_task(run_in_threadpool(clean_up))
         yield
         await cleaning

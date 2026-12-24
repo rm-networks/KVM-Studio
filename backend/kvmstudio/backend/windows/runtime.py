@@ -20,7 +20,7 @@ from ..common import qemu_img
 from ..common.causes import failure
 from ..errors import BackendError, Conflict, Failed
 from ..events import EventSink, VmEvent, VmEventKind
-from ..types import DomainState, PowerAction
+from ..types import DirectBoot, DomainState, PowerAction
 from . import command, firmware, process
 from .command import Engine, Sockets
 from .qmp import Qmp, QmpBusy, QmpClosed, QmpError
@@ -78,6 +78,8 @@ class Runtime:
         self._wiring = wiring
         self._live: dict[str, Live] = {}
         self._ended: dict[str, threading.Event] = {}
+        # Powered off from here, not by their system.
+        self._stopped: set[str] = set()
         self._lock = threading.RLock()
         self._sinks: list[EventSink] = []
 
@@ -205,6 +207,9 @@ class Runtime:
             return "shutoff"
         return "shutting_down" if live.leaving and live.state == "running" else live.state
 
+    def stopped(self, uuid: str) -> bool:
+        return uuid in self._stopped
+
     def running(self) -> list[Live]:
         return sorted(list(self._live.values()), key=lambda v: v.machine.name.casefold())
 
@@ -244,7 +249,9 @@ class Runtime:
         else:
             self.stop(uuid)
 
-    def start(self, machine: Machine, *, paused: bool = False) -> None:
+    def start(
+        self, machine: Machine, *, paused: bool = False, boot: DirectBoot | None = None
+    ) -> None:
         uuid = machine.uuid
         with self._lock:
             if uuid in self._live:
@@ -261,8 +268,11 @@ class Runtime:
                     path.unlink(missing_ok=True)
                 # Paused until it is known here: no event of its start is lost.
                 args = [self._program, *command.build(machine, self._engine(), sockets), "-S"]
+                if boot is not None:
+                    args += command.direct_boot(boot)
                 qmp = process.launch(args, sockets.control, self._log(uuid), *self._hooks(uuid))
                 self._live[uuid] = Live(qmp, machine, "paused")
+                self._stopped.discard(uuid)
                 self._ended[uuid] = threading.Event()
                 self.save_live(self._live[uuid])
                 for card in machine.nics:
@@ -285,6 +295,7 @@ class Runtime:
         ended = self._ended.get(uuid)
         if live is None or ended is None:
             return
+        self._stopped.add(uuid)
         with contextlib.suppress(QmpError, QmpClosed):
             live.qmp.execute("quit")
         if not self.wait_end(uuid, STOP_TIMEOUT, ended):

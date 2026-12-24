@@ -17,6 +17,7 @@ const info = {
     snapshots_with_memory: true,
     network_addressing: true,
     bridged_network: true,
+    easy_install: true,
     dhcp_reservations: true,
     live_backup: true,
     remote_disk_copy: true,
