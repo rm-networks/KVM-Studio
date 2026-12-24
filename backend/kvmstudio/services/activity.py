@@ -107,6 +107,7 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
         ("DELETE", _SERVER + r"/nodes/[^/]+/images", "image.delete"),
         (_CHANGES, _SERVER + r"/(?:nodes/[^/]+/)?(?:networks(?:/.*)?|(?:apply|discard)-networks)",
          "network.edit"),
+        (_CHANGES, _SERVER + r"/access/(?:pools|permissions|users(?:/[^/]+)?)", "server.access"),
         ("POST", _SERVER + r"/storages/[^/]+/imports", "server.storage"),
     )
 ]  # fmt: skip

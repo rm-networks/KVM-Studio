@@ -44,6 +44,7 @@ from .api import (
     peers,
     preferences,
     pve,
+    pve_access,
     pve_hardware,
     pve_node,
     scan,
@@ -134,6 +135,7 @@ def _routes() -> list[BaseRoute]:
     private.include_router(pve.router)
     private.include_router(esxi.router)
     private.include_router(pve_node.router)
+    private.include_router(pve_access.router)
     private.include_router(pve_hardware.router)
     private.include_router(display.router)
     private.include_router(hardware.router)

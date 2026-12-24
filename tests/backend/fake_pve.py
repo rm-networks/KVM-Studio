@@ -96,8 +96,20 @@ class FakePve:
                 "pveversion": "pve-manager/9.1.2/abc",
                 "uptime": 60,
             }
-        if path == "/pools":
+        if path == "/pools" and method == "GET":
             return 200, [{"poolid": "lab"}]
+        if path == "/cluster/resources":
+            return 200, [{"vmid": i, "name": c["name"], "pool": "lab"}
+                         for i, c in self.vms.items()]  # fmt: skip
+        if path == "/access/users" and method == "GET":
+            return 200, [{"userid": "root@pam", "enable": 1}, {"userid": "lea@pve", "enable": 0}]
+        if path == "/access/roles":
+            return 200, [{"roleid": "PVEVMUser"}, {"roleid": "Administrator"}]
+        if path == "/access/acl" and method == "GET":
+            return 200, [{"path": "/pool/lab", "type": "user", "ugid": "lea@pve",
+                          "roleid": "PVEVMUser", "propagate": 1}]  # fmt: skip
+        if path == "/pools" or path.startswith("/access/"):
+            return 200, None
         if path == "/nodes/pve/capabilities/qemu/cpu":
             return 200, [{"name": "host"}]
         if path.startswith("/nodes/pve/network"):

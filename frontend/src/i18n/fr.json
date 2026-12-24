@@ -455,7 +455,9 @@
       "bad_snapshot_name": "De 2 à 40 lettres, chiffres, tirets ou tirets bas, en commençant par une lettre.",
       "too_old_for_files": "Ce serveur est trop ancien pour copier des fichiers depuis ses machines virtuelles.",
       "no_space_there": "Pas assez de place sur le serveur pour la copie.",
-      "container": "Cette opération n'existe pas pour un conteneur."
+      "container": "Cette opération n'existe pas pour un conteneur.",
+      "bad_id": "Ce nom contient des caractères que Proxmox VE refuse.",
+      "own_user": "Ni root, ni le compte avec lequel vous êtes connecté ne peuvent être modifiés d'ici."
     },
     "options": {
       "no_folder": "Le dossier de cette machine virtuelle est introuvable."
@@ -1630,7 +1632,8 @@
       "images": "Images disque",
       "tasks": "Tâches",
       "shell": "Shell",
-      "log": "Journal"
+      "log": "Journal",
+      "access": "Accès"
     },
     "storages": "Stockages",
     "systemDisk": "Disque système",
@@ -1908,7 +1911,8 @@
         "forget": "Serveur retiré de la bibliothèque",
         "power": "Serveur redémarré ou éteint",
         "shell": "Shell ouvert",
-        "storage": "Stockage modifié"
+        "storage": "Stockage modifié",
+        "access": "Accès d'un serveur modifiés"
       },
       "image": {
         "add": "Image disque ajoutée",
@@ -2019,5 +2023,36 @@
     "kept": "enregistré",
     "hint": "Le mot de passe est confié au trousseau du système, chiffré pour votre session. {{app}} ne l'écrit dans aucun de ses fichiers.",
     "notKept": "Le trousseau du système n'a pas pu garder le mot de passe : il sera redemandé."
+  },
+  "access": {
+    "pools": "Pools",
+    "users": "Utilisateurs",
+    "permissions": "Permissions",
+    "newPool": "Nouveau pool…",
+    "newUser": "Nouvel utilisateur…",
+    "newPermission": "Donner un rôle…",
+    "comment": "Commentaire",
+    "user": "Utilisateur",
+    "path": "Sur",
+    "role": "Rôle",
+    "everything": "Tout le serveur",
+    "empty": "Vide",
+    "members": "Machines…",
+    "membersTitle": "Machines du pool {{pool}}",
+    "membersHint": "Une machine n'est que dans un pool à la fois : la cocher ici la retire de l'autre.",
+    "enabled": "Activé",
+    "withdraw": "Retirer…",
+    "userHint": "Le compte est créé dans le domaine « pve » du serveur, sans aucun droit. Mot de passe de {{min}} caractères au moins.",
+    "permissionHint": "Le rôle s'applique aussi à tout ce qui se trouve en dessous.",
+    "remove": {
+      "pool": "Supprimer le pool",
+      "user": "Supprimer l'utilisateur",
+      "permission": "Retirer le rôle"
+    },
+    "removeConfirm": {
+      "pool": "Supprimer le pool {{name}} de {{host}} ? Aucune machine virtuelle n'est supprimée.",
+      "user": "Supprimer l'utilisateur {{name}} de {{host}} ? Ses permissions et ses jetons d'API partent avec lui.",
+      "permission": "Retirer ce rôle sur {{host}} : {{name}} ?"
+    }
   }
 }

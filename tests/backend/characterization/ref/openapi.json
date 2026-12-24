@@ -5050,6 +5050,54 @@
     "title": "ProfileInfo",
     "type": "object"
    },
+   "PveAccess": {
+    "properties": {
+     "members": {
+      "items": {
+       "$ref": "#/components/schemas/PvePoolMember"
+      },
+      "title": "Members",
+      "type": "array"
+     },
+     "permissions": {
+      "items": {
+       "$ref": "#/components/schemas/PvePermission"
+      },
+      "title": "Permissions",
+      "type": "array"
+     },
+     "pools": {
+      "items": {
+       "$ref": "#/components/schemas/PvePool"
+      },
+      "title": "Pools",
+      "type": "array"
+     },
+     "roles": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Roles",
+      "type": "array"
+     },
+     "users": {
+      "items": {
+       "$ref": "#/components/schemas/PveUser"
+      },
+      "title": "Users",
+      "type": "array"
+     }
+    },
+    "required": [
+     "pools",
+     "members",
+     "users",
+     "roles",
+     "permissions"
+    ],
+    "title": "PveAccess",
+    "type": "object"
+   },
    "PveCloneRequest": {
     "properties": {
      "full": {
@@ -5468,6 +5516,31 @@
     "title": "PveMedia",
     "type": "object"
    },
+   "PveMembership": {
+    "properties": {
+     "member": {
+      "title": "Member",
+      "type": "boolean"
+     },
+     "pool": {
+      "maxLength": 128,
+      "title": "Pool",
+      "type": "string"
+     },
+     "vmid": {
+      "minimum": 1.0,
+      "title": "Vmid",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pool",
+     "vmid",
+     "member"
+    ],
+    "title": "PveMembership",
+    "type": "object"
+   },
    "PveNetwork": {
     "properties": {
      "active": {
@@ -5633,6 +5706,33 @@
      "pending"
     ],
     "title": "PveNetworks",
+    "type": "object"
+   },
+   "PveNewUser": {
+    "properties": {
+     "comment": {
+      "default": "",
+      "maxLength": 255,
+      "title": "Comment",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 58,
+      "title": "Name",
+      "type": "string"
+     },
+     "password": {
+      "maxLength": 64,
+      "minLength": 8,
+      "title": "Password",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "password"
+    ],
+    "title": "PveNewUser",
     "type": "object"
    },
    "PveNic": {
@@ -5958,6 +6058,136 @@
     "title": "PveOptionsChange",
     "type": "object"
    },
+   "PvePermission": {
+    "properties": {
+     "kind": {
+      "enum": [
+       "user",
+       "group",
+       "token"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "path": {
+      "maxLength": 255,
+      "title": "Path",
+      "type": "string"
+     },
+     "propagate": {
+      "default": true,
+      "title": "Propagate",
+      "type": "boolean"
+     },
+     "role": {
+      "maxLength": 64,
+      "title": "Role",
+      "type": "string"
+     },
+     "who": {
+      "maxLength": 128,
+      "title": "Who",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "kind",
+     "who",
+     "role"
+    ],
+    "title": "PvePermission",
+    "type": "object"
+   },
+   "PvePermissionChange": {
+    "properties": {
+     "given": {
+      "title": "Given",
+      "type": "boolean"
+     },
+     "kind": {
+      "enum": [
+       "user",
+       "group",
+       "token"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "path": {
+      "maxLength": 255,
+      "title": "Path",
+      "type": "string"
+     },
+     "propagate": {
+      "default": true,
+      "title": "Propagate",
+      "type": "boolean"
+     },
+     "role": {
+      "maxLength": 64,
+      "title": "Role",
+      "type": "string"
+     },
+     "who": {
+      "maxLength": 128,
+      "title": "Who",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "kind",
+     "who",
+     "role",
+     "given"
+    ],
+    "title": "PvePermissionChange",
+    "type": "object"
+   },
+   "PvePool": {
+    "properties": {
+     "comment": {
+      "default": "",
+      "maxLength": 255,
+      "title": "Comment",
+      "type": "string"
+     },
+     "id": {
+      "maxLength": 128,
+      "title": "Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "PvePool",
+    "type": "object"
+   },
+   "PvePoolMember": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "pool": {
+      "title": "Pool",
+      "type": "string"
+     },
+     "vmid": {
+      "title": "Vmid",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "vmid",
+     "name",
+     "pool"
+    ],
+    "title": "PvePoolMember",
+    "type": "object"
+   },
    "PveServer": {
     "properties": {
      "connected": {
@@ -6246,6 +6476,42 @@
      "storages"
     ],
     "title": "PveUsage",
+    "type": "object"
+   },
+   "PveUser": {
+    "properties": {
+     "comment": {
+      "title": "Comment",
+      "type": "string"
+     },
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "enabled",
+     "comment"
+    ],
+    "title": "PveUser",
+    "type": "object"
+   },
+   "PveUserChange": {
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "title": "PveUserChange",
     "type": "object"
    },
    "PveVm": {
@@ -19249,6 +19515,844 @@
      }
     },
     "summary": "Forget",
+    "tags": [
+     "pve"
+    ]
+   }
+  },
+  "/api/pve/servers/{server_id}/access": {
+   "get": {
+    "operationId": "read_api_pve_servers__server_id__access_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PveAccess"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Read",
+    "tags": [
+     "pve"
+    ]
+   }
+  },
+  "/api/pve/servers/{server_id}/access/permissions": {
+   "put": {
+    "operationId": "set_permission_api_pve_servers__server_id__access_permissions_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PvePermissionChange"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Set Permission",
+    "tags": [
+     "pve"
+    ]
+   }
+  },
+  "/api/pve/servers/{server_id}/access/pools": {
+   "delete": {
+    "operationId": "delete_pool_api_pve_servers__server_id__access_pools_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "pool",
+      "required": true,
+      "schema": {
+       "title": "Pool",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Delete Pool",
+    "tags": [
+     "pve"
+    ]
+   },
+   "post": {
+    "operationId": "create_pool_api_pve_servers__server_id__access_pools_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PvePool"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Create Pool",
+    "tags": [
+     "pve"
+    ]
+   },
+   "put": {
+    "operationId": "set_member_api_pve_servers__server_id__access_pools_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PveMembership"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Set Member",
+    "tags": [
+     "pve"
+    ]
+   }
+  },
+  "/api/pve/servers/{server_id}/access/users": {
+   "post": {
+    "operationId": "create_user_api_pve_servers__server_id__access_users_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PveNewUser"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Create User",
+    "tags": [
+     "pve"
+    ]
+   }
+  },
+  "/api/pve/servers/{server_id}/access/users/{user}": {
+   "delete": {
+    "operationId": "delete_user_api_pve_servers__server_id__access_users__user__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "user",
+      "required": true,
+      "schema": {
+       "title": "User",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Delete User",
+    "tags": [
+     "pve"
+    ]
+   },
+   "put": {
+    "operationId": "change_user_api_pve_servers__server_id__access_users__user__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "user",
+      "required": true,
+      "schema": {
+       "title": "User",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PveUserChange"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Change User",
     "tags": [
      "pve"
     ]

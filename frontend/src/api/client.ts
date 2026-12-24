@@ -91,6 +91,8 @@ export type ActivityEntry = components["schemas"]["ActivityEntry"];
 export type ImportPlan = components["schemas"]["ImportPlan"];
 export type ImportRequest = components["schemas"]["ImportRequest"];
 export type TaskInfo = components["schemas"]["TaskInfo"];
+export type PveAccess = components["schemas"]["PveAccess"];
+export type PvePermission = components["schemas"]["PvePermission"];
 export type PveServer = components["schemas"]["PveServer"];
 export type PveVm = components["schemas"]["PveVm"];
 export type PveVmDetails = components["schemas"]["PveVmDetails"];
@@ -426,6 +428,26 @@ export const api = {
     request<undefined>("PUT", `${pvePath(server)}/networks/${encodeURIComponent(name)}`, { vlan }),
   esxiDeleteNetwork: (server: string, name: string) =>
     request<undefined>("DELETE", `${pvePath(server)}/networks/${encodeURIComponent(name)}`),
+  pveAccess: (server: string) => request<PveAccess>("GET", `${pvePath(server)}/access`),
+  pveCreatePool: (server: string, id: string, comment: string) =>
+    request<undefined>("POST", `${pvePath(server)}/access/pools`, { id, comment }),
+  pveDeletePool: (server: string, pool: string) =>
+    request<undefined>(
+      "DELETE",
+      `${pvePath(server)}/access/pools?pool=${encodeURIComponent(pool)}`,
+    ),
+  pveSetMember: (server: string, pool: string, vmid: number, member: boolean) =>
+    request<undefined>("PUT", `${pvePath(server)}/access/pools`, { pool, vmid, member }),
+  pveCreateUser: (server: string, name: string, password: string, comment: string) =>
+    request<undefined>("POST", `${pvePath(server)}/access/users`, { name, password, comment }),
+  pveEnableUser: (server: string, user: string, enabled: boolean) =>
+    request<undefined>("PUT", `${pvePath(server)}/access/users/${encodeURIComponent(user)}`, {
+      enabled,
+    }),
+  pveDeleteUser: (server: string, user: string) =>
+    request<undefined>("DELETE", `${pvePath(server)}/access/users/${encodeURIComponent(user)}`),
+  pveSetPermission: (server: string, permission: PvePermission, given: boolean) =>
+    request<undefined>("PUT", `${pvePath(server)}/access/permissions`, { ...permission, given }),
   pveDisconnect: (server: string) => request<undefined>("POST", `${pvePath(server)}/disconnect`),
   pveForget: (server: string) => request<undefined>("DELETE", pvePath(server)),
   pveVms: (server: string) => request<PveVm[]>("GET", `${pvePath(server)}/vms`),

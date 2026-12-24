@@ -90,7 +90,7 @@ function ContainerTerminal({ remote }: { remote: RemoteVm }) {
     return socketUrl(pveSocketPath(server, key));
   }, [server, vmid]);
   return (
-    <div className="server-body server-shell">
+    <div className="container-shell">
       <TerminalView source={source} sized />
     </div>
   );

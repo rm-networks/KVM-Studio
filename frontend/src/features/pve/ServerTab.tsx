@@ -19,6 +19,7 @@ import { useSizeOf } from "../../components/useSizeOf";
 import { useNotifier } from "../../components/notifier";
 import { socketUrl } from "../console/socketUrl";
 import { TerminalView } from "../console/SerialConsole";
+import { AccessPanel } from "./AccessPanel";
 import { EsxiNetworks } from "./EsxiNetworks";
 import { ImagesPanel } from "./ImagesPanel";
 import { NetworksPanel } from "./NetworksPanel";
@@ -29,10 +30,10 @@ import "../vm-settings/VmSettings.css";
 import "./ServerTab.css";
 
 const REFRESH_MS = 3000;
-const PANELS = ["summary", "networks", "images", "tasks", "log", "shell"] as const;
+const PANELS = ["summary", "networks", "images", "access", "tasks", "log", "shell"] as const;
 type Panel = (typeof PANELS)[number];
-/** An ESXi server gives no shell. */
-const ESXI_PANELS: readonly Panel[] = PANELS.filter((p) => p !== "shell");
+/** An ESXi server gives no shell, and its accounts are managed in its own page. */
+const ESXI_PANELS: readonly Panel[] = PANELS.filter((p) => p !== "shell" && p !== "access");
 
 /** Storages that hold files: only those can take a disk image to import. */
 const FILE_STORAGES = ["dir", "nfs", "cifs", "btrfs", "cephfs"];
@@ -414,6 +415,7 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
               {panel === "networks" &&
                 (esxi ? <EsxiNetworks server={server} /> : <NetworksPanel {...shown} />)}
               {panel === "images" && <ImagesPanel {...shown} />}
+              {panel === "access" && <AccessPanel server={server} />}
               {panel === "tasks" && active && <Tasks {...shown} />}
               {panel === "log" && <Log {...shown} />}
             </div>

@@ -455,7 +455,9 @@
       "bad_snapshot_name": "2 to 40 letters, digits, hyphens or underscores, starting with a letter.",
       "too_old_for_files": "This server is too old to copy files from its virtual machines.",
       "no_space_there": "Not enough room on the server for the copy.",
-      "container": "This does not exist for a container."
+      "container": "This does not exist for a container.",
+      "bad_id": "This name has characters that Proxmox VE refuses.",
+      "own_user": "Neither root nor the account you are signed in with can be changed from here."
     },
     "options": {
       "no_folder": "The folder of this virtual machine is missing."
@@ -1630,7 +1632,8 @@
       "images": "Disc Images",
       "tasks": "Tasks",
       "shell": "Shell",
-      "log": "Log"
+      "log": "Log",
+      "access": "Access"
     },
     "storages": "Storages",
     "systemDisk": "System disk",
@@ -1908,7 +1911,8 @@
         "forget": "Server removed from the library",
         "power": "Server restarted or shut down",
         "shell": "Shell opened",
-        "storage": "Storage changed"
+        "storage": "Storage changed",
+        "access": "Access to a server changed"
       },
       "image": {
         "add": "Disc image added",
@@ -2019,5 +2023,36 @@
     "kept": "saved",
     "hint": "The password goes to the keyring of the system, encrypted for your session. {{app}} writes it in none of its files.",
     "notKept": "The keyring of the system could not keep the password: it will be asked again."
+  },
+  "access": {
+    "pools": "Pools",
+    "users": "Users",
+    "permissions": "Permissions",
+    "newPool": "New Pool…",
+    "newUser": "New User…",
+    "newPermission": "Give a Role…",
+    "comment": "Comment",
+    "user": "User",
+    "path": "On",
+    "role": "Role",
+    "everything": "The whole server",
+    "empty": "Empty",
+    "members": "Machines…",
+    "membersTitle": "Machines of the Pool {{pool}}",
+    "membersHint": "A machine is in one pool at a time: ticking it here takes it out of the other.",
+    "enabled": "Enabled",
+    "withdraw": "Withdraw…",
+    "userHint": "The account is made in the \"pve\" realm of the server, without any right. Password of {{min}} characters at least.",
+    "permissionHint": "The role also applies to everything below.",
+    "remove": {
+      "pool": "Delete the Pool",
+      "user": "Delete the User",
+      "permission": "Withdraw the Role"
+    },
+    "removeConfirm": {
+      "pool": "Delete the pool {{name}} from {{host}}? No virtual machine is deleted.",
+      "user": "Delete the user {{name}} from {{host}}? Their permissions and API tokens go with them.",
+      "permission": "Withdraw this role on {{host}}: {{name}}?"
+    }
   }
 }

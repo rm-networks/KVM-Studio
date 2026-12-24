@@ -45,6 +45,13 @@
   flex: 1;
 }
 
+/* The whole tab of a running container. */
+.container-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
 .server-body .usage {
   width: min(680px, 100%);
   margin: 0 0 var(--space-4);
