@@ -24,7 +24,7 @@ from ..profiles import PROFILES, DiskBus
 from ..types import MAX_NICS, CloneKind, ExportFormat, NewVm
 from . import disk_images, live_copy
 from .networks import Networks
-from .runtime import Runtime
+from .runtime import Runtime, not_running_elsewhere
 from .store import Card, Disk, Machine, Store
 from .vms import not_running
 
@@ -296,6 +296,8 @@ class Creation:
     ) -> Callable[[Task], dict[str, Any]]:
         machine = self._store.get(uuid)
         running = self._runtime.active(uuid)
+        if not running:
+            not_running_elsewhere(self._runtime.sockets(uuid).control)
         if running and not live:
             not_running(self._runtime, uuid)
         sources, targets = [], []

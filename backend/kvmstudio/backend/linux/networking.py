@@ -20,7 +20,7 @@ from ..types import (
     Reservation,
     UpdatePlan,
 )
-from . import helper_client, usage
+from . import helper_client, timer, usage
 from . import networks as net
 from .connection import LibvirtConnection
 from .errors import facet
@@ -123,6 +123,10 @@ class Platform:
         opened = helper_client.call("lan_port", {"open": True, "port": port})
         firewall = opened.get("firewall")
         return str(firewall) if firewall is not None else None
+
+    def work_when_closed(self, wanted: bool) -> None:
+        """Whether the system starts `kvm-studio --scheduled` from time to time."""
+        timer.enable(wanted)
 
     def environment_checks(self, config: Config, config_path: Path) -> list[EnvironmentCheck]:
         """The configuration and the host, as `kvm-studio --check` reports them."""

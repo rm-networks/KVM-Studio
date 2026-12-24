@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
 from ..context import Context
-from ..services import backups
+from ..services import backups, scheduled
 from ..services.tasks import TaskRegistry
 from .clone import TaskInfo, task_info
 
@@ -53,6 +53,7 @@ def show(ctx: Context, uuid: str) -> VmBackups:
 def choose(ctx: Context, uuid: str, body: BackupSettings) -> Response:
     chosen = backups.Settings(body.folder, body.every, body.keep)
     backups.set_settings(ctx.backend, ctx.config, uuid, chosen)
+    scheduled.arrange(ctx.backend)
     return Response(status_code=204)
 
 

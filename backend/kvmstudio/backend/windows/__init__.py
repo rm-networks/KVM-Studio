@@ -180,5 +180,6 @@ class WindowsBackend:
 
     def close(self) -> None:
         """Let go of the VMs, which go on running."""
-        self._runtime.close()
+        # Whoever finds a VM must find its networks too.
         self._networks.close()
+        self._runtime.close()

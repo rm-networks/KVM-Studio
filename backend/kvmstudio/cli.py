@@ -26,6 +26,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--uninstall-wizard", action="store_true", help=t("cli.help_uninstall_wizard")
     )
+    # Started by the system when the application is closed.
+    parser.add_argument("--scheduled", action="store_true", help=argparse.SUPPRESS)
     if sys.platform == "win32":
         # Written by the application itself in the programs of the session.
         parser.add_argument("--autostart", action="store_true", help=argparse.SUPPRESS)
@@ -43,9 +45,17 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     set_language(config.ui.language)
 
+    if args.scheduled:
+        from .backend.select import open_backend
+        from .services import scheduled
+
+        return scheduled.run(config, open_backend)
+
     if sys.platform == "win32" and args.autostart:
         from .backend.select import open_windows
+        from .services.scheduled import take_over
 
+        take_over()
         backend = open_windows()
         failed = backend.start_automatic()
         backend.close()

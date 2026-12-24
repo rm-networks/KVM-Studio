@@ -9,7 +9,7 @@ from starlette.concurrency import run_in_threadpool
 from ..backend.types import MAX_DESCRIPTION
 from ..context import Context
 from ..events import EventHub
-from ..services import auto_snapshots
+from ..services import auto_snapshots, scheduled
 from ..services.auto_snapshots import Schedule
 from ..services.tasks import Task, TaskRegistry
 from ..services.templates import refuse_template
@@ -157,4 +157,5 @@ async def automatic(ctx: Context, uuid: str) -> AutoSnapshotsChoice:
 async def set_automatic(ctx: Context, uuid: str, body: AutoSnapshotsChoice) -> Response:
     schedule = Schedule(body.every, body.keep) if body.every else None
     await run_in_threadpool(auto_snapshots.set_schedule, ctx.backend, uuid, schedule)
+    await run_in_threadpool(scheduled.arrange, ctx.backend)
     return Response(status_code=204)

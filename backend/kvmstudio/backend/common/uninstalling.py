@@ -8,6 +8,7 @@ elsewhere are always kept, and so are the networks they use.
 
 from __future__ import annotations
 
+import contextlib
 import shutil
 from collections.abc import Callable
 from pathlib import Path
@@ -109,6 +110,8 @@ def execute(
     if current.plan_id != plan_id:
         raise ApiException(409, "uninstall.plan_changed", "Something changed: review the plan")
     report = UninstallReport()
+    with contextlib.suppress(BackendError, OSError):
+        backend.platform.work_when_closed(False)
 
     if choices.delete_vms and current.vms:
         if current.running:

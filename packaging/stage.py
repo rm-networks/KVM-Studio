@@ -24,6 +24,8 @@ TEMPLATES = [
     "firewalld/kvm-studio.xml",
     "polkit/org.kvmstudio.helper.policy",
     "scripts/preremove.sh",
+    "systemd/kvm-studio-scheduled.service",
+    "systemd/kvm-studio-scheduled.timer",
     "systemd/kvmstudio-helper.service",
     "systemd/kvmstudio-helper.socket",
     "systemd/kvmstudio-forwards.service",

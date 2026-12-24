@@ -14,9 +14,12 @@ import ipaddress
 import platform
 import socket
 import struct
+import subprocess
+import tempfile
 import winreg
 from ctypes import byref, wintypes
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 from ...winapi import process, rows, table
 from ..common.meters import Traffic
@@ -172,6 +175,42 @@ def system_program(name: str) -> Path:
     return Path(buffer.value) / name
 
 
+# A task of the person, run in their session. The default settings would keep it
+# from running on battery, and end it after three days.
+_TASK_NAME = "KVM Studio"
+_TASK = """<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <Triggers>
+    <TimeTrigger>
+      <Repetition><Interval>PT15M</Interval></Repetition>
+      <StartBoundary>2026-01-01T00:00:00</StartBoundary>
+    </TimeTrigger>
+  </Triggers>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+  </Settings>
+  <Actions>
+    <Exec><Command>{program}</Command><Arguments>-m kvmstudio --scheduled</Arguments></Exec>
+  </Actions>
+</Task>
+"""
+
+
+def _schtasks(action: str, *options: str) -> int:
+    done = subprocess.run(  # noqa: S603
+        [str(system_program("schtasks.exe")), action, "/TN", _TASK_NAME, *options],
+        capture_output=True,
+        timeout=30,
+        check=False,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    return done.returncode
+
+
 class Win32System:
     def account(self) -> str:
         return getpass.getuser()
@@ -314,6 +353,19 @@ class Win32System:
             else:
                 with contextlib.suppress(FileNotFoundError):
                     winreg.DeleteValue(key, _RUN_NAME)
+
+    def work_when_closed(self, wanted: bool) -> None:
+        if wanted == (_schtasks("/Query") == 0):
+            return
+        if not wanted:
+            _schtasks("/Delete", "/F")
+            return
+        program = Path(sys.executable).with_name("pythonw.exe")
+        with tempfile.TemporaryDirectory(prefix="kvmstudio-") as folder:
+            file = Path(folder) / "task.xml"
+            file.write_text(_TASK.format(program=escape(str(program))), encoding="utf-16")
+            if _schtasks("/Create", "/F", "/XML", str(file)) != 0:
+                raise Failed("setup.failed", "the scheduled task was not created")
 
     def enable_hypervisor(self) -> None:
         code = run_as_administrator(

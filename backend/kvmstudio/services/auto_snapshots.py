@@ -3,8 +3,8 @@
 The choice is kept with each VM: how often, and how many to keep. Only a
 running VM is concerned, whose memory is written with its disks; one that is
 off does not change. The oldest ones go as new ones come, but never one that
-was given a name, and never one taken by hand. Nothing is taken while KVM
-Studio is closed.
+was given a name, and never one taken by hand. See services.scheduled for who
+takes them.
 """
 
 from __future__ import annotations
@@ -76,7 +76,7 @@ class AutoSnapshots:
     log: activity.Activity
     changed: Callable[[str], None]
     # Why the last one of a VM was not taken: said once, not every minute.
-    _refused: dict[str, str] = field(default_factory=dict)
+    refused: dict[str, str] = field(default_factory=dict)
 
     def run_due(self, now: float | None = None) -> str | None:
         """Start the one snapshot that is due, if any; the UUID of its VM.
@@ -103,7 +103,7 @@ class AutoSnapshots:
             except BackendError as exc:
                 self._refuse(record, exc)
                 continue
-            self._refused.pop(uuid, None)
+            self.refused.pop(uuid, None)
             self._start(record, schedule, now)
             return uuid
         return None
@@ -118,8 +118,8 @@ class AutoSnapshots:
 
     def _refuse(self, record: VmRecord, error: BackendError) -> None:
         uuid = record.summary.uuid
-        if self._refused.get(uuid) != error.code:
-            self._refused[uuid] = error.code
+        if self.refused.get(uuid) != error.code:
+            self.refused[uuid] = error.code
             self._tell(record, "snapshot.auto", "", error)
 
     def _tell(self, record: VmRecord, kind: str, detail: str, error: BackendError | None) -> None:

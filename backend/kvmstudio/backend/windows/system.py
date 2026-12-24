@@ -60,5 +60,8 @@ class System(Protocol):
     def start_with_session(self, wanted: bool) -> None:
         """Whether KVM Studio starts VMs when the person signs in."""
 
+    def work_when_closed(self, wanted: bool) -> None:
+        """Whether Windows starts what is scheduled from time to time."""
+
     def enable_hypervisor(self) -> None:
         """Turn the hypervisor on (asks for an administrator); Failed or Denied otherwise."""

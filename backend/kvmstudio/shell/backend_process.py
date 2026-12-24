@@ -144,6 +144,7 @@ def _serve(config_path: Path, mode: Literal["desktop", "web"], port: int) -> int
     from ..backend.select import open_backend
     from ..config import ConfigError, load_config
     from ..frontend import find_frontend_dir
+    from ..services.scheduled import take_over
     from .server import BackgroundServer, PortInUseError, bind_loopback
     from .sharing import SharingError, close_leftover_port, start_sharing, stop_sharing
 
@@ -175,6 +176,8 @@ def _serve(config_path: Path, mode: Literal["desktop", "web"], port: int) -> int
             problem = str(exc)
     else:
         threading.Thread(target=close_leftover_port, daemon=True).start()
+    if sys.platform == "win32":
+        take_over()
     backend = open_backend(config)
 
     def request_restart() -> None:

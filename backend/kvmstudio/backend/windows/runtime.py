@@ -250,7 +250,7 @@ class Runtime:
             if uuid in self._live:
                 raise Conflict("libvirt.invalid_state", "The virtual machine is running")
             sockets = self.sockets(uuid)
-            _not_running_elsewhere(sockets.control)
+            not_running_elsewhere(sockets.control)
             _variables(machine)
             plugged: list[Card] = []
             try:
@@ -319,7 +319,7 @@ class Runtime:
             live.qmp.close()
 
 
-def _not_running_elsewhere(control: Path) -> None:
+def not_running_elsewhere(control: Path) -> None:
     """Two processes on the same disks would destroy them."""
     try:
         other = process.attach(control)

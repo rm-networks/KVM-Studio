@@ -1,0 +1,11 @@
+# Enabled by the application, for the accounts that have a VM with scheduled
+# backups or snapshots.
+[Unit]
+Description=@APP_NAME@ scheduled backups and snapshots
+
+[Timer]
+OnCalendar=*:0/15
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

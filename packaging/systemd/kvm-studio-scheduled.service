@@ -1,0 +1,8 @@
+[Unit]
+Description=@APP_NAME@ scheduled backups and snapshots
+Documentation=https://github.com/rm-networks/kvm-studio/blob/main/docs/GUIDES.md
+
+[Service]
+Type=oneshot
+ExecStart=/opt/kvm-studio/bin/kvm-studio --scheduled
+Nice=10

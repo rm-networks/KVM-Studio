@@ -61,6 +61,8 @@ class FakeSystem:
     def accelerator(self) -> str | None:
         return None  # the tests need no processor feature
 
+    def work_when_closed(self, wanted: bool) -> None: ...
+
     def start_with_session(self, wanted: bool) -> None:
         self.with_session.append(wanted)
 

@@ -103,6 +103,9 @@ class Platform:
 
     def close_lan_port(self) -> None: ...
 
+    def work_when_closed(self, wanted: bool) -> None:
+        self._system.work_when_closed(wanted)
+
     def environment_checks(self, config: Config, config_path: Path) -> list[EnvironmentCheck]:
         from .programs import find_programs
 

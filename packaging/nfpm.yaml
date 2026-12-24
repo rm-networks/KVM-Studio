@@ -172,6 +172,10 @@ contents:
   - src: packaging/desktop/icons/hicolor/512x512/apps/kvm-studio.png
     dst: /usr/share/icons/hicolor/512x512/apps/kvm-studio.png
 
+  - src: build/stage/files/systemd/kvm-studio-scheduled.service
+    dst: /usr/lib/systemd/user/kvm-studio-scheduled.service
+  - src: build/stage/files/systemd/kvm-studio-scheduled.timer
+    dst: /usr/lib/systemd/user/kvm-studio-scheduled.timer
   - src: build/stage/files/systemd/kvmstudio-helper.service
     dst: /usr/lib/systemd/system/kvmstudio-helper.service
   - src: build/stage/files/systemd/kvmstudio-helper.socket

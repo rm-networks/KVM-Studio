@@ -88,11 +88,10 @@ from .pve.console import esxi_console, pve_console
 from .pve.servers import Servers
 from .pve.vms import ConsoleTickets
 from .security_headers import SecurityHeaders
-from .services import auto_snapshots, memory_watch, unfinished, vm_view
+from .services import auto_snapshots, memory_watch, scheduled, unfinished, vm_view
 from .services.activity import Activity, Entry
-from .services.auto_snapshots import AutoSnapshots
-from .services.backups import ScheduledBackups
 from .services.handover import Handovers
+from .services.scheduled import Scheduler
 from .services.tasks import TaskRegistry
 
 # Only loopback names are accepted, which defeats DNS rebinding.
@@ -202,24 +201,21 @@ def create_app(
             if watch.check(used, limit):
                 hub.broadcast({"type": "memory.over", "used": used, "limit": limit})
 
-    async def take_snapshots() -> None:
-        automatic = AutoSnapshots(
-            backend,
-            app.state.tasks,
-            app.state.activity,
-            lambda uuid: hub.broadcast({"type": "snapshots.changed", "uuid": uuid}),
-        )
-        saved = ScheduledBackups(
-            backend,
-            lambda: app.state.context.config,
-            app.state.tasks,
-            app.state.activity,
-        )
+    async def keep_schedules() -> None:
+        scheduler: Scheduler | None = None
+        await run_in_threadpool(scheduled.arrange, backend)
         while True:
             await asyncio.sleep(auto_snapshots.CHECK_S)
-            for due in (automatic.run_due, saved.run_due):
-                with contextlib.suppress(BackendError, OSError):
-                    await run_in_threadpool(due)
+            if await run_in_threadpool(scheduled.turn.take):
+                # Made once it is our turn: it reads what the one before knew.
+                scheduler = scheduler or Scheduler(
+                    backend,
+                    lambda: app.state.context.config,
+                    app.state.tasks,
+                    app.state.activity,
+                    lambda uuid: hub.broadcast({"type": "snapshots.changed", "uuid": uuid}),
+                )
+                await run_in_threadpool(scheduler.start_due)
             await run_in_threadpool(app.state.handovers.purge)
 
     def clean_up() -> None:
@@ -230,7 +226,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         await hub.start()
-        watching = [asyncio.create_task(watch_memory()), asyncio.create_task(take_snapshots())]
+        watching = [asyncio.create_task(watch_memory()), asyncio.create_task(keep_schedules())]
         cleaning = asyncio.create_task(run_in_threadpool(clean_up))
         yield
         await cleaning

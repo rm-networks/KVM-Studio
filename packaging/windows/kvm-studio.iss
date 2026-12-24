@@ -71,6 +71,10 @@ Filename: "{app}\python\pythonw.exe"; Parameters: "-m kvmstudio"; Description: "
 Type: filesandordirs; Name: "{app}\python"
 Type: filesandordirs; Name: "{app}\qemu"
 
+[UninstallRun]
+; Made by the application when a VM has scheduled backups or snapshots.
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /F /TN ""{#AppName}"""; Flags: runhidden; RunOnceId: "scheduled"
+
 [Registry]
 ; Written by the application when a VM starts with the session.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "kvm-studio"; Flags: uninsdeletevalue dontcreatekey

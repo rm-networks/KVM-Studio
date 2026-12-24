@@ -220,9 +220,9 @@ class ScheduledBackups:
     tasks: TaskRegistry
     log: activity.Activity
     # Why the last one of a VM was not made: said once, not every minute.
-    _refused: dict[str, str] = field(default_factory=dict)
+    refused: dict[str, str] = field(default_factory=dict)
     # After a failure, the next try waits: when each VM was last tried.
-    _tried: dict[str, float] = field(default_factory=dict)
+    tried: dict[str, float] = field(default_factory=dict)
 
     def run_due(self, now: float | None = None) -> str | None:
         """Start the one backup that is due, if any; the UUID of its VM."""
@@ -231,7 +231,7 @@ class ScheduledBackups:
             return None
         for record in self.backend.vms.records():
             settings, uuid = settings_of(record.metadata), record.summary.uuid
-            if settings.every is None or now - self._tried.get(uuid, 0) < 3600:
+            if settings.every is None or now - self.tried.get(uuid, 0) < 3600:
                 continue
             made = [b.created for b in backups(settings.folder, uuid) if b.scheduled]
             if now - max(made, default=0) < PERIODS[settings.every]:
@@ -239,12 +239,12 @@ class ScheduledBackups:
             try:
                 job = prepare(self.backend, self.config(), uuid, scheduled=True, now=now)
             except BackendError as exc:
-                if self._refused.get(uuid) != exc.code:
-                    self._refused[uuid] = exc.code
+                if self.refused.get(uuid) != exc.code:
+                    self.refused[uuid] = exc.code
                     self._tell(record, exc.code, exc.detail)
                 continue
-            self._refused.pop(uuid, None)
-            self._tried[uuid] = now
+            self.refused.pop(uuid, None)
+            self.tried[uuid] = now
             self._start(record, job)
             return uuid
         return None
