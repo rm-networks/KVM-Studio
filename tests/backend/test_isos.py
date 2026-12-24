@@ -3,11 +3,13 @@ from __future__ import annotations
 import os
 import shutil
 import struct
+import subprocess
 import threading
 import uuid as uuidlib
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 import libvirt
 import pytest
@@ -299,6 +301,28 @@ def test_own_parent_folders_get_search_access(tmp_path: Path) -> None:
     done = access.grant_search_on_own_folders(report, who)
     assert str(home) in done
     assert access.allowed(home, who, access.X)
+
+
+def test_a_vm_in_a_closed_home_can_start(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    if shutil.which("setfacl") is None:
+        pytest.skip("needs setfacl")
+    home = tmp_path / "home"
+    disk = touch(home / "KVM-Studio" / "VM" / "Web" / "Web.qcow2")
+    home.chmod(0o700)
+    who = access.Identity(65534, 65534, frozenset({65534}), "nobody")
+    monkeypatch.setattr(access, "qemu_identity", lambda _xml: who)
+    xml = f"<domain><devices><disk type='file' device='disk'><source file='{disk}'/>"
+    xml += "<target dev='vda'/></disk></devices></domain>"
+    asked = SimpleNamespace(uri="qemu:///system", run=lambda _op: ("<capabilities/>", xml))
+    access.open_the_way(cast(Any, asked), "u")
+    assert access.allowed(home, who, access.X)
+    assert not access.allowed(home, who, access.R)  # going through, not looking around
+
+    home.chmod(0o700)
+    subprocess.run(["setfacl", "-b", str(home)], check=True)  # noqa: S603, S607
+    asked.uri = "qemu:///session"  # QEMU is the user: nothing to grant
+    access.open_the_way(cast(Any, asked), "u")
+    assert not access.allowed(home, who, access.X)
 
 
 @pytest.mark.skipif(os.geteuid() < 1000, reason="the helper only takes regular accounts")

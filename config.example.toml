@@ -22,7 +22,8 @@ uri = "qemu:///system"
 
 [storage]
 # Folder where each VM gets its own subfolder. No default: set it here or in
-# the first-run assistant.
+# the first-run assistant, which also makes the KVM-Studio/VM folder inside it:
+# written by hand, that folder has to be made by hand too.
 # vm_default_location = "/srv/vm"
 
 # ISO libraries, browsed read-only. Repeat the block for each folder.

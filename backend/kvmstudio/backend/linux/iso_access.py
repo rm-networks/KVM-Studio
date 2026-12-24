@@ -9,6 +9,7 @@ labels (not on FAT, exFAT, NTFS through FUSE...).
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import grp
 import os
@@ -21,9 +22,12 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+import libvirt
 from lxml import etree
 
 from ..types import IsoAccess as AccessReport
+from .connection import LibvirtConnection
+from .domain_xml import disks_of
 
 ACL_XATTR = "system.posix_acl_access"
 ACL_USER_OBJ, ACL_USER, ACL_GROUP_OBJ, ACL_GROUP, ACL_MASK, ACL_OTHER = 1, 2, 4, 8, 16, 32
@@ -168,3 +172,26 @@ def grant_search_on_own_folders(report: AccessReport, who: Identity) -> list[str
         if result.returncode == 0:
             done.append(path)
     return done
+
+
+def open_the_way(conn: LibvirtConnection, uuid: str) -> None:
+    """Let QEMU reach the files of a VM that starts.
+
+    A home folder is closed to other accounts on most distributions: a library
+    inside it would only hold VMs that cannot start. As above, only folders of
+    this user change, and only by the right to go through them.
+    """
+    if conn.uri.rstrip("/").endswith("/session"):
+        return
+
+    def op(c: libvirt.virConnect) -> tuple[str, str]:
+        return c.getCapabilities(), c.lookupByUUIDString(uuid).XMLDesc(0)
+
+    capabilities, xml = conn.run(op)
+    who = qemu_identity(capabilities)
+    if who is None:
+        return
+    root = etree.fromstring(xml.encode(), parser=etree.XMLParser(resolve_entities=False))
+    for path in {d.path for d in disks_of(root) if d.path and d.path.startswith("/")}:
+        with contextlib.suppress(OSError):
+            grant_search_on_own_folders(check(path, who, selinux=False), who)

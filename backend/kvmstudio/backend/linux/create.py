@@ -20,7 +20,7 @@ from ..common.disk_files import existing_disk, move_file
 from ..errors import Conflict, Failed, Invalid, NotFound
 from ..profiles import PROFILES
 from ..types import MAX_NICS, NewVm
-from . import disk_format
+from . import disk_format, iso_access
 from .connection import LibvirtConnection
 from .host_kvm import kvm_state
 from .xml.domain import DiskSpec, DomainSpec, NicSpec, build_domain
@@ -191,5 +191,6 @@ def create_vm(conn: LibvirtConnection, config: Config, vm: NewVm) -> str:
         raise
     if vm.start:
         # The VM exists from here on: a failed start leaves it defined, with its files.
+        iso_access.open_the_way(conn, uuid)
         conn.run(lambda c: c.lookupByUUIDString(uuid).create())
     return uuid

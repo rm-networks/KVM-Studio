@@ -192,8 +192,11 @@ there before (an entry the helper only completed gets its former value back),
 and the search permission on a folder above several libraries stays while one
 of them needs it. A file replaced since keeps whatever it has. Folders of other
 accounts above a library are never changed: the ISO picker shows the command to
-run. The NetworkManager rule is only carried by a package file. The `u:qemu:x`
-ACL on VM folders under the home folder is set by the user, without the helper.
+run. The NetworkManager rule is only carried by a package file. A VM
+kept under the home folder is reached the same way: when it starts, the backend
+gives QEMU's account the right to go through the folders above its disks that
+belong to the user (`setfacl u:qemu:x`), without the helper and without the right
+to list them.
 
 A plain package removal runs `kvmstudio-helper --clear-state`, which takes back
 the entries still recorded, then deletes `/var/lib/kvm-studio`.
