@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import pwd
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,8 @@ from kvmstudio.backend.linux import folders, pci
 from kvmstudio.config import Config, IsoLibrary
 
 WRAPPER = Path(__file__).parents[2] / "packaging/bin/kvm-studio-virtiofsd"
+# The CI runs as root, whose folders are never shared: these are of another account.
+PERSON = os.getuid() or 1
 NVIDIA, SOUND = "0000:01:00.0", "0000:01:00.1"
 
 
@@ -136,6 +139,12 @@ def test_what_the_host_uses_stays_with_it(conn: Any, vm: Any) -> None:
         pci.add(conn, vm.UUIDString(), 2)
 
 
+def _give(folder: Path) -> None:
+    if os.getuid() == 0:
+        for path in [folder, *folder.rglob("*")]:
+            os.chown(path, PERSON, -1)
+
+
 @pytest.fixture
 def config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Config:
     home = tmp_path / "home"
@@ -145,6 +154,8 @@ def config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Config:
     config = Config()
     config.storage.vm_default_location = home / "vms"
     config.iso_libraries = [IsoLibrary(name="ISO", path=home / "iso")]
+    _give(home)
+    monkeypatch.setattr(os, "getuid", lambda: PERSON)
     return config
 
 
@@ -223,9 +234,11 @@ def _wrapper(tmp_path: Path, *arguments: str) -> subprocess.CompletedProcess[str
 def test_root_is_given_up_for_the_owner_of_the_folder(tmp_path: Path) -> None:
     folder = tmp_path / "with space"
     folder.mkdir()
+    _give(folder)
+    group = pwd.getpwuid(PERSON).pw_gid
     for arguments in (["--shared-dir", str(folder)], [f"--shared-dir={folder}"]):
         said = _wrapper(tmp_path, "--fd=3", *arguments).stdout
-        assert said.startswith(f"setpriv --reuid={os.getuid()} --regid={os.getgid()} ")
+        assert said.startswith(f"setpriv --reuid={PERSON} --regid={group} ")
         assert "--bounding-set=-all --no-new-privs" in said
         assert str(folder) in said
     assert "setpriv" not in _wrapper(tmp_path, "--print-capabilities").stdout
