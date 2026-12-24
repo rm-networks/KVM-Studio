@@ -13,6 +13,7 @@ let known: Features = {
   network_addressing: true,
   bridged_network: true,
   dhcp_reservations: true,
+  live_backup: true,
   remote_disk_copy: true,
 };
 

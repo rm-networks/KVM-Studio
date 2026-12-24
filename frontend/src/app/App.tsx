@@ -57,6 +57,7 @@ import { VmTab } from "../features/vm/VmTab";
 import { storeGuestLanguage } from "../i18n";
 import { filePicker } from "../platform/folders";
 import { ActivityDialog } from "../features/activity/ActivityDialog";
+import { BackupsDialog } from "../features/backups/BackupsDialog";
 import { ImportDialog } from "../features/import/ImportDialog";
 import { AboutDialog } from "./AboutDialog";
 import { MenuBar } from "./MenuBar";
@@ -114,6 +115,7 @@ function MainWindow() {
   const [pickingImport, setPickingImport] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [exportFor, setExportFor] = useState<string | null>(null);
+  const [backupsFor, setBackupsFor] = useState<string | null>(null);
   const [filesFor, setFilesFor] = useState<string | null>(null);
   const [settingsFor, setSettingsFor] = useState<string | null>(null);
   const [guestToolsFor, setGuestToolsFor] = useState<string | null>(null);
@@ -415,6 +417,7 @@ function MainWindow() {
     eject: (vm, target) => setMedia(vm, target, null),
     usb: toggleUsb,
     exportVm: guest ? undefined : (vm) => setExportFor(vm.uuid),
+    backups: guest ? undefined : (vm) => setBackupsFor(vm.uuid),
     files: guest ? undefined : (vm) => setFilesFor(vm.uuid),
     toServer: canCopy ? (vm) => pve?.copyTo({ local: vm }) : undefined,
   };
@@ -598,6 +601,16 @@ function MainWindow() {
                     <VmSettings
                       vm={vmByUuid.get(settingsFor) as VmSummary}
                       onClose={() => setSettingsFor(null)}
+                    />
+                  )}
+                  {backupsFor && vmByUuid.get(backupsFor) && (
+                    <BackupsDialog
+                      vm={vmByUuid.get(backupsFor) as VmSummary}
+                      onRestore={(file) => {
+                        setBackupsFor(null);
+                        setImporting(file);
+                      }}
+                      onClose={() => setBackupsFor(null)}
                     />
                   )}
                   {exportFor && vmByUuid.get(exportFor) && (

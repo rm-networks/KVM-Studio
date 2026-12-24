@@ -58,7 +58,8 @@
     "toServer": "Copy to a Server…",
     "files": "Copy Files…",
     "activity": "Activity…",
-    "import": "Import…"
+    "import": "Import…",
+    "backups": "Backups…"
   },
   "toolbar": {
     "start": "Start",
@@ -509,6 +510,14 @@
       "empty": "No virtual machine in this folder.",
       "stopped_at": "A machine did not start or shut down: the next ones were left as they were.",
       "still_running": "Some machines are still on after 5 minutes. The ranks that were left are still running."
+    },
+    "backup": {
+      "no_folder": "Choose a backup folder first.",
+      "not_found": "This backup is no longer there.",
+      "not_deleted": "The backup could not be deleted.",
+      "no_digest": "This backup holds no digests: it cannot be checked.",
+      "no_space": "Not enough room next to the virtual machine to copy it while it runs.",
+      "failed": "The copy of the running virtual machine failed."
     }
   },
   "about": {
@@ -1801,7 +1810,8 @@
       "converting": "Preparing the disk",
       "sending": "Sending",
       "receiving": "Receiving",
-      "creating": "Creating the virtual machine"
+      "creating": "Creating the virtual machine",
+      "copying": "Copying the disks"
     },
     "failedOnly": "Failures only",
     "when": "Date",
@@ -1874,6 +1884,13 @@
       "lab": {
         "start": "Machines of the folder started",
         "stop": "Machines of the folder shut down"
+      },
+      "backup": {
+        "make": "Backup",
+        "auto": "Scheduled backup",
+        "check": "Backup checked",
+        "settings": "Backup settings",
+        "delete": "Backup deleted"
       }
     },
     "task": {
@@ -1888,7 +1905,9 @@
       "pve_snapshot": "Snapshot on the server",
       "guest_files": "Copy of a file",
       "import": "Import",
-      "lab": "Machines of a folder"
+      "lab": "Machines of a folder",
+      "backup": "Backup",
+      "backup_check": "Check of a backup"
     },
     "taskDone": "{{label}}: done",
     "auto": "{{app}}"
@@ -1931,5 +1950,32 @@
     "stopped": "The machines of {{name}} are off",
     "stopIntro": "Ask every running virtual machine of \"{{name}}\" to shut down? None is powered off by force.",
     "stopConfirm": "Shut Down"
+  },
+  "backups": {
+    "title": "Backups of {{name}}",
+    "settings": "Settings",
+    "folder": "Folder",
+    "noFolder": "No folder chosen",
+    "every": "How often",
+    "manual": "On demand",
+    "keep": "Number to keep",
+    "scheduleHint": "They are made while {{app}} is open. The oldest go once the new one is complete; those made on demand stay.",
+    "size": "Size",
+    "origin": "Origin",
+    "scheduled": "Scheduled",
+    "byHand": "On demand",
+    "now": "Back Up Now",
+    "restore": "Restore…",
+    "check": "Check",
+    "delete": "Delete",
+    "free": "{{size}} free in this folder.",
+    "absent": "This folder cannot be reached: the disk may be unplugged.",
+    "offFirst": "Shut the virtual machine down to back it up.",
+    "hint": "A backup is a whole copy, in the OVA format. Choose a folder on another disk. Restoring makes a new machine and leaves this one alone. The state of the TPM and the UEFI variables are not saved.",
+    "task": "Backup of {{name}}",
+    "done": "{{name}} is backed up",
+    "checking": "Checking a backup of {{name}}",
+    "intact": "The backup of {{name}} is intact",
+    "deleteIntro": "Delete this backup for good?"
   }
 }

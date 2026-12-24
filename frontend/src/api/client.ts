@@ -61,6 +61,8 @@ export type BootDevice = components["schemas"]["BootDevice"];
 export type Reservation = Required<components["schemas"]["Reservation"]>;
 export type NetworkMap = components["schemas"]["NetworkMap"];
 export type LabVm = components["schemas"]["LabVm"];
+export type VmBackups = components["schemas"]["VmBackups"];
+export type BackupSettings = Required<components["schemas"]["BackupSettings"]>;
 export type PortForward = components["schemas"]["PortForward"];
 export type Snapshot = components["schemas"]["Snapshot"];
 export type LostSnapshot = components["schemas"]["LostSnapshot"];
@@ -564,6 +566,14 @@ export const api = {
     request<undefined>("PUT", "/api/labs/places", { vms }),
   labPower: (folder: string, action: "start" | "stop") =>
     request<TaskInfo>("POST", `/api/labs/${action}`, { folder }),
+  backups: (uuid: string) => request<VmBackups>("GET", `${vmPath(uuid)}/backups`),
+  setBackups: (uuid: string, settings: BackupSettings) =>
+    request<undefined>("PUT", `${vmPath(uuid)}/backups`, settings),
+  backUp: (uuid: string) => request<TaskInfo>("POST", `${vmPath(uuid)}/backups`),
+  checkBackup: (uuid: string, file: string) =>
+    request<TaskInfo>("POST", `${vmPath(uuid)}/backups/check`, { file }),
+  deleteBackup: (uuid: string, file: string) =>
+    request<undefined>("DELETE", `${vmPath(uuid)}/backups?file=${encodeURIComponent(file)}`),
   networkMap: () => request<NetworkMap>("GET", "/api/networks/map"),
   reservations: (name: string) =>
     request<{ reservations: Reservation[] }>(

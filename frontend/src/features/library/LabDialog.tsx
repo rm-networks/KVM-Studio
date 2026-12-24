@@ -75,7 +75,7 @@ export function LabDialog({
       {error && <ErrorMessage error={error} />}
       {vms?.length === 0 && <p>{t("lab.none")}</p>}
       {vms && vms.length > 0 && (
-        <table className="table">
+        <table className="table table-controls">
           <thead>
             <tr>
               <th>{t("networks.reservations.vm")}</th>

@@ -296,6 +296,10 @@ input[type="number"] {
   vertical-align: top;
 }
 
+.table-controls td {
+  vertical-align: middle;
+}
+
 .table tbody tr {
   cursor: default;
 }

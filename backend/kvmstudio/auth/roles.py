@@ -57,6 +57,8 @@ GUEST_FORBIDDEN: list[tuple[frozenset[str] | None, re.Pattern[str]]] = [
     (frozenset({"PUT"}), re.compile(r"^/api/vms/[^/]+/auto-snapshots$")),
     # An import reads anywhere on the host.
     (None, re.compile(r"^/api/import(/.*)?$")),
+    # So do backups, which also read and remove them there.
+    (None, re.compile(r"^/api/vms/[^/]+/backups(/.*)?$")),
     # An export writes anywhere on the host.
     (None, re.compile(r"^/api/vms/[^/]+/export$")),
     # Proxmox VE servers: the owner's accounts on other computers.

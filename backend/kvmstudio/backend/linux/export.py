@@ -14,21 +14,26 @@ from ...services.tasks import Task
 from ..common import ova, ovf, qemu_img
 from ..errors import Conflict, Denied, Invalid
 from ..profiles import PROFILES
-from . import domain_xml, hardware, options
+from . import domain_xml, hardware, live_copy, options
 from .connection import LibvirtConnection
 
 
-def prepare(conn: LibvirtConnection, uuid: str, dest: Path) -> Callable[[Task], dict[str, Any]]:
+def prepare(
+    conn: LibvirtConnection, uuid: str, dest: Path, *, live: bool = False
+) -> Callable[[Task], dict[str, Any]]:
     def op(c: libvirt.virConnect) -> tuple[str, bool]:
         dom = c.lookupByUUIDString(uuid)
         return dom.XMLDesc(libvirt.VIR_DOMAIN_XML_INACTIVE), bool(dom.isActive())
 
     xml, active = conn.run(op)
-    if active:
+    if active and not live:
         raise Conflict("vm.not_shut_off", "Power the virtual machine off first")
-    sources = []
+    sources: list[ova.Source] = []
+    copied: list[live_copy.LiveDisk] = []
+    others: list[str] = []
     for disk in domain_xml.disks(xml):
         if disk.device != "disk" or not disk.path:
+            others.append(disk.target)
             continue
         if disk.source_type != "file":
             raise Invalid("clone.unsupported_disk", f"{disk.target} is not a file")
@@ -37,6 +42,7 @@ def prepare(conn: LibvirtConnection, uuid: str, dest: Path) -> Callable[[Task], 
         if info is None or not os.access(path, os.R_OK):
             raise Denied("clone.unreadable_disk", f"Cannot read {path}")
         sources.append(ova.Source(path, disk.format, int(info["virtual-size"])))
+        copied.append(live_copy.LiveDisk(disk.target, path, sources[-1].capacity))
     hw = hardware.read(xml, active)
     opts = options.read(xml, active=active, autostart=False)
     profile = PROFILES.get(opts.profile or "other", PROFILES["other"])
@@ -56,4 +62,14 @@ def prepare(conn: LibvirtConnection, uuid: str, dest: Path) -> Callable[[Task], 
             )
         )
 
-    return lambda task: ova.write(task, opts.name, sources, describe, dest)
+    def job(task: Task) -> dict[str, Any]:
+        if not active or not copied:
+            return ova.write(task, opts.name, sources, describe, dest)
+        with live_copy.copies(conn, uuid, copied, others, task) as made:
+            frozen = [
+                ova.Source(path, "qcow2", source.capacity)
+                for path, source in zip(made, sources, strict=True)
+            ]
+            return ova.write(task, opts.name, frozen, describe, dest)
+
+    return job

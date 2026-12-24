@@ -52,6 +52,7 @@ class Features(BaseModel):
     network_addressing: bool
     bridged_network: bool
     dhcp_reservations: bool
+    live_backup: bool
     remote_disk_copy: bool
 
 
@@ -92,6 +93,7 @@ def info(ctx: Context, request: Request) -> AppInfo:
             network_addressing=able.network_addressing,
             bridged_network=able.bridged_network,
             dhcp_reservations=able.dhcp_reservations,
+            live_backup=able.live_backup,
             remote_disk_copy=able.remote_disk_copy,
         ),
         ui=UiPreferences(

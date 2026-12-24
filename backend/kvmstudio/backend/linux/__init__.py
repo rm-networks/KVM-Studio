@@ -40,6 +40,7 @@ CAPABILITIES = Capabilities(
     network_addressing=True,
     bridged_network=True,
     dhcp_reservations=True,
+    live_backup=True,
     remote_disk_copy=True,
 )
 

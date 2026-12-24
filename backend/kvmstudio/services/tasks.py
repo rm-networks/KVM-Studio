@@ -16,7 +16,7 @@ from . import activity
 from .unfinished import Leftovers
 
 # What a copy is doing. "" when the operation has a single one.
-Phase = Literal["", "checking", "converting", "sending", "receiving", "creating"]
+Phase = Literal["", "checking", "converting", "sending", "receiving", "creating", "copying"]
 State = Literal["running", "done", "failed", "cancelled"]
 # Finished tasks are kept a while for the client to read their outcome.
 KEEP_FINISHED = 20

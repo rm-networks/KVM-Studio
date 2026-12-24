@@ -291,7 +291,9 @@ class Creation:
 
     # Export
 
-    def prepare_export(self, uuid: str, dest: Path) -> Callable[[Task], dict[str, Any]]:
+    def prepare_export(
+        self, uuid: str, dest: Path, *, live: bool = False
+    ) -> Callable[[Task], dict[str, Any]]:
         machine = self._store.get(uuid)
         not_running(self._runtime, uuid)
         sources = []

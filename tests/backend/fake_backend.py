@@ -393,8 +393,10 @@ class FakeCreation:
             created.state = "running"
         return created.uuid
 
-    def prepare_export(self, uuid: str, dest: Path) -> Callable[[Task], dict[str, Any]]:
-        if self._state.vm(uuid).active:
+    def prepare_export(
+        self, uuid: str, dest: Path, *, live: bool = False
+    ) -> Callable[[Task], dict[str, Any]]:
+        if self._state.vm(uuid).active and not live:
             raise Conflict("vm.not_shut_off", "Power the virtual machine off first")
 
         def job(_task: Task) -> dict[str, Any]:

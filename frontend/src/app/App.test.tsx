@@ -16,6 +16,7 @@ const info = {
     network_addressing: true,
     bridged_network: true,
     dhcp_reservations: true,
+    live_backup: true,
     remote_disk_copy: true,
   },
   version: "0.1.0.dev0",

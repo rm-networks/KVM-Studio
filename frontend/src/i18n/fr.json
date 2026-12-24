@@ -58,7 +58,8 @@
     "toServer": "Copier vers un serveur…",
     "files": "Copier des fichiers…",
     "activity": "Activité…",
-    "import": "Importer…"
+    "import": "Importer…",
+    "backups": "Sauvegardes…"
   },
   "toolbar": {
     "start": "Démarrer",
@@ -509,6 +510,14 @@
       "empty": "Aucune machine virtuelle dans ce dossier.",
       "stopped_at": "Une machine n'a pas démarré ou ne s'est pas éteinte : les suivantes ont été laissées telles quelles.",
       "still_running": "Des machines ne se sont pas éteintes après 5 minutes. Les rangs qui restaient sont toujours allumés."
+    },
+    "backup": {
+      "no_folder": "Choisissez d'abord un dossier de sauvegarde.",
+      "not_found": "Cette sauvegarde n'existe plus.",
+      "not_deleted": "La sauvegarde n'a pas pu être supprimée.",
+      "no_digest": "Cette sauvegarde ne contient pas d'empreintes : elle ne peut pas être vérifiée.",
+      "no_space": "Pas assez de place à côté de la machine virtuelle pour la copier pendant qu'elle fonctionne.",
+      "failed": "La copie de la machine virtuelle allumée a échoué."
     }
   },
   "about": {
@@ -1801,7 +1810,8 @@
       "converting": "Préparation du disque",
       "sending": "Envoi",
       "receiving": "Réception",
-      "creating": "Création de la machine virtuelle"
+      "creating": "Création de la machine virtuelle",
+      "copying": "Copie des disques"
     },
     "failedOnly": "Échecs seulement",
     "when": "Date",
@@ -1874,6 +1884,13 @@
       "lab": {
         "start": "Machines du dossier démarrées",
         "stop": "Machines du dossier éteintes"
+      },
+      "backup": {
+        "make": "Sauvegarde",
+        "auto": "Sauvegarde planifiée",
+        "check": "Sauvegarde vérifiée",
+        "settings": "Réglages des sauvegardes",
+        "delete": "Sauvegarde supprimée"
       }
     },
     "task": {
@@ -1888,7 +1905,9 @@
       "pve_snapshot": "Instantané sur le serveur",
       "guest_files": "Copie d'un fichier",
       "import": "Import",
-      "lab": "Machines d'un dossier"
+      "lab": "Machines d'un dossier",
+      "backup": "Sauvegarde",
+      "backup_check": "Vérification d'une sauvegarde"
     },
     "taskDone": "{{label}} : terminé",
     "auto": "{{app}}"
@@ -1931,5 +1950,32 @@
     "stopped": "Les machines de {{name}} sont éteintes",
     "stopIntro": "Demander à toutes les machines virtuelles allumées de « {{name}} » de s'éteindre ? Aucune n'est coupée de force.",
     "stopConfirm": "Éteindre"
+  },
+  "backups": {
+    "title": "Sauvegardes de {{name}}",
+    "settings": "Réglages",
+    "folder": "Dossier",
+    "noFolder": "Aucun dossier choisi",
+    "every": "Fréquence",
+    "manual": "À la demande",
+    "keep": "Nombre à garder",
+    "scheduleHint": "Elles se font pendant que {{app}} est ouvert. Les plus anciennes partent une fois la nouvelle terminée ; celles faites à la demande restent.",
+    "size": "Taille",
+    "origin": "Origine",
+    "scheduled": "Planifiée",
+    "byHand": "À la demande",
+    "now": "Sauvegarder maintenant",
+    "restore": "Restaurer…",
+    "check": "Vérifier",
+    "delete": "Supprimer",
+    "free": "{{size}} libres dans ce dossier.",
+    "absent": "Ce dossier n'est pas accessible : le disque est peut-être débranché.",
+    "offFirst": "Éteignez la machine virtuelle pour la sauvegarder.",
+    "hint": "Une sauvegarde est une copie entière, au format OVA. Choisissez un dossier sur un autre disque. La restauration crée une nouvelle machine, sans toucher à celle-ci. L'état de la puce TPM et les variables UEFI ne sont pas sauvegardés.",
+    "task": "Sauvegarde de {{name}}",
+    "done": "{{name}} est sauvegardée",
+    "checking": "Vérification d'une sauvegarde de {{name}}",
+    "intact": "La sauvegarde de {{name}} est intacte",
+    "deleteIntro": "Supprimer définitivement cette sauvegarde ?"
   }
 }

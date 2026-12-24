@@ -149,6 +149,11 @@ def create(path: Path, fmt: str, size_gib: int, *, preallocate: bool) -> None:
     _run([*args, str(path), f"{size_gib}G"], timeout=600)
 
 
+def create_sized(path: Path, size: int) -> None:
+    """An empty qcow2 image of exactly this many bytes, to receive a copy."""
+    _run(["create", "-q", "-f", "qcow2", str(path), str(size)])
+
+
 def convert_progress(
     src: Path | str,
     src_fmt: str | None,

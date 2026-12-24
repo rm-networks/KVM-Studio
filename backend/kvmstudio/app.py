@@ -53,6 +53,7 @@ from .api import (
     usb,
     vms,
 )
+from .api import backups as backups_api
 from .api import sharing as sharing_api
 from .auth.peer import LocalUserCheck
 from .auth.roles import HostCheck, require_access
@@ -85,6 +86,7 @@ from .security_headers import SecurityHeaders
 from .services import auto_snapshots, memory_watch, unfinished, vm_view
 from .services.activity import Activity, Entry
 from .services.auto_snapshots import AutoSnapshots
+from .services.backups import ScheduledBackups
 from .services.tasks import TaskRegistry
 
 # Only loopback names are accepted, which defeats DNS rebinding.
@@ -118,6 +120,7 @@ def _routes() -> list[BaseRoute]:
     private.include_router(vms.router)
     private.include_router(export.router)
     private.include_router(imports.router)
+    private.include_router(backups_api.router)
     private.include_router(labs.router)
     private.include_router(library.router)
     private.include_router(networks.router)
@@ -195,10 +198,17 @@ def create_app(
             app.state.activity,
             lambda uuid: hub.broadcast({"type": "snapshots.changed", "uuid": uuid}),
         )
+        saved = ScheduledBackups(
+            backend,
+            lambda: app.state.context.config,
+            app.state.tasks,
+            app.state.activity,
+        )
         while True:
             await asyncio.sleep(auto_snapshots.CHECK_S)
-            with contextlib.suppress(BackendError, OSError):
-                await run_in_threadpool(automatic.run_due)
+            for due in (automatic.run_due, saved.run_due):
+                with contextlib.suppress(BackendError, OSError):
+                    await run_in_threadpool(due)
 
     def clean_up() -> None:
         with contextlib.suppress(BackendError, OSError):

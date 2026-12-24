@@ -17,6 +17,7 @@ const windows: Features = {
   network_addressing: false,
   bridged_network: false,
   dhcp_reservations: false,
+  live_backup: false,
   remote_disk_copy: false,
 };
 

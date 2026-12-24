@@ -13,10 +13,9 @@ import ipaddress
 import socket
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any, Literal, Protocol
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 from ..config import Config
-from ..services.tasks import Task
 from .capabilities import Capabilities
 from .errors import BackendError
 from .events import EventSink
@@ -66,6 +65,9 @@ from .types import (
     VmFiles,
     VmRecord,
 )
+
+if TYPE_CHECKING:
+    from ..services.tasks import Task
 
 
 class SerialChannel(Protocol):
@@ -224,8 +226,13 @@ class CreationFacet(Protocol):
     ) -> Callable[[Task], dict[str, Any]]:
         """Check a clone now; the returned job copies the files, as a task."""
 
-    def prepare_export(self, uuid: str, dest: Path) -> Callable[[Task], dict[str, Any]]:
-        """Check an export to the OVA file dest now; the returned job writes it."""
+    def prepare_export(
+        self, uuid: str, dest: Path, *, live: bool = False
+    ) -> Callable[[Task], dict[str, Any]]:
+        """Check an export to the OVA file dest now; the returned job writes it.
+
+        live: a running VM too, as it is when the job starts (`live_backup`).
+        """
 
 
 class HardwareFacet(Protocol):
