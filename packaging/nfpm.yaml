@@ -43,6 +43,8 @@ overrides:
       - openssh-clients
       - edk2-ovmf
       - swtpm-tools
+      # Port forwarding rules.
+      - nftables
       - acl
       - polkit
     recommends:
@@ -71,6 +73,8 @@ overrides:
       - openssh-client
       - ovmf
       - swtpm-tools
+      # Port forwarding rules.
+      - nftables
       - acl
       - polkitd
     recommends:
