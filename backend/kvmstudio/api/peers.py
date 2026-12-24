@@ -9,9 +9,15 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from ..auth.guest import MAX_PASSWORD
+from ..context import Context
 from ..errors import ApiException
+from ..peers import transfer
 from ..peers.peers import DEFAULT_PORT, Peer, Peers
 from ..services import activity
+from ..services.copies import from_computer, to_computer
+from . import copies
+from .clone import TaskInfo
+from .vms import VmName
 
 router = APIRouter(prefix="/peers", tags=["peers"])
 
@@ -72,6 +78,49 @@ def disconnect(request: Request, peer_id: str) -> Response:
 def forget(request: Request, peer_id: str) -> Response:
     _peers(request).forget(peer_id)
     return Response(status_code=204)
+
+
+class PeerDownload(BaseModel):
+    # The VM, by its id on the peer.
+    uuid: str = Field(max_length=64)
+    name: VmName
+    folder: str = Field(default="", max_length=1024)
+    network: str | None = Field(default=None, max_length=64)
+
+
+@router.post("/{peer_id}/download", status_code=202)
+def download(ctx: Context, request: Request, peer_id: str, body: PeerDownload) -> TaskInfo:
+    """Copy a VM of the peer to this computer: follow /tasks/{id}."""
+    activity.about(body.name)
+    source, close = transfer.from_peer(_peers(request).client(peer_id), ctx.backend, body.uuid)
+    try:
+        job = to_computer(
+            source,
+            ctx.backend,
+            ctx.config,
+            name=body.name,
+            folder=body.folder,
+            network=body.network,
+        )
+    except BaseException:
+        close()
+        raise
+    return copies.start(request, "peer_download", transfer.closing(job, close))
+
+
+@router.post("/{peer_id}/upload", status_code=202)
+def upload(ctx: Context, request: Request, peer_id: str, body: PeerDownload) -> TaskInfo:
+    """Copy a VM of this computer to the peer, in a folder and on a network of the peer."""
+    activity.about(body.name)
+    job = transfer.to_peer(
+        from_computer(ctx.backend, body.uuid),
+        _peers(request).client(peer_id),
+        ctx.config,
+        name=body.name,
+        folder=body.folder,
+        network=body.network,
+    )
+    return copies.start(request, "peer_upload", job)
 
 
 async def relay(request: Request, peer_id: str, path: str) -> Response:

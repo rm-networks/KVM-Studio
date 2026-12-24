@@ -61,6 +61,8 @@ export type BootDevice = components["schemas"]["BootDevice"];
 export type Reservation = Required<components["schemas"]["Reservation"]>;
 export type NetworkMap = components["schemas"]["NetworkMap"];
 export type LabVm = components["schemas"]["LabVm"];
+/** Where a VM copied from or to another KVM Studio goes. */
+export type CopyPlace = Omit<components["schemas"]["PeerDownload"], "uuid">;
 export type GuestSession = components["schemas"]["GuestSession"];
 export type VmBackups = components["schemas"]["VmBackups"];
 export type BackupSettings = Required<components["schemas"]["BackupSettings"]>;
@@ -231,6 +233,11 @@ export const api = {
   peers: () => request<PeerInfo[]>("GET", "/api/peers"),
   connectPeer: (body: PeerConnect) => request<PeerInfo>("POST", "/api/peers", body),
   disconnectPeer: (peer: string) => request<undefined>("POST", `${peerPath(peer)}/disconnect`),
+  /** The VM keeps its scoped id here: only the part the peer knows is sent. */
+  peerDownload: (peer: string, uuid: string, body: CopyPlace) =>
+    request<TaskInfo>("POST", `${peerPath(peer)}/download`, { ...body, uuid: rootOf(uuid).rest }),
+  peerUpload: (peer: string, uuid: string, body: CopyPlace) =>
+    request<TaskInfo>("POST", `${peerPath(peer)}/upload`, { ...body, uuid }),
   forgetPeer: (peer: string) => request<undefined>("DELETE", peerPath(peer)),
   /** force: start a VM even though linked clones depend on its disks. */
   power: (uuid: string, action: PowerAction, force = false) =>

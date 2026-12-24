@@ -13,6 +13,7 @@ import { useAway } from "../pve/away";
 import { useNotifier } from "../../components/notifier";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { NewVmWizard } from "../wizard/NewVmWizard";
+import { PeerCopyDialog } from "./PeerCopyDialog";
 import type { PeersActions } from "./peersContext";
 
 const POLL_MS = 3000;
@@ -36,6 +37,11 @@ export function usePeers({ enabled, openTab, askPassword }: Options): {
   const [vms, setVms] = useState<ReadonlyMap<string, VmSummary[]>>(new Map());
   const [forgetting, setForgetting] = useState<PeerInfo | null>(null);
   const [creating, setCreating] = useState<{ peer: PeerInfo; library: LibraryInfo } | null>(null);
+  const [copying, setCopying] = useState<{
+    vm: VmSummary;
+    from?: PeerInfo;
+    to?: PeerInfo;
+  } | null>(null);
   const { away, answered, failed, reset } = useAway();
   const askRef = useRef(askPassword);
   useEffect(() => {
@@ -101,6 +107,11 @@ export function usePeers({ enabled, openTab, askPassword }: Options): {
                 (err: unknown) => notifyError(peer.host, err),
               );
             },
+            download: (vm) => {
+              const from = peers.find((p) => vm.uuid.startsWith(peerScope(p.id)));
+              if (from) setCopying({ vm, from });
+            },
+            upload: (vm, to) => setCopying({ vm, to }),
             refresh,
             connected: (peer) => {
               reset(peer.id);
@@ -127,6 +138,18 @@ export function usePeers({ enabled, openTab, askPassword }: Options): {
             .catch((err: unknown) => notifyError(t("pve.forget"), err))
             .finally(readPeers);
         }}
+      />
+    );
+  } else if (copying) {
+    const { vm, from, to } = copying;
+    dialogs = (
+      <PeerCopyDialog
+        vm={vm}
+        from={from}
+        to={from ? "here" : peers.filter((p) => p.connected)}
+        initial={to}
+        onDone={refresh}
+        onClose={() => setCopying(null)}
       />
     );
   } else if (creating) {

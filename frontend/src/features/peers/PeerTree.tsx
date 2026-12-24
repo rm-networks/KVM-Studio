@@ -5,9 +5,11 @@ import {
   Monitor,
   MonitorSmartphone,
 } from "lucide-react";
-import { useState } from "react";
+import { type DragEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { PeerInfo, VmSummary } from "../../api/client";
+import { DRAG_TYPE } from "../library/drag";
 import { RowMenu } from "../library/RowMenu";
 import { StateDot } from "../library/StateDot";
 import { onRowKey } from "../library/treeKeys";
@@ -16,6 +18,8 @@ import { SilentNote } from "../pve/SilentNote";
 import { peerMenu, usePeersContext } from "./peersContext";
 
 interface Props {
+  /** VMs of this computer, which can be dropped on another one. */
+  localVms: VmSummary[] | null;
   /** Id of the active tab: its VM is the selected one. */
   active: string;
   query: string;
@@ -24,11 +28,28 @@ interface Props {
 }
 
 /** The other KVM Studio and their VMs, under the servers in the library. */
-export function PeerTree({ active, query, runningOnly, onOpen }: Props) {
+export function PeerTree({ localVms, active, query, runningOnly, onOpen }: Props) {
   const { t } = useTranslation();
   const peers = usePeersContext();
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  const [dropOn, setDropOn] = useState<string | null>(null);
   if (!peers || peers.peers.length === 0) return null;
+  // A VM dropped on another computer is copied there.
+  const dropProps = (peer: PeerInfo) => ({
+    onDragOver: (e: DragEvent) => {
+      if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      setDropOn(peer.id);
+    },
+    onDragLeave: () => setDropOn((id) => (id === peer.id ? null : id)),
+    onDrop: (e: DragEvent) => {
+      e.preventDefault();
+      setDropOn(null);
+      const vm = localVms?.find((v) => v.uuid === e.dataTransfer.getData(DRAG_TYPE));
+      if (vm) peers.upload(vm, peer);
+    },
+  });
   const wanted = query.trim().toLowerCase();
 
   return (
@@ -60,7 +81,8 @@ export function PeerTree({ active, query, runningOnly, onOpen }: Props) {
           <li key={peer.id} role="none">
             <RowMenu entries={peerMenu(peer, peers, t)}>
               <div
-                className="tree-row"
+                className={dropOn === peer.id ? "tree-row drop-target" : "tree-row"}
+                {...(peer.connected ? dropProps(peer) : {})}
                 role="treeitem"
                 aria-level={1}
                 aria-expanded={open}

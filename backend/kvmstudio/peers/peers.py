@@ -13,6 +13,7 @@ import http.client
 import json
 import secrets
 import threading
+from collections.abc import Iterator
 from http.cookies import CookieError, SimpleCookie
 from pathlib import Path
 from typing import Any
@@ -29,6 +30,7 @@ DEFAULT_PORT = 60443
 # Cloning or powering off may take the peer a while to answer.
 TIMEOUT = 60.0
 MAX_ANSWER = 16 * 1024 * 1024
+JSON = "application/json"
 
 
 class Peer(BaseModel):
@@ -81,17 +83,47 @@ class PeerClient:
             raise ApiException(502, "peer.not_kvm_studio", f"{self.address}: HTTP {status}")
         self._cookie = "; ".join(f"{k}={m.value}" for k, m in jar.items())
 
-    def request(self, method: str, path: str, body: bytes | None = None) -> tuple[int, bytes]:
+    def request(
+        self, method: str, path: str, body: bytes | None = None, *, kind: str = JSON
+    ) -> tuple[int, bytes]:
         """Status and JSON of the answer; signs in again once when the session is over."""
         used = self._cookie
-        status, answer, _ = self._send(method, path, body)
+        status, answer, _ = self._send(method, path, body, kind)
         if status != 401:
             return status, answer
+        self._login_again(used)
+        status, answer, _ = self._send(method, path, body, kind)
+        return status, answer
+
+    def _login_again(self, used: str) -> None:
         with self._lock:
             if self._cookie == used:
                 self.login()
-        status, answer, _ = self._send(method, path, body)
-        return status, answer
+
+    @contextlib.contextmanager
+    def stream(self, method: str, path: str) -> Iterator[http.client.HTTPResponse]:
+        """A long answer, read as it comes; what it says is only checked by its status."""
+        for attempt in range(2):
+            used = self._cookie
+            conn = http.client.HTTPSConnection(
+                self.host, self.port, timeout=TIMEOUT, context=self.tls
+            )
+            try:
+                try:
+                    conn.request(method, path, headers={"Cookie": used})
+                    response = conn.getresponse()
+                except (OSError, http.client.HTTPException) as exc:
+                    raise unreachable(self.host, self.port, exc) from exc
+                if response.status == 401 and not attempt:
+                    self._login_again(used)
+                    continue
+                if response.status >= 300:
+                    answer = response.read(MAX_ANSWER)
+                    raise ApiException(409, _code(answer) or "peer.not_kvm_studio", _detail(answer))
+                yield response
+                return
+            finally:
+                conn.close()
 
     def get(self, path: str) -> Any:
         status, answer = self.request("GET", path)
@@ -103,8 +135,10 @@ class PeerClient:
             raise ApiException(502, "peer.not_kvm_studio", f"{self.address}: HTTP {status}")
         return data
 
-    def _send(self, method: str, path: str, body: bytes | None) -> tuple[int, bytes, list[str]]:
-        headers = {"Content-Type": "application/json"} if body else {}
+    def _send(
+        self, method: str, path: str, body: bytes | None, kind: str = JSON
+    ) -> tuple[int, bytes, list[str]]:
+        headers = {"Content-Type": kind} if body else {}
         if self._cookie:
             headers["Cookie"] = self._cookie
         conn = http.client.HTTPSConnection(self.host, self.port, timeout=TIMEOUT, context=self.tls)
@@ -119,6 +153,13 @@ class PeerClient:
             raise unreachable(self.host, self.port, exc) from exc
         finally:
             conn.close()
+
+
+def _code(answer: bytes) -> str:
+    try:
+        return str(json.loads(answer)["error"]["code"])
+    except (ValueError, KeyError, TypeError):
+        return ""
 
 
 def _detail(answer: bytes) -> str:

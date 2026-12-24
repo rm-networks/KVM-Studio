@@ -27,6 +27,9 @@ export interface VmCommands {
   files?: (vm: VmSummary) => void;
   /** Copies to a Proxmox VE server: only while connected to one. */
   toServer?: (vm: VmSummary) => void;
+  /** Copies between this computer and another KVM Studio. */
+  toPeer?: (vm: VmSummary) => void;
+  fromPeer?: (vm: VmSummary) => void;
 }
 
 export const VmCommandsContext = createContext<VmCommands | null>(null);
@@ -116,6 +119,18 @@ export function useVmMenu(
             m("toServer"),
             undefined,
             vm?.state === "shutoff" ? on(commands.toServer) : undefined,
+          ),
+        ]
+      : []),
+    ...(commands?.toPeer && here
+      ? [item(m("toPeer"), undefined, vm?.state === "shutoff" ? on(commands.toPeer) : undefined)]
+      : []),
+    ...(commands?.fromPeer && !here
+      ? [
+          item(
+            t("pve.download"),
+            undefined,
+            vm?.state === "shutoff" ? on(commands.fromPeer) : undefined,
           ),
         ]
       : []),

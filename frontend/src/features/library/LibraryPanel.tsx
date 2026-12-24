@@ -153,6 +153,7 @@ export function LibraryPanel({
           runningOnly={filter === "running"}
         />
         <PeerTree
+          localVms={vms}
           active={activeTab}
           query={query}
           runningOnly={filter === "running"}

@@ -419,6 +419,8 @@ function MainWindow() {
     exportVm: guest ? undefined : (vm) => setExportFor(vm.uuid),
     backups: guest ? undefined : (vm) => setBackupsFor(vm.uuid),
     files: guest ? undefined : (vm) => setFilesFor(vm.uuid),
+    toPeer: peers?.peers.some((p) => p.connected) ? (vm) => peers.upload(vm) : undefined,
+    fromPeer: peers ? peers.download : undefined,
     toServer: canCopy ? (vm) => pve?.copyTo({ local: vm }) : undefined,
   };
 

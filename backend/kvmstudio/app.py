@@ -32,6 +32,7 @@ from .api import (
     export,
     files,
     guest,
+    handover,
     hardware,
     imports,
     isos,
@@ -87,6 +88,7 @@ from .services import auto_snapshots, memory_watch, unfinished, vm_view
 from .services.activity import Activity, Entry
 from .services.auto_snapshots import AutoSnapshots
 from .services.backups import ScheduledBackups
+from .services.handover import Handovers
 from .services.tasks import TaskRegistry
 
 # Only loopback names are accepted, which defeats DNS rebinding.
@@ -121,6 +123,7 @@ def _routes() -> list[BaseRoute]:
     private.include_router(export.router)
     private.include_router(imports.router)
     private.include_router(backups_api.router)
+    private.include_router(handover.router)
     private.include_router(labs.router)
     private.include_router(library.router)
     private.include_router(networks.router)
@@ -209,6 +212,7 @@ def create_app(
             for due in (automatic.run_due, saved.run_due):
                 with contextlib.suppress(BackendError, OSError):
                     await run_in_threadpool(due)
+            await run_in_threadpool(app.state.handovers.purge)
 
     def clean_up() -> None:
         with contextlib.suppress(BackendError, OSError):
@@ -226,6 +230,7 @@ def create_app(
             task.cancel()
         await asyncio.gather(*watching, return_exceptions=True)
         await hub.stop()
+        await run_in_threadpool(app.state.handovers.close_all)
 
     app = FastAPI(
         title=APP_NAME,
@@ -258,6 +263,7 @@ def create_app(
         sharing_problem=sharing_problem,
     )
     app.state.peers = Peers()
+    app.state.handovers = Handovers()
     app.state.link_codes = LinkCodes()
     app.add_middleware(ActivityLog)
     app.add_middleware(SocketSession)

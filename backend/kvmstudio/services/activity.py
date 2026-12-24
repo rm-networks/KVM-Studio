@@ -81,6 +81,9 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
         ("POST", r"^/api/(?:pve|esxi)/servers|^/api/peers", "server.connect"),
         ("POST", _SERVER + r"/disconnect", "server.disconnect"),
         ("POST", r"^/api/peers/(?P<peer>[^/]+)/disconnect", "server.disconnect"),
+        ("POST", r"^/api/peers/(?P<peer>[^/]+)/(?:download|upload)", "vm.copy"),
+        ("POST", r"^/api/handover/out", "vm.given"),
+        ("POST", r"^/api/handover/in/[^/]+/finish", "vm.taken"),
         ("DELETE", _SERVER, "server.forget"),
         ("DELETE", r"^/api/peers/(?P<peer>[^/]+)", "server.forget"),
         ("POST", _SERVER + r"/vms", "vm.create"),
@@ -112,7 +115,9 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
 QUIET = re.compile(
     r"^/api/(auth/(link|redeem)|restart|tasks/[^/]+/cancel|library/(order|folders.*)"
     r"|labs/places|networks/[^/]+/plan|(scan|import)/plan|vms/[^/]+/(notes|guest-tools.*)"
-    r"|(pve|esxi)/servers/[^/]+/vms/[^/]+/console)$"
+    r"|(pve|esxi)/servers/[^/]+/vms/[^/]+/console"
+    # The pieces of a copy, told once by its beginning or its end.
+    r"|handover/(in|[^/]+/[^/]+|(in|out)/[^/]+/(disks/[^/]+|firmware)))$"
 )
 
 

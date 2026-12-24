@@ -59,7 +59,8 @@
     "files": "Copy Files…",
     "activity": "Activity…",
     "import": "Import…",
-    "backups": "Backups…"
+    "backups": "Backups…",
+    "toPeer": "Copy to Another {{app}}…"
   },
   "toolbar": {
     "start": "Start",
@@ -472,7 +473,8 @@
       "unknown": "This computer is not in the list any more.",
       "signed_out": "Not connected to this computer any more.",
       "not_relayed": "Not available for another computer.",
-      "no_vm": "This virtual machine does not exist."
+      "no_vm": "This virtual machine does not exist.",
+      "too_old": "The other {{app}} is too old to copy virtual machines: it takes version 1.2.0 or later."
     },
     "esxi": {
       "licence": "The licence of this server does not allow changes from outside: a free licence can only be looked at.",
@@ -520,6 +522,16 @@
       "no_digest": "This backup holds no digests: it cannot be checked.",
       "no_space": "Not enough room next to the virtual machine to copy it while it runs.",
       "failed": "The copy of the running virtual machine failed."
+    },
+    "handover": {
+      "not_found": "This copy is over, or was given up.",
+      "too_many": "Too many copies at once on this computer. Try again when one is done.",
+      "busy": "This copy is already running.",
+      "wrong_place": "A piece of the disk came at the wrong place.",
+      "too_large": "The disk that came is larger than announced.",
+      "no_space": "There is not enough room on the computer it goes to.",
+      "incomplete": "A disk is missing.",
+      "damaged": "The disk that came is not the same as the original: nothing was made. Start the copy again."
     }
   },
   "about": {
@@ -1774,7 +1786,13 @@
     "addressExample": "192.0.2.10 or their-computer",
     "password": "Guest password",
     "hint": "The guest password is the one chosen on that computer. It is not saved: it is asked at each connection.",
-    "forgetConfirm": "Forget {{host}}? Nothing changes on that computer."
+    "forgetConfirm": "Forget {{host}}? Nothing changes on that computer.",
+    "computer": "Computer",
+    "uploadTitle": "Copy {{name}} to another computer",
+    "uploadIntro": "A copy is made on the other computer, with the rights of a guest. The virtual machine stays on this one; its snapshots are not copied.",
+    "downloadIntro": "A copy is made on this computer. The virtual machine stays on {{host}}.",
+    "uploadTask": "Copy of {{name}} to {{host}}",
+    "uploadDone": "{{name}} was copied to {{host}}"
   },
   "esxi": {
     "kind": "ESXi server",
@@ -1852,7 +1870,9 @@
         "hardware": "Settings changed",
         "stop_all": "All virtual machines",
         "scan": "Virtual machines imported",
-        "import": "Virtual machine imported"
+        "import": "Virtual machine imported",
+        "given": "Copied to another computer",
+        "taken": "Received from another computer"
       },
       "snapshot": {
         "take": "Snapshot taken",
@@ -1916,7 +1936,10 @@
       "import": "Import",
       "lab": "Machines of a folder",
       "backup": "Backup",
-      "backup_check": "Check of a backup"
+      "backup_check": "Check of a backup",
+      "peer_download": "Copy from another computer",
+      "peer_upload": "Copy to another computer",
+      "handover": "Copy between computers"
     },
     "taskDone": "{{label}}: done",
     "auto": "{{app}}"

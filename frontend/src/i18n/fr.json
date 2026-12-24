@@ -59,7 +59,8 @@
     "files": "Copier des fichiers…",
     "activity": "Activité…",
     "import": "Importer…",
-    "backups": "Sauvegardes…"
+    "backups": "Sauvegardes…",
+    "toPeer": "Copier vers un autre {{app}}…"
   },
   "toolbar": {
     "start": "Démarrer",
@@ -472,7 +473,8 @@
       "unknown": "Cet ordinateur n'est plus dans la liste.",
       "signed_out": "Plus connecté à cet ordinateur.",
       "not_relayed": "Indisponible pour un autre ordinateur.",
-      "no_vm": "Cette machine virtuelle n'existe pas."
+      "no_vm": "Cette machine virtuelle n'existe pas.",
+      "too_old": "L'autre {{app}} est trop ancien pour copier des machines virtuelles : il faut la version 1.2.0 ou plus récente."
     },
     "esxi": {
       "licence": "La licence de ce serveur n'autorise pas les modifications depuis l'extérieur : une licence gratuite ne permet que la consultation.",
@@ -520,6 +522,16 @@
       "no_digest": "Cette sauvegarde ne contient pas d'empreintes : elle ne peut pas être vérifiée.",
       "no_space": "Pas assez de place à côté de la machine virtuelle pour la copier pendant qu'elle fonctionne.",
       "failed": "La copie de la machine virtuelle allumée a échoué."
+    },
+    "handover": {
+      "not_found": "Cette copie est terminée ou a été abandonnée.",
+      "too_many": "Trop de copies à la fois sur cet ordinateur. Réessayez quand l'une d'elles sera finie.",
+      "busy": "Cette copie est déjà en cours.",
+      "wrong_place": "Un morceau du disque est arrivé au mauvais endroit.",
+      "too_large": "Le disque reçu est plus gros qu'annoncé.",
+      "no_space": "Il n'y a pas assez de place sur l'ordinateur de destination.",
+      "incomplete": "Il manque un disque.",
+      "damaged": "Le disque reçu n'est pas identique à l'original : rien n'a été créé. Recommencez la copie."
     }
   },
   "about": {
@@ -1774,7 +1786,13 @@
     "addressExample": "192.0.2.10 ou son-ordinateur",
     "password": "Mot de passe invité",
     "hint": "Le mot de passe invité est celui choisi sur cet ordinateur. Il n'est pas enregistré : il est demandé à chaque connexion.",
-    "forgetConfirm": "Oublier {{host}} ? Rien ne change sur cet ordinateur."
+    "forgetConfirm": "Oublier {{host}} ? Rien ne change sur cet ordinateur.",
+    "computer": "Ordinateur",
+    "uploadTitle": "Copier {{name}} vers un autre ordinateur",
+    "uploadIntro": "Une copie est créée sur l'autre ordinateur, avec les droits d'un invité. La machine virtuelle reste sur celui-ci ; ses instantanés ne sont pas copiés.",
+    "downloadIntro": "Une copie est créée sur cet ordinateur. La machine virtuelle reste sur {{host}}.",
+    "uploadTask": "Copie de {{name}} vers {{host}}",
+    "uploadDone": "{{name}} a été copiée vers {{host}}"
   },
   "esxi": {
     "kind": "Serveur ESXi",
@@ -1852,7 +1870,9 @@
         "hardware": "Paramètres modifiés",
         "stop_all": "Toutes les machines virtuelles",
         "scan": "Machines virtuelles importées",
-        "import": "Machine virtuelle importée"
+        "import": "Machine virtuelle importée",
+        "given": "Copiée vers un autre ordinateur",
+        "taken": "Reçue d'un autre ordinateur"
       },
       "snapshot": {
         "take": "Instantané pris",
@@ -1916,7 +1936,10 @@
       "import": "Import",
       "lab": "Machines d'un dossier",
       "backup": "Sauvegarde",
-      "backup_check": "Vérification d'une sauvegarde"
+      "backup_check": "Vérification d'une sauvegarde",
+      "peer_download": "Copie depuis un autre ordinateur",
+      "peer_upload": "Copie vers un autre ordinateur",
+      "handover": "Copie entre ordinateurs"
     },
     "taskDone": "{{label}} : terminé",
     "auto": "{{app}}"
