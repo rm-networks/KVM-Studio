@@ -603,6 +603,27 @@ export function PreferencesDialog({ onClose, onSaved, onScan }: Props) {
                   ))}
                 </select>
               </label>
+              {features().engine === "qemu" && (
+                <>
+                  <label className="prefs-field prefs-inline">
+                    <span>{t("prefs.rendering")}</span>
+                    <select
+                      value={config.ui.rendering}
+                      onChange={(e) =>
+                        update("ui", {
+                          ...config.ui,
+                          rendering: e.target.value as Config["ui"]["rendering"],
+                        })
+                      }
+                    >
+                      <option value="auto">{t("prefs.renderingAuto")}</option>
+                      <option value="opengl">OpenGL</option>
+                      <option value="software">{t("prefs.renderingSoftware")}</option>
+                    </select>
+                  </label>
+                  <p className="prefs-muted">{t("prefs.renderingHint")}</p>
+                </>
+              )}
             </Group>
           )}
 

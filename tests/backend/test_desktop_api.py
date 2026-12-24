@@ -45,6 +45,7 @@ def test_only_intended_methods_are_public() -> None:
         "open_link",
         "read_clipboard",
         "save_file",
+        "set_dark",
         "set_fullscreen",
         "toggle_fullscreen",
         "write_clipboard",
@@ -155,5 +156,17 @@ def test_window_does_not_reconnect_to_a_restarted_compositor(
     from kvmstudio.shell import desktop
 
     monkeypatch.setenv("QT_WAYLAND_RECONNECT", "1")
-    desktop._qt_environment()
+    desktop._qt_environment("auto")
     assert os.environ["QT_WAYLAND_RECONNECT"] == "0"
+
+
+def test_what_draws_the_window_on_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    from kvmstudio.shell import desktop
+
+    cards = ["Intel(R) UHD Graphics"]
+    monkeypatch.setattr(desktop, "_cards", lambda: cards)
+    assert desktop._drawing("auto", {}) == {}
+    cards.append("NVIDIA GeForce RTX 3060")
+    assert desktop._drawing("auto", {}) == {"QSG_RHI_BACKEND": "opengl"}
+    assert desktop._drawing("software", {}) == {"QT_QUICK_BACKEND": "software"}
+    assert desktop._drawing("software", {"QSG_RHI_BACKEND": "d3d11"}) == {}

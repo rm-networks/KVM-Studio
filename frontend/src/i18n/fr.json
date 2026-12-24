@@ -961,7 +961,11 @@
     "memoryLimit": "Avertir au-delà de (Go)",
     "memoryNoLimit": "aucune",
     "memoryHint": "Un avis s'affiche une fois quand les machines virtuelles allumées, ici ou ailleurs, occupent plus de mémoire sur l'hôte que cette valeur. C'est la mémoire réellement utilisée qui compte, elle monte à mesure que les invités tournent, pas la mémoire qui leur est attribuée. Rien n'est arrêté ni refusé. Vide : aucun avertissement.",
-    "clipboardNotice": "Afficher un bandeau quand le copier-coller est désactivé dans une machine virtuelle"
+    "clipboardNotice": "Afficher un bandeau quand le copier-coller est désactivé dans une machine virtuelle",
+    "rendering": "Affichage de la fenêtre",
+    "renderingAuto": "Automatique",
+    "renderingSoftware": "Sans la carte graphique",
+    "renderingHint": "À changer si des carrés noirs apparaissent quand quelque chose bouge dans une console."
   },
   "iso": {
     "title": "Choisir une image ISO",

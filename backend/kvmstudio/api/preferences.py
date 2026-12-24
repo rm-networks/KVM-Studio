@@ -144,6 +144,7 @@ async def save(ctx: Context, body: Config) -> SaveResult:
             or old.web.share_on_lan != body.web.share_on_lan
             or old.web.https_port != body.web.https_port
             or old.libvirt.uri != body.libvirt.uri
+            or old.ui.rendering != body.ui.rendering
         )
         root = library_root(body)
         return SaveResult(restart_required=restart, library_root=str(root) if root else None)

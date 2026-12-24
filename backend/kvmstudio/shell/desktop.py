@@ -8,6 +8,7 @@ import os
 import sys
 import threading
 import time
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -52,13 +53,47 @@ def _set_app_id() -> None:
     QGuiApplication.setDesktopFileName(DESKTOP_ID)
 
 
-def _qt_environment() -> None:
+def _qt_environment(rendering: str) -> None:
     """Environment of the window process, set before Qt starts."""
     # Plasma asks Qt to reconnect when the compositor restarts after a crash.
     # Qt WebEngine does not come back from it: the window stays frozen and has
     # to be killed. Without reconnection the window closes; the VMs keep
     # running in libvirt and KVM Studio finds them again when reopened.
     os.environ["QT_WAYLAND_RECONNECT"] = "0"
+    if sys.platform == "win32":
+        os.environ.update(_drawing(rendering, os.environ))
+
+
+def _drawing(rendering: str, env: Mapping[str, str]) -> dict[str, str]:
+    """What Qt draws the window with on Windows; what the person set themselves stays.
+
+    With Direct3D and an NVIDIA card, Qt WebEngine shows pictures that are not
+    finished: black squares wherever something moves (QTBUG-123181).
+    """
+    if "QSG_RHI_BACKEND" in env or "QT_QUICK_BACKEND" in env:
+        return {}
+    if rendering == "software":
+        return {"QT_QUICK_BACKEND": "software"}
+    if rendering == "opengl" or any("nvidia" in card.lower() for card in _cards()):
+        return {"QSG_RHI_BACKEND": "opengl"}
+    return {}
+
+
+def _cards() -> list[str]:
+    if sys.platform != "win32":
+        return []
+    from ..winapi import graphics_cards
+
+    return graphics_cards()
+
+
+def _starts_dark(theme: str) -> bool:
+    """Before the page is there to say it."""
+    if sys.platform != "win32" or theme != "system":
+        return theme == "dark"
+    from ..winapi import dark_theme
+
+    return dark_theme()
 
 
 def _small_screen(width: int, height: int) -> bool:
@@ -78,7 +113,7 @@ def run(config: Config, config_path: Path | None = None, page: str | None = None
         print(t("cli.no_pywebview"), file=sys.stderr)
         return 1
 
-    _qt_environment()
+    _qt_environment(config.ui.rendering)
     if not _has_qt():
         print(t("cli.no_web_engine"), file=sys.stderr)
         return 1
@@ -113,6 +148,7 @@ def run(config: Config, config_path: Path | None = None, page: str | None = None
             return 1
         api._attach(window)
         window.events.closing += api._on_closing
+        window.events.shown += lambda: api.set_dark(_starts_dark(config.ui.theme))
         if seconds := os.environ.get(SMOKE_ENV):
             api._close_allowed = True
             _close_after_load(window, float(seconds))

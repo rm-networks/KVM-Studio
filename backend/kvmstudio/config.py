@@ -67,6 +67,9 @@ class UiSettings(_Section):
     theme: Literal["system", "light", "dark"] = "system"
     # English unless French is chosen; the desktop language is not looked at.
     language: Literal["en", "fr"] = "en"
+    # How the window is drawn on Windows. "auto": OpenGL with an NVIDIA card, where
+    # Direct3D leaves black squares; what Qt chooses otherwise.
+    rendering: Literal["auto", "opengl", "software"] = "auto"
     # Bar of the open VM tabs above the console.
     vm_tabs: bool = True
     # Bar over the console of a VM that has no copy and paste.

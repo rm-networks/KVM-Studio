@@ -261,6 +261,7 @@ answer: {
   "ui": {
    "clipboard_notice": true,
    "language": "en",
+   "rendering": "auto",
    "theme": "system",
    "vm_tabs": true
   },
@@ -3975,6 +3976,7 @@ answer: {
   "ui": {
    "clipboard_notice": true,
    "language": "en",
+   "rendering": "auto",
    "theme": "system",
    "vm_tabs": true
   },
@@ -3997,7 +3999,7 @@ answer: {
 }
 
 ### PUT /api/preferences
-request: {"defaults": {"disk_bus": "virtio", "firmware": "uefi", "nic_model": "virtio", "virtio_win_iso": null}, "hotkeys": null, "interface": {"mode": "desktop"}, "iso_libraries": [{"extensions": [".iso", ".img"], "name": "ISO", "path": "<TMP>/iso", "recursive": true}], "libvirt": {"uri": "test://<TMP>/node.xml"}, "memory": {"limit_gb": null}, "storage": {"vm_default_location": "<TMP>/data"}, "ui": {"clipboard_notice": true, "language": "en", "theme": "dark", "vm_tabs": true}, "web": {"guest_enabled": true, "https_port": 60443, "login_max_attempts": 5, "port": 60080, "share_on_lan": false, "tls": "auto"}, "workspace": {"close_reminder": true, "on_close": "keep"}}
+request: {"defaults": {"disk_bus": "virtio", "firmware": "uefi", "nic_model": "virtio", "virtio_win_iso": null}, "hotkeys": null, "interface": {"mode": "desktop"}, "iso_libraries": [{"extensions": [".iso", ".img"], "name": "ISO", "path": "<TMP>/iso", "recursive": true}], "libvirt": {"uri": "test://<TMP>/node.xml"}, "memory": {"limit_gb": null}, "storage": {"vm_default_location": "<TMP>/data"}, "ui": {"clipboard_notice": true, "language": "en", "rendering": "auto", "theme": "dark", "vm_tabs": true}, "web": {"guest_enabled": true, "https_port": 60443, "login_max_attempts": 5, "port": 60080, "share_on_lan": false, "tls": "auto"}, "workspace": {"close_reminder": true, "on_close": "keep"}}
 status: 200
 answer: {
  "library_root": "<TMP>/data/KVM-Studio/VM",
@@ -4069,6 +4071,7 @@ answer: {
   "ui": {
    "clipboard_notice": true,
    "language": "en",
+   "rendering": "auto",
    "theme": "dark",
    "vm_tabs": true
   },
@@ -4127,6 +4130,7 @@ answer: {
   "ui": {
    "clipboard_notice": true,
    "language": "en",
+   "rendering": "auto",
    "theme": "dark",
    "vm_tabs": true
   },

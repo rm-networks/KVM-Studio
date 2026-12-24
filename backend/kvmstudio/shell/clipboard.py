@@ -9,6 +9,7 @@ used from the GUI thread: each backend hops to it and waits for the result.
 from __future__ import annotations
 
 import importlib
+import sys
 import threading
 import webbrowser
 from pathlib import Path
@@ -63,6 +64,13 @@ class DesktopApi:
         if isinstance(on, bool) and on != before:
             self.toggle_fullscreen()
         return before
+
+    def set_dark(self, dark: bool) -> None:
+        """The page is dark or light: the title bar goes with it (Windows)."""
+        if sys.platform == "win32" and isinstance(dark, bool):
+            from ..winapi import set_title_bars
+
+            set_title_bars(dark)
 
     def close_window(self) -> None:
         """Close for good (the uninstall assistant, Quit, or after the reminder)."""

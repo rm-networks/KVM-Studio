@@ -9,7 +9,9 @@ if sys.platform != "win32":
 
 import contextlib
 import ctypes
+import os
 import struct
+import winreg
 from collections.abc import Iterator
 from ctypes import wintypes
 
@@ -143,6 +145,70 @@ def work_area() -> tuple[int, int]:
     if not ctypes.windll.user32.SystemParametersInfoW(0x30, 0, ctypes.byref(area), 0):
         return sys.maxsize, sys.maxsize
     return area.right - area.left, area.bottom - area.top
+
+
+def graphics_cards() -> list[str]:
+    """The names of the cards that drive a screen."""
+
+    class Device(ctypes.Structure):
+        _fields_ = (
+            ("size", wintypes.DWORD),
+            ("name", wintypes.WCHAR * 32),
+            ("text", wintypes.WCHAR * 128),
+            ("flags", wintypes.DWORD),
+            ("id", wintypes.WCHAR * 128),
+            ("key", wintypes.WCHAR * 128),
+        )
+
+    found, number = [], 0
+    device = Device(size=ctypes.sizeof(Device))
+    while ctypes.windll.user32.EnumDisplayDevicesW(None, number, ctypes.byref(device), 0):
+        found.append(device.text)
+        number += 1
+    return found
+
+
+def dark_theme() -> bool:
+    """Whether applications are asked to be dark."""
+    path = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as key:
+            return bool(winreg.QueryValueEx(key, "AppsUseLightTheme")[0] == 0)
+    except OSError:
+        return False
+
+
+_ENUM = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+_DARK_TITLE_BAR = 20  # DWMWA_USE_IMMERSIVE_DARK_MODE
+_DARK_TITLE_BAR_BEFORE_2004 = 19
+_WM_NCACTIVATE = 0x86
+
+
+def set_title_bars(dark: bool) -> int:
+    """The title bars of our windows, dark or light; how many took it."""
+    user32, dwm = ctypes.windll.user32, ctypes.windll.dwmapi
+    value, windows = wintypes.BOOL(dark), []
+
+    def each(window: int, _: int) -> bool:
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(wintypes.HWND(window), ctypes.byref(pid))
+        if pid.value == os.getpid() and user32.IsWindowVisible(wintypes.HWND(window)):
+            windows.append(window)
+        return True
+
+    user32.EnumWindows(_ENUM(each), 0)
+    done = 0
+    for number in windows:
+        window = wintypes.HWND(number)
+        for attribute in (_DARK_TITLE_BAR, _DARK_TITLE_BAR_BEFORE_2004):
+            if dwm.DwmSetWindowAttribute(window, attribute, ctypes.byref(value), 4) == 0:
+                done += 1
+                break
+        # Windows 10 only draws it again when the window gains or loses the focus.
+        active = user32.GetForegroundWindow() == number
+        user32.PostMessageW(window, _WM_NCACTIVATE, not active, 0)
+        user32.PostMessageW(window, _WM_NCACTIVATE, active, 0)
+    return done
 
 
 class _Credential(ctypes.Structure):

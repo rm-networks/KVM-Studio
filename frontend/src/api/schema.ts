@@ -6741,6 +6741,12 @@ export interface components {
        */
       language: "en" | "fr";
       /**
+       * Rendering
+       * @default auto
+       * @enum {string}
+       */
+      rendering: "auto" | "opengl" | "software";
+      /**
        * Vm Tabs
        * @default true
        */

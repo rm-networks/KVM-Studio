@@ -7919,6 +7919,16 @@
       "title": "Language",
       "type": "string"
      },
+     "rendering": {
+      "default": "auto",
+      "enum": [
+       "auto",
+       "opengl",
+       "software"
+      ],
+      "title": "Rendering",
+      "type": "string"
+     },
      "theme": {
       "default": "system",
       "enum": [

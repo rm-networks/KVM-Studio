@@ -76,11 +76,11 @@ def step(text: str) -> None:
     print(f"== {text}", flush=True)
 
 
-def window(config: Path) -> None:
+def window(config: Path, **env: str) -> None:
     """The window opens, shows the page and closes by itself."""
     said = subprocess.run(  # noqa: S603
         [sys.executable, "-m", "kvmstudio", "--config", str(config)],
-        env={**os.environ, "KVMSTUDIO_SMOKE_SECONDS": "3"},
+        env={**os.environ, "KVMSTUDIO_SMOKE_SECONDS": "3", **env},
         capture_output=True,
         text=True,
         timeout=180,
@@ -196,6 +196,8 @@ def main() -> None:
     config = folder / "config.toml"
     step("window")
     window(config)
+    window(config, QSG_RHI_BACKEND="opengl")
+    window(config, QT_QUICK_BACKEND="software")
     token = new_token()
     backend = BackendProcess(config, "desktop", token)
     step("server")

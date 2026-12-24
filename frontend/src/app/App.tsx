@@ -11,6 +11,7 @@ import { TaskTrackerProvider } from "../components/TaskTracker";
 import { ExportDialog } from "../features/export/ExportDialog";
 import { HomeTab } from "../features/home/HomeTab";
 import { LibraryActionsProvider } from "../features/library/LibraryActions";
+import { followTheme } from "../platform/titleBar";
 import { LibraryPanel } from "../features/library/LibraryPanel";
 import { ROOT_ID } from "../features/library/tree";
 import { VmActionsProvider } from "../features/vm/VmActions";
@@ -151,6 +152,9 @@ function MainWindow() {
     if (info.ui.theme === "system") delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = info.ui.theme;
   }, [info, i18n]);
+
+  const theme = info?.ui.theme;
+  useEffect(() => (theme ? followTheme(theme) : undefined), [theme]);
 
   // Checked at each start: a kernel update can leave KVM unusable until a reboot.
   useEffect(() => {

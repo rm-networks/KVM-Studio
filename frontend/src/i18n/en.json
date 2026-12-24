@@ -961,7 +961,11 @@
     "memoryLimit": "Warning above (GB)",
     "memoryNoLimit": "none",
     "memoryHint": "A notice appears once when the running virtual machines, started here or elsewhere, hold more host memory than this. It counts the memory they really use, which grows as the guests run, not the memory given to them. Nothing is stopped or refused. Empty: no warning.",
-    "clipboardNotice": "Show a bar when copy and paste is off in a virtual machine"
+    "clipboardNotice": "Show a bar when copy and paste is off in a virtual machine",
+    "rendering": "Drawing of the window",
+    "renderingAuto": "Automatic",
+    "renderingSoftware": "Without the graphics card",
+    "renderingHint": "Change it if black squares appear when something moves in a console."
   },
   "iso": {
     "title": "Choose an ISO Image",

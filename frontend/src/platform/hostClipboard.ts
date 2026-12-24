@@ -11,6 +11,7 @@ interface DesktopApi {
   choose_file(kind: FileKind, start: string | null): Promise<string | null>;
   save_file(name: string, text: string): Promise<boolean>;
   close_window(): Promise<void>;
+  set_dark(dark: boolean): Promise<void>;
   guard_close(on: boolean): Promise<void>;
   close_answered(): Promise<void>;
   open_link(url: string): Promise<void>;
