@@ -18,6 +18,8 @@ import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { BridgedDialog } from "./BridgedDialog";
 import { DhcpSettingsDialog } from "./DhcpSettingsDialog";
 import { NatSettingsDialog } from "./NatSettingsDialog";
+import { NetworkMapDialog } from "./NetworkMapDialog";
+import { ReservationsDialog } from "./ReservationsDialog";
 import { type Draft, draftFrom, firstHost, fittedRange, sameDraft, settingsFrom } from "./draft";
 import { defaultDhcp, joinCidr } from "./subnet";
 import "./NetworkEditor.css";
@@ -27,7 +29,9 @@ const BRIDGED_NAME = "kvmnet0";
 const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,49}$/;
 
 type Pending =
-  | { kind: "delete"; network: Network }
+  | { kind: "delete"; network: Network; users: string[] }
+  | { kind: "map" }
+  | { kind: "reservations"; network: Network }
   | { kind: "rename"; network: Network }
   | { kind: "defaults" }
   | { kind: "dhcp"; network: Network }
@@ -198,6 +202,19 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
     }, t("networks.import"));
   };
 
+  // The VMs that use it are named before anything is asked.
+  const askDelete = (target: Network) => {
+    setBusy(true);
+    api
+      .networkMap()
+      .then((map) => {
+        const users = map.vms.filter((vm) => vm.plugs.some((p) => p.network === target.name));
+        setPending({ kind: "delete", network: target, users: users.map((vm) => vm.name) });
+      })
+      .catch((err: unknown) => notifyError(t("networks.remove"), err))
+      .finally(() => setBusy(false));
+  };
+
   const kindLabel = (n: Network, d: Draft | null) =>
     d
       ? t(`networks.kind.${d.kind}`)
@@ -330,6 +347,13 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
           </table>
         </div>
         <div className="net-row-buttons">
+          <button
+            type="button"
+            className="button net-first-button"
+            onClick={() => setPending({ kind: "map" })}
+          >
+            {t("networks.map.open")}
+          </button>
           <button type="button" className="button" disabled={busy} onClick={() => void add()}>
             {t("networks.add")}
           </button>
@@ -347,7 +371,7 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
             type="button"
             className="button"
             disabled={busy || !network}
-            onClick={() => network && setPending({ kind: "delete", network })}
+            onClick={() => network && askDelete(network)}
           >
             {t("networks.remove")}
           </button>
@@ -454,6 +478,15 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
                       onClick={() => setPending({ kind: "dhcp", network })}
                     >
                       {t("networks.dhcpSettings")}
+                    </button>
+                  )}
+                  {features().dhcp_reservations && network.dhcp && draft.dhcpEnabled && (
+                    <button
+                      type="button"
+                      className="button"
+                      onClick={() => setPending({ kind: "reservations", network })}
+                    >
+                      {t("networks.reservations.open")}
                     </button>
                   )}
                 </label>
@@ -599,6 +632,34 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
           onClose={() => setPending(null)}
         />
       )}
+      {pending?.kind === "map" && <NetworkMapDialog onClose={() => setPending(null)} />}
+      {pending?.kind === "reservations" && (
+        <ReservationsDialog network={pending.network} onClose={() => setPending(null)} />
+      )}
+      {pending?.kind === "delete" && pending.users.length > 0 && (
+        <Dialog
+          open
+          width={460}
+          onOpenChange={(open) => !open && setPending(null)}
+          title={t("networks.remove")}
+          buttons={
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={() => setPending(null)}
+            >
+              {t("common.close")}
+            </button>
+          }
+        >
+          <p>{t("networks.stillUsed", { name: pending.network.name })}</p>
+          <ul>
+            {pending.users.map((name) => (
+              <li key={name}>{name}</li>
+            ))}
+          </ul>
+        </Dialog>
+      )}
       {pending?.kind === "stop" && (
         <ConfirmDialog
           title={t("networks.restartTitle", { name: pending.name })}
@@ -620,7 +681,7 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
           }}
         />
       )}
-      {pending?.kind === "delete" && (
+      {pending?.kind === "delete" && pending.users.length === 0 && (
         <ConfirmDialog
           title={t("networks.remove")}
           message={t("networks.confirmRemove", { name: pending.network.name })}

@@ -12,6 +12,7 @@ from ..backend import types as model
 from ..backend.profiles import PROFILES, DiskBus, Family, NicModel, guess_profile
 from ..context import Context
 from ..paths import library_root
+from ..services import activity
 
 router = APIRouter(tags=["create"])
 
@@ -135,6 +136,7 @@ async def host_usage(ctx: Context) -> HostUsage:
 
 @router.post("/vms", status_code=201)
 async def create_vm(ctx: Context, request: Request, body: NewVmRequest) -> Created:
+    activity.about(body.name)
     await run_in_threadpool(check_guest_networks, request, [n.network for n in body.nics])
     vm = model.NewVm(
         name=body.name,

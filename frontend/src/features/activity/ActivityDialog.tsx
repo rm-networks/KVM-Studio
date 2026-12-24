@@ -110,7 +110,7 @@ export function ActivityDialog({ onClose }: { onClose: () => void }) {
         </section>
       )}
       {error && <ErrorMessage error={error} />}
-      <label className="checkbox">
+      <label className="check">
         <input
           type="checkbox"
           checked={failedOnly}
@@ -140,11 +140,13 @@ export function ActivityDialog({ onClose }: { onClose: () => void }) {
                 </td>
                 <td>{action(entry)}</td>
                 <td className="activity-target">{entry.target}</td>
-                <td>{entry.who === "owner"
+                <td>
+                  {entry.who === "owner"
                     ? t("activity.owner")
                     : entry.who === "auto"
                       ? t("activity.auto")
-                      : entry.who}</td>
+                      : entry.who}
+                </td>
                 <td>
                   {entry.error === null ? (
                     t("activity.done")

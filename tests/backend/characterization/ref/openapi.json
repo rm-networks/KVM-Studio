@@ -1466,6 +1466,10 @@
       "title": "Bridged Network",
       "type": "boolean"
      },
+     "dhcp_reservations": {
+      "title": "Dhcp Reservations",
+      "type": "boolean"
+     },
      "engine": {
       "title": "Engine",
       "type": "string"
@@ -1498,6 +1502,7 @@
      "snapshots_with_memory",
      "network_addressing",
      "bridged_network",
+     "dhcp_reservations",
      "remote_disk_copy"
     ],
     "title": "Features",
@@ -2985,6 +2990,37 @@
     "title": "LostSnapshot",
     "type": "object"
    },
+   "MappedVm": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "plugs": {
+      "items": {
+       "$ref": "#/components/schemas/Plug"
+      },
+      "title": "Plugs",
+      "type": "array"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     },
+     "uuid": {
+      "title": "Uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "uuid",
+     "name",
+     "state",
+     "plugs"
+    ],
+    "title": "MappedVm",
+    "type": "object"
+   },
    "Me": {
     "properties": {
      "role": {
@@ -3338,6 +3374,30 @@
      "networks"
     ],
     "title": "NetworkExport",
+    "type": "object"
+   },
+   "NetworkMap": {
+    "properties": {
+     "networks": {
+      "items": {
+       "$ref": "#/components/schemas/Network"
+      },
+      "title": "Networks",
+      "type": "array"
+     },
+     "vms": {
+      "items": {
+       "$ref": "#/components/schemas/MappedVm"
+      },
+      "title": "Vms",
+      "type": "array"
+     }
+    },
+    "required": [
+     "networks",
+     "vms"
+    ],
+    "title": "NetworkMap",
     "type": "object"
    },
    "NetworkRemoval": {
@@ -4260,6 +4320,29 @@
      "path"
     ],
     "title": "Place",
+    "type": "object"
+   },
+   "Plug": {
+    "properties": {
+     "connected": {
+      "title": "Connected",
+      "type": "boolean"
+     },
+     "mac": {
+      "title": "Mac",
+      "type": "string"
+     },
+     "network": {
+      "title": "Network",
+      "type": "string"
+     }
+    },
+    "required": [
+     "network",
+     "mac",
+     "connected"
+    ],
+    "title": "Plug",
     "type": "object"
    },
    "PortForward": {
@@ -5815,6 +5898,50 @@
      "deleted"
     ],
     "title": "RemovedDisk",
+    "type": "object"
+   },
+   "Reservation": {
+    "description": "An address the DHCP server always gives to the same card.",
+    "properties": {
+     "ip": {
+      "maxLength": 15,
+      "title": "Ip",
+      "type": "string"
+     },
+     "mac": {
+      "maxLength": 17,
+      "title": "Mac",
+      "type": "string"
+     },
+     "name": {
+      "default": "",
+      "maxLength": 63,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "mac",
+     "ip"
+    ],
+    "title": "Reservation",
+    "type": "object"
+   },
+   "Reservations": {
+    "properties": {
+     "reservations": {
+      "items": {
+       "$ref": "#/components/schemas/Reservation"
+      },
+      "maxItems": 1000,
+      "title": "Reservations",
+      "type": "array"
+     }
+    },
+    "required": [
+     "reservations"
+    ],
+    "title": "Reservations",
     "type": "object"
    },
    "Restarting": {
@@ -14086,6 +14213,88 @@
     ]
    }
   },
+  "/api/networks/map": {
+   "get": {
+    "description": "Which VMs are on which network.",
+    "operationId": "network_map_api_networks_map_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NetworkMap"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Network Map",
+    "tags": [
+     "networks"
+    ]
+   }
+  },
   "/api/networks/suggestion": {
    "get": {
     "description": "Free kvmnet number and subnet for the \"Add network\" button.",
@@ -15001,6 +15210,211 @@
      }
     },
     "summary": "Rename",
+    "tags": [
+     "networks"
+    ]
+   }
+  },
+  "/api/networks/{name}/reservations": {
+   "get": {
+    "operationId": "reservations_api_networks__name__reservations_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Reservations"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Reservations",
+    "tags": [
+     "networks"
+    ]
+   },
+   "put": {
+    "operationId": "set_reservations_api_networks__name__reservations_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Reservations"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Set Reservations",
     "tags": [
      "networks"
     ]

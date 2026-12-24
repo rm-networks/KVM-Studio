@@ -208,6 +208,7 @@ def list_vms(request: Request, server_id: str) -> list[PveVm]:
 
 @router.post("/{server_id}/vms", status_code=201)
 def create_vm(request: Request, server_id: str, body: CreateRequest) -> PveVm:
+    activity.about(body.name)
     made = vms.create(_client(request, server_id), NewRemoteVm(**body.model_dump()))
     return PveVm.model_validate(made, from_attributes=True)
 

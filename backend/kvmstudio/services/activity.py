@@ -63,7 +63,8 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
         ("POST", r"^/api/networks", "network.create"),
         ("DELETE", r"^/api/networks/(?P<target>[^/]+)", "network.delete"),
         ("POST", r"^/api/networks/(?:defaults|import)|^/api/setup/networks", "network.create"),
-        ("PUT PATCH POST", r"^/api/networks/(?P<target>[^/]+)(?:/(?:bridged|rename|forwards))?",
+        ("PUT PATCH POST", r"^/api/networks/(?P<target>[^/]+)"
+         r"(?:/(?:bridged|rename|forwards|reservations))?",
          "network.edit"),
         ("PUT", r"^/api/preferences", "preferences"),
         ("POST", r"^/api/preferences/iso-libraries(?:/remove)?", "preferences"),

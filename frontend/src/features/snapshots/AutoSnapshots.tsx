@@ -33,7 +33,7 @@ export function AutoSnapshots({ uuid }: { uuid: string }) {
     });
   };
   return (
-    <fieldset className="snap-auto">
+    <fieldset className="group snap-auto">
       <legend>{t("snapshots.auto")}</legend>
       <div className="snap-auto-row">
         <select
@@ -66,7 +66,7 @@ export function AutoSnapshots({ uuid }: { uuid: string }) {
           </label>
         )}
       </div>
-      {choice.every && <p className="check-hint">{t("snapshots.autoHint")}</p>}
+      {choice.every && <p className="muted">{t("snapshots.autoHint")}</p>}
     </fieldset>
   );
 }

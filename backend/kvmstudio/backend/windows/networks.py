@@ -35,6 +35,7 @@ from ..types import (
     HostCard,
     NetworkInfo,
     NetworkSpec,
+    Reservation,
     UpdatePlan,
     default_dhcp,
     default_gateway,
@@ -294,6 +295,13 @@ class Networks:
                 raise Conflict("net.in_use", "Used by: " + ", ".join(users))
             networks.remove(network)
             self._save(networks)
+
+    def reservations(self, name: str) -> list[Reservation]:
+        _named(self._load(), name)
+        return []
+
+    def set_reservations(self, name: str, wanted: list[Reservation]) -> None:
+        raise Unsupported("net.no_reservations", "QEMU's own DHCP server keeps no address")
 
     def create_default(self, name: str) -> None:
         kind, number = DEFAULTS[name]

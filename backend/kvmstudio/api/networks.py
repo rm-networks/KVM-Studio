@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from ..backend import BackendError
+from ..backend import types as model
 from ..backend.types import (
     BRIDGE_PREFIX,
     MAX_NUMBER,
@@ -21,6 +22,7 @@ from ..backend.types import (
 )
 from ..context import Context
 from ..errors import ApiException
+from ..services import network_map as maps
 
 router = APIRouter(prefix="/networks", tags=["networks"])
 
@@ -123,6 +125,36 @@ class NetworkCreate(NetworkSettings):
     autostart: bool = True
 
 
+class Reservation(BaseModel):
+    """An address the DHCP server always gives to the same card."""
+
+    mac: str = Field(max_length=17)
+    ip: str = Field(max_length=15)
+    name: str = Field(default="", max_length=63)
+
+
+class Reservations(BaseModel):
+    reservations: list[Reservation] = Field(max_length=1000)
+
+
+class Plug(BaseModel):
+    network: str
+    mac: str
+    connected: bool
+
+
+class MappedVm(BaseModel):
+    uuid: str
+    name: str
+    state: str
+    plugs: list[Plug]
+
+
+class NetworkMap(BaseModel):
+    networks: list[Network]
+    vms: list[MappedVm]
+
+
 class NetworkRename(BaseModel):
     name: str
 
@@ -190,6 +222,30 @@ async def suggestion(ctx: Context) -> Suggestion:
         )
 
     return await run_in_threadpool(run)
+
+
+@router.get("/map")
+async def network_map(ctx: Context) -> NetworkMap:
+    """Which VMs are on which network."""
+    networks, vms = await run_in_threadpool(maps.network_map, ctx.backend)
+    return NetworkMap(
+        networks=[_model(n) for n in networks],
+        vms=[MappedVm.model_validate(v, from_attributes=True) for v in vms],
+    )
+
+
+@router.get("/{name}/reservations")
+async def reservations(ctx: Context, name: str) -> Reservations:
+    found = await run_in_threadpool(ctx.backend.networks.reservations, name)
+    rows = [Reservation.model_validate(r, from_attributes=True) for r in found]
+    return Reservations(reservations=rows)
+
+
+@router.put("/{name}/reservations", status_code=204)
+async def set_reservations(ctx: Context, name: str, body: Reservations) -> Response:
+    wanted = [model.Reservation(r.mac, r.ip, r.name) for r in body.reservations]
+    await run_in_threadpool(ctx.backend.networks.set_reservations, name, wanted)
+    return Response(status_code=204)
 
 
 @router.post("", status_code=201)

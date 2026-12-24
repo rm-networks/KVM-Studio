@@ -197,8 +197,9 @@ export function SnapshotManager({ vm, onClose }: { vm: VmSummary; onClose: () =>
             <span>
               {t("snapshots.lost", {
                 name: s.name,
-                date: date(s.created),
-                size: formatSize(s.size, units),
+                about: [date(s.created), s.size ? formatSize(s.size, units) : ""]
+                  .filter(Boolean)
+                  .join(", "),
               })}
             </span>
             <button
@@ -212,8 +213,8 @@ export function SnapshotManager({ vm, onClose }: { vm: VmSummary; onClose: () =>
           </div>
         ))}
         {features().snapshots_with_memory && !vm.template && <AutoSnapshots uuid={vm.uuid} />}
-        <p className="check-hint">{t("snapshots.hint")}</p>
-        <p className="check-hint">{t("snapshots.notBackup")}</p>
+        <p className="muted">{t("snapshots.hint")}</p>
+        <p className="muted">{t("snapshots.notBackup")}</p>
       </Dialog>
       {pending?.kind === "take" && (
         <TakeSnapshotDialog

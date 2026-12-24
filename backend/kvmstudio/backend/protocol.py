@@ -54,6 +54,7 @@ from .types import (
     Options,
     OptionsChange,
     PowerAction,
+    Reservation,
     ScanChoice,
     ScanOutcome,
     Snapshot,
@@ -363,6 +364,12 @@ class NetworksFacet(Protocol):
     def set_state(self, name: str, *, active: bool | None, autostart: bool | None) -> None: ...
 
     def delete(self, name: str) -> None: ...
+
+    def reservations(self, name: str) -> list[Reservation]:
+        """Addresses the DHCP server keeps for some cards."""
+
+    def set_reservations(self, name: str, wanted: list[Reservation]) -> None:
+        """All of them at once, at work without a restart."""
 
     def restore_defaults(self) -> list[str]:
         """The default networks made again where they are missing; their names."""

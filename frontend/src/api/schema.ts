@@ -711,6 +711,44 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/networks/map": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Network Map
+     * @description Which VMs are on which network.
+     */
+    get: operations["network_map_api_networks_map_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/networks/{name}/reservations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Reservations */
+    get: operations["reservations_api_networks__name__reservations_get"];
+    /** Set Reservations */
+    put: operations["set_reservations_api_networks__name__reservations_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/networks/{name}/plan": {
     parameters: {
       query?: never;
@@ -3692,6 +3730,8 @@ export interface components {
       network_addressing: boolean;
       /** Bridged Network */
       bridged_network: boolean;
+      /** Dhcp Reservations */
+      dhcp_reservations: boolean;
       /** Remote Disk Copy */
       remote_disk_copy: boolean;
     };
@@ -4250,6 +4290,17 @@ export interface components {
       /** Size */
       size: number;
     };
+    /** MappedVm */
+    MappedVm: {
+      /** Uuid */
+      uuid: string;
+      /** Name */
+      name: string;
+      /** State */
+      state: string;
+      /** Plugs */
+      plugs: components["schemas"]["Plug"][];
+    };
     /** Me */
     Me: {
       /** Role */
@@ -4356,6 +4407,13 @@ export interface components {
       version: 1;
       /** Networks */
       networks: components["schemas"]["NetworkCreate"][];
+    };
+    /** NetworkMap */
+    NetworkMap: {
+      /** Networks */
+      networks: components["schemas"]["Network"][];
+      /** Vms */
+      vms: components["schemas"]["MappedVm"][];
     };
     /** NetworkRemoval */
     NetworkRemoval: {
@@ -4669,6 +4727,15 @@ export interface components {
       kind: string;
       /** Path */
       path: string;
+    };
+    /** Plug */
+    Plug: {
+      /** Network */
+      network: string;
+      /** Mac */
+      mac: string;
+      /** Connected */
+      connected: boolean;
     };
     /**
      * PortForward
@@ -5265,6 +5332,26 @@ export interface components {
     RemovedDisk: {
       /** Deleted */
       deleted: string[];
+    };
+    /**
+     * Reservation
+     * @description An address the DHCP server always gives to the same card.
+     */
+    Reservation: {
+      /** Mac */
+      mac: string;
+      /** Ip */
+      ip: string;
+      /**
+       * Name
+       * @default
+       */
+      name: string;
+    };
+    /** Reservations */
+    Reservations: {
+      /** Reservations */
+      reservations: components["schemas"]["Reservation"][];
     };
     /** Restarting */
     Restarting: {
@@ -9096,6 +9183,252 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  network_map_api_networks_map_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["NetworkMap"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  reservations_api_networks__name__reservations_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Reservations"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  set_reservations_api_networks__name__reservations_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Reservations"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
       /** @description Internal Server Error */

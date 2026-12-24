@@ -22,6 +22,7 @@ _KINDS: dict[int, tuple[type[e.BackendError], str]] = {
     libvirt.VIR_ERR_OPERATION_DENIED: (e.Denied, "libvirt.denied"),
     libvirt.VIR_ERR_ACCESS_DENIED: (e.Denied, "libvirt.denied"),
     libvirt.VIR_ERR_NO_DOMAIN: (e.NotFound, "libvirt.no_domain"),
+    libvirt.VIR_ERR_NO_DOMAIN_SNAPSHOT: (e.NotFound, "snapshot.not_found"),
     libvirt.VIR_ERR_NO_NETWORK: (e.NotFound, "libvirt.no_network"),
     libvirt.VIR_ERR_OPERATION_INVALID: (e.Conflict, "libvirt.invalid_state"),
     libvirt.VIR_ERR_NO_SUPPORT: (e.Unsupported, "libvirt.unsupported"),

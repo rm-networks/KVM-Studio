@@ -257,7 +257,12 @@
       "not_nat": "Only NAT networks forward ports.",
       "no_card": "This network card is not there any more.",
       "wireless_card": "Wi-Fi access points refuse bridged machines: choose a wired card, or use NAT.",
-      "no_bridged": "No bridged network on this system."
+      "no_bridged": "No bridged network on this system.",
+      "bad_mac": "Invalid MAC address.",
+      "bad_host_name": "Invalid host name: letters, digits and dashes.",
+      "bad_reservation": "This address cannot be reserved: outside the network, already taken, or the card is there twice.",
+      "no_dhcp": "This network has no DHCP.",
+      "no_reservations": "DHCP on this system keeps no address."
     },
     "library": {
       "no_location": "No virtual machine location is configured.",
@@ -663,7 +668,7 @@
     "notEditable": "libvirt network of type \"{{mode}}\": edit its settings in virt-manager. It can be started, stopped, renamed or removed here.",
     "restore": "Restore Defaults",
     "confirmRestore": "kvmnet1 (Host-only) and kvmnet8 (NAT) will be created if missing, or reset to their default settings. Other networks are left alone.",
-    "confirmRemove": "Remove the network \"{{name}}\"? Virtual machines that use it prevent the removal.",
+    "confirmRemove": "Remove the network \"{{name}}\"? No virtual machine uses it.",
     "import": "Import…",
     "export": "Export…",
     "imported_one": "{{count}} network imported",
@@ -724,6 +729,31 @@
       "hostHint": "The settings of this computer do not change. This computer itself cannot reach the virtual machines through this network: add them a second, host-only card for that.",
       "joins": "The virtual machines join the network through {{card}}.",
       "change": "Change…"
+    },
+    "stillUsed": "The network \"{{name}}\" cannot be removed: these virtual machines use it. Change the network of their card first.",
+    "reservations": {
+      "open": "Reservations…",
+      "title": "Reserved addresses: {{name}}",
+      "hint": "DHCP always gives these cards the same address. The virtual machine gets it at its next request, for instance when it restarts.",
+      "vm": "Virtual machine",
+      "mac": "MAC address",
+      "ip": "IP address",
+      "name": "Host name",
+      "add": "New reservation",
+      "card": "Card",
+      "other": "Another card",
+      "optional": "optional",
+      "removeOf": "Remove {{ip}}",
+      "confirm": "Add"
+    },
+    "map": {
+      "open": "Diagram…",
+      "title": "Network diagram",
+      "host": "This computer",
+      "nat": "outside access",
+      "card": "physical card",
+      "other": "host network",
+      "hint": "Dashed lines show a stopped network or an unplugged card. Machines without a card on these networks are not shown."
     }
   },
   "prefs": {
@@ -1325,7 +1355,7 @@
     "editHint": "Any text is accepted. Other tools keep showing the name written in the disks.",
     "inDisk": "Written as {{name}} in the disks",
     "memorySize": "Memory kept with it: {{size}}",
-    "lost": "{{name}} ({{date}}, {{size}}) is in the disks but does not belong to this virtual machine. It can only be deleted, with the virtual machine powered off.",
+    "lost": "{{name}} ({{about}}) is in the disks but does not belong to this virtual machine. It can only be deleted, with the virtual machine powered off.",
     "notBackup": "A snapshot is not a backup: it is lost with the disks. Export or copy the virtual machine to keep it elsewhere.",
     "auto": "Automatic snapshots",
     "autoEvery": "How often",

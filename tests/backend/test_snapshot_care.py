@@ -126,7 +126,7 @@ def test_automatic_snapshots_come_and_go(lab: Lab) -> None:
     lab.backend.snapshots.take(uuid, "by-hand", "")
     assert lab.run() == uuid
     assert lab.run() is None  # not due any more
-    first = lab.snaps(uuid)[-1].name
+    first = next(s.name for s in lab.snaps(uuid) if s.name != "by-hand")
     lab.backend.snapshots.describe(uuid, first, "Kept", "")
     for _ in range(4):
         lab.now += HOUR

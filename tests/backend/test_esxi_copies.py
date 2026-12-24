@@ -193,7 +193,7 @@ def test_a_vm_left_half_made_goes_at_the_next_connection(lab: Lab) -> None:
         json={"host": "127.0.0.1", "port": lab.esxi.port, "username": "root", "password": PASSWORD},
     )
     for _ in range(200):
-        if len(lab.esxi.vms) == 1:
+        if len(lab.esxi.vms) == 1 and not left.path.exists():
             break
         time.sleep(0.02)
     assert list(lab.esxi.vms) == [2]

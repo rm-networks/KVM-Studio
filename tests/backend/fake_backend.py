@@ -63,6 +63,7 @@ from kvmstudio.backend.types import (
     Options,
     OptionsChange,
     PowerAction,
+    Reservation,
     ScanChoice,
     ScanOutcome,
     Snapshot,
@@ -778,6 +779,12 @@ class FakeNetworks:
     def delete(self, name: str) -> None:
         self._network(name)
         del self._state.networks[name]
+
+    def reservations(self, name: str) -> list[Reservation]:
+        return []
+
+    def set_reservations(self, name: str, wanted: list[Reservation]) -> None:
+        raise Unsupported("net.no_reservations", "none here")
 
     def restore_defaults(self) -> list[str]:
         made = []

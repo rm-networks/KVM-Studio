@@ -58,6 +58,8 @@ export type NicChange = components["schemas"]["NicChange"];
 export type VmOptions = components["schemas"]["Options"];
 export type VmOptionsChange = components["schemas"]["OptionsChange"];
 export type BootDevice = components["schemas"]["BootDevice"];
+export type Reservation = Required<components["schemas"]["Reservation"]>;
+export type NetworkMap = components["schemas"]["NetworkMap"];
 export type PortForward = components["schemas"]["PortForward"];
 export type Snapshot = components["schemas"]["Snapshot"];
 export type LostSnapshot = components["schemas"]["LostSnapshot"];
@@ -551,6 +553,16 @@ export const api = {
     request<undefined>("PUT", `/api/networks/${encodeURIComponent(name)}`, {
       ...body,
       stop_vms: stopVms ?? null,
+    }),
+  networkMap: () => request<NetworkMap>("GET", "/api/networks/map"),
+  reservations: (name: string) =>
+    request<{ reservations: Reservation[] }>(
+      "GET",
+      `/api/networks/${encodeURIComponent(name)}/reservations`,
+    ),
+  setReservations: (name: string, reservations: Reservation[]) =>
+    request<undefined>("PUT", `/api/networks/${encodeURIComponent(name)}/reservations`, {
+      reservations,
     }),
   portForwards: (name: string) =>
     request<{ rules: PortForward[] }>("GET", `/api/networks/${encodeURIComponent(name)}/forwards`),

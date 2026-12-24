@@ -257,7 +257,12 @@
       "not_nat": "Seuls les réseaux NAT redirigent des ports.",
       "no_card": "Cette carte réseau n'est plus là.",
       "wireless_card": "Les points d'accès Wi-Fi refusent les machines pontées : choisissez une carte filaire, ou le NAT.",
-      "no_bridged": "Pas de réseau ponté sur ce système."
+      "no_bridged": "Pas de réseau ponté sur ce système.",
+      "bad_mac": "Adresse MAC invalide.",
+      "bad_host_name": "Nom d'hôte invalide : lettres, chiffres et tirets.",
+      "bad_reservation": "Cette adresse ne peut pas être réservée : hors du réseau, déjà prise, ou carte présente deux fois.",
+      "no_dhcp": "Ce réseau n'a pas de DHCP.",
+      "no_reservations": "Le DHCP de ce système ne réserve pas d'adresse."
     },
     "library": {
       "no_location": "Aucun emplacement des machines virtuelles n'est configuré.",
@@ -663,7 +668,7 @@
     "notEditable": "Réseau libvirt de type « {{mode}} » : ses réglages se modifient dans virt-manager. Il peut être démarré, arrêté, renommé ou supprimé ici.",
     "restore": "Restaurer les valeurs par défaut",
     "confirmRestore": "kvmnet1 (Host-only) et kvmnet8 (NAT) seront créés s'ils n'existent pas, ou remis à leurs réglages par défaut. Les autres réseaux ne changent pas.",
-    "confirmRemove": "Supprimer le réseau « {{name}} » ? Les machines virtuelles qui l'utilisent empêchent la suppression.",
+    "confirmRemove": "Supprimer le réseau « {{name}} » ? Aucune machine virtuelle ne l'utilise.",
     "import": "Importer…",
     "export": "Exporter…",
     "imported_one": "{{count}} réseau importé",
@@ -724,6 +729,31 @@
       "hostHint": "Les réglages de cet ordinateur ne changent pas. Cet ordinateur lui-même ne peut pas joindre les machines virtuelles par ce réseau : ajoutez-leur pour cela une deuxième carte, privée (host-only).",
       "joins": "Les machines virtuelles rejoignent le réseau par {{card}}.",
       "change": "Changer…"
+    },
+    "stillUsed": "Le réseau « {{name}} » ne peut pas être supprimé : ces machines virtuelles l'utilisent. Changez d'abord le réseau de leur carte.",
+    "reservations": {
+      "open": "Réservations…",
+      "title": "Adresses réservées : {{name}}",
+      "hint": "Le DHCP donne toujours la même adresse à ces cartes. La machine virtuelle la reçoit à sa prochaine demande, par exemple à son redémarrage.",
+      "vm": "Machine virtuelle",
+      "mac": "Adresse MAC",
+      "ip": "Adresse IP",
+      "name": "Nom d'hôte",
+      "add": "Nouvelle réservation",
+      "card": "Carte",
+      "other": "Autre carte",
+      "optional": "facultatif",
+      "removeOf": "Retirer {{ip}}",
+      "confirm": "Ajouter"
+    },
+    "map": {
+      "open": "Schéma…",
+      "title": "Schéma des réseaux",
+      "host": "Cet ordinateur",
+      "nat": "accès extérieur",
+      "card": "carte physique",
+      "other": "réseau de l'hôte",
+      "hint": "Les pointillés signalent un réseau arrêté ou une carte débranchée. Les machines sans carte sur ces réseaux ne figurent pas ici."
     }
   },
   "prefs": {
@@ -1325,7 +1355,7 @@
     "editHint": "Tout texte est accepté. Les autres outils continuent d'afficher le nom inscrit dans les disques.",
     "inDisk": "Inscrit sous le nom {{name}} dans les disques",
     "memorySize": "Mémoire conservée avec lui : {{size}}",
-    "lost": "{{name}} ({{date}}, {{size}}) est dans les disques mais n'appartient pas à cette machine virtuelle. Il peut seulement être supprimé, machine virtuelle éteinte.",
+    "lost": "{{name}} ({{about}}) est dans les disques mais n'appartient pas à cette machine virtuelle. Il peut seulement être supprimé, machine virtuelle éteinte.",
     "notBackup": "Un instantané n'est pas une sauvegarde : il disparaît avec les disques. Exportez ou copiez la machine virtuelle pour la garder ailleurs.",
     "auto": "Instantanés automatiques",
     "autoEvery": "Fréquence",

@@ -269,6 +269,7 @@ def node_resources(request: Request, server_id: str, node: str) -> PveNode:
 
 @router.post("/servers/{server_id}/vms", status_code=201)
 def create_vm(request: Request, server_id: str, body: CreateRequest) -> PveVm:
+    activity.about(body.name)
     client = _servers(request).client(server_id)
     vmid, task = remote.create(client, remote.NewRemoteVm(**body.model_dump()))
     client.wait(task)

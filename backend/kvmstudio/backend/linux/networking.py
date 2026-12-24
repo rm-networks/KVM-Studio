@@ -11,7 +11,15 @@ from typing import Any, Literal
 import libvirt
 
 from ...config import Config
-from ..types import EnvironmentCheck, HostCard, HostUsage, NetworkInfo, NetworkSpec, UpdatePlan
+from ..types import (
+    EnvironmentCheck,
+    HostCard,
+    HostUsage,
+    NetworkInfo,
+    NetworkSpec,
+    Reservation,
+    UpdatePlan,
+)
 from . import helper_client, usage
 from . import networks as net
 from .connection import LibvirtConnection
@@ -74,6 +82,12 @@ class Networks:
 
     def delete(self, name: str) -> None:
         net.delete_network(self._conn, name)
+
+    def reservations(self, name: str) -> list[Reservation]:
+        return net.reservations(self._conn, name)
+
+    def set_reservations(self, name: str, wanted: list[Reservation]) -> None:
+        net.set_reservations(self._conn, name, wanted)
 
     def restore_defaults(self) -> list[str]:
         """The default networks made again where they are missing; their names."""

@@ -44,12 +44,9 @@ describe("SnapshotManager", () => {
     );
     await screen.findByText("Clean");
     const rows = screen.getByRole("listbox").querySelectorAll("li");
-    expect([...rows].map((r) => r.querySelector(".snap-label")?.textContent ?? r.textContent)).toEqual([
-      "Clean",
-      "Tools",
-      "Vous êtes ici",
-      "Other",
-    ]);
+    expect(
+      [...rows].map((r) => r.querySelector(".snap-label")?.textContent ?? r.textContent),
+    ).toEqual(["Clean", "Tools", "Vous êtes ici", "Other"]);
     fireEvent.click(screen.getByText("Clean"));
     expect(screen.getByText("fresh install")).toBeTruthy();
     // What the disks hold and the VM does not know is told, and can only be deleted.
@@ -59,9 +56,9 @@ describe("SnapshotManager", () => {
     fireEvent.click(screen.getByRole("button", { name: "OK" }));
     await waitFor(() => expect(calls).toContain("PATCH /api/vms/u1/snapshots/Clean"));
     await waitFor(() =>
-      expect((screen.getByRole("button", { name: "Restaurer" }) as HTMLButtonElement).disabled).toBe(
-        false,
-      ),
+      expect(
+        (screen.getByRole("button", { name: "Restaurer" }) as HTMLButtonElement).disabled,
+      ).toBe(false),
     );
     fireEvent.click(screen.getByRole("button", { name: "Restaurer" }));
     expect(screen.getByText(/Tout ce qui a changé depuis/)).toBeTruthy();

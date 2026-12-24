@@ -39,6 +39,7 @@ CAPABILITIES = Capabilities(
     suspend=True,
     network_addressing=True,
     bridged_network=True,
+    dhcp_reservations=True,
     remote_disk_copy=True,
 )
 

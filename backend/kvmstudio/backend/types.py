@@ -464,6 +464,16 @@ class NetworkInfo:
 
 
 @dataclass(frozen=True, slots=True)
+class Reservation:
+    """An address the DHCP server of a network always gives to the same card."""
+
+    mac: str
+    ip: str
+    # The host name given with it; "" for none.
+    name: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class HostCard:
     """A network card of this computer a bridged network can join."""
 

@@ -131,6 +131,8 @@ def test_the_forbidden_list_covers_the_host(app_with_sharing: FastAPI) -> None:
         "/api/preferences",
         "/api/networks/x",
         "/api/networks/export",
+        "/api/networks/map",
+        "/api/networks/x/reservations",
         "/api/isos/access/fix",
         "/api/sharing",
         "/api/sharing/password",

@@ -6,9 +6,11 @@ import ipaddress
 import re
 
 from ..errors import Invalid
-from ..types import DhcpRange, HostCard, NetworkSpec, default_gateway
+from ..types import DhcpRange, HostCard, NetworkSpec, Reservation, default_gateway
 
 RESERVED_NUMBERS = {0}  # kvmnet0 is the bridged network, which has no bridge of its own
+MAC_RE = re.compile(r"^[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}$")
+HOST_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,49}$")
 
 
@@ -19,6 +21,30 @@ def check_card(name: str, cards: list[HostCard]) -> None:
         raise Invalid("net.no_card", f"no network card {name}")
     if card.wireless:
         raise Invalid("net.wireless_card", f"{name} is a Wi-Fi card")
+
+
+def check_reservations(wanted: list[Reservation], subnet: str | None, host: str | None) -> None:
+    """Every address in the network, each card and each address once."""
+    if subnet is None or host is None:
+        raise Invalid("net.no_dhcp", "This network has no DHCP server")
+    network = ipaddress.IPv4Network(subnet)
+    taken = {ipaddress.IPv4Address(host), network.network_address, network.broadcast_address}
+    cards: set[str] = set()
+    for item in wanted:
+        if not MAC_RE.match(item.mac) or int(item.mac[1], 16) & 1:
+            raise Invalid("net.bad_mac", f"invalid MAC address: {item.mac}")
+        if item.name and not HOST_RE.match(item.name):
+            raise Invalid("net.bad_host_name", f"invalid host name: {item.name}")
+        try:
+            address = ipaddress.IPv4Address(item.ip)
+        except ValueError as exc:
+            raise Invalid("net.bad_reservation", str(exc)) from exc
+        if address not in network or address in taken:
+            raise Invalid("net.bad_reservation", f"{address} cannot be reserved in {network}")
+        if item.mac.lower() in cards:
+            raise Invalid("net.bad_reservation", f"{item.mac} is there twice")
+        taken.add(address)
+        cards.add(item.mac.lower())
 
 
 def fit_range(spec: NetworkSpec) -> NetworkSpec:

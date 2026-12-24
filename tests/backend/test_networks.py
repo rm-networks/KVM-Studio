@@ -518,3 +518,57 @@ def test_a_running_card_joins_the_bridged_network_at_the_next_start(
     assert client.get(f"{url}/hardware", headers=AUTH).json()["nics"][0]["network"] == "default"
     dom.destroy()
     assert client.get(f"{url}/hardware", headers=AUTH).json()["nics"][0]["network"] == "kvmnet0"
+
+
+def test_an_address_is_kept_for_a_card(client: TestClient, conn: LibvirtConnection) -> None:
+    body = host_only(dhcp={"start": "192.168.150.100", "end": "192.168.150.200"})
+    name = client.post("/api/networks", headers=AUTH, json=body).json()["name"]
+    url = f"/api/networks/{name}/reservations"
+
+    def put(*rows: tuple[str, ...]) -> Any:
+        found = [dict(zip(("mac", "ip", "name"), row, strict=False)) for row in rows]
+        return client.put(url, headers=AUTH, json={"reservations": found})
+
+    first, second = "52:54:00:AA:bb:01", "52:54:00:aa:bb:02"
+    assert put((first, "192.168.150.10", "web"), (second, "192.168.150.120")).status_code == 204
+    shown = [
+        {"mac": first.lower(), "ip": "192.168.150.10", "name": "web"},
+        {"mac": second, "ip": "192.168.150.120", "name": ""},
+    ]
+    assert client.get(url, headers=AUTH).json()["reservations"] == shown
+    # At work at once, without a restart, and kept when the range changes.
+    live = etree.fromstring(conn.run(lambda c: c.networkLookupByName(name).XMLDesc(0)).encode())
+    assert [h.get("ip") for h in live.iterfind("ip/dhcp/host")] == [
+        "192.168.150.10",
+        "192.168.150.120",
+    ]
+    body["dhcp"] = {"start": "192.168.150.50", "end": "192.168.150.90"}
+    assert client.put(f"/api/networks/{name}", headers=AUTH, json=body).status_code == 204
+    assert client.get(url, headers=AUTH).json()["reservations"] == shown
+
+    for rows, code in (
+        ([("52:54:00:aa:bb:0g", "192.168.150.10")], "net.bad_mac"),
+        ([("53:54:00:aa:bb:01", "192.168.150.10")], "net.bad_mac"),  # a group address
+        ([(first, "192.168.151.10")], "net.bad_reservation"),
+        ([(first, "192.168.150.1")], "net.bad_reservation"),  # this computer
+        ([(first, "192.168.150.255")], "net.bad_reservation"),
+        ([(first, "192.168.150.10"), (second, "192.168.150.10")], "net.bad_reservation"),
+        ([(first, "192.168.150.10"), (first, "192.168.150.11")], "net.bad_reservation"),
+        ([(first, "192.168.150.10", "a b")], "net.bad_host_name"),
+    ):
+        assert put(*rows).json()["error"]["code"] == code, rows
+    assert put((second, "192.168.150.121")).status_code == 204
+    assert [r["ip"] for r in client.get(url, headers=AUTH).json()["reservations"]] == [
+        "192.168.150.121"
+    ]
+    assert put().status_code == 204
+    assert client.get(url, headers=AUTH).json()["reservations"] == []
+
+
+def test_the_map_says_which_vm_is_where(client: TestClient, conn: LibvirtConnection) -> None:
+    name = client.post("/api/networks", headers=AUTH, json=host_only()).json()["name"]
+    vm = add_vm(conn, name, start=False)
+    found = client.get("/api/networks/map", headers=AUTH).json()
+    assert name in [n["name"] for n in found["networks"]]
+    (shown,) = [v for v in found["vms"] if v["uuid"] == vm.UUIDString()]
+    assert [(p["network"], p["connected"]) for p in shown["plugs"]] == [(name, True)]

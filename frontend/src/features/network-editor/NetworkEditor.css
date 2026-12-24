@@ -77,3 +77,53 @@
 .net-form label {
   display: contents;
 }
+
+.map-frame {
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.map-box rect {
+  fill: var(--surface-alt);
+  stroke: var(--border-strong);
+}
+
+.map-box text {
+  fill: var(--text);
+  font-size: var(--font-size);
+}
+
+.map-box .map-detail {
+  fill: var(--text-muted);
+  font-size: var(--font-size-small);
+}
+
+.map-network rect {
+  stroke: var(--accent-fg);
+}
+
+.map-on rect {
+  stroke: var(--state-running);
+}
+
+.map-outside rect {
+  fill: var(--surface-sunken);
+}
+
+.map-link {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+}
+
+.map-cut {
+  stroke-dasharray: 4 4;
+}
+
+.map-faded {
+  opacity: 0.2;
+}
+
+.net-first-button {
+  margin-right: auto;
+}

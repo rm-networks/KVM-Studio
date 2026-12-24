@@ -23,7 +23,14 @@ from typing import Literal
 import libvirt
 from lxml import etree
 
-from ..common.network_rules import NAME_RE, RESERVED_NUMBERS, check_card, check_spec, fit_range
+from ..common.network_rules import (
+    NAME_RE,
+    RESERVED_NUMBERS,
+    check_card,
+    check_reservations,
+    check_spec,
+    fit_range,
+)
 from ..errors import Conflict, Invalid
 from ..types import (
     BRIDGE_PREFIX,
@@ -35,6 +42,7 @@ from ..types import (
     HostCard,
     NetworkInfo,
     NetworkSpec,
+    Reservation,
     UpdatePlan,
     default_dhcp,
     default_gateway,
@@ -651,6 +659,52 @@ def delete_network(conn: LibvirtConnection, name: str) -> None:
             net.destroy()
         if net.isPersistent():
             net.undefine()
+
+    conn.run(op)
+
+
+def _reservations(xml: str) -> dict[str, tuple[Reservation, str]]:
+    """By card: the reservation, and the element libvirt knows it by."""
+    root = etree.fromstring(xml.encode(), parser=_PARSER)
+    ip = _ipv4_element(root)
+    found = {}
+    for host in ip.iterfind("dhcp/host") if ip is not None else ():
+        mac, address = host.get("mac", "").lower(), host.get("ip")
+        if mac and address:
+            element = etree.tostring(host, with_tail=False).decode()
+            found[mac] = Reservation(mac, address, host.get("name", "")), element
+    return found
+
+
+def reservations(conn: LibvirtConnection, name: str) -> list[Reservation]:
+    xml = conn.run(lambda c: _config_xml(c.networkLookupByName(name)))
+    rows = [found for found, _element in _reservations(xml).values()]
+    return sorted(rows, key=lambda r: ipaddress.IPv4Address(r.ip))
+
+
+def set_reservations(conn: LibvirtConnection, name: str, wanted: list[Reservation]) -> None:
+    def op(c: libvirt.virConnect) -> None:
+        net = c.networkLookupByName(name)
+        xml = _config_xml(net)
+        _uuid, _kind, _mode, _bridge, iface, dhcp = parse(xml)
+        host = str(iface.ip) if iface and dhcp else None
+        check_reservations(wanted, str(iface.network) if iface else None, host)
+        new = {r.mac.lower(): Reservation(r.mac.lower(), r.ip, r.name) for r in wanted}
+        old = _reservations(xml)
+        gone = [e for mac, (r, e) in old.items() if new.get(mac) != r]
+        added = [r for mac, r in new.items() if mac not in old or old[mac][0] != r]
+        flags = libvirt.VIR_NETWORK_UPDATE_AFFECT_CONFIG
+        if net.isActive():
+            flags |= libvirt.VIR_NETWORK_UPDATE_AFFECT_LIVE
+        section = libvirt.VIR_NETWORK_SECTION_IP_DHCP_HOST
+        for element in gone:
+            net.update(libvirt.VIR_NETWORK_UPDATE_COMMAND_DELETE, section, -1, element, flags)
+        for item in added:
+            node = etree.Element("host", mac=item.mac, ip=item.ip)
+            if item.name:
+                node.set("name", item.name)
+            text = etree.tostring(node).decode()
+            net.update(libvirt.VIR_NETWORK_UPDATE_COMMAND_ADD_LAST, section, -1, text, flags)
 
     conn.run(op)
 
