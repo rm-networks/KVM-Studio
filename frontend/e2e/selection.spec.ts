@@ -40,3 +40,32 @@ test("the library and the tabs select the same VM", async ({ page, request }) =>
   await expect(row).toBeVisible();
   await expect(row).toHaveAttribute("aria-selected", "true");
 });
+
+test("the empty part of the library offers a new VM and a connection", async ({ page }) => {
+  await page.goto("/#token=e2e");
+  const library = page.locator(".library-content");
+  await expect(page.getByRole("treeitem", { name: "My Computer" })).toBeVisible();
+  const box = await library.boundingBox();
+  if (!box) throw new Error("no library");
+  const rightClick = () =>
+    page.mouse.click(box.x + box.width / 2, box.y + box.height - 20, { button: "right" });
+
+  await rightClick();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "New Virtual Machine…",
+    "Connect to Server…",
+  ]);
+  await page.getByRole("menuitem", { name: "Connect to Server…" }).click();
+  await expect(page.getByRole("dialog", { name: "Connect to Server" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await rightClick();
+  await page.getByRole("menuitem", { name: "New Virtual Machine…" }).click();
+  await expect(page.getByRole("dialog", { name: "New Virtual Machine" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // A row keeps its own menu.
+  await page.getByRole("treeitem", { name: "My Computer" }).click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "New Folder…" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Connect to Server…" })).toHaveCount(0);
+});

@@ -5,9 +5,12 @@ import { useTranslation } from "react-i18next";
 
 import { type ApiError, isPeerId, type LibraryInfo, type VmSummary } from "../../api/client";
 import { ErrorMessage } from "../../components/ErrorMessage";
+import { item } from "../../components/menuModel";
 import type { VmFilter, VmSort } from "./filter";
-import { isRemoteTab } from "../pve/pveContext";
+import { isRemoteTab, usePve } from "../pve/pveContext";
+import { useLibraryActions } from "./libraryActionsContext";
 import { LibraryTree } from "./LibraryTree";
+import { RowMenu } from "./RowMenu";
 import { ServerTrees } from "./ServerTrees";
 import { buildTree } from "./tree";
 import "./LibraryPanel.css";
@@ -51,6 +54,8 @@ export function LibraryPanel({
   onClose,
 }: Props) {
   const { t } = useTranslation();
+  const actions = useLibraryActions();
+  const pve = usePve();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<VmFilter>("all");
   const [sort, setSort] = useState<VmSort>("name");
@@ -61,6 +66,12 @@ export function LibraryPanel({
     [vms, library, query, filter, sort],
   );
   const vmsByUuid = useMemo(() => new Map((vms ?? []).map((vm) => [vm.uuid, vm])), [vms]);
+
+  // Of the empty part: a VM made from here goes to My Computer.
+  const menu = [
+    item(t("menu.newVm"), undefined, () => actions.newVm("")),
+    ...(pve ? [item(t("menu.connect"), undefined, () => pve.connect())] : []),
+  ];
 
   return (
     <aside className="library" aria-label={t("library.title")}>
@@ -130,29 +141,37 @@ export function LibraryPanel({
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
       </div>
-      <div className="library-content">
-        {error && <ErrorMessage error={error} onRetry={onRefresh} />}
-        {!error && tree === null && <p className="library-note">{t("library.loading")}</p>}
-        {tree !== null && (
-          <LibraryTree
-            root={tree}
-            selected={selected}
-            inactive={isRemoteTab(activeTab) || isPeerId(activeTab)}
-            onSelect={onSelect}
+      <RowMenu entries={menu}>
+        <div
+          className="library-content"
+          onContextMenu={(e) => {
+            // A row has its own menu, or none.
+            if (e.target instanceof Element && e.target.closest(".tree-row")) e.preventDefault();
+          }}
+        >
+          {error && <ErrorMessage error={error} onRetry={onRefresh} />}
+          {!error && tree === null && <p className="library-note">{t("library.loading")}</p>}
+          {tree !== null && (
+            <LibraryTree
+              root={tree}
+              selected={selected}
+              inactive={isRemoteTab(activeTab) || isPeerId(activeTab)}
+              onSelect={onSelect}
+              onOpen={onOpen}
+              forceOpen={narrowed}
+              emptyLabel={narrowed ? t("library.noMatch") : undefined}
+              vmsByUuid={vmsByUuid}
+            />
+          )}
+          <ServerTrees
+            localVms={vms}
+            active={activeTab}
+            query={query}
+            runningOnly={filter === "running"}
             onOpen={onOpen}
-            forceOpen={narrowed}
-            emptyLabel={narrowed ? t("library.noMatch") : undefined}
-            vmsByUuid={vmsByUuid}
           />
-        )}
-        <ServerTrees
-          localVms={vms}
-          active={activeTab}
-          query={query}
-          runningOnly={filter === "running"}
-          onOpen={onOpen}
-        />
-      </div>
+        </div>
+      </RowMenu>
     </aside>
   );
 }
