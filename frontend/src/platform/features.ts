@@ -8,6 +8,8 @@ export type Features = AppInfo["features"];
 let known: Features = {
   engine: "libvirt",
   usb: true,
+  pci: true,
+  shared_folders: true,
   suspend: true,
   snapshots_with_memory: true,
   network_addressing: true,

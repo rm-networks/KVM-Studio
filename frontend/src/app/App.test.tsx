@@ -11,6 +11,8 @@ const info = {
   features: {
     engine: "libvirt",
     usb: true,
+    pci: true,
+    shared_folders: true,
     suspend: true,
     snapshots_with_memory: true,
     network_addressing: true,
@@ -21,6 +23,7 @@ const info = {
   },
   version: "0.1.0.dev0",
   mode: "desktop",
+  role: "owner",
   libvirt: {
     uri: "qemu:///system",
     hostname: "host",

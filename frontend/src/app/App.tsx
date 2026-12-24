@@ -62,6 +62,7 @@ import { BackupsDialog } from "../features/backups/BackupsDialog";
 import { ImportDialog } from "../features/import/ImportDialog";
 import { AboutDialog } from "./AboutDialog";
 import { MenuBar } from "./MenuBar";
+import { onlyLooks } from "../platform/viewer";
 import { StatusBar } from "./StatusBar";
 import { HOME_TAB, TabBar } from "./TabBar";
 import { Toolbar } from "./Toolbar";
@@ -143,7 +144,7 @@ function MainWindow() {
   useEffect(() => {
     if (!info) return;
     // A guest keeps the language of their own browser.
-    const language = info.role === "guest" ? i18n.language : info.ui.language;
+    const language = info.role !== "owner" ? i18n.language : info.ui.language;
     void i18n.changeLanguage(language);
     document.documentElement.lang = language;
     document.documentElement.dataset.mode = info.mode;
@@ -154,7 +155,7 @@ function MainWindow() {
   // Checked at each start: a kernel update can leave KVM unusable until a reboot.
   useEffect(() => {
     const kvm = info?.kvm;
-    if (!kvm?.problem || info?.role === "guest" || kvmNoticeShown.current) return;
+    if (!kvm?.problem || (info !== null && info.role !== "owner") || kvmNoticeShown.current) return;
     kvmNoticeShown.current = true;
     notifyError(
       t("kvm.title"),
@@ -162,15 +163,18 @@ function MainWindow() {
     );
   }, [info, notifyError, t]);
 
+  // A guest of LAN sharing manages VMs, not the host (F-102).
+  const guest = info !== null && info.role !== "owner";
+
   // Preferences, Memory: the server says once when the running VMs go past the limit.
   useEffect(() => {
-    if (!memoryOver || info?.role === "guest") return;
+    if (!memoryOver || guest) return;
     const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} ${t("units.gb")}`;
     notify(
       t("memory.overTitle"),
       t("memory.overText", { used: gb(memoryOver.used), limit: gb(memoryOver.limit) }),
     );
-  }, [memoryOver, info?.role, notify, t]);
+  }, [memoryOver, guest, notify, t]);
 
   // A VM can be missing from the list for a moment (renamed, defined elsewhere):
   // its tab keeps the last known name, and the list is fetched again.
@@ -229,8 +233,6 @@ function MainWindow() {
     };
   }, []);
 
-  // A guest of LAN sharing manages VMs, not the host (F-102).
-  const guest = info?.role === "guest";
   const logout = () => {
     api
       .logout()
@@ -352,6 +354,10 @@ function MainWindow() {
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, [consoleFullscreen]);
 
+  const openWizard = () => {
+    if (onlyLooks()) notify(t("errors.auth.viewer_forbidden"));
+    else setWizardOpen(true);
+  };
   const startFromDisk = (path: string) => {
     setWizardDisk(path);
     setWizardOpen(true);
@@ -369,7 +375,7 @@ function MainWindow() {
   };
 
   useShortcuts({
-    newVm: () => setWizardOpen(true),
+    newVm: openWizard,
     closeTab: () => activeTab !== HOME_TAB && closeTab(activeTab),
     nextTab: () => cycleTab(1),
     previousTab: () => cycleTab(-1),
@@ -446,7 +452,7 @@ function MainWindow() {
       hostFiles={!guest}
       onNewVm={(folder) => {
         setWizardFolder(folder);
-        setWizardOpen(true);
+        openWizard();
       }}
       onSnapshots={(vm) => setSnapshotFor({ uuid: vm.uuid, kind: "manager" })}
     >
@@ -477,8 +483,8 @@ function MainWindow() {
                           }
                         : undefined
                     }
-                    onNewVm={() => setWizardOpen(true)}
-                    onOpenDisk={openDisk}
+                    onNewVm={openWizard}
+                    onOpenDisk={onlyLooks() ? undefined : openDisk}
                     onImport={guest ? undefined : importFile}
                     onScan={guest ? undefined : () => setScanOpen(true)}
                     onConnect={pve ? () => pve.connect() : undefined}
@@ -552,7 +558,7 @@ function MainWindow() {
                       )}
                       <div className="workspace-content" hidden={activeTab !== HOME_TAB}>
                         <HomeTab
-                          onNewVm={() => setWizardOpen(true)}
+                          onNewVm={openWizard}
                           onConnect={pve ? () => pve.connect() : undefined}
                           showUsage={info != null && !guest && activeTab === HOME_TAB}
                         />
@@ -609,6 +615,7 @@ function MainWindow() {
                   )}
                   {settingsFor && vmByUuid.get(settingsFor) && (
                     <VmSettings
+                      owner={!guest}
                       vm={vmByUuid.get(settingsFor) as VmSummary}
                       onClose={() => setSettingsFor(null)}
                     />

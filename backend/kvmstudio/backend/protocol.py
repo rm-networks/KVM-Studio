@@ -53,10 +53,13 @@ from .types import (
     Nic,
     Options,
     OptionsChange,
+    PciDevice,
+    PciGroup,
     PowerAction,
     Reservation,
     ScanChoice,
     ScanOutcome,
+    SharedFolder,
     Snapshot,
     UninstallChoices,
     UninstallPlan,
@@ -315,6 +318,31 @@ class UsbFacet(Protocol):
     def disconnect(self, uuid: str, bus: int, device: int) -> None: ...
 
 
+class PciFacet(Protocol):
+    """Only with the capability `pci_passthrough`."""
+
+    def groups(self) -> list[PciGroup]: ...
+
+    def of_vm(self, uuid: str) -> list[PciDevice]: ...
+
+    def add(self, uuid: str, group: int) -> None: ...
+
+    def remove(self, uuid: str, address: str) -> None:
+        """Take a device back, with the rest of its group."""
+
+
+class FoldersFacet(Protocol):
+    """Only with the capability `shared_folders`."""
+
+    def all(self, uuid: str) -> list[SharedFolder]: ...
+
+    def add(
+        self, config: Config, uuid: str, name: str, path: str, *, read_only: bool
+    ) -> SharedFolder: ...
+
+    def remove(self, uuid: str, name: str) -> None: ...
+
+
 class SnapshotsFacet(Protocol):
     def all(self, uuid: str) -> list[Snapshot]: ...
 
@@ -533,6 +561,12 @@ class Backend(Protocol):
 
     @property
     def usb(self) -> UsbFacet: ...
+
+    @property
+    def pci(self) -> PciFacet: ...
+
+    @property
+    def folders(self) -> FoldersFacet: ...
 
     @property
     def snapshots(self) -> SnapshotsFacet: ...

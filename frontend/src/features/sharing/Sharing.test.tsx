@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Gate } from "../../app/Gate";
@@ -39,45 +39,57 @@ const web = {
 };
 
 describe("LAN sharing", () => {
-  it("asks a browser without a session for the guest password", async () => {
+  it("asks a browser without a session for a name and a password", async () => {
     mockFetch((path) => [200, path === "/api/auth/me" ? { role: null, sharing: true } : {}]);
     render(<Gate />);
-    expect(await screen.findByLabelText("Mot de passe invité")).toBeTruthy();
+    expect(await screen.findByLabelText("Mot de passe")).toBeTruthy();
   });
 
   it("explains a wrong password and logs in with the right one", async () => {
     let right = false;
-    mockFetch(() =>
+    const calls = mockFetch(() =>
       right
         ? [204, null]
         : [401, { error: { code: "auth.bad_password", detail: "Wrong password" } }],
     );
     const onLoggedIn = vi.fn();
     render(<GuestLogin onLoggedIn={onLoggedIn} />);
-    const field = screen.getByLabelText("Mot de passe invité");
+    const field = screen.getByLabelText("Mot de passe");
     fireEvent.change(field, { target: { value: "nope" } });
     fireEvent.click(screen.getByRole("button", { name: "Se connecter" }));
-    expect(await screen.findByText("Mot de passe incorrect.")).toBeTruthy();
+    expect(await screen.findByText("Nom ou mot de passe incorrect.")).toBeTruthy();
     right = true;
+    fireEvent.change(screen.getByLabelText("Nom"), { target: { value: "lea" } });
     fireEvent.change(field, { target: { value: "correct horse" } });
     fireEvent.click(screen.getByRole("button", { name: "Se connecter" }));
     await waitFor(() => expect(onLoggedIn).toHaveBeenCalled());
+    expect(calls.map((c) => c.body)).toEqual([
+      { user: "", password: "nope" },
+      { user: "lea", password: "correct horse" },
+    ]);
   });
 
-  it("sets the guest password before sharing can be turned on", async () => {
-    let hasPassword = false;
+  it("adds an account before sharing can be turned on", async () => {
+    let accounts: { name: string; role: string }[] = [];
     const calls = mockFetch((path, init) => {
-      if (path === "/api/sharing/password" && init?.method === "PUT") {
-        hasPassword = true;
+      const name = path.split("/accounts/")[1];
+      if (name && init?.method === "PUT") {
+        const { role } = JSON.parse(init.body as string) as { role: string };
+        accounts = [...accounts.filter((a) => a.name !== name), { name, role }];
         return [204, null];
       }
+      if (name && init?.method === "DELETE") {
+        accounts = accounts.filter((a) => a.name !== name);
+        return [204, null];
+      }
+      if (path === "/api/sharing/sessions") return [200, []];
       return [
         200,
         {
           enabled: false,
           active: false,
           https_port: 60443,
-          has_password: hasPassword,
+          accounts,
           addresses: [],
           fingerprint: "",
           guests: 0,
@@ -91,20 +103,34 @@ describe("LAN sharing", () => {
         <SharingPrefs web={web} onChange={onChange} />
       </NotificationProvider>,
     );
-    const share = (await screen.findByRole("checkbox")) as HTMLInputElement;
+    const share = await screen.findByRole<HTMLInputElement>("checkbox");
     expect(share.disabled).toBe(true);
-    const set = screen.getByRole("button", {
-      name: "Définir le mot de passe",
-    }) as HTMLButtonElement;
-    fireEvent.change(screen.getByLabelText("Mot de passe invité"), { target: { value: "short" } });
-    expect(set.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("Mot de passe invité"), {
-      target: { value: "correct horse" },
-    });
-    fireEvent.click(set);
+    const add = await screen.findByRole<HTMLButtonElement>("button", { name: "Ajouter le compte" });
+    fireEvent.change(screen.getByLabelText("Nom"), { target: { value: "Lea" } });
+    fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: "short" } });
+    expect(add.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: "correct horse" } });
+    fireEvent.change(screen.getByLabelText("Droits"), { target: { value: "viewer" } });
+    fireEvent.click(add);
     await waitFor(() => expect(share.disabled).toBe(false));
-    expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ password: "correct horse" });
+    expect(calls.find((c) => c.method === "PUT")).toEqual({
+      method: "PUT",
+      path: "/api/sharing/accounts/lea",
+      body: { role: "viewer", password: "correct horse" },
+    });
     fireEvent.click(share);
     expect(onChange).toHaveBeenCalledWith({ ...web, share_on_lan: true });
+
+    // Other rights: the password stays.
+    fireEvent.change(screen.getByLabelText("Droits de lea"), { target: { value: "guest" } });
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "PUT")[1]?.body).toEqual({ role: "guest" }),
+    );
+    // Removing asks first.
+    fireEvent.click(await screen.findByRole("button", { name: "Supprimer…" }));
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Supprimer…" }));
+    await waitFor(() => expect(screen.queryByText("lea")).toBeNull());
   });
 });

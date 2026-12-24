@@ -5,9 +5,10 @@ import { api, ApiError } from "../../api/client";
 import { APP_NAME } from "../../brand";
 import "./GuestLogin.css";
 
-/** LAN sharing: the guest password opens a session (cookie) for this browser. */
+/** LAN sharing: a name and a password open a session (cookie) for this browser. */
 export function GuestLogin({ onLoggedIn }: { onLoggedIn: () => void }) {
   const { t } = useTranslation();
+  const [user, setUser] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -17,7 +18,7 @@ export function GuestLogin({ onLoggedIn }: { onLoggedIn: () => void }) {
     setBusy(true);
     setError(null);
     api
-      .login(password)
+      .login(user, password)
       .then(onLoggedIn)
       .catch((err: unknown) => {
         const code = err instanceof ApiError ? err.code : "http.error";
@@ -39,11 +40,22 @@ export function GuestLogin({ onLoggedIn }: { onLoggedIn: () => void }) {
         <h1>{APP_NAME}</h1>
         <p className="muted">{t("guest.intro")}</p>
         <label>
+          {t("guest.name")}
+          <input
+            type="text"
+            autoComplete="username"
+            autoCapitalize="none"
+            autoFocus
+            value={user}
+            placeholder={t("guest.nameDefault")}
+            onChange={(e) => setUser(e.target.value)}
+          />
+        </label>
+        <label>
           {t("guest.password")}
           <input
             type="password"
             autoComplete="current-password"
-            autoFocus
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />

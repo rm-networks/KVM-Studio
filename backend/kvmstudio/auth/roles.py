@@ -1,10 +1,11 @@
 """Who calls: the owner (session token, from this computer) or a guest (LAN sharing).
 
 The owner holds the token printed or handed to the window, and only from a
-loopback address. A guest holds a session cookie opened by the guest password,
-only on the HTTPS listener of LAN sharing. The guest manages VMs but not the
-host: the routes below answer 403 to a guest, whatever the interface shows
-(F-102, docs/ARCHITECTURE.md).
+loopback address. A guest holds a session cookie opened by the password of an
+account, only on the HTTPS listener of LAN sharing. A guest manages VMs but not
+the host: the routes below answer 403 to a guest, whatever the interface shows
+(F-102, docs/ARCHITECTURE.md). A viewer is a guest who changes nothing: only what
+reads is left, and the consoles pass nothing on to the VM.
 """
 
 from __future__ import annotations
@@ -23,9 +24,9 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from ..backend.types import BRIDGE_PREFIX
 from ..context import get_context
 from ..errors import ApiException
-from .guest import COOKIE, GuestSessions, LoginLimiter
+from .guest import COOKIE, GuestSessions, LoginLimiter, Session
 
-Role = Literal["owner", "guest"]
+Role = Literal["owner", "guest", "viewer"]
 
 # (methods, path) a guest never reaches. None: every method.
 GUEST_FORBIDDEN: list[tuple[frozenset[str] | None, re.Pattern[str]]] = [
@@ -49,6 +50,9 @@ GUEST_FORBIDDEN: list[tuple[frozenset[str] | None, re.Pattern[str]]] = [
     # Host USB devices: the owner connects them, a guest uses what is connected.
     (None, re.compile(r"^/api/usb$")),
     (None, re.compile(r"^/api/vms/[^/]+/usb(/.*)?$")),
+    # Its PCI devices and folders, for the same reason.
+    (None, re.compile(r"^/api/pci$")),
+    (None, re.compile(r"^/api/vms/[^/]+/passthrough(/.*)?$")),
     # Files between a VM and the disks of the host.
     (None, re.compile(r"^/api/vms/[^/]+/files(/.*)?$")),
     # A whole folder started at once takes the memory of the host.
@@ -114,22 +118,22 @@ def bearer_ok(conn: HTTPConnection) -> bool:
     return scheme.lower() == "bearer" and secrets.compare_digest(given.encode(), expected.encode())
 
 
-def guest_ok(conn: HTTPConnection) -> bool:
+def guest_session(conn: HTTPConnection) -> Session | None:
     sharing = get_context(conn).sharing
-    return (
-        sharing is not None
-        and on_lan_listener(conn)
-        and sharing.sessions.touch(conn.cookies.get(COOKIE))
-    )
+    if sharing is None or not on_lan_listener(conn):
+        return None
+    return sharing.sessions.touch(conn.cookies.get(COOKIE))
 
 
 def role_of(conn: HTTPConnection, *, token_ok: bool) -> Role | None:
     # The owner's token is only good from this computer.
     if token_ok and is_loopback(conn):
         return "owner"
-    if guest_ok(conn):
-        return "guest"
-    return None
+    session = guest_session(conn)
+    if session is None:
+        return None
+    conn.scope.setdefault("state", {})["account"] = session.account  # for the activity log
+    return session.role
 
 
 def require_access(request: Request) -> None:
@@ -137,8 +141,10 @@ def require_access(request: Request) -> None:
     if role is None:
         raise ApiException(401, "auth.invalid_token", "Missing or invalid session token")
     request.state.role = role  # known to the activity log even when refused
-    if role == "guest" and guest_forbidden(request.method, request.url.path):
+    if role != "owner" and guest_forbidden(request.method, request.url.path):
         raise ApiException(403, "auth.guest_forbidden", "Not allowed with the guest account")
+    if role == "viewer" and request.method not in ("GET", "HEAD"):
+        raise ApiException(403, "auth.viewer_forbidden", "This account only looks")
 
 
 def socket_role(websocket: HTTPConnection) -> Role | None:
@@ -176,7 +182,7 @@ class HostCheck:
 
 def check_guest_networks(request: Request, names: list[str | None]) -> None:
     """A guest plugs VM cards into KVM Studio's own kvmnet networks only."""
-    if getattr(request.state, "role", None) != "guest":
+    if getattr(request.state, "role", "owner") == "owner":
         return
     known = get_context(request).backend.networks.bridges()
     for name in names:

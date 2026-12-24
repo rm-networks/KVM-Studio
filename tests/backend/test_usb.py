@@ -101,6 +101,8 @@ def test_a_connected_network_adapter_stays_with_the_host(
     found = {d.name: d.in_use for d in usb.host_devices(sys, mountinfo, swaps)}
     assert found["SanDisk Ethernet"] == ["enp0s20u3"]
     assert "SanDisk Root hub" not in found
+    _write(adapter / "2-3:1.0" / "net" / "enp0s20u3" / "operstate", "unknown")
+    assert any(d.in_use for d in usb.host_devices(sys, mountinfo, swaps))
     _write(adapter / "2-3:1.0" / "net" / "enp0s20u3" / "operstate", "down")
     found = {d.name: d.in_use for d in usb.host_devices(sys, mountinfo, swaps)}
     assert found["SanDisk Ethernet"] == []

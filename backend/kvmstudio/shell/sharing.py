@@ -12,7 +12,7 @@ from __future__ import annotations
 import contextlib
 import sys
 
-from ..auth import guest
+from ..auth import accounts
 from ..auth.guest import GuestSessions, LoginLimiter
 from ..auth.roles import Sharing
 from ..backend import BackendError
@@ -28,7 +28,7 @@ class SharingError(Exception):
 
 
 def start_sharing(config: Config) -> tuple[LanListener, Sharing]:
-    if not config.web.guest_enabled or not guest.has_password():
+    if not config.web.guest_enabled or not accounts.all_accounts():
         raise SharingError(t("cli.share_needs_password"))
     try:
         cert, key = ensure_certificate(open_platform().host_addresses())

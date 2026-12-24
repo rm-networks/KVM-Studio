@@ -41,7 +41,7 @@ async def list_files(
     path: Annotated[str | None, Query()] = None,
     kind: Annotated[browse.Kind, Query()] = "disk",
 ) -> FileListing:
-    confined = getattr(request.state, "role", "owner") == "guest"
+    confined = getattr(request.state, "role", "owner") != "owner"
     found = await run_in_threadpool(browse.listing, ctx.config, path, kind, confined=confined)
     return FileListing(
         path=found.path,

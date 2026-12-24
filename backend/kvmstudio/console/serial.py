@@ -36,7 +36,8 @@ def open_serial(backend: Backend, uuid: str) -> SerialChannel:
 
 async def serial_console(websocket: WebSocket, uuid: str) -> None:
     ctx = get_context(websocket)
-    if socket_role(websocket) is None:
+    role = socket_role(websocket)
+    if role is None:
         await websocket.close(code=4401)
         return
     try:
@@ -63,6 +64,8 @@ async def serial_console(websocket: WebSocket, uuid: str) -> None:
             message = await websocket.receive()
             if message["type"] == "websocket.disconnect":
                 return
+            if role == "viewer":
+                continue  # it only looks
             data = message.get("bytes") or message.get("text", "").encode()
             await run_in_threadpool(channel.send, data)
 

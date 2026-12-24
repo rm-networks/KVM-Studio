@@ -7,7 +7,7 @@ import zlib
 
 import pytest
 
-from kvmstudio.console.rfb_filter import ClientStream
+from kvmstudio.console.rfb_filter import ClientStream, UnknownMessage
 
 HANDSHAKE = b"RFB 003.008\n" + b"\x01" + b"\x01"
 SET_ENCODINGS = struct.pack(">BxH3i", 2, 3, 7, -223, -308)
@@ -59,6 +59,24 @@ def test_version_3_3_sends_no_security_type() -> None:
 def test_an_unknown_message_turns_the_filter_off() -> None:
     data = HANDSHAKE + POINTER + b"\x99unknown" + RESIZE
     assert run([data], hold=True) == data
+
+
+def test_a_viewer_sends_nothing_that_acts() -> None:
+    looking = bytes([3]) + bytes(9)
+    acting = [
+        bytes([4]) + bytes(7),
+        bytes([5]) + bytes(5),
+        bytes([6, 0, 0, 0, 0, 0, 0, 2]) + b"hi",
+        bytes([250]) + bytes(3),
+        bytes([251]) + bytes(7),
+        bytes([255, 0]) + bytes(10),
+    ]
+    stream = ClientStream(lambda: False, only_look=True)
+    hello = b"RFB 003.008\n\x01\x01"
+    sent = stream.feed(hello + b"".join(looking + a for a in acting))
+    assert sent == hello + looking * len(acting)
+    with pytest.raises(UnknownMessage):
+        stream.feed(bytes([77]) + bytes([4]) + bytes(7))
 
 
 def test_the_decision_is_taken_per_message() -> None:

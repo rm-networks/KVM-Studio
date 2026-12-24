@@ -180,6 +180,9 @@ def clone_xml(plan: ClonePlan) -> str:
                 disk.remove(store)  # libvirt reads the overlay made just now
         else:
             disk_format.set_backing_store(disk, copy.dest_format, [])
+    # A PCI device goes to one VM at a time: it stays with the first.
+    for hostdev in root.findall("devices/hostdev[@type='pci']"):
+        hostdev.getparent().remove(hostdev)  # type: ignore[union-attr]
     for index, nic in enumerate(root.iterfind("devices/interface")):
         for mac in nic.findall("mac"):
             nic.remove(mac)  # libvirt gives a new one

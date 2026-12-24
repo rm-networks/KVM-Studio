@@ -3521,7 +3521,7 @@ export interface paths {
     };
     /**
      * Sessions
-     * @description Who is logged in with the guest account, the latest login first.
+     * @description Who is logged in, the latest login first.
      */
     get: operations["sessions_api_sharing_sessions_get"];
     put?: never;
@@ -3552,7 +3552,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/sharing/password": {
+  "/api/sharing/accounts/{name}": {
     parameters: {
       query?: never;
       header?: never;
@@ -3560,10 +3560,14 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
-    /** Set Password */
-    put: operations["set_password_api_sharing_password_put"];
+    /**
+     * Put Account
+     * @description Make an account, or change its password or what it may do.
+     */
+    put: operations["put_account_api_sharing_accounts__name__put"];
     post?: never;
-    delete?: never;
+    /** Delete Account */
+    delete: operations["delete_account_api_sharing_accounts__name__delete"];
     options?: never;
     head?: never;
     patch?: never;
@@ -3678,6 +3682,111 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/pci": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Pci Groups
+     * @description The devices of the host, by groups that go together.
+     */
+    get: operations["pci_groups_api_pci_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/vms/{uuid}/passthrough": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Of Vm */
+    get: operations["of_vm_api_vms__uuid__passthrough_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/vms/{uuid}/passthrough/pci": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Add Pci */
+    post: operations["add_pci_api_vms__uuid__passthrough_pci_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/vms/{uuid}/passthrough/pci/{address}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Remove Pci */
+    delete: operations["remove_pci_api_vms__uuid__passthrough_pci__address__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/vms/{uuid}/passthrough/folders": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Add Folder */
+    post: operations["add_folder_api_vms__uuid__passthrough_folders_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/vms/{uuid}/passthrough/folders/{name}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Remove Folder */
+    delete: operations["remove_folder_api_vms__uuid__passthrough_folders__name__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3709,6 +3818,16 @@ export interface components {
       problems: components["schemas"]["AccessProblem"][];
       /** Commands */
       commands: string[];
+    };
+    /** AccountChange */
+    AccountChange: {
+      /**
+       * Role
+       * @enum {string}
+       */
+      role: "guest" | "viewer";
+      /** Password */
+      password?: string | null;
     };
     /** ActionResult */
     ActionResult: {
@@ -3766,7 +3885,7 @@ export interface components {
        * @default owner
        * @enum {string}
        */
-      role: "owner" | "guest";
+      role: "owner" | "guest" | "viewer";
     };
     /** AutoSnapshotsChoice */
     AutoSnapshotsChoice: {
@@ -4309,6 +4428,10 @@ export interface components {
       network_addressing: boolean;
       /** Bridged Network */
       bridged_network: boolean;
+      /** Pci */
+      pci: boolean;
+      /** Shared Folders */
+      shared_folders: boolean;
       /** Dhcp Reservations */
       dhcp_reservations: boolean;
       /** Live Backup */
@@ -4457,15 +4580,12 @@ export interface components {
       /** Profile */
       profile: string;
     };
-    /** GuestPassword */
-    GuestPassword: {
-      /** Password */
-      password: string;
-    };
     /** GuestSession */
     GuestSession: {
       /** Id */
       id: string;
+      /** Account */
+      account: string;
       /** Address */
       address: string;
       /** Since */
@@ -4977,6 +5097,11 @@ export interface components {
     };
     /** Login */
     Login: {
+      /**
+       * User
+       * @default
+       */
+      user: string;
       /** Password */
       password: string;
     };
@@ -5003,7 +5128,7 @@ export interface components {
     /** Me */
     Me: {
       /** Role */
-      role: ("owner" | "guest") | null;
+      role: ("owner" | "guest" | "viewer") | null;
       /** Sharing */
       sharing: boolean;
     };
@@ -5182,6 +5307,18 @@ export interface components {
       gateway_ip?: string | null;
       /** Stop Vms */
       stop_vms?: ("shutdown" | "poweroff") | null;
+    };
+    /** NewFolder */
+    NewFolder: {
+      /** Name */
+      name: string;
+      /** Path */
+      path: string;
+      /**
+       * Read Only
+       * @default false
+       */
+      read_only: boolean;
     };
     /** NewIsoLibrary */
     NewIsoLibrary: {
@@ -5395,6 +5532,38 @@ export interface components {
       /** Present */
       present: boolean;
     };
+    /** Passthrough */
+    Passthrough: {
+      /** Pci */
+      pci: components["schemas"]["PciDevice"][];
+      /** Folders */
+      folders: components["schemas"]["SharedFolder"][];
+    };
+    /** PciChoice */
+    PciChoice: {
+      /** Group */
+      group: number;
+    };
+    /** PciDevice */
+    PciDevice: {
+      /** Address */
+      address: string;
+      /** Name */
+      name: string;
+      /** Kind */
+      kind: string;
+    };
+    /** PciGroup */
+    PciGroup: {
+      /** Id */
+      id: number;
+      /** Devices */
+      devices: components["schemas"]["PciDevice"][];
+      /** In Use */
+      in_use: string[];
+      /** Vms */
+      vms: string[];
+    };
     /** PeerConnect */
     PeerConnect: {
       /** Host */
@@ -5404,6 +5573,11 @@ export interface components {
        * @default 60443
        */
       port: number;
+      /**
+       * User
+       * @default
+       */
+      user: string;
       /**
        * Password
        * @default
@@ -5436,6 +5610,8 @@ export interface components {
       host: string;
       /** Port */
       port: number;
+      /** User */
+      user: string;
       /** Connected */
       connected: boolean;
       /**
@@ -6292,6 +6468,27 @@ export interface components {
       /** Networks */
       networks: components["schemas"]["DefaultNetwork"][];
     };
+    /** SharedFolder */
+    SharedFolder: {
+      /** Name */
+      name: string;
+      /** Path */
+      path: string;
+      /** Read Only */
+      read_only: boolean;
+      /** As Root */
+      as_root: boolean;
+    };
+    /** SharingAccount */
+    SharingAccount: {
+      /** Name */
+      name: string;
+      /**
+       * Role
+       * @enum {string}
+       */
+      role: "guest" | "viewer";
+    };
     /** SharingState */
     SharingState: {
       /** Enabled */
@@ -6302,8 +6499,8 @@ export interface components {
       problem: string | null;
       /** Https Port */
       https_port: number;
-      /** Has Password */
-      has_password: boolean;
+      /** Accounts */
+      accounts: components["schemas"]["SharingAccount"][];
       /** Addresses */
       addresses: string[];
       /** Fingerprint */
@@ -26967,18 +27164,103 @@ export interface operations {
       };
     };
   };
-  set_password_api_sharing_password_put: {
+  put_account_api_sharing_accounts__name__put: {
     parameters: {
       query?: never;
       header?: never;
-      path?: never;
+      path: {
+        name: string;
+      };
       cookie?: never;
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["GuestPassword"];
+        "application/json": components["schemas"]["AccountChange"];
       };
     };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  delete_account_api_sharing_accounts__name__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
     responses: {
       /** @description Successful Response */
       204: {
@@ -27532,6 +27814,509 @@ export interface operations {
         uuid: string;
         bus: number;
         device: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  pci_groups_api_pci_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PciGroup"][];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  of_vm_api_vms__uuid__passthrough_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        uuid: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Passthrough"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  add_pci_api_vms__uuid__passthrough_pci_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        uuid: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PciChoice"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  remove_pci_api_vms__uuid__passthrough_pci__address__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        uuid: string;
+        address: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  add_folder_api_vms__uuid__passthrough_folders_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        uuid: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewFolder"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SharedFolder"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  remove_folder_api_vms__uuid__passthrough_folders__name__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        uuid: string;
+        name: string;
       };
       cookie?: never;
     };

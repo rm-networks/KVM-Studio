@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { isPeerId, type CdromDevice, type UsbDevice, type VmSummary } from "../../api/client";
 import { type MenuEntry, item, sep, sub } from "../../components/menuModel";
 import { baseName } from "../../platform/paths";
+import { onlyLooks } from "../../platform/viewer";
 import { useConsole } from "../console/consoleRegistry";
 import { hotkeyKeys, hotkeyLabel, useHotkeys } from "../console/hotkeys";
 import { formatSize } from "../iso-picker/isoTree";
@@ -53,7 +54,7 @@ export function useVmMenu(
   // A VM of another KVM Studio: nothing that involves the files of this computer.
   const here = vm === null || !isPeerId(vm.uuid);
   const m = (key: string) => t(`menu.${key}`);
-  const on = (run: (vm: VmSummary) => void) => (vm ? () => run(vm) : undefined);
+  const on = (run: (vm: VmSummary) => void) => (vm && !onlyLooks() ? () => run(vm) : undefined);
 
   const power = powerActions((a) => vm !== null && vmAllows(vm, a)).map((action) =>
     item(
@@ -96,7 +97,7 @@ export function useVmMenu(
       kind: "check",
       label: details.length ? `${device.name} (${details.join(", ")})` : device.name,
       checked: inThis,
-      disabled: elsewhere || vm?.state !== "running",
+      disabled: elsewhere || vm?.state !== "running" || onlyLooks(),
       onChange: () => vm && commands?.usb(vm, device, !inThis),
     };
   });
@@ -171,24 +172,20 @@ export function useVmMenu(
   ];
 
   return [
-    item(
-      m("openTab"),
-      undefined,
-      on((v) => commands?.openTab(v)),
-    ),
+    item(m("openTab"), undefined, vm ? () => commands?.openTab(vm) : undefined),
     sep,
     sub(m("power"), vm ? power : undefined),
     sub(m("removable"), removable.length ? removable : undefined),
     sep,
     sub(
       m("sendKey"),
-      vmConsole && hotkeys.length
+      vmConsole && hotkeys.length && !onlyLooks()
         ? hotkeys.map((h) =>
             item(hotkeyLabel(h, t), undefined, () => vmConsole.sendKeys(hotkeyKeys(h))),
           )
         : undefined,
     ),
-    item(m("grab"), ["Ctrl", "G"], vmConsole ? () => vmConsole.grab() : undefined),
+    item(m("grab"), ["Ctrl", "G"], vmConsole && !onlyLooks() ? () => vmConsole.grab() : undefined),
     sep,
     item(
       m("snapshotManager"),

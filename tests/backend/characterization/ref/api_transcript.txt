@@ -342,6 +342,7 @@ status: 200
 ### GET /api/sharing
 status: 200
 answer: {
+ "accounts": [],
  "active": false,
  "addresses": [
   "192.0.2.10"
@@ -350,7 +351,6 @@ answer: {
  "fingerprint": "",
  "firewall": null,
  "guests": 0,
- "has_password": false,
  "https_port": 60443,
  "problem": null
 }

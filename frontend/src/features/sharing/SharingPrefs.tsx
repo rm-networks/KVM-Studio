@@ -2,24 +2,18 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, type Config, type SharingState } from "../../api/client";
-import { useNotifier } from "../../components/notifier";
-
+import { Accounts } from "./Accounts";
 import { GuestList } from "./GuestList";
-
-const MIN_PASSWORD = 8;
 
 interface Props {
   web: Config["web"];
   onChange: (web: Config["web"]) => void;
 }
 
-/** Preferences > Interface: LAN sharing and the guest password (F-100, F-105). */
+/** Preferences > Interface: LAN sharing and its accounts (F-100, F-105). */
 export function SharingPrefs({ web, onChange }: Props) {
   const { t } = useTranslation();
-  const { notify, notifyError } = useNotifier();
   const [state, setState] = useState<SharingState | null>(null);
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
 
   const load = () =>
     api
@@ -31,26 +25,13 @@ export function SharingPrefs({ web, onChange }: Props) {
     void load();
   }, []);
 
-  const savePassword = () => {
-    setBusy(true);
-    api
-      .setGuestPassword(password)
-      .then(() => {
-        setPassword("");
-        notify(t("sharing.passwordSet"));
-        void load();
-      })
-      .catch((err: unknown) => notifyError(t("sharing.password"), err))
-      .finally(() => setBusy(false));
-  };
-
   return (
     <>
       <label className="prefs-check">
         <input
           type="checkbox"
           checked={web.share_on_lan}
-          disabled={!state?.has_password && !web.share_on_lan}
+          disabled={!state?.accounts.length && !web.share_on_lan}
           onChange={(e) => onChange({ ...web, share_on_lan: e.target.checked })}
         />
         {t("sharing.enable")}
@@ -66,28 +47,7 @@ export function SharingPrefs({ web, onChange }: Props) {
           onChange={(e) => onChange({ ...web, https_port: Number(e.target.value) })}
         />
       </label>
-      <div className="prefs-field prefs-inline prefs-indent">
-        <span>{t("sharing.password")}</span>
-        <input
-          type="password"
-          autoComplete="new-password"
-          value={password}
-          aria-label={t("sharing.password")}
-          placeholder={state?.has_password ? t("sharing.passwordKept") : ""}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        <button
-          type="button"
-          className="button"
-          disabled={busy || password.length < MIN_PASSWORD}
-          onClick={savePassword}
-        >
-          {t("sharing.setPassword")}
-        </button>
-      </div>
-      <p className="prefs-muted prefs-indent">
-        {state?.has_password ? t("sharing.passwordHint") : t("sharing.noPassword")}
-      </p>
+      {state && <Accounts accounts={state.accounts} onChange={load} />}
       {state?.problem && (
         <p className="note note-warn prefs-indent" role="alert">
           {state.problem}

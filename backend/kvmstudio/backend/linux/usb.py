@@ -33,7 +33,7 @@ SWAPS = Path("/proc/swaps")
 _PARSER = etree.XMLParser(resolve_entities=False, remove_blank_text=True)
 
 
-def _read(path: Path) -> str:
+def read(path: Path) -> str:
     try:
         return path.read_text(encoding="utf-8", errors="replace").strip()
     except OSError:
@@ -45,35 +45,39 @@ def _unescape(field_: str) -> str:
     return field_.encode().decode("unicode_escape").encode("latin-1").decode(errors="replace")
 
 
-def _mounts(mountinfo: Path) -> dict[str, list[str]]:
+def read_mounts(mountinfo: Path) -> dict[str, list[str]]:
     by_dev: dict[str, list[str]] = {}
-    for line in _read(mountinfo).splitlines():
+    for line in read(mountinfo).splitlines():
         parts = line.split()
         if len(parts) > 4:
             by_dev.setdefault(parts[2], []).append(_unescape(parts[4]))
     return by_dev
 
 
-def _swaps(swaps: Path) -> set[str]:
-    return {line.split()[0].rsplit("/", 1)[-1] for line in _read(swaps).splitlines()[1:] if line}
+def read_swaps(swaps: Path) -> set[str]:
+    return {line.split()[0].rsplit("/", 1)[-1] for line in read(swaps).splitlines()[1:] if line}
 
 
 def _classes(dev: Path) -> set[str]:
-    return {_read(iface / "bInterfaceClass") for iface in dev.glob(f"{dev.name}:*")}
+    return {read(iface / "bInterfaceClass") for iface in dev.glob(f"{dev.name}:*")}
+
+
+def connected(card: Path) -> bool:
+    """A network card in use; many USB ones never say more than "unknown" once up."""
+    return read(card / "operstate") in ("up", "unknown")
 
 
 def _networks(dev: Path) -> list[str]:
     """The network cards the kernel made of it that are connected."""
-    cards = dev.glob(f"{dev.name}:*/net/*")
-    return sorted(card.name for card in cards if _read(card / "operstate") == "up")
+    return sorted(card.name for card in dev.glob(f"{dev.name}:*/net/*") if connected(card))
 
 
 def host_devices(
     sysfs: Path = SYSFS, mountinfo: Path = MOUNTINFO, swaps: Path = SWAPS
 ) -> list[UsbDevice]:
     """USB devices plugged into the host, with their disks."""
-    mounts = _mounts(mountinfo)
-    swapped = _swaps(swaps)
+    mounts = read_mounts(mountinfo)
+    swapped = read_swaps(swaps)
     blocks = []
     for block in sorted((sysfs / "class" / "block").glob("*")):
         if (block / "partition").exists():
@@ -83,17 +87,17 @@ def host_devices(
     for dev in sorted((sysfs / "bus" / "usb" / "devices").glob("*")):
         if ":" in dev.name or not (dev / "busnum").exists():
             continue
-        if _read(dev / "bDeviceClass") == HUB:
+        if read(dev / "bDeviceClass") == HUB:
             continue
         classes = _classes(dev)
         real = dev.resolve()
         usb = UsbDevice(
-            bus=int(_read(dev / "busnum") or 0),
-            device=int(_read(dev / "devnum") or 0),
-            vendor_id=_read(dev / "idVendor"),
-            product_id=_read(dev / "idProduct"),
-            name=" ".join(p for p in (_read(dev / "manufacturer"), _read(dev / "product")) if p)
-            or f"{_read(dev / 'idVendor')}:{_read(dev / 'idProduct')}",
+            bus=int(read(dev / "busnum") or 0),
+            device=int(read(dev / "devnum") or 0),
+            vendor_id=read(dev / "idVendor"),
+            product_id=read(dev / "idProduct"),
+            name=" ".join(p for p in (read(dev / "manufacturer"), read(dev / "product")) if p)
+            or f"{read(dev / 'idVendor')}:{read(dev / 'idProduct')}",
             size=0,
             in_use=_networks(dev),
             is_input=INPUT in classes,
@@ -103,10 +107,10 @@ def host_devices(
                 continue
             node = sysfs / "class" / "block" / name
             usb.disks.append(name)
-            usb.size += int(_read(node / "size") or 0) * 512
+            usb.size += int(read(node / "size") or 0) * 512
             parts = [node, *sorted(p for p in node.glob(f"{name}*") if (p / "partition").exists())]
             for part in parts:
-                usb.mountpoints += mounts.get(_read(part / "dev"), [])
+                usb.mountpoints += mounts.get(read(part / "dev"), [])
                 if part.name in swapped:
                     usb.in_use.append(f"swap ({part.name})")
                 usb.in_use += sorted(h.name for h in (part / "holders").glob("*"))

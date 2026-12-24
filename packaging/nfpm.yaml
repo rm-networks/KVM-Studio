@@ -51,6 +51,8 @@ overrides:
       - firewalld
       # Passwords of servers in the keyring, when asked for.
       - libsecret
+      # Shared folders.
+      - virtiofsd
   deb:
     # Debian 13 and Ubuntu 26.04 LTS package names.
     depends:
@@ -82,6 +84,7 @@ overrides:
     recommends:
       - firewalld | ufw
       - libsecret-tools
+      - virtiofsd
 
 contents:
   - dst: /opt/kvm-studio
@@ -100,6 +103,11 @@ contents:
       mode: 0755
   - src: packaging/bin/kvmstudio-helper
     dst: /opt/kvm-studio/bin/kvmstudio-helper
+    file_info:
+      mode: 0755
+  # Started by libvirt, which AppArmor lets run programs of /usr/bin only.
+  - src: packaging/bin/kvm-studio-virtiofsd
+    dst: /usr/bin/kvm-studio-virtiofsd
     file_info:
       mode: 0755
   - src: /opt/kvm-studio/bin/kvm-studio

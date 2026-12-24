@@ -31,6 +31,7 @@ export type EsxiNetwork = components["schemas"]["EsxiNetwork"];
 export type EsxiNetworkCreate = components["schemas"]["EsxiNetworkCreate"];
 export type PveTransfer = components["schemas"]["TransferRequest"];
 export type PeerInfo = components["schemas"]["PeerInfo"];
+export type SharingAccount = components["schemas"]["SharingAccount"];
 export type PeerConnect = components["schemas"]["PeerConnect"];
 export type HostCard = components["schemas"]["HostCard"];
 // Fields with a default on the server stay optional here.
@@ -91,6 +92,9 @@ export type ActivityEntry = components["schemas"]["ActivityEntry"];
 export type ImportPlan = components["schemas"]["ImportPlan"];
 export type ImportRequest = components["schemas"]["ImportRequest"];
 export type TaskInfo = components["schemas"]["TaskInfo"];
+export type PciGroup = components["schemas"]["PciGroup"];
+export type Passthrough = components["schemas"]["Passthrough"];
+export type SharedFolder = components["schemas"]["SharedFolder"];
 export type ExportFormat = NonNullable<components["schemas"]["ExportRequest"]["format"]>;
 export type PveAccess = components["schemas"]["PveAccess"];
 export type PvePermission = components["schemas"]["PvePermission"];
@@ -219,14 +223,18 @@ const pveVmPath = (server: string, vmid: number) => `${pvePath(server)}/vms/${vm
 export const api = {
   info: () => request<AppInfo>("GET", "/api/info"),
   me: () => request<AuthMe>("GET", "/api/auth/me"),
-  login: (password: string) => request<undefined>("POST", "/api/auth/login", { password }),
+  login: (user: string, password: string) =>
+    request<undefined>("POST", "/api/auth/login", { user, password }),
   logout: () => request<undefined>("POST", "/api/auth/logout"),
   sharing: () => request<SharingState>("GET", "/api/sharing"),
   guestSessions: () => request<GuestSession[]>("GET", "/api/sharing/sessions"),
   closeGuestSession: (id: string) =>
     request<undefined>("DELETE", `/api/sharing/sessions/${encodeURIComponent(id)}`),
-  setGuestPassword: (password: string) =>
-    request<undefined>("PUT", "/api/sharing/password", { password }),
+  /** Makes the account, or changes it: without a password it keeps its own. */
+  putAccount: (name: string, change: { role: SharingAccount["role"]; password?: string }) =>
+    request<undefined>("PUT", `/api/sharing/accounts/${encodeURIComponent(name)}`, change),
+  deleteAccount: (name: string) =>
+    request<undefined>("DELETE", `/api/sharing/accounts/${encodeURIComponent(name)}`),
   listVms: (scope?: string) =>
     request<VmSummary[]>("GET", scoped("/vms", scope)).then((vms) =>
       prefixOf(scope) === undefined
@@ -380,6 +388,16 @@ export const api = {
     request<UsbDevice>("POST", `${vmPath(uuid)}/usb`, { bus, device }),
   disconnectUsb: (uuid: string, bus: number, device: number) =>
     request<undefined>("DELETE", `${vmPath(uuid)}/usb/${bus}/${device}`),
+  passthrough: (uuid: string) => request<Passthrough>("GET", `${vmPath(uuid)}/passthrough`),
+  pciGroups: () => request<PciGroup[]>("GET", "/api/pci"),
+  addPci: (uuid: string, group: number) =>
+    request<undefined>("POST", `${vmPath(uuid)}/passthrough/pci`, { group }),
+  removePci: (uuid: string, address: string) =>
+    request<undefined>("DELETE", `${vmPath(uuid)}/passthrough/pci/${encodeURIComponent(address)}`),
+  shareFolder: (uuid: string, folder: { name: string; path: string; read_only: boolean }) =>
+    request<SharedFolder>("POST", `${vmPath(uuid)}/passthrough/folders`, folder),
+  unshareFolder: (uuid: string, name: string) =>
+    request<undefined>("DELETE", `${vmPath(uuid)}/passthrough/folders/${encodeURIComponent(name)}`),
   changeMedia: (uuid: string, target: string, path: string | null) =>
     request<undefined>("PUT", `${vmPath(uuid)}/cdroms/${encodeURIComponent(target)}`, { path }),
   diskSize: (uuid: string, target: string) =>

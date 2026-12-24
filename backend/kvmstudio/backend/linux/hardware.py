@@ -71,7 +71,7 @@ def read(xml: str, active: bool) -> Hardware:
     return hw
 
 
-def _domain(c: libvirt.virConnect, uuid: str) -> tuple[libvirt.virDomain, etree._Element]:
+def domain_xml(c: libvirt.virConnect, uuid: str) -> tuple[libvirt.virDomain, etree._Element]:
     dom = c.lookupByUUIDString(uuid)
     return dom, etree.fromstring(
         dom.XMLDesc(libvirt.VIR_DOMAIN_XML_INACTIVE).encode(), parser=_PARSER
@@ -92,7 +92,7 @@ def set_cpu_memory(conn: LibvirtConnection, uuid: str, memory_mib: int, vcpus: i
     """New memory and vCPU count for the next boot; True if a restart is needed."""
 
     def op(c: libvirt.virConnect) -> bool:
-        dom, root = _domain(c, uuid)
+        dom, root = domain_xml(c, uuid)
         for tag in ("memory", "currentMemory"):
             el = root.find(tag)
             if el is None:
@@ -119,7 +119,7 @@ def set_notes(conn: LibvirtConnection, uuid: str, notes: str) -> None:
     """The VM notes, in libvirt's own description element (virt-manager shows it too)."""
 
     def op(c: libvirt.virConnect) -> None:
-        dom, root = _domain(c, uuid)
+        dom, root = domain_xml(c, uuid)
         el = root.find("description")
         if notes and el is None:
             el = etree.Element("description")
@@ -172,7 +172,7 @@ def add_nic(conn: LibvirtConnection, uuid: str, network: str, model: NicModel) -
     def op(c: libvirt.virConnect) -> Nic:
         if network not in {n.name() for n in c.listAllNetworks()}:
             raise NotFound("libvirt.no_network", f"network {network} not found")
-        dom, root = _domain(c, uuid)
+        dom, root = domain_xml(c, uuid)
         devices = root.find("devices")
         if devices is None:
             devices = etree.SubElement(root, "devices")
@@ -211,7 +211,7 @@ def _find_nic(root: etree._Element, mac: str) -> etree._Element:
 
 def remove_nic(conn: LibvirtConnection, uuid: str, mac: str) -> None:
     def op(c: libvirt.virConnect) -> None:
-        dom, root = _domain(c, uuid)
+        dom, root = domain_xml(c, uuid)
         iface = _find_nic(root, mac)
         if dom.isActive():
             live = etree.fromstring(dom.XMLDesc(0).encode(), parser=_PARSER)
@@ -228,7 +228,7 @@ def new_mac(conn: LibvirtConnection, uuid: str, mac: str) -> str:
     """Give a card a new address, unused by every VM; the VM must be off."""
 
     def op(c: libvirt.virConnect) -> str:
-        dom, root = _domain(c, uuid)
+        dom, root = domain_xml(c, uuid)
         if dom.isActive():
             # The card would keep its old address until a cold restart.
             raise Conflict("vm.not_shut_off", "Power the virtual machine off first")
@@ -286,7 +286,7 @@ def update_nic(
     def op(c: libvirt.virConnect) -> bool:
         if network is not None and network not in {n.name() for n in c.listAllNetworks()}:
             raise NotFound("libvirt.no_network", f"network {network} not found")
-        dom, root = _domain(c, uuid)
+        dom, root = domain_xml(c, uuid)
         _edit_nic(_find_nic(root, mac), network, model, connected)
         restart = False
         if dom.isActive():
@@ -311,7 +311,7 @@ def add_cdrom_drive(conn: LibvirtConnection, uuid: str, path: str | None) -> tup
     """Add a SATA CD/DVD drive to the config; returns its target and whether a restart is due."""
 
     def op(c: libvirt.virConnect) -> tuple[str, bool]:
-        dom, root = _domain(c, uuid)
+        dom, root = domain_xml(c, uuid)
         devices = root.find("devices")
         if devices is None:
             devices = etree.SubElement(root, "devices")
@@ -374,7 +374,7 @@ def set_media(conn: LibvirtConnection, uuid: str, target: str, path: str | None)
 
 def remove_cdrom(conn: LibvirtConnection, uuid: str, target: str) -> bool:
     def op(c: libvirt.virConnect) -> bool:
-        dom, root = _domain(c, uuid)
+        dom, root = domain_xml(c, uuid)
         for disk in root.iterfind("devices/disk[@device='cdrom']"):
             t = disk.find("target")
             if t is not None and t.get("dev") == target:

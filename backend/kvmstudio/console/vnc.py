@@ -37,11 +37,11 @@ def open_console(backend: Backend, uuid: str) -> socket.socket:
 SHARED_FROM = 2
 
 
-async def _pump(websocket: WebSocket, sock: socket.socket, uuid: str) -> None:
+async def _pump(websocket: WebSocket, sock: socket.socket, uuid: str, *, only_look: bool) -> None:
     sock.setblocking(False)
     reader, writer = await asyncio.open_connection(sock=sock)
     viewers: dict[str, int] = websocket.app.state.viewers
-    stream = ClientStream(lambda: viewers.get(uuid, 0) >= SHARED_FROM)
+    stream = ClientStream(lambda: viewers.get(uuid, 0) >= SHARED_FROM, only_look=only_look)
 
     async def to_vm() -> None:
         while True:
@@ -74,7 +74,8 @@ async def _pump(websocket: WebSocket, sock: socket.socket, uuid: str) -> None:
 
 async def vnc_console(websocket: WebSocket, uuid: str) -> None:
     ctx = get_context(websocket)
-    if socket_role(websocket) is None:
+    role = socket_role(websocket)
+    if role is None:
         await websocket.close(code=4401)
         return
     try:
@@ -89,7 +90,7 @@ async def vnc_console(websocket: WebSocket, uuid: str) -> None:
     await websocket.accept(subprotocol=ACCEPTED_PROTOCOL)
     _viewers(websocket, uuid, +1)
     try:
-        await _pump(websocket, sock, uuid)
+        await _pump(websocket, sock, uuid, only_look=role == "viewer")
     finally:
         sock.close()
         _viewers(websocket, uuid, -1)

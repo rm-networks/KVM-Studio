@@ -6,7 +6,7 @@ import { useNotifier } from "../../components/notifier";
 
 const REFRESH_MS = 5000;
 
-/** Who is logged in with the guest account, each with a way to log them out. */
+/** Who is logged in, each with a way to log them out. */
 export function GuestList({ onChange }: { onChange: () => void }) {
   const { t, i18n } = useTranslation();
   const { notifyError } = useNotifier();
@@ -40,6 +40,7 @@ export function GuestList({ onChange }: { onChange: () => void }) {
       <table className="table table-controls">
         <thead>
           <tr>
+            <th>{t("sharing.name")}</th>
             <th>{t("sharing.address")}</th>
             <th>{t("sharing.since")}</th>
             <th>{t("sharing.lastSeen")}</th>
@@ -49,6 +50,7 @@ export function GuestList({ onChange }: { onChange: () => void }) {
         <tbody>
           {sessions.map((session) => (
             <tr key={session.id}>
+              <td>{session.account}</td>
               <td className="mono">{session.address}</td>
               <td>{time(session.since)}</td>
               <td>{time(session.last_seen)}</td>

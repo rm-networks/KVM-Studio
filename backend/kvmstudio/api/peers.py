@@ -8,7 +8,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from ..auth.guest import MAX_PASSWORD
+from ..auth.accounts import MAX_PASSWORD
 from ..context import Context
 from ..errors import ApiException
 from ..peers import transfer
@@ -33,6 +33,7 @@ class PeerInfo(BaseModel):
     id: str
     host: str
     port: int
+    user: str
     connected: bool
     # Its password is in the keyring of the system.
     saved: bool = False
@@ -41,6 +42,8 @@ class PeerInfo(BaseModel):
 class PeerConnect(BaseModel):
     host: str = Field(max_length=255)
     port: int = Field(default=DEFAULT_PORT, ge=1, le=65535)
+    # The account there; empty: "guest".
+    user: str = Field(default="", max_length=64)
     # Empty: the one the keyring holds for this KVM Studio.
     password: str = Field(default="", max_length=MAX_PASSWORD)
     # Keep it in the keyring of the system, or no longer; None: as it was.
@@ -59,6 +62,7 @@ def _info(peers: Peers, peer: Peer) -> PeerInfo:
         id=peer.id,
         host=peer.host,
         port=peer.port,
+        user=peer.user,
         connected=peers.connected(peer.id),
         saved=peer.saved,
     )
@@ -76,7 +80,9 @@ def connect(request: Request, body: PeerConnect) -> PeerInfo:
     activity.about(body.host)
 
     def connect(password: str) -> Peer:
-        return peers.connect(body.host, body.port, password, body.accepted_fingerprint)
+        return peers.connect(
+            body.host, body.port, password, body.accepted_fingerprint, user=body.user
+        )
 
     known = peers.known(body.host, body.port)
     return _info(

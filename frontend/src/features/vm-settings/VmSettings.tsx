@@ -1,7 +1,9 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   Cpu,
+  CircuitBoard,
   Disc3,
+  FolderSymlink,
   HardDrive,
   MemoryStick,
   Network as NetworkIcon,
@@ -12,6 +14,8 @@ import { useTranslation } from "react-i18next";
 
 import {
   api,
+  isPeerId,
+  type Passthrough,
   type Hardware,
   type HardwareNic,
   type HostCapabilities,
@@ -24,12 +28,15 @@ import { Dialog } from "../../components/Dialog";
 import { MemoryField } from "../../components/MemoryField";
 import { nominalHost } from "../../components/memorySizes";
 import { useNotifier } from "../../components/notifier";
+import { features } from "../../platform/features";
 import { baseName } from "../../platform/paths";
 import { IsoPicker } from "../iso-picker/IsoPicker";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { OptionsTab } from "./OptionsTab";
 import { type OptionsDraft, draftOf, optionsChange, risky } from "./optionsDraft";
 import { AddDiskDialog } from "./AddDiskDialog";
+import { AddFolderDialog } from "./AddFolderDialog";
+import { AddPciDialog } from "./AddPciDialog";
 import { DiskPanel } from "./DiskPanel";
 import { RemoveDiskDialog } from "./RemoveDiskDialog";
 import "./VmSettings.css";
@@ -39,7 +46,18 @@ type Selection =
   | { kind: "cpu" }
   | { kind: "disk"; target: string }
   | { kind: "cdrom"; target: string }
-  | { kind: "nic"; mac: string };
+  | { kind: "nic"; mac: string }
+  | { kind: "folder"; name: string }
+  | { kind: "pci"; address: string };
+
+const NOTHING: Passthrough = { pci: [], folders: [] };
+
+const CONFIRM = {
+  nic: "settings.confirmRemoveNic",
+  cdrom: "settings.confirmRemoveCdrom",
+  folder: "folders.confirmRemove",
+  pci: "pci.confirmRemove",
+};
 
 interface NicEdit {
   network: string | null;
@@ -51,7 +69,14 @@ function fileName(path: string | null): string | null {
   return path ? baseName(path) : null;
 }
 
-export function VmSettings({ vm, onClose }: { vm: VmSummary; onClose: () => void }) {
+interface Props {
+  vm: VmSummary;
+  /** False for a guest of LAN sharing: nothing of this computer goes to a VM. */
+  owner?: boolean;
+  onClose: () => void;
+}
+
+export function VmSettings({ vm, owner = true, onClose }: Props) {
   const { t } = useTranslation();
   const { notify, notifyError } = useNotifier();
   const [hw, setHw] = useState<Hardware | null>(null);
@@ -65,6 +90,9 @@ export function VmSettings({ vm, onClose }: { vm: VmSummary; onClose: () => void
   const [picking, setPicking] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Selection | null>(null);
   const [addingDisk, setAddingDisk] = useState(false);
+  const mine = owner && !isPeerId(vm.uuid) && (features().pci || features().shared_folders);
+  const [given, setGiven] = useState<Passthrough>(NOTHING);
+  const [adding, setAdding] = useState<"folder" | "pci" | null>(null);
   const [tab, setTab] = useState<"hardware" | "options">("hardware");
   const [opts, setOpts] = useState<VmOptions | null>(null);
   const [optDraft, setOptDraft] = useState<OptionsDraft | null>(null);
@@ -85,13 +113,18 @@ export function VmSettings({ vm, onClose }: { vm: VmSummary; onClose: () => void
 
   const reload = useCallback(
     () =>
-      Promise.all([api.hardware(vm.uuid), api.options(vm.uuid)])
-        .then(([h, o]) => {
+      Promise.all([
+        api.hardware(vm.uuid),
+        api.options(vm.uuid),
+        mine ? api.passthrough(vm.uuid) : NOTHING,
+      ])
+        .then(([h, o, g]) => {
           receive(h);
           receiveOptions(o);
+          setGiven(g);
         })
         .catch((err: unknown) => notifyError(t("settings.title", { name: vm.name }), err)),
-    [vm.uuid, vm.name, receive, receiveOptions, notifyError, t],
+    [vm.uuid, vm.name, mine, receive, receiveOptions, notifyError, t],
   );
 
   // The texts change identity whenever the preferences are saved, from this
@@ -109,11 +142,13 @@ export function VmSettings({ vm, onClose }: { vm: VmSummary; onClose: () => void
       api.host(vm.uuid),
       api.networks(vm.uuid),
       api.options(vm.uuid),
+      mine ? api.passthrough(vm.uuid) : NOTHING,
     ])
-      .then(([h, caps, nets, o]) => {
+      .then(([h, caps, nets, o, g]) => {
         if (cancelled) return;
         receive(h);
         receiveOptions(o);
+        setGiven(g);
         setHost(caps);
         setNetworks(nets);
       })
@@ -121,7 +156,7 @@ export function VmSettings({ vm, onClose }: { vm: VmSummary; onClose: () => void
     return () => {
       cancelled = true;
     };
-  }, [vm.uuid, receive, receiveOptions]);
+  }, [vm.uuid, mine, receive, receiveOptions]);
 
   const nicOf = (n: HardwareNic): NicEdit =>
     nicEdits[n.mac] ?? { network: n.network, model: n.model, connected: n.connected };
@@ -231,11 +266,30 @@ export function VmSettings({ vm, onClose }: { vm: VmSummary; onClose: () => void
           label: t("settings.nic", { index: i + 1 }),
           summary: `${nicOf(n).network ?? "-"}${nicOf(n).connected ? "" : ` (${t("settings.unplugged")})`}`,
         })),
+        ...given.folders.map((f) => ({
+          sel: { kind: "folder" as const, name: f.name },
+          icon: FolderSymlink,
+          label: t("folders.title"),
+          summary: f.name,
+        })),
+        ...given.pci.map((d) => ({
+          sel: { kind: "pci" as const, address: d.address },
+          icon: CircuitBoard,
+          label: t("pci.title"),
+          summary: d.name,
+        })),
       ]
     : [];
   const same = (a: Selection, b: Selection) => JSON.stringify(a) === JSON.stringify(b);
   const removable =
-    selection.kind === "cdrom" || selection.kind === "nic" || selection.kind === "disk";
+    selection.kind === "cdrom" ||
+    selection.kind === "nic" ||
+    selection.kind === "disk" ||
+    ((selection.kind === "folder" || selection.kind === "pci") && hw?.active === false);
+  const folder =
+    selection.kind === "folder" ? given.folders.find((f) => f.name === selection.name) : undefined;
+  const pci =
+    selection.kind === "pci" ? given.pci.find((d) => d.address === selection.address) : undefined;
 
   const nic = selection.kind === "nic" ? hw?.nics.find((n) => n.mac === selection.mac) : undefined;
   const cdrom =
@@ -349,6 +403,26 @@ export function VmSettings({ vm, onClose }: { vm: VmSummary; onClose: () => void
                       <span className="menu-indicator" />
                       <span className="menu-label">{t("settings.addCdrom")}</span>
                     </DropdownMenu.Item>
+                    {mine && features().shared_folders && (
+                      <DropdownMenu.Item
+                        className="menu-item"
+                        disabled={hw?.active}
+                        onSelect={() => setAdding("folder")}
+                      >
+                        <span className="menu-indicator" />
+                        <span className="menu-label">{t("folders.title")}</span>
+                      </DropdownMenu.Item>
+                    )}
+                    {mine && features().pci && (
+                      <DropdownMenu.Item
+                        className="menu-item"
+                        disabled={hw?.active}
+                        onSelect={() => setAdding("pci")}
+                      >
+                        <span className="menu-indicator" />
+                        <span className="menu-label">{t("pci.title")}</span>
+                      </DropdownMenu.Item>
+                    )}
                   </DropdownMenu.Content>
                 </DropdownMenu.Portal>
               </DropdownMenu.Root>
@@ -422,6 +496,32 @@ export function VmSettings({ vm, onClose }: { vm: VmSummary; onClose: () => void
                     {t("menu.eject")}
                   </button>
                 </div>
+              </fieldset>
+            )}
+            {folder && (
+              <fieldset className="group">
+                <legend>{t("folders.title")}</legend>
+                <p className="mono">{folder.path}</p>
+                {folder.read_only && <p>{t("folders.onlyRead")}</p>}
+                {folder.as_root && (
+                  <p className="note note-warn">
+                    <TriangleAlert aria-hidden />
+                    <span>{t("folders.asRoot")}</span>
+                  </p>
+                )}
+                <p>{t("folders.mount")}</p>
+                <pre className="mono settings-command">
+                  {`sudo mount -t virtiofs ${folder.name} /mnt`}
+                </pre>
+                <p className="muted">{t("folders.windows")}</p>
+              </fieldset>
+            )}
+            {pci && (
+              <fieldset className="group">
+                <legend>{t("pci.title")}</legend>
+                <p>{pci.name}</p>
+                <p className="mono">{pci.address}</p>
+                <p className="muted">{t("pci.given")}</p>
               </fieldset>
             )}
             {nic && (
@@ -546,6 +646,26 @@ export function VmSettings({ vm, onClose }: { vm: VmSummary; onClose: () => void
           }}
         />
       )}
+      {adding === "folder" && (
+        <AddFolderDialog
+          uuid={vm.uuid}
+          onCancel={() => setAdding(null)}
+          onAdded={(name) => {
+            setAdding(null);
+            void reload().then(() => setSelection({ kind: "folder", name }));
+          }}
+        />
+      )}
+      {adding === "pci" && (
+        <AddPciDialog
+          uuid={vm.uuid}
+          onCancel={() => setAdding(null)}
+          onAdded={() => {
+            setAdding(null);
+            void reload();
+          }}
+        />
+      )}
       {removing?.kind === "disk" && (
         <RemoveDiskDialog
           uuid={vm.uuid}
@@ -562,11 +682,7 @@ export function VmSettings({ vm, onClose }: { vm: VmSummary; onClose: () => void
       {removing && removing.kind !== "disk" && (
         <ConfirmDialog
           title={t("settings.remove")}
-          message={
-            removing.kind === "nic"
-              ? t("settings.confirmRemoveNic")
-              : t("settings.confirmRemoveCdrom")
-          }
+          message={t(CONFIRM[removing.kind as keyof typeof CONFIRM])}
           confirmLabel={t("settings.remove")}
           danger
           onCancel={() => setRemoving(null)}
@@ -574,11 +690,12 @@ export function VmSettings({ vm, onClose }: { vm: VmSummary; onClose: () => void
             const target = removing;
             setRemoving(null);
             setSelection({ kind: "memory" });
-            void run(() =>
-              target.kind === "nic"
-                ? api.removeNic(vm.uuid, target.mac)
-                : api.removeCdrom(vm.uuid, (target as { target: string }).target),
-            );
+            void run(() => {
+              if (target.kind === "nic") return api.removeNic(vm.uuid, target.mac);
+              if (target.kind === "folder") return api.unshareFolder(vm.uuid, target.name);
+              if (target.kind === "pci") return api.removePci(vm.uuid, target.address);
+              return api.removeCdrom(vm.uuid, (target as { target: string }).target);
+            });
           }}
         />
       )}

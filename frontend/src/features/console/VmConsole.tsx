@@ -1,3 +1,4 @@
+import { onlyLooks } from "../../platform/viewer";
 import RFB from "@novnc/novnc";
 import { Users } from "lucide-react";
 import {
@@ -258,6 +259,7 @@ function openScreen(
   });
   rfb.scaleViewport = true;
   rfb.focusOnClick = true;
+  rfb.viewOnly = onlyLooks();
   rfb.background = "transparent";
   // A guest that draws its own pointer shows it a moment late: a dot marks
   // where the mouse is. Nothing changes when the guest hands its pointer over.

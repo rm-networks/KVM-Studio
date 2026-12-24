@@ -31,7 +31,7 @@ class Link(PeerClient):
     """The connection to the other KVM Studio, which breaks when told to."""
 
     def __init__(self, there: Lab) -> None:
-        super().__init__("bureau", 60443, "x", None)
+        super().__init__("bureau", 60443, "", "x", None)
         self.there = there
         self.breaks: list[str] = []
         self.asked: list[str] = []

@@ -1,4 +1,5 @@
 import type { PowerAction, VmState, VmSummary } from "../../api/client";
+import { onlyLooks } from "../../platform/viewer";
 
 const POWER_ACTIONS: PowerAction[] = [
   "start",
@@ -44,5 +45,5 @@ export interface PowerTarget {
 
 /** The same for a VM: a template never starts. */
 export function vmAllows(vm: VmSummary, action: PowerAction): boolean {
-  return !vm.template && powerAllowed(vm.state, action);
+  return !onlyLooks() && !vm.template && powerAllowed(vm.state, action);
 }

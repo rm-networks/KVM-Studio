@@ -39,6 +39,8 @@ class Peer(BaseModel):
     port: int = Field(default=DEFAULT_PORT, ge=1, le=65535)
     # PEM of the certificate the user accepted; None: signed by a known authority.
     certificate: str | None = None
+    # The account used there; empty: "guest", the only one before 1.2.1.
+    user: str = ""
     # Its password is in the keyring of the system.
     saved: bool = False
 
@@ -53,9 +55,11 @@ def peers_path() -> Path:
 class PeerClient:
     """One session on one peer. Every call opens its own connection."""
 
-    def __init__(self, host: str, port: int, password: str, certificate: str | None) -> None:
+    def __init__(
+        self, host: str, port: int, user: str, password: str, certificate: str | None
+    ) -> None:
         self.host, self.port = host, port
-        self._password = password
+        self._user, self._password = user, password
         self.tls = tls_context(certificate)
         self._cookie = ""
         self._lock = threading.Lock()
@@ -69,10 +73,12 @@ class PeerClient:
         return self._cookie
 
     def login(self) -> None:
-        body = json.dumps({"password": self._password}).encode()
+        body = json.dumps(
+            {"password": self._password, **({"user": self._user} if self._user else {})}
+        ).encode()
         status, answer, cookies = self._send("POST", "/api/auth/login", body)
         if status == 401:
-            raise ApiException(403, "peer.login_failed", "Wrong password")
+            raise ApiException(403, "peer.login_failed", "Wrong name or password")
         if status == 429:
             raise ApiException(429, "peer.locked", _detail(answer))
         jar = SimpleCookie()
@@ -202,7 +208,15 @@ class Peers:
             raise ApiException(409, "peer.signed_out", "Not connected to this KVM Studio")
         return client
 
-    def connect(self, host: str, port: int, password: str, accepted: str | None = None) -> Peer:
+    def connect(
+        self,
+        host: str,
+        port: int,
+        password: str,
+        accepted: str | None = None,
+        *,
+        user: str = "",
+    ) -> Peer:
         """Sign in and remember the peer; accepted: the fingerprint the user agreed to.
 
         Nothing is sent before its certificate is accepted.
@@ -218,7 +232,7 @@ class Peers:
                 code = "pve.certificate_changed" if changed else "pve.unknown_certificate"
                 raise ApiException(409, code, print_)
             certificate = shown
-        client = PeerClient(host, port, password, certificate)
+        client = PeerClient(host, port, user, password, certificate)
         client.login()
         client.get("/api/info")
         with self._lock:
@@ -227,6 +241,7 @@ class Peers:
                 host=host,
                 port=port,
                 certificate=certificate,
+                user=user,
                 saved=known.saved if known else False,
             )
             self._save([p for p in self.all() if p.id != peer.id] + [peer])

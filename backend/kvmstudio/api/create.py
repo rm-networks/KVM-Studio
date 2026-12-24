@@ -156,7 +156,7 @@ async def create_vm(ctx: Context, request: Request, body: NewVmRequest) -> Creat
         tpm=body.tpm,
         start=body.start,
         existing_mode=body.existing_mode,
-        confined=getattr(request.state, "role", "owner") == "guest",
+        confined=getattr(request.state, "role", "owner") != "owner",
     )
     uuid = await run_in_threadpool(ctx.backend.creation.create, ctx.config, vm)
     return Created(uuid=uuid)

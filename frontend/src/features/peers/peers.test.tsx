@@ -13,6 +13,7 @@ const peer: PeerInfo = {
   host: "192.0.2.7",
   port: 60443,
   connected: true,
+  user: "",
   saved: false,
 };
 const vm = { uuid: "u-1", name: "web", state: "running" } as VmSummary;
@@ -74,19 +75,21 @@ describe("another KVM Studio", () => {
     expect(vmPath("kvm:ab12:../../sharing")).toBe("/api/peers/ab12/api/vms/..%2F..%2Fsharing");
   });
 
-  it("signs in with the guest password only", async () => {
+  it("signs in with an account of the other computer", async () => {
     const calls = answer({ "POST /api/peers": peer, "GET /api/keyring": { available: false } });
     const done = vi.fn();
     render(<ConnectDialog onConnected={() => {}} onPeer={done} onClose={() => {}} />);
     fireEvent.click(screen.getByLabelText("KVM Studio d'un autre ordinateur"));
-    expect(screen.queryByLabelText("Utilisateur")).toBeNull();
+    expect(screen.getByLabelText("Nom d'utilisateur")).toHaveProperty("value", "guest");
+    fireEvent.change(screen.getByLabelText("Nom d'utilisateur"), { target: { value: "lea" } });
     fireEvent.change(screen.getByLabelText("Serveur"), { target: { value: "192.0.2.7" } });
-    fireEvent.change(screen.getByLabelText("Mot de passe invité"), { target: { value: "secret" } });
+    fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: "secret" } });
     fireEvent.click(screen.getByRole("button", { name: "Se connecter" }));
     await waitFor(() => expect(done).toHaveBeenCalledWith(peer));
     expect(calls.find(([method]) => method === "POST")?.[2]).toEqual({
       host: "192.0.2.7",
       port: 60443,
+      user: "lea",
       password: "secret",
       accepted_fingerprint: null,
       remember: null,
@@ -99,7 +102,7 @@ describe("another KVM Studio", () => {
     const known = { ...peer, connected: false, saved: true };
     render(<ConnectDialog peer={known} onConnected={() => {}} onPeer={done} onClose={() => {}} />);
     expect(await screen.findByLabelText("Retenir le mot de passe")).toHaveProperty("checked", true);
-    expect(screen.getByLabelText("Mot de passe invité")).toHaveProperty("value", "");
+    expect(screen.getByLabelText("Mot de passe")).toHaveProperty("value", "");
     fireEvent.click(screen.getByRole("button", { name: "Se connecter" }));
     await waitFor(() => expect(done).toHaveBeenCalled());
     const sent = calls.find(([method]) => method === "POST")?.[2];

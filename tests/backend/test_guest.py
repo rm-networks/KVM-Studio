@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from kvmstudio.app import create_app
-from kvmstudio.auth import guest
+from kvmstudio.auth import accounts
 from kvmstudio.auth.guest import GuestSessions, LoginLimiter
 from kvmstudio.auth.roles import Sharing, guest_forbidden
 from kvmstudio.backend.linux.connection import LibvirtConnection
@@ -43,7 +43,7 @@ def app_with_sharing(
 
 @pytest.fixture
 def lan(app_with_sharing: FastAPI) -> Iterator[TestClient]:
-    guest.set_password(PASSWORD)
+    accounts.put("guest", "guest", PASSWORD)
     with TestClient(app_with_sharing, base_url=LAN) as client:
         yield client
 
@@ -54,20 +54,39 @@ def guest_client(lan: TestClient) -> TestClient:
     return lan
 
 
-def test_password_is_stored_as_a_hash_readable_by_the_user_only() -> None:
-    guest.set_password(PASSWORD)
-    path = guest.hash_path()
-    assert path.read_text().startswith("$argon2")
+def test_passwords_are_stored_as_hashes_readable_by_the_user_only() -> None:
+    accounts.put("lea", "viewer", PASSWORD)
+    path = accounts.accounts_path()
+    assert "$argon2" in path.read_text()
     assert PASSWORD not in path.read_text()
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
-    assert guest.check_password(PASSWORD)
-    assert not guest.check_password("wrong")
+    assert accounts.check(" Lea ", PASSWORD) == accounts.find("lea")
+    assert accounts.check("lea", "wrong") is None
+    assert accounts.check("nobody", PASSWORD) is None
+    assert accounts.check("", PASSWORD) is None
 
 
-def test_a_damaged_hash_refuses_the_login() -> None:
-    guest.hash_path().parent.mkdir(parents=True, exist_ok=True)
-    guest.hash_path().write_text("$argon2id$damaged\n")
-    assert not guest.check_password(PASSWORD)
+def test_the_single_password_of_before_is_the_guest_account() -> None:
+    accounts.put("guest", "guest", PASSWORD)
+    known = accounts.find("guest")
+    assert known is not None
+    accounts.accounts_path().unlink()
+    accounts.former_path().write_text(f"{known.hash}\n")
+    assert accounts.check("", PASSWORD) == known
+    # Written in the new file with the next change, and only there.
+    accounts.put("lea", "viewer", PASSWORD)
+    assert [a.name for a in accounts.all_accounts()] == ["guest", "lea"]
+    assert not accounts.former_path().exists()
+    assert accounts.remove("guest")
+    assert accounts.check("", PASSWORD) is None
+
+
+def test_a_damaged_file_refuses_every_login() -> None:
+    accounts.accounts_path().parent.mkdir(parents=True, exist_ok=True)
+    accounts.former_path().write_text("$argon2id$damaged\n")
+    assert accounts.check("", PASSWORD) is None
+    accounts.accounts_path().write_text("{damaged")
+    assert accounts.all_accounts() == []
 
 
 def test_sessions_expire_after_inactivity() -> None:
@@ -98,7 +117,7 @@ def test_no_cookie_no_access(lan: TestClient) -> None:
 
 
 def test_login_only_on_the_lan_listener(app_with_sharing: FastAPI) -> None:
-    guest.set_password(PASSWORD)
+    accounts.put("guest", "guest", PASSWORD)
     with TestClient(app_with_sharing, base_url="http://127.0.0.1") as local:
         assert local.post("/api/auth/login", json={"password": PASSWORD}).status_code == 404
 
@@ -138,7 +157,7 @@ def test_the_forbidden_list_covers_the_host(app_with_sharing: FastAPI) -> None:
         "/api/networks/x/reservations",
         "/api/isos/access/fix",
         "/api/sharing",
-        "/api/sharing/password",
+        "/api/sharing/accounts/x",
         "/api/uninstall",
         "/api/restart",
         "/api/setup",
@@ -153,6 +172,10 @@ def test_the_forbidden_list_covers_the_host(app_with_sharing: FastAPI) -> None:
         "/api/peers/x/disconnect",
         "/api/pve/servers/x/nodes/x/shell",
         "/api/usb",
+        "/api/pci",
+        "/api/vms/x/passthrough",
+        "/api/vms/x/passthrough/pci/x",
+        "/api/vms/x/passthrough/folders",
         "/api/vms/x/usb",
         "/api/vms/x/usb/x/x",
         "/api/library/folders/open",
@@ -191,16 +214,59 @@ def test_host_header_is_checked_on_the_loopback_listener(app_with_sharing: FastA
         assert remote.get("/api/health", headers={"host": "kvm.lan:60443"}).status_code == 200
 
 
-def test_owner_sets_the_guest_password_and_sees_the_state(app_with_sharing: FastAPI) -> None:
-    auth = {"Authorization": f"Bearer {TOKEN}"}
-    with TestClient(app_with_sharing, base_url="http://127.0.0.1") as local:
-        assert local.get("/api/sharing", headers=auth).json()["has_password"] is False
-        r = local.put("/api/sharing/password", headers=auth, json={"password": "short"})
-        assert r.status_code == 422
-        r = local.put("/api/sharing/password", headers=auth, json={"password": PASSWORD})
-        assert r.status_code == 204
-        state = local.get("/api/sharing", headers=auth).json()
-    assert (state["has_password"], state["active"], state["guests"]) == (True, True, 0)
+def test_the_owner_keeps_the_accounts(app_with_sharing: FastAPI) -> None:
+    with TestClient(app_with_sharing, base_url="http://127.0.0.1", headers=OWNER) as local:
+
+        def put(name: str, **body: str) -> tuple[int, str]:
+            r = local.put(f"/api/sharing/accounts/{name}", json={"role": "guest", **body})
+            return r.status_code, r.json()["error"]["code"] if r.content else ""
+
+        assert local.get("/api/sharing").json()["accounts"] == []
+        assert put("lea", password="short")[0] == 422
+        assert put("lea", password=f" {PASSWORD}") == (422, "sharing.bad_password")
+        assert put("lea") == (422, "sharing.no_password")
+        assert put("Not a name", password=PASSWORD) == (422, "sharing.bad_name")
+        assert put("lea", password=PASSWORD) == (204, "")
+        assert put("lea", role="viewer") == (204, "")  # the password stays
+        assert accounts.check("lea", PASSWORD) is not None
+        state = local.get("/api/sharing").json()
+        assert state["accounts"] == [{"name": "lea", "role": "viewer"}]
+        assert (state["active"], state["guests"]) == (True, 0)
+        assert local.delete("/api/sharing/accounts/lea").status_code == 204
+        assert local.delete("/api/sharing/accounts/lea").status_code == 404
+
+
+def test_a_viewer_reads_and_changes_nothing(lan: TestClient, app_with_sharing: FastAPI) -> None:
+    accounts.put("lea", "viewer", PASSWORD)
+    body = {"user": "Lea", "password": PASSWORD}
+    assert lan.post("/api/auth/login", json=body).status_code == 204
+    assert lan.get("/api/auth/me").json()["role"] == "viewer"
+    assert lan.get("/api/vms").status_code == 200
+    asked = 0
+    for path, operations in app_with_sharing.openapi()["paths"].items():
+        concrete = re.sub(r"\{[^}]+\}", "x", path)
+        for method in operations:
+            if concrete.startswith("/api/auth/") or method == "get":
+                continue
+            r = lan.request(method.upper(), concrete, json={})
+            assert r.status_code == 403, (method, concrete)
+            asked += 1
+    assert asked > 100
+    assert lan.get("/api/preferences").status_code == 403
+    assert lan.post("/api/auth/logout").status_code == 204
+
+
+def test_an_account_that_changes_is_logged_out_alone(
+    lan: TestClient, app_with_sharing: FastAPI, sharing: Sharing
+) -> None:
+    lea = sharing.sessions.open("10.0.0.2", "lea", "guest")
+    tom = sharing.sessions.open("10.0.0.3", "tom", "guest")
+    with TestClient(app_with_sharing, base_url="http://127.0.0.1", headers=OWNER) as local:
+        change = {"role": "viewer", "password": PASSWORD}
+        assert local.put("/api/sharing/accounts/lea", json=change).status_code == 204
+        assert [s["account"] for s in local.get("/api/sharing/sessions").json()] == ["tom"]
+    assert not sharing.sessions.alive(lea)
+    assert sharing.sessions.alive(tom)
 
 
 def test_events_socket_with_the_guest_cookie(guest_client: TestClient) -> None:
@@ -318,7 +384,9 @@ def test_a_new_password_closes_the_open_sockets(
     with guest_client.websocket_connect(
         "wss://192.168.1.20:60443/ws/events", subprotocols=["kvmstudio.events"]
     ) as socket:
-        changed = owner.put("/api/sharing/password", json={"password": "another one"})
+        changed = owner.put(
+            "/api/sharing/accounts/guest", json={"role": "guest", "password": "another one"}
+        )
         assert changed.status_code == 204
         assert _closing_code(socket) == 4401
 

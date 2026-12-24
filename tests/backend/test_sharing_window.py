@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from kvmstudio.auth import guest
+from kvmstudio.auth import accounts
 from kvmstudio.shell.backend_process import BackendProcess
 
 
@@ -45,7 +45,7 @@ def _get(url: str, context: ssl.SSLContext | None = None) -> Any:
 
 def test_the_window_shares_too(config_path: tuple[Path, int]) -> None:
     path, port = config_path
-    guest.set_password("correct horse")
+    accounts.put("guest", "guest", "correct horse")
     backend = BackendProcess(path, "desktop", "t")
     http = backend.start()
     try:

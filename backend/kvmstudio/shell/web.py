@@ -10,7 +10,7 @@ from pathlib import Path
 
 import uvicorn
 
-from ..auth import guest
+from ..auth import accounts
 from ..auth.token import LINK_COPY_S, new_token
 from ..backend.select import open_platform
 from ..config import Config, default_config_path, load_config, save_config
@@ -24,7 +24,7 @@ from .tray import run_tray
 
 
 def run(config: Config, config_path: Path | None, *, open_browser: bool, reload: bool) -> int:
-    if config.web.share_on_lan and not reload and not guest.has_password():
+    if config.web.share_on_lan and not reload and not accounts.all_accounts():
         print(t("cli.share_needs_password"), file=sys.stderr)
         return 2
     if config.web.share_on_lan and reload:

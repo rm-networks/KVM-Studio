@@ -14,7 +14,17 @@ from ..common.storage import Storage
 from . import errors as _errors  # noqa: F401 - registers how libvirt errors read
 from .connection import LibvirtConnection
 from .console import Console
-from .definition import Creation, Disks, HardwareFacet, OptionsFacet, Scan, Snapshots, Usb
+from .definition import (
+    Creation,
+    Disks,
+    Folders,
+    HardwareFacet,
+    OptionsFacet,
+    Pci,
+    Scan,
+    Snapshots,
+    Usb,
+)
 from .display import Display
 from .events import Events
 from .guesttools import GuestTools
@@ -32,6 +42,8 @@ CAPABILITIES = Capabilities(
     snapshots_with_memory=True,
     linked_clones=True,
     usb_passthrough=True,
+    pci_passthrough=True,
+    shared_folders=True,
     serial_console=True,
     account_setup=True,
     iso_access_fix=True,
@@ -58,6 +70,8 @@ class LinuxBackend:
         self.disks = Disks(conn)
         self.options = OptionsFacet(conn)
         self.usb = Usb(conn)
+        self.pci = Pci(conn)
+        self.folders = Folders(conn)
         self.snapshots = Snapshots(conn)
         self.networks = Networks(conn)
         self.platform = Platform()

@@ -185,11 +185,12 @@
     },
     "auth": {
       "invalid_token": "Invalid session. Restart {{app}} or, in web mode, open the link printed in the terminal.",
-      "bad_password": "Wrong password.",
+      "bad_password": "Wrong name or password.",
       "locked": "Too many failed attempts: try again in a few minutes.",
       "guest_forbidden": "The guest account cannot do this: it is kept for the owner of the computer.",
       "guest_network": "The guest account only connects VMs to kvmnet networks.",
-      "no_sharing": "Sharing on the local network is off."
+      "no_sharing": "Sharing on the local network is off.",
+      "viewer_forbidden": "This account only looks: it cannot change anything."
     },
     "libvirt": {
       "unreachable": "Cannot reach libvirt. Check that the service is running: systemctl status virtqemud.socket",
@@ -267,7 +268,9 @@
       "bad_host_name": "Invalid host name: letters, digits and dashes.",
       "bad_reservation": "This address cannot be reserved: outside the network, already taken, or the card is there twice.",
       "no_dhcp": "This network has no DHCP.",
-      "no_reservations": "DHCP on this system keeps no address."
+      "no_reservations": "DHCP on this system keeps no address.",
+      "needs_npcap": "A bridged network needs Npcap, a free driver that {{app}} does not include. Install it from npcap.com, keep the default options, then open this window again.",
+      "card_closed": "The network card cannot be opened. If Npcap was installed for administrators only, install it again without that option."
     },
     "library": {
       "no_location": "No virtual machine location is configured.",
@@ -372,7 +375,11 @@
     },
     "sharing": {
       "bad_password": "No spaces at the start or the end of the password.",
-      "no_session": "This session is already over."
+      "no_session": "This session is already over.",
+      "bad_name": "1 to 32 lower case letters, digits, dots, hyphens and underscores.",
+      "too_many": "There are too many accounts.",
+      "no_password": "A new account needs a password.",
+      "no_account": "This account no longer exists."
     },
     "serial": {
       "none": "This virtual machine has no serial console.",
@@ -543,6 +550,26 @@
     "keyring": {
       "nothing": "The password is needed.",
       "failed": "The keyring of the system did not answer."
+    },
+    "folder": {
+      "no_program": "Shared folders need {{app}} to be installed from its package.",
+      "no_virtiofsd": "virtiofsd is not installed: install the package of that name.",
+      "old_virtiofsd": "virtiofsd is too old: version 1.13 or later is needed.",
+      "not_absolute": "Give the full path of the folder.",
+      "not_found": "This folder does not exist.",
+      "not_yours": "Only a folder that belongs to you can be shared.",
+      "home": "Your whole home folder cannot be shared, it holds your keys and passwords: choose a folder in it.",
+      "library": "The folder of the virtual machines cannot be shared with one of them.",
+      "bad_name": "1 to 36 letters without accents, digits, dots, hyphens and underscores.",
+      "exists": "A shared folder already has this name.",
+      "not_shared": "This folder is not shared any more.",
+      "unsupported": "Folders cannot be shared on this system."
+    },
+    "pci": {
+      "not_found": "This device is not there any more.",
+      "in_use": "This computer uses this device.",
+      "not_given": "This device is not in this virtual machine any more.",
+      "unsupported": "PCI devices cannot be given on this system."
     }
   },
   "about": {
@@ -1423,21 +1450,19 @@
     "title": "KVM is not available"
   },
   "guest": {
-    "intro": "This computer shares its virtual machines on the local network. Enter the guest password.",
-    "password": "Guest password",
-    "login": "Log In"
+    "intro": "This computer shares its virtual machines on the local network. Enter the name and the password you were given.",
+    "password": "Password",
+    "login": "Log In",
+    "name": "Name",
+    "nameDefault": "guest"
   },
   "sharing": {
     "title": "Sharing on the Local Network",
-    "enable": "Share the virtual machines on the local network (guest account, HTTPS)",
-    "enableHint": "Other computers open the HTTPS address below and log in with the guest password, while {{app}} is open here. The guest manages the VMs, not this computer's settings. Applied at the next start; the administrator password is asked to open the port in the firewall.",
+    "enable": "Share the virtual machines on the local network (HTTPS)",
+    "enableHint": "Other computers open the HTTPS address below and log in with one of the accounts, while {{app}} is open here. They never reach the settings of this computer. Applied at the next start; the administrator password is asked to open the port in the firewall.",
     "httpsPort": "HTTPS port",
-    "password": "Guest password",
-    "passwordKept": "unchanged",
-    "setPassword": "Set Password",
-    "passwordSet": "Guest password set",
-    "passwordHint": "At least 8 characters. Setting a new one logs every guest out.",
-    "noPassword": "No guest password yet: set one (8 characters at least) to turn sharing on.",
+    "password": "Password",
+    "setPassword": "Change Password",
     "active_one": "Shared now, {{count}} guest connected, at:",
     "active_other": "Shared now, {{count}} guests connected, at:",
     "fingerprint": "Certificate (self-signed), SHA-256 fingerprint to compare in the browser:",
@@ -1447,7 +1472,22 @@
     "since": "Logged in since",
     "lastSeen": "Last activity",
     "disconnect": "Disconnect",
-    "disconnectHint": "A guest you disconnect loses their open consoles too. They can come back if they know the password: change it to prevent that. A session lasts 24 hours at most."
+    "disconnectHint": "Someone you disconnect loses their open consoles too. They can come back if they know the password: change it, or remove the account, to prevent that. A session lasts 24 hours at most.",
+    "accounts": "Accounts",
+    "name": "Name",
+    "rights": "Rights",
+    "role": {
+      "guest": "Uses the virtual machines",
+      "viewer": "Only looks"
+    },
+    "roleOf": "Rights of {{name}}",
+    "add": "Add the Account",
+    "remove": "Remove…",
+    "removeTitle": "Remove the account {{name}}?",
+    "removeBody": "Whoever is logged in with it is logged out.",
+    "saved": "Account {{name}} saved",
+    "hint": "At least 8 characters. An account you change is logged out. To change a password, type the name of the account.",
+    "noAccount": "No account yet: add one (password of 8 characters at least) to turn sharing on."
   },
   "serial": {
     "views": "Console views",
@@ -1807,8 +1847,8 @@
     "kind": "{{app}} of another computer",
     "intro": "Use the virtual machines of a colleague from here. On their computer, sharing on the local network must be on (Preferences, Interface).",
     "addressExample": "192.0.2.10 or their-computer",
-    "password": "Guest password",
-    "hint": "The guest password is the one chosen on that computer. It is not saved: it is asked at each connection.",
+    "password": "Password",
+    "hint": "The name and the password are those of an account of that computer (guest unless you were given another). The password is not saved: it is asked at each connection.",
     "forgetConfirm": "Forget {{host}}? Nothing changes on that computer.",
     "computer": "Computer",
     "uploadTitle": "Copy {{name}} to Another Computer",
@@ -1918,8 +1958,8 @@
         "delete": "Network deleted"
       },
       "sharing": {
-        "password": "Guest password changed",
-        "close": "Guest disconnected"
+        "close": "Guest disconnected",
+        "account": "Sharing account changed"
       },
       "server": {
         "connect": "Server connected",
@@ -2070,5 +2110,36 @@
       "user": "Delete the user {{name}} from {{host}}? Their permissions and API tokens go with them.",
       "permission": "Withdraw this role on {{host}}: {{name}}?"
     }
+  },
+  "folders": {
+    "title": "Shared folder",
+    "add": "Share a Folder",
+    "share": "Share",
+    "intro": "The virtual machine reads and writes in this folder of the computer, without going through the network.",
+    "path": "Folder of this computer",
+    "name": "Name in the virtual machine",
+    "readOnly": "Read only",
+    "onlyRead": "The virtual machine only reads this folder.",
+    "rights": "Whoever writes there from the virtual machine does it with your rights. A snapshot that keeps the memory cannot be taken while a folder is shared.",
+    "asRoot": "This folder was not shared by {{app}}: the virtual machine has the rights of root in it.",
+    "mount": "In the virtual machine (Linux), open a terminal and type:",
+    "windows": "On Windows, install WinFsp and the VirtIO guest tools: the folder shows up as a drive.",
+    "confirmRemove": "Stop sharing this folder? Its files stay on this computer."
+  },
+  "pci": {
+    "title": "PCI device",
+    "add": "Give a PCI Device",
+    "intro": "The virtual machine uses the device directly, with its own driver. This computer cannot use it while the virtual machine runs.",
+    "hint": "Devices listed together are not isolated from each other: they go together.",
+    "inUse": "Used by this computer: {{by}}",
+    "inVms": "Given to: {{names}}",
+    "use": {
+      "screen": "screen of this computer",
+      "system": "part of the computer itself",
+      "input": "a keyboard or mouse is plugged into it"
+    },
+    "noIommu": "No device can be given. Turn on VT-d (Intel) or AMD-Vi (AMD) in the settings of the firmware; on Intel, also add intel_iommu=on to the kernel options.",
+    "given": "This computer gets the device back when the virtual machine stops.",
+    "confirmRemove": "Take this device back, with those that go with it?"
   }
 }

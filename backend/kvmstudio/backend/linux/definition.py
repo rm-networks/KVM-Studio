@@ -24,12 +24,15 @@ from ..types import (
     Nic,
     Options,
     OptionsChange,
+    PciDevice,
+    PciGroup,
     ScanChoice,
     ScanOutcome,
+    SharedFolder,
     Snapshot,
     UsbDevice,
 )
-from . import clone, create, disks, export, hardware, options, scan, snapshots, usb
+from . import clone, create, disks, export, folders, hardware, options, pci, scan, snapshots, usb
 from .connection import LibvirtConnection
 from .errors import facet
 
@@ -239,3 +242,38 @@ class Scan:
     def import_found(self, config: Config, top: str, choices: list[ScanChoice]) -> ScanOutcome:
         """Define the chosen VMs, their files kept, copied or moved into the library."""
         return scan.import_found(self._conn, config, top, choices)
+
+
+@facet
+class Pci:
+    def __init__(self, conn: LibvirtConnection) -> None:
+        self._conn = conn
+
+    def groups(self) -> list[PciGroup]:
+        return pci.groups(self._conn)
+
+    def of_vm(self, uuid: str) -> list[PciDevice]:
+        return pci.of_vm(self._conn, uuid)
+
+    def add(self, uuid: str, group: int) -> None:
+        pci.add(self._conn, uuid, group)
+
+    def remove(self, uuid: str, address: str) -> None:
+        pci.remove(self._conn, uuid, address)
+
+
+@facet
+class Folders:
+    def __init__(self, conn: LibvirtConnection) -> None:
+        self._conn = conn
+
+    def all(self, uuid: str) -> list[SharedFolder]:
+        return folders.all_folders(self._conn, uuid)
+
+    def add(
+        self, config: Config, uuid: str, name: str, path: str, *, read_only: bool
+    ) -> SharedFolder:
+        return folders.add(self._conn, config, uuid, name, path, read_only=read_only)
+
+    def remove(self, uuid: str, name: str) -> None:
+        folders.remove(self._conn, uuid, name)

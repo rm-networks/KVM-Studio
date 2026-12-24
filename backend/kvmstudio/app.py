@@ -41,6 +41,7 @@ from .api import (
     library,
     networks,
     options,
+    passthrough,
     peers,
     preferences,
     pve,
@@ -150,6 +151,7 @@ def _routes() -> list[BaseRoute]:
     private.include_router(sharing_api.router)
     private.include_router(uninstall.router)
     private.include_router(usb.router)
+    private.include_router(passthrough.router)
 
     api = APIRouter()
     api.include_router(public)

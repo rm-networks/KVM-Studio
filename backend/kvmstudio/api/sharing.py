@@ -1,4 +1,4 @@
-"""LAN sharing (F-100 to F-106), owner only: state and the guest password."""
+"""LAN sharing (F-100 to F-106), owner only: state, accounts and who is logged in."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from ..auth import guest
+from ..auth import accounts
 from ..context import Context
 from ..errors import ApiException
 from ..services import activity
@@ -24,7 +24,7 @@ class SharingState(BaseModel):
     # Why it is not, though it was asked for.
     problem: str | None
     https_port: int
-    has_password: bool
+    accounts: list[SharingAccount]
     addresses: list[str]
     fingerprint: str
     guests: int
@@ -34,14 +34,24 @@ class SharingState(BaseModel):
 
 class GuestSession(BaseModel):
     id: str
+    account: str
     address: str
     # Unix times of the login and of the last request.
     since: float
     last_seen: float
 
 
-class GuestPassword(BaseModel):
-    password: str = Field(min_length=guest.MIN_PASSWORD, max_length=guest.MAX_PASSWORD)
+class SharingAccount(BaseModel):
+    name: str
+    role: accounts.AccountRole
+
+
+class AccountChange(BaseModel):
+    role: accounts.AccountRole
+    # None: the account keeps the one it has.
+    password: str | None = Field(
+        default=None, min_length=accounts.MIN_PASSWORD, max_length=accounts.MAX_PASSWORD
+    )
 
 
 @router.get("")
@@ -52,7 +62,10 @@ async def state(ctx: Context) -> SharingState:
         active=sharing is not None,
         problem=ctx.sharing_problem,
         https_port=ctx.config.web.https_port,
-        has_password=await run_in_threadpool(guest.has_password),
+        accounts=[
+            SharingAccount(name=a.name, role=a.role)
+            for a in await run_in_threadpool(accounts.all_accounts)
+        ],
         addresses=await run_in_threadpool(ctx.backend.platform.host_addresses),
         fingerprint=sharing.fingerprint if sharing else "",
         guests=sharing.sessions.count() if sharing else 0,
@@ -62,10 +75,16 @@ async def state(ctx: Context) -> SharingState:
 
 @router.get("/sessions")
 async def sessions(ctx: Context) -> list[GuestSession]:
-    """Who is logged in with the guest account, the latest login first."""
+    """Who is logged in, the latest login first."""
     now, found = time.time(), ctx.sharing.sessions.all() if ctx.sharing else []
     return [
-        GuestSession(id=s.ref, address=s.address, since=now - s.age, last_seen=now - s.idle)
+        GuestSession(
+            id=s.ref,
+            account=s.account,
+            address=s.address,
+            since=now - s.age,
+            last_seen=now - s.idle,
+        )
         for s in sorted(found, key=lambda s: s.age)
     ]
 
@@ -80,12 +99,33 @@ async def close_session(ctx: Context, ref: str) -> Response:
     return Response(status_code=204)
 
 
-@router.put("/password", status_code=204)
-async def set_password(ctx: Context, body: GuestPassword) -> Response:
-    if body.password.strip() != body.password or not body.password:
-        raise ApiException(422, "sharing.bad_password", "No spaces around the password")
-    await run_in_threadpool(guest.set_password, body.password)
-    # Guests logged in with the old password have to log in again.
+def _log_out(ctx: Context, name: str) -> None:
     if ctx.sharing is not None:
-        ctx.sharing.sessions.close_all()
+        ctx.sharing.sessions.close_account(name)
+
+
+@router.put("/accounts/{name}", status_code=204)
+async def put_account(ctx: Context, name: str, body: AccountChange) -> Response:
+    """Make an account, or change its password or what it may do."""
+    if not accounts.NAME_RE.match(name):
+        raise ApiException(422, "sharing.bad_name", f"invalid name: {name}")
+    if body.password is not None and body.password.strip() != body.password:
+        raise ApiException(422, "sharing.bad_password", "No spaces around the password")
+    known = await run_in_threadpool(accounts.all_accounts)
+    if len(known) >= accounts.MAX_ACCOUNTS and all(a.name != name for a in known):
+        raise ApiException(409, "sharing.too_many", f"At most {accounts.MAX_ACCOUNTS} accounts")
+    try:
+        await run_in_threadpool(accounts.put, name, body.role, body.password)
+    except KeyError:
+        raise ApiException(422, "sharing.no_password", "A new account needs a password") from None
+    # Whoever is logged in with it logs in again: other password, other rights.
+    _log_out(ctx, name)
+    return Response(status_code=204)
+
+
+@router.delete("/accounts/{name}", status_code=204)
+async def delete_account(ctx: Context, name: str) -> Response:
+    if not await run_in_threadpool(accounts.remove, name):
+        raise ApiException(404, "sharing.no_account", f"no account {name}")
+    _log_out(ctx, name)
     return Response(status_code=204)

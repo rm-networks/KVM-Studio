@@ -4,6 +4,7 @@ import { api, ApiError, type AppInfo, type LibraryInfo, type VmSummary } from ".
 import { type ServerEvent, subscribeEvents } from "../api/events";
 import { setViewers } from "../features/console/viewers";
 import { setFeatures } from "../platform/features";
+import { setRole } from "../platform/viewer";
 
 export interface AppData {
   info: AppInfo | null;
@@ -60,6 +61,7 @@ export function useAppData(): AppData {
       .then(([nextInfo, nextVms, nextLibrary]) => {
         if (cancelled) return;
         setFeatures(nextInfo.features);
+        setRole(nextInfo.role);
         setInfo(nextInfo);
         setVms(nextVms);
         remember(nextVms);

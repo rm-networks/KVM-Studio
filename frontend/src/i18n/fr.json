@@ -185,11 +185,12 @@
     },
     "auth": {
       "invalid_token": "Session invalide. Relancez {{app}} ou, en mode web, ouvrez le lien affiché dans le terminal.",
-      "bad_password": "Mot de passe incorrect.",
+      "bad_password": "Nom ou mot de passe incorrect.",
       "locked": "Trop d'essais manqués : réessayez dans quelques minutes.",
       "guest_forbidden": "Le compte invité ne peut pas faire cela : c'est réservé au propriétaire de l'ordinateur.",
       "guest_network": "Le compte invité ne branche les VMs que sur les réseaux kvmnet.",
-      "no_sharing": "Le partage sur le réseau local est désactivé."
+      "no_sharing": "Le partage sur le réseau local est désactivé.",
+      "viewer_forbidden": "Ce compte regarde seulement : il ne peut rien changer."
     },
     "libvirt": {
       "unreachable": "Impossible de joindre libvirt. Vérifiez que le service tourne : systemctl status virtqemud.socket",
@@ -267,7 +268,9 @@
       "bad_host_name": "Nom d'hôte invalide : lettres, chiffres et tirets.",
       "bad_reservation": "Cette adresse ne peut pas être réservée : hors du réseau, déjà prise, ou carte présente deux fois.",
       "no_dhcp": "Ce réseau n'a pas de DHCP.",
-      "no_reservations": "Le DHCP de ce système ne réserve pas d'adresse."
+      "no_reservations": "Le DHCP de ce système ne réserve pas d'adresse.",
+      "needs_npcap": "Un réseau ponté demande Npcap, un pilote gratuit que {{app}} ne fournit pas. Installez-le depuis npcap.com en gardant les options par défaut, puis rouvrez cette fenêtre.",
+      "card_closed": "La carte réseau ne peut pas être ouverte. Si Npcap a été installé pour les administrateurs seulement, réinstallez-le sans cette option."
     },
     "library": {
       "no_location": "Aucun emplacement des machines virtuelles n'est configuré.",
@@ -372,7 +375,11 @@
     },
     "sharing": {
       "bad_password": "Pas d'espace au début ni à la fin du mot de passe.",
-      "no_session": "Cette session est déjà terminée."
+      "no_session": "Cette session est déjà terminée.",
+      "bad_name": "1 à 32 lettres minuscules, chiffres, points, tirets et tirets bas.",
+      "too_many": "Il y a trop de comptes.",
+      "no_password": "Un nouveau compte a besoin d'un mot de passe.",
+      "no_account": "Ce compte n'existe plus."
     },
     "serial": {
       "none": "Cette machine virtuelle n'a pas de console série.",
@@ -543,6 +550,26 @@
     "keyring": {
       "nothing": "Le mot de passe est nécessaire.",
       "failed": "Le trousseau du système n'a pas répondu."
+    },
+    "folder": {
+      "no_program": "Les dossiers partagés demandent que {{app}} soit installé depuis son paquet.",
+      "no_virtiofsd": "virtiofsd n'est pas installé : installez le paquet de ce nom.",
+      "old_virtiofsd": "virtiofsd est trop ancien : il faut la version 1.13 ou une plus récente.",
+      "not_absolute": "Donnez le chemin complet du dossier.",
+      "not_found": "Ce dossier n'existe pas.",
+      "not_yours": "Seul un dossier qui vous appartient peut être partagé.",
+      "home": "Votre dossier personnel entier ne peut pas être partagé, il contient vos clés et mots de passe : choisissez un dossier à l'intérieur.",
+      "library": "Le dossier des machines virtuelles ne peut pas être partagé avec l'une d'elles.",
+      "bad_name": "1 à 36 lettres sans accent, chiffres, points, tirets et tirets bas.",
+      "exists": "Un dossier partagé porte déjà ce nom.",
+      "not_shared": "Ce dossier n'est plus partagé.",
+      "unsupported": "Les dossiers ne peuvent pas être partagés sur ce système."
+    },
+    "pci": {
+      "not_found": "Ce périphérique n'est plus là.",
+      "in_use": "Cet ordinateur utilise ce périphérique.",
+      "not_given": "Ce périphérique n'est plus dans cette machine virtuelle.",
+      "unsupported": "Les périphériques PCI ne peuvent pas être donnés sur ce système."
     }
   },
   "about": {
@@ -1423,21 +1450,19 @@
     "title": "KVM n'est pas disponible"
   },
   "guest": {
-    "intro": "Cet ordinateur partage ses machines virtuelles sur le réseau local. Saisissez le mot de passe invité.",
-    "password": "Mot de passe invité",
-    "login": "Se connecter"
+    "intro": "Cet ordinateur partage ses machines virtuelles sur le réseau local. Entrez le nom et le mot de passe qu'on vous a donnés.",
+    "password": "Mot de passe",
+    "login": "Se connecter",
+    "name": "Nom",
+    "nameDefault": "guest"
   },
   "sharing": {
     "title": "Partage sur le réseau local",
-    "enable": "Partager les machines virtuelles sur le réseau local (compte invité, HTTPS)",
-    "enableHint": "Les autres ordinateurs ouvrent l'adresse HTTPS ci-dessous et se connectent avec le mot de passe invité, tant que {{app}} est ouvert ici. L'invité gère les VMs, pas les réglages de cet ordinateur. Appliqué au redémarrage ; le mot de passe administrateur est demandé pour ouvrir le port dans le pare-feu.",
+    "enable": "Partager les machines virtuelles sur le réseau local (HTTPS)",
+    "enableHint": "Les autres ordinateurs ouvrent l'adresse HTTPS ci-dessous et se connectent avec l'un des comptes, tant que {{app}} est ouvert ici. Ils n'atteignent jamais les réglages de cet ordinateur. Appliqué au prochain démarrage ; le mot de passe administrateur est demandé pour ouvrir le port du pare-feu.",
     "httpsPort": "Port HTTPS",
-    "password": "Mot de passe invité",
-    "passwordKept": "inchangé",
-    "setPassword": "Définir le mot de passe",
-    "passwordSet": "Mot de passe invité défini",
-    "passwordHint": "8 caractères au moins. En définir un nouveau déconnecte tous les invités.",
-    "noPassword": "Pas encore de mot de passe invité : définissez-en un (8 caractères au moins) pour activer le partage.",
+    "password": "Mot de passe",
+    "setPassword": "Changer le mot de passe",
     "active_one": "Partagé en ce moment, {{count}} invité connecté, à l'adresse :",
     "active_other": "Partagé en ce moment, {{count}} invités connectés, aux adresses :",
     "fingerprint": "Certificat (autosigné), empreinte SHA-256 à comparer dans le navigateur :",
@@ -1447,7 +1472,22 @@
     "since": "Connecté depuis",
     "lastSeen": "Dernière activité",
     "disconnect": "Déconnecter",
-    "disconnectHint": "Un invité déconnecté perd aussi ses consoles ouvertes. S'il connaît le mot de passe, il peut revenir : changez-le pour l'en empêcher. Une session dure 24 heures au plus."
+    "disconnectHint": "Une personne déconnectée perd aussi ses consoles ouvertes. Elle peut revenir si elle connaît le mot de passe : changez-le, ou supprimez le compte, pour l'empêcher. Une session dure 24 heures au plus.",
+    "accounts": "Comptes",
+    "name": "Nom",
+    "rights": "Droits",
+    "role": {
+      "guest": "Utilise les machines virtuelles",
+      "viewer": "Regarde seulement"
+    },
+    "roleOf": "Droits de {{name}}",
+    "add": "Ajouter le compte",
+    "remove": "Supprimer…",
+    "removeTitle": "Supprimer le compte {{name}} ?",
+    "removeBody": "Les personnes connectées avec ce compte sont déconnectées.",
+    "saved": "Compte {{name}} enregistré",
+    "hint": "Au moins 8 caractères. Un compte modifié est déconnecté. Pour changer un mot de passe, tapez le nom du compte.",
+    "noAccount": "Aucun compte pour l'instant : ajoutez-en un (mot de passe d'au moins 8 caractères) pour activer le partage."
   },
   "serial": {
     "views": "Vues de la console",
@@ -1807,8 +1847,8 @@
     "kind": "{{app}} d'un autre ordinateur",
     "intro": "Utilisez les machines virtuelles d'un collègue depuis ici. Sur son ordinateur, le partage sur le réseau local doit être activé (Préférences, Interface).",
     "addressExample": "192.0.2.10 ou son-ordinateur",
-    "password": "Mot de passe invité",
-    "hint": "Le mot de passe invité est celui choisi sur cet ordinateur. Il n'est pas enregistré : il est demandé à chaque connexion.",
+    "password": "Mot de passe",
+    "hint": "Le nom et le mot de passe sont ceux d'un compte de cet ordinateur (guest, sauf si on vous en a donné un autre). Le mot de passe n'est pas enregistré : il est demandé à chaque connexion.",
     "forgetConfirm": "Oublier {{host}} ? Rien ne change sur cet ordinateur.",
     "computer": "Ordinateur",
     "uploadTitle": "Copier {{name}} vers un autre ordinateur",
@@ -1918,8 +1958,8 @@
         "delete": "Réseau supprimé"
       },
       "sharing": {
-        "password": "Mot de passe invité modifié",
-        "close": "Invité déconnecté"
+        "close": "Invité déconnecté",
+        "account": "Compte de partage modifié"
       },
       "server": {
         "connect": "Serveur connecté",
@@ -2070,5 +2110,36 @@
       "user": "Supprimer l'utilisateur {{name}} de {{host}} ? Ses permissions et ses jetons d'API partent avec lui.",
       "permission": "Retirer ce rôle sur {{host}} : {{name}} ?"
     }
+  },
+  "folders": {
+    "title": "Dossier partagé",
+    "add": "Partager un dossier",
+    "share": "Partager",
+    "intro": "La machine virtuelle lit et écrit dans ce dossier de l'ordinateur, sans passer par le réseau.",
+    "path": "Dossier de cet ordinateur",
+    "name": "Nom dans la machine virtuelle",
+    "readOnly": "Lecture seule",
+    "onlyRead": "La machine virtuelle ne fait que lire ce dossier.",
+    "rights": "Depuis la machine virtuelle, on y écrit avec vos droits. Un instantané qui garde la mémoire ne peut pas être pris tant qu'un dossier est partagé.",
+    "asRoot": "Ce dossier n'a pas été partagé par {{app}} : la machine virtuelle y a les droits de root.",
+    "mount": "Dans la machine virtuelle (Linux), ouvrez un terminal et tapez :",
+    "windows": "Sous Windows, installez WinFsp et les outils invités VirtIO : le dossier apparaît comme un lecteur.",
+    "confirmRemove": "Arrêter de partager ce dossier ? Ses fichiers restent sur cet ordinateur."
+  },
+  "pci": {
+    "title": "Périphérique PCI",
+    "add": "Donner un périphérique PCI",
+    "intro": "La machine virtuelle utilise le périphérique directement, avec son propre pilote. Cet ordinateur ne peut plus s'en servir pendant qu'elle tourne.",
+    "hint": "Les périphériques affichés ensemble ne sont pas isolés les uns des autres : ils vont ensemble.",
+    "inUse": "Utilisé par cet ordinateur : {{by}}",
+    "inVms": "Donné à : {{names}}",
+    "use": {
+      "screen": "écran de cet ordinateur",
+      "system": "partie de l'ordinateur lui-même",
+      "input": "un clavier ou une souris y est branché"
+    },
+    "noIommu": "Aucun périphérique ne peut être donné. Activez VT-d (Intel) ou AMD-Vi (AMD) dans les réglages du firmware ; sur Intel, ajoutez aussi intel_iommu=on aux options du noyau.",
+    "given": "Cet ordinateur récupère le périphérique quand la machine virtuelle s'arrête.",
+    "confirmRemove": "Reprendre ce périphérique, avec ceux qui vont avec lui ?"
   }
 }

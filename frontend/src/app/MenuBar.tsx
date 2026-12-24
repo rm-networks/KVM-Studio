@@ -29,7 +29,7 @@ interface Props {
   guestLanguage?: { current: string; onChange: (language: Language) => void };
   onNewVm: () => void;
   /** File > Open: a disk image to build a VM around. */
-  onOpenDisk: () => void;
+  onOpenDisk?: () => void;
   /** File > Import: an OVA, an OVF or a disk made elsewhere. */
   onImport?: () => void;
   /** Host files: none for a guest of LAN sharing. */

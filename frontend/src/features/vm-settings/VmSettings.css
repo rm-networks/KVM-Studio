@@ -163,3 +163,26 @@
   flex: 1;
   min-width: 0;
 }
+
+.pci-groups {
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 4px 8px;
+}
+
+.pci-groups .check {
+  align-items: flex-start;
+}
+
+.pci-device,
+.pci-device ~ .muted {
+  display: block;
+}
+
+.settings-command {
+  margin: 4px 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  overflow-x: auto;
+  user-select: text;
+}

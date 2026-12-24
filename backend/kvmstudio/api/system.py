@@ -51,6 +51,9 @@ class Features(BaseModel):
     snapshots_with_memory: bool
     network_addressing: bool
     bridged_network: bool
+    # Devices and folders of the host in the settings of a VM.
+    pci: bool
+    shared_folders: bool
     dhcp_reservations: bool
     live_backup: bool
     remote_disk_copy: bool
@@ -65,7 +68,7 @@ class AppInfo(BaseModel):
     # Only for a QEMU connection (not the test driver).
     kvm: KvmInfo | None = None
     # A guest of LAN sharing sees no host settings (F-102).
-    role: Literal["owner", "guest"] = "owner"
+    role: Literal["owner", "guest", "viewer"] = "owner"
 
 
 def health() -> Health:
@@ -88,6 +91,8 @@ def info(ctx: Context, request: Request) -> AppInfo:
         features=Features(
             engine=able.name,
             usb=able.usb_passthrough,
+            pci=able.pci_passthrough,
+            shared_folders=able.shared_folders,
             suspend=able.suspend,
             snapshots_with_memory=able.snapshots_with_memory,
             network_addressing=able.network_addressing,

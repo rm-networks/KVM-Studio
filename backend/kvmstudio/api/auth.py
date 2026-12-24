@@ -9,7 +9,9 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from ..auth.guest import COOKIE, MAX_CHECKS, MAX_PASSWORD, SESSION_MAX_S, check_password
+from ..auth import accounts
+from ..auth.accounts import MAX_PASSWORD
+from ..auth.guest import COOKIE, MAX_CHECKS, SESSION_MAX_S
 from ..auth.roles import bearer_ok, is_loopback, on_lan_listener, role_of
 from ..auth.token import LINK_COPY_S, LINK_OPEN_S, LinkCodes
 from ..context import Context
@@ -22,6 +24,8 @@ CHECK_SLOTS = asyncio.Semaphore(MAX_CHECKS)
 
 
 class Login(BaseModel):
+    # None: the account "guest", the only one before 1.2.1.
+    user: str = Field(default="", max_length=64)
     password: str = Field(max_length=MAX_PASSWORD)
 
 
@@ -42,7 +46,7 @@ class Token(BaseModel):
 
 
 class Me(BaseModel):
-    role: Literal["owner", "guest"] | None
+    role: Literal["owner", "guest", "viewer"] | None
     sharing: bool
 
 
@@ -85,14 +89,15 @@ async def login(ctx: Context, request: Request, body: Login) -> Response:
         activity.drop()  # the failures before it are told, not each new attempt
         raise ApiException(429, "auth.locked", f"Too many attempts: try again in {wait} s")
     async with CHECK_SLOTS:
-        accepted = await run_in_threadpool(check_password, body.password)
-    if not accepted:
-        raise ApiException(401, "auth.bad_password", "Wrong password")
+        account = await run_in_threadpool(accounts.check, body.user, body.password)
+    if account is None:
+        raise ApiException(401, "auth.bad_password", "Wrong name or password")
+    request.state.account = account.name
     sharing.limiter.succeeded(address)
     response = Response(status_code=204)
     response.set_cookie(
         COOKIE,
-        sharing.sessions.open(address),
+        sharing.sessions.open(address, account.name, account.role),
         max_age=SESSION_MAX_S,
         httponly=True,
         secure=True,

@@ -12,6 +12,8 @@ const linux = features();
 const windows: Features = {
   engine: "qemu",
   usb: false,
+  pci: false,
+  shared_folders: false,
   suspend: false,
   snapshots_with_memory: false,
   network_addressing: false,

@@ -1,10 +1,8 @@
-"""Guest account of LAN sharing (F-100, F-105): password, sessions, lockout.
+"""Sessions of LAN sharing (F-100, F-105), and the lockout of failed logins.
 
-A single guest account, usable by several people at once. Its password is set
-by the owner in Preferences > Interface and stored as an argon2 hash in
-guest.hash of the settings folder. A login opens a session (cookie,
-HttpOnly, Secure, SameSite=Strict) that expires after inactivity. Too many
-failures from one address lock it out for a while.
+A login opens a session (cookie, HttpOnly, Secure, SameSite=Strict) that expires
+after inactivity. Too many failures from one address lock it out for a while.
+The accounts themselves are in accounts.py.
 """
 
 from __future__ import annotations
@@ -14,13 +12,8 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
 
-from argon2 import PasswordHasher
-from argon2.exceptions import Argon2Error
-
-from ..config import config_dir
-from ..private_files import write_private
+from .accounts import DEFAULT, AccountRole
 
 COOKIE = "kvmstudio_session"
 SESSION_IDLE_S = 30 * 60
@@ -30,36 +23,6 @@ LOCKOUT_S = 5 * 60
 MAX_ADDRESSES = 4096
 # argon2id takes 64 MiB per check: a few at a time, whatever comes in.
 MAX_CHECKS = 3
-MIN_PASSWORD = 8
-MAX_PASSWORD = 256
-
-_hasher = PasswordHasher()
-
-
-def hash_path() -> Path:
-    return config_dir() / "guest.hash"
-
-
-def has_password(path: Path | None = None) -> bool:
-    try:
-        return (path or hash_path()).read_text(encoding="ascii").startswith("$argon2")
-    except OSError:
-        return False
-
-
-def set_password(password: str, path: Path | None = None) -> None:
-    """Store the argon2 hash only, readable by the user alone."""
-    write_private(path or hash_path(), f"{_hasher.hash(password)}\n".encode("ascii"))
-
-
-def check_password(password: str, path: Path | None = None) -> bool:
-    try:
-        stored = (path or hash_path()).read_text(encoding="ascii").strip()
-        return bool(_hasher.verify(stored, password))
-    # A malformed hash raises InvalidHash in argon2-cffi 21 (Debian 13) and
-    # InvalidHashError later, both ValueError: only Argon2Error exists everywhere.
-    except (OSError, ValueError, Argon2Error):
-        return False
 
 
 @dataclass(slots=True)
@@ -69,6 +32,8 @@ class Session:
     seen: float
     # Names it to the owner: the id itself would open the session.
     ref: str
+    account: str = DEFAULT
+    role: AccountRole = "guest"
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +44,7 @@ class OpenSession:
     address: str
     age: float
     idle: float
+    account: str
 
 
 class GuestSessions:
@@ -94,25 +60,24 @@ class GuestSessions:
         self._sessions: dict[str, Session] = {}
         self._lock = threading.Lock()
 
-    def open(self, address: str) -> str:
+    def open(self, address: str, account: str = DEFAULT, role: AccountRole = "guest") -> str:
         sid = secrets.token_urlsafe(32)
         now = time.monotonic()
         with self._lock:
-            self._sessions[sid] = Session(address, now, now, secrets.token_hex(8))
+            self._sessions[sid] = Session(address, now, now, secrets.token_hex(8), account, role)
         return sid
 
-    def touch(self, sid: str | None) -> bool:
-        """True when the session is open; it then lasts SESSION_IDLE_S longer."""
+    def touch(self, sid: str | None) -> Session | None:
+        """The session when it is open; it then lasts SESSION_IDLE_S longer."""
         if not sid:
-            return False
+            return None
         now = time.monotonic()
         with self._lock:
             self._expire(now)
             session = self._sessions.get(sid)
-            if session is None:
-                return False
-            session.seen = now
-            return True
+            if session is not None:
+                session.seen = now
+            return session
 
     def alive(self, sid: str) -> bool:
         """Whether it is open, without making it last."""
@@ -125,7 +90,7 @@ class GuestSessions:
         with self._lock:
             self._expire(now)
             return [
-                OpenSession(s.ref, s.address, now - s.created, now - s.seen)
+                OpenSession(s.ref, s.address, now - s.created, now - s.seen, s.account)
                 for s in self._sessions.values()
             ]
 
@@ -143,9 +108,10 @@ class GuestSessions:
         with self._lock:
             return self._sessions.pop(sid or "", None) is not None
 
-    def close_all(self) -> None:
+    def close_account(self, account: str) -> None:
         with self._lock:
-            self._sessions.clear()
+            for sid in [s for s, v in self._sessions.items() if v.account == account]:
+                del self._sessions[sid]
 
     def count(self) -> int:
         with self._lock:

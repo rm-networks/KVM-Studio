@@ -4,7 +4,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PeerInfo, VmSummary } from "../../api/client";
 import { PeerCopyDialog } from "./PeerCopyDialog";
 
-const peer: PeerInfo = { id: "ab12", host: "bureau", port: 60443, connected: true, saved: false };
+const peer: PeerInfo = {
+  id: "ab12",
+  host: "bureau",
+  port: 60443,
+  connected: true,
+  user: "",
+  saved: false,
+};
 const vm = { uuid: "u1", name: "Web", state: "shutoff" } as VmSummary;
 
 function mockApi(names: string[]) {

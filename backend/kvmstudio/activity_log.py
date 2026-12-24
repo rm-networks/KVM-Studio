@@ -62,9 +62,11 @@ class ActivityLog:
             await self.app(scope, receive, watched)
         finally:
             role = scope.get("state", {}).get("role")
-            guest = role == "guest" or kind in ("login", "logout")
+            guest = role in ("guest", "viewer") or kind in ("login", "logout")
             address = conn.client.host if conn.client else "?"
-            pending.entry.who = address if guest else "owner"
+            name = scope.get("state", {}).get("account")
+            who = f"{name} ({address})" if name else address
+            pending.entry.who = who if guest else "owner"
             # Someone not signed in only appears with a wrong password: the
             # lockout bounds how many of those there can be.
             told = role is not None or guest

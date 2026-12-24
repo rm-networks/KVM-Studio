@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { Passthrough, PciGroup } from "../../api/client";
 import { NotificationProvider } from "../../components/Notifications";
 import i18n from "../../i18n";
 import { makeVm } from "../../test/fixtures";
@@ -57,7 +58,7 @@ const networks = [
   { name: "LAN-1", kind: "host_only" },
 ];
 
-function mockApi() {
+function mockApi(given: Passthrough = { pci: [], folders: [] }, groups: PciGroup[] = []) {
   const calls: { method: string; path: string; body: unknown }[] = [];
   vi.stubGlobal(
     "fetch",
@@ -73,9 +74,13 @@ function mockApi() {
         ? hardware
         : path.endsWith("/options")
           ? options
-          : path === "/api/host"
-            ? host
-            : networks;
+          : path.endsWith("/passthrough")
+            ? given
+            : path === "/api/pci"
+              ? groups
+              : path === "/api/host"
+                ? host
+                : networks;
       return Promise.resolve(new Response(JSON.stringify(body)));
     }),
   );
@@ -284,5 +289,48 @@ describe("VmSettings", () => {
     fireEvent.click(screen.getByLabelText("CD/DVD (sda)"));
     expect(screen.getByText("Cochez au moins un périphérique de démarrage.")).toBeTruthy();
     expect((screen.getByRole("button", { name: "OK" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("shares a folder and takes it back once confirmed", async () => {
+    const folder = { name: "docs", path: "/home/me/docs", read_only: true, as_root: false };
+    hardware.active = false;
+    const calls = mockApi({ pci: [], folders: [folder] });
+    render(
+      <NotificationProvider>
+        <VmSettings vm={makeVm({ uuid: "u1", name: "FW-OPN" })} onClose={() => undefined} />
+      </NotificationProvider>,
+    );
+    fireEvent.click(await screen.findByText("Dossier partagé"));
+    expect(screen.getByText("La machine virtuelle ne fait que lire ce dossier.")).toBeTruthy();
+    expect(screen.getByText(/mount -t virtiofs docs/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Retirer" }));
+    const dialog = await screen.findByRole("dialog", { name: "Retirer" });
+    expect(calls).toHaveLength(0);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Retirer" }));
+    await waitFor(() =>
+      expect(calls).toEqual([
+        { method: "DELETE", path: "/api/vms/u1/passthrough/folders/docs", body: null },
+      ]),
+    );
+    hardware.active = true;
+  });
+
+  it("keeps folders and PCI devices from someone who is not at this computer", async () => {
+    mockApi({
+      pci: [{ address: "0000:01:00.0", name: "GPU", kind: "display" }],
+      folders: [{ name: "docs", path: "/home/me/docs", read_only: false, as_root: false }],
+    });
+    render(
+      <NotificationProvider>
+        <VmSettings
+          vm={makeVm({ uuid: "u1", name: "FW-OPN" })}
+          owner={false}
+          onClose={() => undefined}
+        />
+      </NotificationProvider>,
+    );
+    await screen.findByText("Carte réseau 1");
+    expect(screen.queryByText("Dossier partagé")).toBeNull();
+    expect(screen.queryByText("Périphérique PCI")).toBeNull();
   });
 });

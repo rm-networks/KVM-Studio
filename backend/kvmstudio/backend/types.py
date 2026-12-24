@@ -244,6 +244,35 @@ class UsbDevice:
     vm_name: str | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class PciDevice:
+    address: str  # 0000:01:00.0
+    name: str
+    kind: str  # storage, network, graphics, audio, usb, system, other
+
+
+@dataclass(slots=True)
+class PciGroup:
+    """Devices of the host that only go to a VM together."""
+
+    id: int
+    devices: list[PciDevice] = field(default_factory=list)
+    # What the host uses of it: a card, a disk, "screen" or "system".
+    in_use: list[str] = field(default_factory=list)
+    vms: list[tuple[str, str]] = field(default_factory=list)  # uuid and name
+
+
+@dataclass(frozen=True, slots=True)
+class SharedFolder:
+    """A folder of the host a VM reads and writes."""
+
+    name: str  # what the guest mounts
+    path: str
+    read_only: bool
+    # Set up outside KVM Studio: the guest has the rights of root there.
+    as_root: bool = False
+
+
 MAX_GIB = 64 * 1024
 
 

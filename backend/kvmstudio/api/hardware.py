@@ -224,7 +224,7 @@ async def add_disk(ctx: Context, request: Request, uuid: str, body: DiskCreate) 
             fmt=body.format,
             existing=body.existing,
             # A guest picks an existing disk only inside the library.
-            confined=getattr(request.state, "role", "owner") == "guest",
+            confined=getattr(request.state, "role", "owner") != "owner",
         )
     )
     return AddedDisk(target=added.target, path=added.path)

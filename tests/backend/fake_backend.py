@@ -63,10 +63,13 @@ from kvmstudio.backend.types import (
     Nic,
     Options,
     OptionsChange,
+    PciDevice,
+    PciGroup,
     PowerAction,
     Reservation,
     ScanChoice,
     ScanOutcome,
+    SharedFolder,
     Snapshot,
     UninstallChoices,
     UninstallPlan,
@@ -152,6 +155,9 @@ class State:
         self._ids = itertools.count(1)
         self.reachable = True
         self.usb: list[UsbDevice] = []
+        self.pci_groups: list[PciGroup] = []
+        self.pci: dict[str, list[int]] = {}
+        self.folders: dict[str, list[SharedFolder]] = {}
         self.agent: Callable[[str, dict[str, Any]], Any] = _no_agent
 
     def new_uuid(self) -> str:
@@ -624,6 +630,44 @@ class FakeOptions:
         return False
 
 
+class FakePci:
+    def __init__(self, state: State) -> None:
+        self._state = state
+
+    def groups(self) -> list[PciGroup]:
+        return [replace(g, vms=[(u, "") for u in self._state.pci if g.id in self._state.pci[u]])
+                for g in self._state.pci_groups]  # fmt: skip
+
+    def of_vm(self, uuid: str) -> list[PciDevice]:
+        given = self._state.pci.get(uuid, [])
+        return [d for g in self._state.pci_groups if g.id in given for d in g.devices]
+
+    def add(self, uuid: str, group: int) -> None:
+        self._state.pci.setdefault(uuid, []).append(group)
+
+    def remove(self, uuid: str, address: str) -> None:
+        self._state.pci.pop(uuid)
+
+
+class FakeFolders:
+    def __init__(self, state: State) -> None:
+        self._state = state
+
+    def all(self, uuid: str) -> list[SharedFolder]:
+        return self._state.folders.get(uuid, [])
+
+    def add(
+        self, config: Config, uuid: str, name: str, path: str, *, read_only: bool
+    ) -> SharedFolder:
+        added = SharedFolder(name, path, read_only)
+        self._state.folders.setdefault(uuid, []).append(added)
+        return added
+
+    def remove(self, uuid: str, name: str) -> None:
+        kept = [f for f in self.all(uuid) if f.name != name]
+        self._state.folders[uuid] = kept
+
+
 class FakeUsb:
     def __init__(self, state: State) -> None:
         self._state = state
@@ -1057,6 +1101,8 @@ class FakeBackend:
         self.disks = FakeDisks(self.state)
         self.options = FakeOptions(self.state)
         self.usb = FakeUsb(self.state)
+        self.pci = FakePci(self.state)
+        self.folders = FakeFolders(self.state)
         self.snapshots = FakeSnapshots(self.state)
         self.networks = FakeNetworks(self.state)
         self.platform = FakePlatform()

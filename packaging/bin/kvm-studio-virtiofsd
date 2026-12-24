@@ -1,0 +1,35 @@
+#!/bin/sh
+# Shares a folder with a VM. libvirt starts this as root, in place of virtiofsd:
+# root is given up for the owner of the folder before virtiofsd starts, for good.
+# Whoever writes in the guest writes as that person, who is account 1000 there.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+for program in /usr/libexec/virtiofsd /usr/lib/virtiofsd /usr/lib/qemu/virtiofsd; do
+    [ -x "$program" ] && break
+done
+[ -x "$program" ] || { echo "virtiofsd is not installed" >&2; exit 1; }
+
+folder=
+previous=
+for argument in "$@"; do
+    case $argument in
+        --print-capabilities | --version) exec "$program" "$@" ;;
+        --shared-dir=*) folder=${argument#*=} ;;
+    esac
+    [ "$previous" = --shared-dir ] && folder=$argument
+    previous=$argument
+done
+
+uid=$(stat -c %u -- "$folder") && gid=$(id -g -- "$uid") || exit 1
+if [ "$uid" -eq 0 ]; then
+    echo "$folder belongs to root: not shared" >&2
+    exit 1
+fi
+
+all=4294967295
+exec setpriv --reuid="$uid" --regid="$gid" --init-groups --bounding-set=-all --no-new-privs \
+    "$program" --sandbox=namespace \
+    --translate-uid="squash-guest:0:$uid:$all" --translate-gid="squash-guest:0:$gid:$all" \
+    --translate-uid="host:$uid:1000:1" --translate-gid="host:$gid:1000:1" \
+    "$@"

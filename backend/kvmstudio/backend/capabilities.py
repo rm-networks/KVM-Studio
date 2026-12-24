@@ -23,6 +23,10 @@ class Capabilities:
     linked_clones: bool = False
     # USB devices of the host given to a running VM.
     usb_passthrough: bool = False
+    # PCI devices of the host given to a VM.
+    pci_passthrough: bool = False
+    # Folders of the host shared with a VM.
+    shared_folders: bool = False
     # Serial console of a VM.
     serial_console: bool = False
     # The account running KVM Studio may need to be granted access (first run).

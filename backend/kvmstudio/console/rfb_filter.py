@@ -44,6 +44,14 @@ _FIXED = {
 }
 
 
+# What a client that only looks needs: pixels, encodings, updates and their pace.
+_LOOKING = frozenset({0, 2, 3, 150, 248})
+
+
+class UnknownMessage(Exception):
+    """What follows cannot be read either: the connection has to end."""
+
+
 def _message_length(data: bytes | bytearray) -> int | None:
     """Length of the message at the start of data; 0 if more bytes are needed,
     None if the message type is not known."""
@@ -76,10 +84,15 @@ def _message_length(data: bytes | bytearray) -> int | None:
 
 
 class ClientStream:
-    """Splits the client stream into messages; drops SetDesktopSize when told to."""
+    """Splits the client stream into messages; drops SetDesktopSize when told to.
 
-    def __init__(self, hold_resize: Callable[[], bool]) -> None:
+    With only_look, nothing that acts on the VM goes through, nor anything that
+    is not understood.
+    """
+
+    def __init__(self, hold_resize: Callable[[], bool], *, only_look: bool = False) -> None:
         self._hold_resize = hold_resize
+        self._only_look = only_look
         self._buffer = bytearray()
         self._version = bytearray()  # "RFB 003.008\n", as sent by the client
         self._handshake = 12  # bytes still to pass before the first message
@@ -107,6 +120,8 @@ class ClientStream:
         self._buffer += data
         while self._buffer:
             length = _message_length(self._buffer)
+            if self._only_look and (length is None or length > MAX_HELD):
+                raise UnknownMessage(self._buffer[0])
             if length is None or length > MAX_HELD:
                 log.warning("VNC client message %d not filtered", self._buffer[0])
                 self._passthrough = True
@@ -117,6 +132,8 @@ class ClientStream:
                 break
             message = bytes(self._buffer[:length])
             del self._buffer[:length]
+            if self._only_look and message[0] not in _LOOKING:
+                continue
             if message[0] == SET_DESKTOP_SIZE and self._hold_resize():
                 continue
             if message[0] == CLIENT_CUT_TEXT:

@@ -100,7 +100,7 @@ def test_the_kind_of_an_action(method: str, path: str, kind: str) -> None:
     assert found[0] == kind
 
 
-def test_a_guest_is_told_by_address(
+def test_a_guest_is_told_by_name_and_address(
     lan: TestClient,  # noqa: F811
     app_with_sharing: FastAPI,  # noqa: F811
 ) -> None:
@@ -117,6 +117,8 @@ def test_a_guest_is_told_by_address(
         ("uninstall", "auth.guest_forbidden"),
         ("logout", None),
     ]
-    assert {e.who for e in log.latest(10)} == {"testclient"}
+    # The name only once the password was right.
+    who = [e.who for e in reversed(log.latest(10))]
+    assert who == ["testclient", *["guest (testclient)"] * 3]
     assert PASSWORD not in log.path.read_text()
     assert "wrong one" not in log.path.read_text()

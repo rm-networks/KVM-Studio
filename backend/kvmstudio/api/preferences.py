@@ -6,7 +6,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from ..auth import guest
+from ..auth import accounts
 from ..config import Config, save_config
 from ..context import Context
 from ..errors import ApiException
@@ -47,7 +47,7 @@ class SaveResult(BaseModel):
 
 
 def _check(new: Config) -> None:
-    if new.web.share_on_lan and not guest.has_password():
+    if new.web.share_on_lan and not accounts.all_accounts():
         raise ApiException(
             422, "prefs.share_needs_password", "Set the guest password before sharing on the LAN"
         )

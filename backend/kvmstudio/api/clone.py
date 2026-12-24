@@ -80,7 +80,7 @@ async def start_clone(ctx: Context, request: Request, uuid: str, body: CloneRequ
             body.kind,
             body.name,
             body.folder,
-            confined=getattr(request.state, "role", "owner") == "guest",
+            confined=getattr(request.state, "role", "owner") != "owner",
         )
     )
     hub: EventHub = request.app.state.events

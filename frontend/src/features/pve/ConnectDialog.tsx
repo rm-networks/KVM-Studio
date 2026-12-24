@@ -10,7 +10,7 @@ import { DEFAULT_PORT, ESXI_PORT, PEER_PORT, splitAddress } from "./address";
 
 type Kind = "pve" | "esxi" | "peer";
 const PORTS: Record<Kind, number> = { pve: DEFAULT_PORT, esxi: ESXI_PORT, peer: PEER_PORT };
-const USERS = { pve: "root@pam", esxi: "root", peer: "" };
+const USERS = { pve: "root@pam", esxi: "root", peer: "guest" };
 const TEXTS = { pve: "pve", esxi: "esxi", peer: "peers" } as const;
 
 interface Props {
@@ -37,7 +37,9 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
   const [address, setAddress] = useState(
     known ? (known.port === port ? known.host : `${known.host}:${known.port}`) : "",
   );
-  const [username, setUsername] = useState(server?.username ?? "root@pam");
+  const [username, setUsername] = useState(
+    server?.username ?? (peer ? peer.user || USERS.peer : USERS.pve),
+  );
   const [password, setPassword] = useState("");
   const [saved, setSaved] = useState(known?.saved ?? false);
   const [remember, setRemember] = useState(known?.saved ?? false);
@@ -74,7 +76,7 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
       };
     };
     (kind === "peer"
-      ? api.connectPeer(to).then(checked(onPeer))
+      ? api.connectPeer({ ...to, user: username }).then(checked(onPeer))
       : kind === "esxi"
         ? api.esxiConnect({ ...to, username, otp: null }).then(checked(onConnected))
         : api
@@ -105,11 +107,7 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
     } else connect();
   };
   const ready =
-    address.trim() &&
-    (kind === "peer" || username.trim()) &&
-    (password || saved) &&
-    (!askOtp || otp) &&
-    !busy;
+    address.trim() && username.trim() && (password || saved) && (!askOtp || otp) && !busy;
 
   return (
     <Dialog
@@ -180,19 +178,15 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
                 disabled={known !== undefined}
                 onChange={(e) => setAddress(e.target.value)}
               />
-              {kind !== "peer" && (
-                <>
-                  <label htmlFor={`${form}-user`}>{t("pve.username")}</label>
-                  <input
-                    id={`${form}-user`}
-                    type="text"
-                    value={username}
-                    autoComplete="off"
-                    disabled={server !== undefined}
-                    onChange={(e) => setUsername(e.target.value)}
-                  />
-                </>
-              )}
+              <label htmlFor={`${form}-user`}>{t("pve.username")}</label>
+              <input
+                id={`${form}-user`}
+                type="text"
+                value={username}
+                autoComplete="off"
+                disabled={server !== undefined}
+                onChange={(e) => setUsername(e.target.value)}
+              />
               <label htmlFor={`${form}-password`}>
                 {t(
                   kind === "peer"

@@ -13,9 +13,8 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from kvmstudio.api import auth as auth_api
 from kvmstudio.app import create_app
-from kvmstudio.auth import guest
+from kvmstudio.auth import accounts
 from kvmstudio.auth.guest import MAX_CHECKS, GuestSessions, LoginLimiter
 from kvmstudio.auth.roles import Sharing
 from kvmstudio.backend.linux.connection import LibvirtConnection
@@ -30,7 +29,7 @@ LAN = "https://192.168.1.20:60443"
 
 @pytest.fixture
 def lan_app(config: Config, conn: LibvirtConnection, frontend_dir: Path) -> FastAPI:
-    guest.set_password(PASSWORD)
+    accounts.put("guest", "guest", PASSWORD)
     sharing = Sharing(https_port=60443, sessions=GuestSessions(), limiter=LoginLimiter(5))
     return create_app(config, conn, TOKEN, mode="web", frontend_dir=frontend_dir, sharing=sharing)
 
@@ -77,7 +76,7 @@ def test_simultaneous_logins_check_five_passwords_at_most(
     most = 0
     lock = threading.Lock()
 
-    def slow_check(_password: str, _path: Any = None) -> bool:
+    def slow_check(_user: str, _password: str, _path: Any = None) -> None:
         nonlocal checked, running, most
         with lock:
             checked += 1
@@ -86,9 +85,8 @@ def test_simultaneous_logins_check_five_passwords_at_most(
         time.sleep(0.05)
         with lock:
             running -= 1
-        return False
 
-    monkeypatch.setattr(auth_api, "check_password", slow_check)
+    monkeypatch.setattr(accounts, "check", slow_check)
 
     async def burst() -> Counter[int]:
         async with lan_client(lan_app) as client:

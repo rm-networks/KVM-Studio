@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from kvmstudio.app import create_app
-from kvmstudio.auth import guest
+from kvmstudio.auth import accounts
 from kvmstudio.config import Config
 from kvmstudio.peers.peers import peers_path
 from kvmstudio.shell.backend_process import BackendProcess
@@ -40,7 +40,7 @@ def peer(tmp_path_factory: pytest.TempPathFactory) -> Iterator[int]:
         path.write_text(
             f'[libvirt]\nuri = "test:///default"\n[web]\nshare_on_lan = true\nhttps_port = {port}\n'
         )
-        guest.set_password(PASSWORD)
+        accounts.put("guest", "guest", PASSWORD)
         backend = BackendProcess(path, "desktop", "t")
         backend.start()
         yield port
