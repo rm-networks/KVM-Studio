@@ -533,6 +533,20 @@ class HostCard:
     default: bool
 
 
+@dataclass(frozen=True, slots=True)
+class HostNetwork:
+    """How this computer is joined to its networks."""
+
+    # Its cards and the bridges of the VMs, with their address.
+    addresses: list[tuple[str, ipaddress.IPv4Interface]]
+    gateway: str | None
+    # A network of VMs that has an address here shows it on its bridge.
+    bridges: bool = False
+    # Whether what comes from the VMs is passed on; None when no setting says it.
+    forwards: bool | None = None
+    docker: bool = False
+
+
 def default_dhcp(subnet: ipaddress.IPv4Network) -> DhcpRange:
     """Upper half of the subnet, as VMware does (.128 to .254 on a /24)."""
     hosts = list(subnet.hosts())

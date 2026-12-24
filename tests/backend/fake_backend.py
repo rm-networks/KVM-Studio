@@ -52,6 +52,7 @@ from kvmstudio.backend.types import (
     HostCard,
     HostHardware,
     HostInfo,
+    HostNetwork,
     HostUsage,
     IsoAccess,
     KvmState,
@@ -156,6 +157,11 @@ class State:
         self._ids = itertools.count(1)
         self.reachable = True
         self.works_when_closed = False
+        self.cards: list[HostCard] = []
+        self.leases: dict[str, dict[str, str]] = {}
+        self.network = HostNetwork([], None)
+        # Addresses that answer a ping, and the time it takes.
+        self.answers: dict[str, float] = {}
         self.usb: list[UsbDevice] = []
         self.pci_groups: list[PciGroup] = []
         self.pci: dict[str, list[int]] = {}
@@ -769,7 +775,10 @@ class FakeNetworks:
         return ipaddress.IPv4Network(f"192.168.{third}.0/24")
 
     def host_cards(self) -> list[HostCard]:
-        return []
+        return self._state.cards
+
+    def leases(self, name: str) -> dict[str, str] | None:
+        return self._state.leases.get(name)
 
     def set_bridged(self, name: str, card: str) -> None:
         raise Unsupported("net.no_bridged", "no bridged network")
@@ -875,6 +884,12 @@ class FakePlatform:
 
     def listening_ports(self) -> dict[str, list[int]]:
         return {"tcp": [22], "udp": []}
+
+    def network_state(self) -> HostNetwork:
+        return self._state.network
+
+    def ping(self, address: str) -> float | None:
+        return self._state.answers.get(address)
 
     def open_lan_port(self, port: int) -> str | None:
         return None

@@ -274,7 +274,7 @@ class Win32System:
         return status.total - status.available, status.total
 
     def addresses(self) -> list[tuple[str, ipaddress.IPv4Interface]]:
-        names = dict(socket.if_nameindex())
+        names = dict(socket.if_nameindex()) | {a.index: a.name for a in self.adapters()}
         found = []
         for row in rows(table("GetIpAddrTable", 0), 24):
             address, index, mask = struct.unpack_from("<4sI4s", row)
@@ -284,6 +284,17 @@ class Win32System:
             if not interface.is_loopback and not interface.is_unspecified:
                 found.append((names.get(index, str(index)), interface))
         return found
+
+    def gateway(self) -> str | None:
+        found = []
+        for row in rows(table("GetIpForwardTable", 0), 56):
+            dest, mask, _policy, hop, _index = struct.unpack_from("<4s4sI4sI", row)
+            if dest == mask == bytes(4) and hop != bytes(4):
+                found.append((struct.unpack_from("<I", row, 36)[0], hop))
+        return str(ipaddress.IPv4Address(min(found)[1])) if found else None
+
+    def ping_program(self) -> str | None:
+        return str(system_program("ping.exe"))
 
     def adapters(self) -> list[Adapter]:
         usual = wintypes.DWORD()
@@ -309,6 +320,7 @@ class Win32System:
                         wireless=a.type == _WIFI,
                         connected=a.status == 1,
                         default=a.index == usual.value,
+                        index=a.index,
                     )
                 )
             item = a.next

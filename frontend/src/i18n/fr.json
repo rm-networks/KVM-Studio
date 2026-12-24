@@ -288,7 +288,9 @@
       "card_closed": "La carte réseau ne peut pas être ouverte. Si Npcap a été installé pour les administrateurs seulement, réinstallez-le sans cette option.",
       "not_active": "Le réseau de cette machine virtuelle est arrêté. Démarrez-le dans Édition > Éditeur de réseaux virtuels.",
       "no_bridge": "Le pont réseau de cette machine virtuelle n'existe pas sur cet ordinateur. Choisissez un autre réseau dans ses paramètres.",
-      "vms_still_running": "Des machines virtuelles de ce réseau tournent encore : elles ne se sont pas arrêtées."
+      "vms_still_running": "Des machines virtuelles de ce réseau tournent encore : elles ne se sont pas arrêtées.",
+      "bad_target": "Ce n'est ni le nom ni l'adresse d'un ordinateur.",
+      "no_ping": "La commande ping manque ou est refusée."
     },
     "library": {
       "no_location": "Aucun emplacement des machines virtuelles n'est configuré.",
@@ -869,6 +871,107 @@
       "card": "carte physique",
       "other": "réseau de l'hôte",
       "hint": "Les pointillés signalent un réseau arrêté ou une carte débranchée. Les machines sans carte sur ces réseaux ne figurent pas ici."
+    },
+    "check": {
+      "open": "Diagnostiquer…",
+      "title": "Diagnostic réseau",
+      "intro": "Examine le réseau de cet ordinateur et des machines virtuelles. Rien n'est modifié.",
+      "host": "Joindre aussi",
+      "hostHint": "Nom ou adresse, facultatif",
+      "port": "Port",
+      "run": "Relancer",
+      "running": "Vérification…",
+      "failed": "Le diagnostic n'a pas pu être fait",
+      "parts": {
+        "host": "Cet ordinateur",
+        "networks": "Réseaux virtuels",
+        "target": "Ordinateur à joindre"
+      },
+      "status": {
+        "ok": "OK",
+        "info": "Note",
+        "warn": "Attention",
+        "fail": "Problème"
+      },
+      "found": {
+        "card": {
+          "on": "{{about}} est connectée, avec l'adresse {{detail}}.",
+          "off": "{{about}} n'est pas connectée.",
+          "no_address": "{{about}} est connectée mais n'a pas d'adresse IPv4.",
+          "none": "Cet ordinateur n'est connecté à aucun réseau."
+        },
+        "gateway": {
+          "ok": "La passerelle {{about}} répond en {{detail}}.",
+          "silent": "La passerelle {{about}} ne répond pas au ping.",
+          "none": "Cet ordinateur n'a pas de passerelle."
+        },
+        "dns": {
+          "ok": "Les noms sont trouvés : {{about}} est {{detail}}.",
+          "silent": "Le nom {{about}} n'est pas trouvé."
+        },
+        "ping": {
+          "missing": "Le ping de {{about}} est impossible : la commande ping manque ou est refusée."
+        },
+        "target": {
+          "ok": "{{about}} répond en {{detail}}.",
+          "silent": "{{about}} ne répond pas au ping.",
+          "unknown": "{{about}} est introuvable."
+        },
+        "port": {
+          "open": "Le port {{about}} est ouvert.",
+          "closed": "Le port {{about}} est fermé.",
+          "silent": "Le port {{about}} ne répond pas."
+        },
+        "net": {
+          "ok": "{{about}} fonctionne. {{detail}}",
+          "off": "{{about}} est arrêté.",
+          "overlap": "{{about}} utilise les mêmes adresses que {{detail}}.",
+          "no_address": "{{about}} devrait donner à cet ordinateur l'adresse {{detail}}, qu'il n'a pas.",
+          "no_forward": "{{about}} n'a pas de sortie : cet ordinateur ne relaie pas le trafic.",
+          "no_card": "{{about}} est ponté sur {{detail}}, qui n'est pas connectée.",
+          "wifi": "{{about}} est ponté sur la carte Wi-Fi {{detail}}.",
+          "docker": "Docker est installé sur cet ordinateur."
+        },
+        "vm": {
+          "address": "{{about}} a reçu l'adresse {{detail}}.",
+          "no_address": "{{about}} n'a pas reçu d'adresse.",
+          "unplugged": "{{about}} : la carte réseau est débranchée."
+        }
+      },
+      "hint": {
+        "card": {
+          "no_address": "Le serveur DHCP de votre réseau n'en a pas donné. Vérifiez le câble, la box ou le routeur, ou fixez une adresse.",
+          "none": "Vérifiez le câble ou le Wi-Fi. D'ici là, les réseaux NAT n'ont pas de sortie."
+        },
+        "gateway": {
+          "silent": "Certains routeurs n'y répondent jamais. Si rien d'autre ne marche, redémarrez la box ou le routeur.",
+          "none": "Il ne joint que son propre réseau. Vérifiez les réglages réseau du système, ou son serveur DHCP."
+        },
+        "dns": {
+          "silent": "Si la passerelle répond, le serveur DNS est en cause : vérifiez-le dans les réglages réseau du système."
+        },
+        "target": {
+          "silent": "Il est peut-être éteint, ou refuse les pings, comme Windows par défaut. Testez un de ses ports pour en être sûr.",
+          "unknown": "Vérifiez l'orthographe, ou donnez son adresse IP."
+        },
+        "port": {
+          "closed": "L'ordinateur répond, mais aucun service n'écoute sur ce port. Vérifiez que le service est démarré.",
+          "silent": "Un pare-feu bloque sans doute la connexion, ou l'ordinateur est éteint."
+        },
+        "net": {
+          "off": "Démarrez-le dans l'éditeur de réseaux virtuels si une machine virtuelle l'utilise.",
+          "overlap": "Donnez un autre sous-réseau au réseau virtuel : les ordinateurs d'un des deux sont injoignables.",
+          "no_address": "Arrêtez puis démarrez ce réseau dans l'éditeur de réseaux virtuels.",
+          "no_forward": "Arrêtez puis démarrez ce réseau. Si le problème reste, un réglage du système désactive net.ipv4.ip_forward.",
+          "no_card": "Branchez le câble, ou choisissez une autre carte dans l'éditeur de réseaux virtuels.",
+          "wifi": "La plupart des points d'accès refusent le trafic des machines virtuelles. Utilisez une carte filaire, ou un réseau NAT.",
+          "docker": "Ses règles de pare-feu peuvent empêcher les machines virtuelles d'un réseau NAT de sortir. Si c'est le cas, autorisez le pont du réseau dans la chaîne DOCKER-USER."
+        },
+        "vm": {
+          "no_address": "Normal si son système a une adresse fixe. Sinon, vérifiez dans la machine virtuelle que sa carte en demande une par DHCP.",
+          "unplugged": "Connectez-la dans les réglages de la machine virtuelle."
+        }
+      }
     }
   },
   "prefs": {

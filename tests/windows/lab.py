@@ -49,6 +49,12 @@ class FakeSystem:
     def addresses(self) -> list[tuple[str, ipaddress.IPv4Interface]]:
         return [("Ethernet", ipaddress.IPv4Interface("10.20.0.5/24"))]
 
+    def gateway(self) -> str | None:
+        return "10.20.0.1"
+
+    def ping_program(self) -> str | None:
+        return None
+
     def adapters(self) -> list[Adapter]:
         return self.cards
 

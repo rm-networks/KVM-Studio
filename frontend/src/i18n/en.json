@@ -288,7 +288,9 @@
       "card_closed": "The network card cannot be opened. If Npcap was installed for administrators only, install it again without that option.",
       "not_active": "The network of this virtual machine is stopped. Start it in Edit > Virtual Network Editor.",
       "no_bridge": "The network bridge of this virtual machine does not exist on this computer. Choose another network in its settings.",
-      "vms_still_running": "Some virtual machines of this network are still running: they did not shut down."
+      "vms_still_running": "Some virtual machines of this network are still running: they did not shut down.",
+      "bad_target": "This is not the name or the address of a computer.",
+      "no_ping": "The ping command is missing or refused."
     },
     "library": {
       "no_location": "No virtual machine location is configured.",
@@ -869,6 +871,107 @@
       "card": "physical card",
       "other": "host network",
       "hint": "Dashed lines show a stopped network or an unplugged card. Machines without a card on these networks are not shown."
+    },
+    "check": {
+      "open": "Diagnose…",
+      "title": "Network Diagnostics",
+      "intro": "Looks at the network of this computer and of the virtual machines. Nothing is changed.",
+      "host": "Also reach",
+      "hostHint": "Name or address, optional",
+      "port": "Port",
+      "run": "Run Again",
+      "running": "Checking…",
+      "failed": "The diagnosis could not be made",
+      "parts": {
+        "host": "This computer",
+        "networks": "Virtual networks",
+        "target": "Computer to reach"
+      },
+      "status": {
+        "ok": "OK",
+        "info": "Note",
+        "warn": "Warning",
+        "fail": "Problem"
+      },
+      "found": {
+        "card": {
+          "on": "{{about}} is connected, with the address {{detail}}.",
+          "off": "{{about}} is not connected.",
+          "no_address": "{{about}} is connected but has no IPv4 address.",
+          "none": "This computer is not connected to any network."
+        },
+        "gateway": {
+          "ok": "The gateway {{about}} answers in {{detail}}.",
+          "silent": "The gateway {{about}} does not answer a ping.",
+          "none": "This computer has no gateway."
+        },
+        "dns": {
+          "ok": "Names are found: {{about}} is {{detail}}.",
+          "silent": "The name {{about}} is not found."
+        },
+        "ping": {
+          "missing": "{{about}} could not be pinged: the ping command is missing or refused."
+        },
+        "target": {
+          "ok": "{{about}} answers in {{detail}}.",
+          "silent": "{{about}} does not answer a ping.",
+          "unknown": "{{about}} is not found."
+        },
+        "port": {
+          "open": "The port {{about}} is open.",
+          "closed": "The port {{about}} is closed.",
+          "silent": "The port {{about}} does not answer."
+        },
+        "net": {
+          "ok": "{{about}} works. {{detail}}",
+          "off": "{{about}} is stopped.",
+          "overlap": "{{about}} uses the same addresses as {{detail}}.",
+          "no_address": "{{about}} should give this computer the address {{detail}}, which it does not have.",
+          "no_forward": "{{about}} has no way out: this computer does not pass traffic on.",
+          "no_card": "{{about}} is bridged to {{detail}}, which is not connected.",
+          "wifi": "{{about}} is bridged to the Wi-Fi card {{detail}}.",
+          "docker": "Docker is installed on this computer."
+        },
+        "vm": {
+          "address": "{{about}} received the address {{detail}}.",
+          "no_address": "{{about}} received no address.",
+          "unplugged": "{{about}}: the network card is unplugged."
+        }
+      },
+      "hint": {
+        "card": {
+          "no_address": "The DHCP server of your network gave none. Check the cable, the box or router, or set an address by hand.",
+          "none": "Check the cable or the Wi-Fi. NAT networks have no way out until then."
+        },
+        "gateway": {
+          "silent": "Some routers never do. If nothing else works either, restart the box or router.",
+          "none": "It only reaches its own network. Check the network settings of the system, or its DHCP server."
+        },
+        "dns": {
+          "silent": "If the gateway answers, the DNS server is at fault: check it in the network settings of the system."
+        },
+        "target": {
+          "silent": "It may be off, or refuse pings, as Windows does by default. Test one of its ports to be sure.",
+          "unknown": "Check the spelling, or give its IP address."
+        },
+        "port": {
+          "closed": "The computer answers, but no service listens on this port. Check that the service is started.",
+          "silent": "A firewall probably drops the connection, or the computer is off."
+        },
+        "net": {
+          "off": "Start it in the Virtual Network Editor if a virtual machine uses it.",
+          "overlap": "Give the virtual network another subnet: computers on one of the two cannot be reached.",
+          "no_address": "Stop then start this network in the Virtual Network Editor.",
+          "no_forward": "Stop then start this network. If the problem stays, a setting of the system turns off net.ipv4.ip_forward.",
+          "no_card": "Plug the cable in, or choose another card in the Virtual Network Editor.",
+          "wifi": "Most access points refuse the traffic of virtual machines. Use a wired card, or a NAT network.",
+          "docker": "Its firewall rules may keep virtual machines of a NAT network from going out. If that is the case, allow the bridge of the network in the DOCKER-USER chain."
+        },
+        "vm": {
+          "no_address": "Normal if its system has a fixed address. Otherwise, check in the virtual machine that its card asks for one by DHCP.",
+          "unplugged": "Connect it in the settings of the virtual machine."
+        }
+      }
     }
   },
   "prefs": {

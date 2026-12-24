@@ -21,6 +21,7 @@ class Adapter:
     wireless: bool
     connected: bool
     default: bool  # the one the computer reaches the outside with
+    index: int = 0  # its number, for the tables of addresses and routes
 
 
 class System(Protocol):
@@ -44,6 +45,11 @@ class System(Protocol):
 
     def addresses(self) -> list[tuple[str, ipaddress.IPv4Interface]]:
         """The IPv4 addresses of the host, loopback left out, with their interface."""
+
+    def gateway(self) -> str | None:
+        """The address the computer reaches the outside through."""
+
+    def ping_program(self) -> str | None: ...
 
     def adapters(self) -> list[Adapter]:
         """The Ethernet and Wi-Fi cards, plugged in or not."""

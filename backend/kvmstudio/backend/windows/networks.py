@@ -354,6 +354,10 @@ class Networks:
         subnet = self.free_subnet(DEFAULT_SUBNET_STARTS[name])
         self.create(name, number, NetworkSpec(kind, subnet, True, default_dhcp(subnet)))
 
+    def leases(self, name: str) -> dict[str, str] | None:
+        del name  # QEMU keeps no list of them
+        return None
+
     def restore_defaults(self) -> list[str]:
         for name, (kind, _number) in DEFAULTS.items():
             existing = next((n for n in self._load() if n.name == name), None)

@@ -60,6 +60,7 @@ export type VmOptions = components["schemas"]["Options"];
 export type VmOptionsChange = components["schemas"]["OptionsChange"];
 export type BootDevice = components["schemas"]["BootDevice"];
 export type Reservation = Required<components["schemas"]["Reservation"]>;
+export type Finding = components["schemas"]["Finding"];
 export type NetworkMap = components["schemas"]["NetworkMap"];
 export type LabVm = components["schemas"]["LabVm"];
 /** Where a VM copied from or to another KVM Studio goes. */
@@ -643,6 +644,8 @@ export const api = {
     request<TaskInfo>("POST", `${vmPath(uuid)}/backups/check`, { file }),
   deleteBackup: (uuid: string, file: string) =>
     request<undefined>("DELETE", `${vmPath(uuid)}/backups?file=${encodeURIComponent(file)}`),
+  diagnoseNetworks: (body: { host: string; port: number | null }) =>
+    request<Finding[]>("POST", "/api/networks/diagnosis", body),
   networkMap: () => request<NetworkMap>("GET", "/api/networks/map"),
   reservations: (name: string) =>
     request<{ reservations: Reservation[] }>(

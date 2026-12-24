@@ -1154,6 +1154,31 @@
     "title": "Dhcp",
     "type": "object"
    },
+   "DiagnosisRequest": {
+    "properties": {
+     "host": {
+      "default": "",
+      "maxLength": 253,
+      "title": "Host",
+      "type": "string"
+     },
+     "port": {
+      "anyOf": [
+       {
+        "maximum": 65535.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Port"
+     }
+    },
+    "title": "DiagnosisRequest",
+    "type": "object"
+   },
    "DiskCreate": {
     "description": "A new disk of size_gib, or the existing file at path.",
     "properties": {
@@ -1816,6 +1841,50 @@
      "folder"
     ],
     "title": "Filing",
+    "type": "object"
+   },
+   "Finding": {
+    "properties": {
+     "about": {
+      "title": "About",
+      "type": "string"
+     },
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "part": {
+      "enum": [
+       "host",
+       "networks",
+       "target"
+      ],
+      "title": "Part",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "ok",
+       "info",
+       "warn",
+       "fail"
+      ],
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part",
+     "status",
+     "code",
+     "about",
+     "detail"
+    ],
+    "title": "Finding",
     "type": "object"
    },
    "FinishRequest": {
@@ -17104,6 +17173,112 @@
      }
     },
     "summary": "Defaults",
+    "tags": [
+     "networks"
+    ]
+   }
+  },
+  "/api/networks/diagnosis": {
+   "post": {
+    "description": "Looks at the network of this computer and of the VMs; changes nothing.",
+    "operationId": "diagnose_api_networks_diagnosis_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DiagnosisRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Finding"
+         },
+         "title": "Response Diagnose Api Networks Diagnosis Post",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Diagnose",
     "tags": [
      "networks"
     ]

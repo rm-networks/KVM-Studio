@@ -42,6 +42,7 @@ from .types import (
     HostCard,
     HostHardware,
     HostInfo,
+    HostNetwork,
     HostUsage,
     IsoAccess,
     KvmState,
@@ -421,6 +422,9 @@ class NetworksFacet(Protocol):
     def set_reservations(self, name: str, wanted: list[Reservation]) -> None:
         """All of them at once, at work without a restart."""
 
+    def leases(self, name: str) -> dict[str, str] | None:
+        """The address its DHCP server gave to each MAC; None when it does not tell."""
+
     def restore_defaults(self) -> list[str]:
         """The default networks made again where they are missing; their names."""
 
@@ -440,6 +444,11 @@ class PlatformFacet(Protocol):
         """Processors, memory, and the file system holding folder."""
 
     def listening_ports(self) -> dict[str, list[int]]: ...
+
+    def network_state(self) -> HostNetwork: ...
+
+    def ping(self, address: str) -> float | None:
+        """Milliseconds, None without an answer; Unsupported when it cannot be asked."""
 
     def open_lan_port(self, port: int) -> str | None:
         """Let the local network reach port; the firewall that was opened, if any."""

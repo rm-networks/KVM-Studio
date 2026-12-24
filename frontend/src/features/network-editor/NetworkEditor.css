@@ -124,6 +124,67 @@
   opacity: 0.2;
 }
 
-.net-first-button {
+.net-first-button + .button {
   margin-right: auto;
+}
+
+.check-target {
+  display: flex;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.check-target input[type="number"] {
+  width: 80px;
+}
+
+.check-found {
+  max-height: 50vh;
+  overflow: auto;
+}
+
+.check-found[aria-busy="true"] {
+  opacity: 0.5;
+}
+
+.check-found h3 {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: var(--font-size);
+}
+
+.check-found ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.check-found li {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+}
+
+.check-found li svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.check-found p {
+  margin: 2px 0 0;
+}
+
+.check-ok {
+  color: var(--state-running);
+}
+
+.check-info {
+  color: var(--text-muted);
+}
+
+.check-warn {
+  color: var(--state-paused);
+}
+
+.check-fail {
+  color: var(--danger-text);
 }

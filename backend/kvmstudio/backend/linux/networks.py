@@ -40,6 +40,7 @@ from ..types import (
     DhcpRange,
     GatewayMode,
     HostCard,
+    HostNetwork,
     NetworkInfo,
     NetworkSpec,
     Reservation,
@@ -248,8 +249,8 @@ def host_cards(sys_net: Path = Path("/sys/class/net"), proc: str = "/proc/net") 
     return sorted(cards, key=lambda c: (not c.default, c.wireless, not c.connected, c.name))
 
 
-def host_subnets() -> list[tuple[str, ipaddress.IPv4Network]]:
-    """IPv4 subnet of each host interface (primary address), read with ioctls."""
+def host_interfaces() -> list[tuple[str, ipaddress.IPv4Interface]]:
+    """IPv4 address of each host interface (the primary one), read with ioctls."""
     siocgifaddr, siocgifnetmask = 0x8915, 0x891B
     result = []
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
@@ -260,10 +261,46 @@ def host_subnets() -> list[tuple[str, ipaddress.IPv4Network]]:
                 mask = socket.inet_ntoa(fcntl.ioctl(sock.fileno(), siocgifnetmask, request)[20:24])
             except OSError:
                 continue  # no IPv4 address
-            network = ipaddress.IPv4Interface(f"{addr}/{mask}").network
-            if not network.is_loopback:
-                result.append((name, network))
+            interface = ipaddress.IPv4Interface(f"{addr}/{mask}")
+            if not interface.is_loopback:
+                result.append((name, interface))
     return result
+
+
+def host_subnets() -> list[tuple[str, ipaddress.IPv4Network]]:
+    return [(name, interface.network) for name, interface in host_interfaces()]
+
+
+def host_network(proc: str = "/proc") -> HostNetwork:
+    """How this computer is joined to its networks, as the kernel tells it."""
+    gateways = []
+    with contextlib.suppress(OSError):
+        for line in Path(f"{proc}/net/route").read_text().splitlines()[1:]:
+            fields = line.split()
+            if len(fields) > 7 and fields[1] == fields[7] == "00000000" and fields[2] != fields[1]:
+                gateways.append((int(fields[6]), bytes.fromhex(fields[2])[::-1]))
+    forwards = None
+    with contextlib.suppress(OSError):
+        forwards = Path(f"{proc}/sys/net/ipv4/ip_forward").read_text().strip() == "1"
+    return HostNetwork(
+        addresses=host_interfaces(),
+        gateway=str(ipaddress.IPv4Address(min(gateways)[1])) if gateways else None,
+        bridges=True,
+        forwards=forwards,
+        docker="docker0" in interface_names(),
+    )
+
+
+def leases(conn: LibvirtConnection, name: str) -> dict[str, str] | None:
+    def op(c: libvirt.virConnect) -> dict[str, str] | None:
+        net = c.networkLookupByName(name)
+        try:
+            given = net.DHCPLeases()
+        except libvirt.libvirtError:
+            return None  # no DHCP server there
+        return {str(g["mac"]).lower(): str(g["ipaddr"]) for g in given if g.get("mac")}
+
+    return conn.run(op)
 
 
 def host_addresses() -> list[str]:

@@ -10,6 +10,7 @@ from pathlib import Path
 from ...config import Config
 from ...i18n import t
 from ..common.meters import CpuMeter, NetworkMeter
+from ..common.ping import ping
 from ..errors import Unsupported
 from ..types import (
     DEFAULTS,
@@ -20,6 +21,7 @@ from ..types import (
     GroupState,
     HostHardware,
     HostInfo,
+    HostNetwork,
     HostUsage,
     IsoAccess,
     KvmState,
@@ -95,6 +97,12 @@ class Platform:
 
     def listening_ports(self) -> dict[str, list[int]]:
         return self._system.listening_ports()
+
+    def network_state(self) -> HostNetwork:
+        return HostNetwork(self._system.addresses(), self._system.gateway())
+
+    def ping(self, address: str) -> float | None:
+        return ping(self._system.ping_program(), address)
 
     def open_lan_port(self, port: int) -> str | None:
         """Windows asks by itself, the first time a program listens for other computers."""

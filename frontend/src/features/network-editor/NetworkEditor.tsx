@@ -18,6 +18,7 @@ import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { BridgedDialog } from "./BridgedDialog";
 import { DhcpSettingsDialog } from "./DhcpSettingsDialog";
 import { NatSettingsDialog } from "./NatSettingsDialog";
+import { DiagnosisDialog } from "./DiagnosisDialog";
 import { NetworkMapDialog } from "./NetworkMapDialog";
 import { ReservationsDialog } from "./ReservationsDialog";
 import { type Draft, draftFrom, firstHost, fittedRange, sameDraft, settingsFrom } from "./draft";
@@ -31,6 +32,7 @@ const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,49}$/;
 type Pending =
   | { kind: "delete"; network: Network; users: string[] }
   | { kind: "map" }
+  | { kind: "check" }
   | { kind: "reservations"; network: Network }
   | { kind: "rename"; network: Network }
   | { kind: "defaults" }
@@ -354,6 +356,9 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
           >
             {t("networks.map.open")}
           </button>
+          <button type="button" className="button" onClick={() => setPending({ kind: "check" })}>
+            {t("networks.check.open")}
+          </button>
           <button type="button" className="button" disabled={busy} onClick={() => void add()}>
             {t("networks.add")}
           </button>
@@ -633,6 +638,7 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
         />
       )}
       {pending?.kind === "map" && <NetworkMapDialog onClose={() => setPending(null)} />}
+      {pending?.kind === "check" && <DiagnosisDialog onClose={() => setPending(null)} />}
       {pending?.kind === "reservations" && (
         <ReservationsDialog network={pending.network} onClose={() => setPending(null)} />
       )}

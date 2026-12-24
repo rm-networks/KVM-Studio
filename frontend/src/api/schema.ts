@@ -1086,6 +1086,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/networks/diagnosis": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Diagnose
+     * @description Looks at the network of this computer and of the VMs; changes nothing.
+     */
+    post: operations["diagnose_api_networks_diagnosis_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/networks/{name}/reservations": {
     parameters: {
       query?: never;
@@ -4303,6 +4323,16 @@ export interface components {
       /** End */
       end: string;
     };
+    /** DiagnosisRequest */
+    DiagnosisRequest: {
+      /**
+       * Host
+       * @default
+       */
+      host: string;
+      /** Port */
+      port?: number | null;
+    };
     /**
      * DiskCreate
      * @description A new disk of size_gib, or the existing file at path.
@@ -4556,6 +4586,25 @@ export interface components {
       servers: string[];
       /** Folder */
       folder: string;
+    };
+    /** Finding */
+    Finding: {
+      /**
+       * Part
+       * @enum {string}
+       */
+      part: "host" | "networks" | "target";
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "ok" | "info" | "warn" | "fail";
+      /** Code */
+      code: string;
+      /** About */
+      about: string;
+      /** Detail */
+      detail: string;
     };
     /** FinishRequest */
     FinishRequest: {
@@ -12321,6 +12370,93 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  diagnose_api_networks_diagnosis_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DiagnosisRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Finding"][];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
       /** @description Internal Server Error */

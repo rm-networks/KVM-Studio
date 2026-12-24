@@ -5,15 +5,18 @@ from __future__ import annotations
 
 import contextlib
 import ipaddress
+import shutil
 from pathlib import Path
 from typing import Any, Literal
 
 import libvirt
 
 from ...config import Config
+from ..common.ping import ping
 from ..types import (
     EnvironmentCheck,
     HostCard,
+    HostNetwork,
     HostUsage,
     NetworkInfo,
     NetworkSpec,
@@ -89,6 +92,9 @@ class Networks:
     def set_reservations(self, name: str, wanted: list[Reservation]) -> None:
         net.set_reservations(self._conn, name, wanted)
 
+    def leases(self, name: str) -> dict[str, str] | None:
+        return net.leases(self._conn, name)
+
     def restore_defaults(self) -> list[str]:
         """The default networks made again where they are missing; their names."""
         return net.restore_defaults(self._conn)
@@ -117,6 +123,12 @@ class Platform:
 
     def listening_ports(self) -> dict[str, list[int]]:
         return net.listening_ports()
+
+    def network_state(self) -> HostNetwork:
+        return net.host_network()
+
+    def ping(self, address: str) -> float | None:
+        return ping(shutil.which("ping"), address)
 
     def open_lan_port(self, port: int) -> str | None:
         """Let the local network reach port; the firewall that was opened, if any."""

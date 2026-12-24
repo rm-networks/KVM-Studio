@@ -22,6 +22,7 @@ from ..backend.types import (
 )
 from ..context import Context
 from ..errors import ApiException
+from ..services import net_check
 from ..services import network_map as maps
 
 router = APIRouter(prefix="/networks", tags=["networks"])
@@ -232,6 +233,27 @@ async def network_map(ctx: Context) -> NetworkMap:
         networks=[_model(n) for n in networks],
         vms=[MappedVm.model_validate(v, from_attributes=True) for v in vms],
     )
+
+
+class DiagnosisRequest(BaseModel):
+    # Another computer to reach, by its name or its address; empty: none.
+    host: str = Field(default="", max_length=253)
+    port: int | None = Field(default=None, ge=1, le=65535)
+
+
+class Finding(BaseModel):
+    part: net_check.Part
+    status: net_check.Status
+    code: str
+    about: str
+    detail: str
+
+
+@router.post("/diagnosis")
+def diagnose(ctx: Context, body: DiagnosisRequest) -> list[Finding]:
+    """Looks at the network of this computer and of the VMs; changes nothing."""
+    found = net_check.diagnose(ctx.backend, body.host, body.port)
+    return [Finding.model_validate(f, from_attributes=True) for f in found]
 
 
 @router.get("/{name}/reservations")
