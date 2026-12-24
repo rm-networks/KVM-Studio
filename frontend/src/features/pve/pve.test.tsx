@@ -40,6 +40,7 @@ const server: PveServer = {
 const vm = (values: Partial<PveVm> = {}): PveVm => ({
   vmid: 100,
   name: "web",
+  container: false,
   node: "pve",
   state: "shutoff",
   template: false,
@@ -370,5 +371,25 @@ describe("SettingsDialog", () => {
       fireEvent.click(all[all.length - 1] as HTMLElement);
       await waitFor(() => expect(remove).toHaveBeenLastCalledWith("s1", 100, "scsi0", "d1", erase));
     }
+  });
+});
+
+describe("a container of a server", () => {
+  it("offers what a container has, and nothing of a VM", () => {
+    const remote = { server, vm: vm({ container: true, state: "running" }) };
+    expect(remoteAllows(remote, "shutdown")).toBe(true);
+    expect(remoteAllows(remote, "pause")).toBe(false);
+    expect(remoteAllows(remote, "reset")).toBe(false);
+    const pve = { servers: [server] } as unknown as Parameters<typeof remoteMenu>[1];
+    const labels = remoteMenu(remote, pve, ((key: string) => key) as never)
+      .map((entry) => ("label" in entry ? entry.label : ""))
+      .filter(Boolean);
+    expect(labels).toEqual([
+      "menu.openTab",
+      "menu.power",
+      "menu.snapshotManager",
+      "menu.manage",
+      "pve.openWeb",
+    ]);
   });
 });

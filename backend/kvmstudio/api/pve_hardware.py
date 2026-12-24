@@ -135,6 +135,12 @@ def _vm(request: Request, server_id: str, vmid: int) -> tuple[PveClient, remote.
     return client, remote.find(client, vmid)
 
 
+def _guest(request: Request, server_id: str, vmid: int) -> tuple[PveClient, remote.RemoteVm]:
+    """A VM or a container."""
+    client: PveClient = request.app.state.pve_servers.client(server_id)
+    return client, remote.find(client, vmid, containers=True)
+
+
 @router.get("/hardware")
 def get_hardware(request: Request, server_id: str, vmid: int) -> PveHardware:
     return PveHardware.model_validate(
@@ -245,14 +251,14 @@ def fetch_file(request: Request, server_id: str, vmid: int, body: FetchFile) -> 
 @router.post("/terminal")
 def terminal(request: Request, server_id: str, vmid: int) -> TerminalKey:
     """The serial console of the VM; the key goes to the console WebSocket at once."""
-    client, vm = _vm(request, server_id, vmid)
+    client, vm = _guest(request, server_id, vmid)
     tickets: remote.ConsoleTickets = request.app.state.pve_tickets
     return TerminalKey(key=tickets.open_terminal(client, server_id, remote.path_of(vm)))
 
 
 @router.get("/snapshots")
 def list_snapshots(request: Request, server_id: str, vmid: int) -> list[PveSnapshot]:
-    found = snapshots.all_of(*_vm(request, server_id, vmid))
+    found = snapshots.all_of(*_guest(request, server_id, vmid))
     return [PveSnapshot.model_validate(s, from_attributes=True) for s in found]
 
 
@@ -268,18 +274,18 @@ def _follow(request: Request, client: PveClient, upid: object, name: str) -> Tas
 
 @router.post("/snapshots", status_code=202)
 def take_snapshot(request: Request, server_id: str, vmid: int, body: PveSnapshotCreate) -> TaskInfo:
-    client, vm = _vm(request, server_id, vmid)
+    client, vm = _guest(request, server_id, vmid)
     upid = snapshots.take(client, vm, body.name, body.description, memory=body.memory)
     return _follow(request, client, upid, body.name)
 
 
 @router.post("/snapshots/{name}/revert", status_code=202)
 def revert_snapshot(request: Request, server_id: str, vmid: int, name: str) -> TaskInfo:
-    client, vm = _vm(request, server_id, vmid)
+    client, vm = _guest(request, server_id, vmid)
     return _follow(request, client, snapshots.revert(client, vm, name), name)
 
 
 @router.delete("/snapshots/{name}", status_code=202)
 def delete_snapshot(request: Request, server_id: str, vmid: int, name: str) -> TaskInfo:
-    client, vm = _vm(request, server_id, vmid)
+    client, vm = _guest(request, server_id, vmid)
     return _follow(request, client, snapshots.delete(client, vm, name), name)

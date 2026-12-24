@@ -1,4 +1,8 @@
-"""The VMs of a Proxmox VE server: listing, power, creation, settings, console."""
+"""The VMs of a Proxmox VE server: listing, power, creation, settings, console.
+
+Its containers are listed with them: they share numbers, snapshots and the
+terminal, but have no disk image to copy, no screen and no virtual hardware.
+"""
 
 from __future__ import annotations
 
@@ -54,6 +58,8 @@ class RemoteVm:
     template: bool
     vcpus: int
     memory_mib: int
+    # A Linux container (LXC), not a virtual machine.
+    container: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -189,18 +195,34 @@ def list_vms(client: PveClient) -> list[RemoteVm]:
                     memory_mib=int(row.get("maxmem") or 0) // MIB,
                 )
             )
+        rows += [
+            RemoteVm(
+                vmid=int(row["vmid"]),
+                name=str(row.get("name") or f"CT {row['vmid']}"),
+                node=node,
+                state=_STATES.get(str(row.get("status")), "unknown"),
+                template=bool(row.get("template")),
+                vcpus=int(row.get("cpus") or 0),
+                memory_mib=int(row.get("maxmem") or 0) // MIB,
+                container=True,
+            )
+            for row in client.get(f"/nodes/{node}/lxc") or []
+        ]
     return sorted(rows, key=lambda v: v.vmid)
 
 
-def find(client: PveClient, vmid: int) -> RemoteVm:
+def find(client: PveClient, vmid: int, *, containers: bool = False) -> RemoteVm:
+    """containers: whether the operation makes sense for a container too."""
     for vm in list_vms(client):
         if vm.vmid == vmid:
+            if vm.container and not containers:
+                raise ApiException(409, "pve.container", f"{vm.name} is a container")
             return vm
     raise ApiException(404, "pve.no_vm", f"no virtual machine {vmid}")
 
 
 def path_of(vm: RemoteVm) -> str:
-    return f"/nodes/{vm.node}/qemu/{vm.vmid}"
+    return f"/nodes/{vm.node}/{'lxc' if vm.container else 'qemu'}/{vm.vmid}"
 
 
 def nodes(client: PveClient) -> list[str]:
@@ -247,6 +269,8 @@ def config_of(client: PveClient, vm: RemoteVm) -> RemoteConfig:
 def power(client: PveClient, vm: RemoteVm, action: Power) -> Any:
     if vm.template:
         raise ApiException(409, "template.read_only", "A template can only be cloned")
+    if vm.container and action not in ("start", "shutdown", "reboot", "poweroff"):
+        raise ApiException(409, "pve.container", f"{vm.name} is a container")
     if vm.state == "suspended" and action == "resume":
         action = "start"
     form = {"todisk": 1} if action == "suspend" else None

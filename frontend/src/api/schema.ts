@@ -5606,6 +5606,11 @@ export interface components {
       vcpus: number;
       /** Memory Mib */
       memory_mib: number;
+      /**
+       * Container
+       * @default false
+       */
+      container: boolean;
     };
     /** PveVmDetails */
     PveVmDetails: {

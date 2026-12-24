@@ -6007,6 +6007,11 @@
    },
    "PveVm": {
     "properties": {
+     "container": {
+      "default": false,
+      "title": "Container",
+      "type": "boolean"
+     },
      "memory_mib": {
       "title": "Memory Mib",
       "type": "integer"

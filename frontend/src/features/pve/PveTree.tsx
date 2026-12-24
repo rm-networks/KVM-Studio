@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, LayoutTemplate, Monitor, Server } from "lucide-react";
+import { Box, ChevronDown, ChevronRight, LayoutTemplate, Monitor, Server } from "lucide-react";
 import { type DragEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -125,13 +125,13 @@ export function PveTree({ localVms, active, query, runningOnly }: Props) {
                           aria-level={2}
                           aria-selected={id === active}
                           tabIndex={0}
-                          draggable={copiesFrom(server)}
+                          draggable={copiesFrom(server) && !vm.container}
                           onDragStart={(e) => {
                             e.dataTransfer.setData(REMOTE_TYPE, id);
                             e.dataTransfer.effectAllowed = "copy";
                           }}
                           style={{ paddingLeft: 38 }}
-                          title={`${vm.name}, VM ${vm.vmid}, ${vm.node} (${t(vm.template ? "template.label" : `state.${vm.state}`)})`}
+                          title={`${vm.name}, ${vm.container ? t("pve.container") : "VM"} ${vm.vmid}, ${vm.node} (${t(vm.template ? "template.label" : `state.${vm.state}`)})`}
                           onClick={show}
                           onKeyDown={(e) => onRowKey(e, show)}
                         >
@@ -140,7 +140,7 @@ export function PveTree({ localVms, active, query, runningOnly }: Props) {
                               <LayoutTemplate />
                             ) : (
                               <>
-                                <Monitor />
+                                {vm.container ? <Box /> : <Monitor />}
                                 <StateDot state={vm.state} />
                               </>
                             )}

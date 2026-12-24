@@ -9,10 +9,12 @@ import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { type ConsoleSource, VncScreen } from "../console/VmConsole";
 import { HideNotice } from "../console/HideNotice";
 import { useClipboardNotice } from "../console/clipboardNotice";
+import { TerminalView } from "../console/SerialConsole";
 import { socketUrl } from "../console/socketUrl";
 import { type RemoteVm, remoteTab, usePve } from "./pveContext";
 import { remoteAllows } from "./pveMenu";
 import "../vm/VmTab.css";
+import "./ServerTab.css";
 
 /** The screen of a running remote VM, through this computer. */
 function RemoteConsole({ remote }: { remote: RemoteVm }) {
@@ -79,18 +81,36 @@ function RemoteConsole({ remote }: { remote: RemoteVm }) {
   );
 }
 
+/** The terminal of a running container: it has no screen. */
+function ContainerTerminal({ remote }: { remote: RemoteVm }) {
+  const server = remote.server.id;
+  const { vmid } = remote.vm;
+  const source = useCallback(async () => {
+    const { key } = await api.pveTerminal(server, vmid);
+    return socketUrl(pveSocketPath(server, key));
+  }, [server, vmid]);
+  return (
+    <div className="server-body server-shell">
+      <TerminalView source={source} sized />
+    </div>
+  );
+}
+
 /** The tab of a remote VM: its screen while it runs, else what it is and what to do. */
 export function PveVmTab({ remote }: { remote: RemoteVm | null }) {
   const { t } = useTranslation();
   const pve = usePve();
   if (!remote || !pve) return <div className="vm-tab-note">{t("pve.gone")}</div>;
   const { server, vm } = remote;
+  if (vm.container && vm.state === "running") return <ContainerTerminal remote={remote} />;
   if (vm.state === "running" || vm.state === "paused") return <RemoteConsole remote={remote} />;
+  const copies =
+    vm.state === "shutoff" && !vm.container && features().remote_disk_copy && !isEsxiId(server.id);
   return (
     <div className="vm-summary">
       <h1 className="vm-summary-name">{vm.name}</h1>
       <p className="vm-summary-state">{t(vm.template ? "template.label" : `state.${vm.state}`)}</p>
-      {vm.template && (
+      {vm.template && !vm.container && (
         <button type="button" className="vm-summary-action" onClick={() => pve.clone(remote)}>
           <Copy />
           {t("template.newVm")}
@@ -106,17 +126,19 @@ export function PveVmTab({ remote }: { remote: RemoteVm | null }) {
           {t("summary.start")}
         </button>
       )}
-      <button type="button" className="vm-summary-action" onClick={() => pve.settings(remote)}>
-        <Settings2 />
-        {t("summary.settings")}
-      </button>
+      {!vm.container && (
+        <button type="button" className="vm-summary-action" onClick={() => pve.settings(remote)}>
+          <Settings2 />
+          {t("summary.settings")}
+        </button>
+      )}
       {!vm.template && (
         <button type="button" className="vm-summary-action" onClick={() => pve.snapshots(remote)}>
           <Camera />
           {t("menu.snapshotManager")}
         </button>
       )}
-      {vm.state === "shutoff" && features().remote_disk_copy && !isEsxiId(server.id) && (
+      {copies && (
         <button type="button" className="vm-summary-action" onClick={() => pve.download(remote)}>
           <Download />
           {t("pve.download")}

@@ -37,6 +37,8 @@ class FakePve:
         self.requests: list[tuple[str, str, dict[str, str]]] = []
         self.vms: dict[int, dict[str, Any]] = {}
         self.status: dict[int, str] = {}
+        # Number -> name and status.
+        self.containers: dict[int, tuple[str, str]] = {}
         self.uploads: dict[str, bytes] = {}
         self.content = "images,import,iso"
         self.task_result = "OK"
@@ -129,6 +131,17 @@ class FakePve:
                 }
                 for i, c in self.vms.items()
             ]
+        if path == "/nodes/pve/lxc":
+            return 200, [
+                {"vmid": i, "name": n, "status": s, "cpus": 1, "maxmem": GIB // 2}
+                for i, (n, s) in self.containers.items()
+            ]
+        if re.fullmatch(r"/nodes/pve/lxc/\d+/termproxy", path):
+            return 200, {"port": "5902", "ticket": "PVEVNC:c", "user": "root@pam"}
+        if match := re.fullmatch(r"/nodes/pve/lxc/(\d+)/snapshot(?:/([^/]+))?.*", path):
+            return self._snapshot(method, match[2] or "", form)
+        if re.fullmatch(r"/nodes/pve/lxc/\d+(/status/\w+)?", path):
+            return 200, UPID
         if path == "/nodes/pve/qemu":
             if int(form["vmid"]) in self.taken:
                 self.taken.remove(int(form["vmid"]))

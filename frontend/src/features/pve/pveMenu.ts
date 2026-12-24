@@ -6,10 +6,14 @@ import { openLink } from "../../platform/links";
 import { powerActions, powerAllowed } from "../vm/power";
 import { copiesFrom, type PveActions, type RemoteVm, webAddress } from "./pveContext";
 
+/** A container has no pause, and stops as a whole. */
+const CONTAINER_POWER = ["start", "shutdown", "reboot", "poweroff"] as const;
+
 /** A template never starts, there as here. */
 export function remoteAllows({ vm }: RemoteVm, action: PowerAction): boolean {
   // Saved to disk by the server: starting it brings it back where it was.
   if (vm.state === "suspended") return action === "start";
+  if (vm.container && !CONTAINER_POWER.some((a) => a === action)) return false;
   return !vm.template && powerAllowed(vm.state, action);
 }
 
@@ -18,6 +22,30 @@ export function remoteMenu(remote: RemoteVm, pve: PveActions, t: TFunction): Men
   const { server, vm } = remote;
   const off = vm.state === "shutoff";
   const esxi = isEsxiId(server.id);
+  if (vm.container)
+    return [
+      item(t("menu.openTab"), undefined, () => pve.openTab(remote)),
+      sep,
+      sub(
+        t("menu.power"),
+        CONTAINER_POWER.map((action) =>
+          item(
+            t(`power.${action}`),
+            undefined,
+            remoteAllows(remote, action) ? () => pve.power(remote, action) : undefined,
+          ),
+        ),
+      ),
+      item(
+        t("menu.snapshotManager"),
+        undefined,
+        vm.template ? undefined : () => pve.snapshots(remote),
+      ),
+      sub(t("menu.manage"), [
+        item(t("pve.delete"), undefined, off ? () => pve.remove(remote) : undefined),
+      ]),
+      item(t("pve.openWeb"), undefined, () => openLink(webAddress(server, vm.vmid))),
+    ];
   return [
     item(t("menu.openTab"), undefined, () => pve.openTab(remote)),
     sep,

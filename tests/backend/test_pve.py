@@ -463,3 +463,39 @@ def test_what_a_cut_copy_left_goes_at_the_next_connection(studio: Studio, pve: F
             break
         time.sleep(0.05)
     assert pve.uploads == {}
+
+
+def test_a_container_is_driven_like_a_vm_and_nothing_more(studio: Studio, pve: FakePve) -> None:
+    server = studio.connect()
+    pve.add(100)
+    pve.containers[105] = ("web", "running")
+    pve.containers[106] = ("old", "stopped")
+    base = f"{server}/vms"
+    listed = {v["vmid"]: v for v in studio.http.get(base).json()}
+    assert (listed[105]["container"], listed[105]["state"]) == (True, "running")
+    assert (listed[100]["container"], listed[106]["state"]) == (False, "shutoff")
+
+    for action, sent in (("shutdown", "shutdown"), ("poweroff", "stop")):
+        done = studio.http.post(f"{base}/105/power", json={"action": action})
+        assert done.status_code == 204, done.text
+        assert pve.called("POST", f"/nodes/pve/lxc/105/status/{sent}")
+    assert studio.http.post(f"{base}/105/terminal").status_code == 200
+    # The memory of a container cannot be kept.
+    taken = studio.http.post(f"{base}/105/snapshots", json={"name": "avant", "memory": True})
+    assert taken.status_code == 202
+    assert pve.called("POST", "/nodes/pve/lxc/105/snapshot") == [{"snapname": "avant"}]
+    assert code(studio.http.delete(f"{base}/105")) == "vm.not_shut_off"
+    assert studio.http.delete(f"{base}/106").status_code == 204
+
+    refused = [
+        studio.http.post(f"{base}/105/power", json={"action": "pause"}),
+        studio.http.post(f"{base}/105/console"),
+        studio.http.get(f"{base}/105"),
+        studio.http.get(f"{base}/105/hardware"),
+        studio.http.post(f"{base}/105/clone", json={"name": "x"}),
+        studio.http.post(f"{base}/105/template"),
+        studio.http.post(f"{base}/105/clipboard"),
+        studio.http.post(f"{base}/105/files/fetch", json={"paths": ["/etc/x"], "folder": "/x"}),
+        studio.http.post(f"{base}/105/download", json={"name": "x"}),
+    ]
+    assert [code(r) for r in refused] == ["pve.container"] * len(refused)

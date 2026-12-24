@@ -156,7 +156,7 @@ export function RemoteSnapshots({ remote, onChanged, onClose }: Props) {
           {name !== "" && !NAME.test(name) && (
             <p className="field-error">{t("errors.pve.bad_snapshot_name")}</p>
           )}
-          {on && (
+          {on && !vm.container && (
             <label className="check">
               <input
                 type="checkbox"

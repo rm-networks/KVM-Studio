@@ -453,7 +453,8 @@
       "no_device": "This device is no longer there.",
       "bad_snapshot_name": "2 to 40 letters, digits, hyphens or underscores, starting with a letter.",
       "too_old_for_files": "This server is too old to copy files from its virtual machines.",
-      "no_space_there": "Not enough room on the server for the copy."
+      "no_space_there": "Not enough room on the server for the copy.",
+      "container": "This does not exist for a container."
     },
     "options": {
       "no_folder": "The folder of this virtual machine is missing."
@@ -1742,7 +1743,8 @@
     "silentRetry": "Trying again…",
     "logRefresh": "Refresh",
     "logText": "Event",
-    "logDate": "Date"
+    "logDate": "Date",
+    "container": "Container"
   },
   "guestFiles": {
     "title": "Copy Files, {{name}}",

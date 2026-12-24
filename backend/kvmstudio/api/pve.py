@@ -42,6 +42,7 @@ class PveVm(BaseModel):
     template: bool
     vcpus: int
     memory_mib: int
+    container: bool = False
 
 
 class PveDisk(BaseModel):
@@ -192,6 +193,7 @@ def _vm(vm: remote.RemoteVm) -> PveVm:
         template=vm.template,
         vcpus=vm.vcpus,
         memory_mib=vm.memory_mib,
+        container=vm.container,
     )
 
 
@@ -299,14 +301,14 @@ def vm_details(request: Request, server_id: str, vmid: int) -> PveVmDetails:
 @router.delete("/servers/{server_id}/vms/{vmid}", status_code=204)
 def delete_vm(request: Request, server_id: str, vmid: int) -> Response:
     client = _servers(request).client(server_id)
-    client.wait(remote.delete(client, remote.find(client, vmid)))
+    client.wait(remote.delete(client, remote.find(client, vmid, containers=True)))
     return Response(status_code=204)
 
 
 @router.post("/servers/{server_id}/vms/{vmid}/power", status_code=204)
 def power(request: Request, server_id: str, vmid: int, body: PowerRequest) -> Response:
     client = _servers(request).client(server_id)
-    task = remote.power(client, remote.find(client, vmid), body.action)
+    task = remote.power(client, remote.find(client, vmid, containers=True), body.action)
     if body.action != "shutdown":  # the guest takes its time, or ignores it
         client.wait(task)
     return Response(status_code=204)

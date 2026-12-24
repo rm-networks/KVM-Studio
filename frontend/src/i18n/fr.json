@@ -453,7 +453,8 @@
       "no_device": "Ce périphérique n'est plus là.",
       "bad_snapshot_name": "De 2 à 40 lettres, chiffres, tirets ou tirets bas, en commençant par une lettre.",
       "too_old_for_files": "Ce serveur est trop ancien pour copier des fichiers depuis ses machines virtuelles.",
-      "no_space_there": "Pas assez de place sur le serveur pour la copie."
+      "no_space_there": "Pas assez de place sur le serveur pour la copie.",
+      "container": "Cette opération n'existe pas pour un conteneur."
     },
     "options": {
       "no_folder": "Le dossier de cette machine virtuelle est introuvable."
@@ -1742,7 +1743,8 @@
     "silentRetry": "Nouvel essai…",
     "logRefresh": "Actualiser",
     "logText": "Événement",
-    "logDate": "Date"
+    "logDate": "Date",
+    "container": "Conteneur"
   },
   "guestFiles": {
     "title": "Copier des fichiers, {{name}}",

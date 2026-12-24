@@ -52,7 +52,7 @@ def all_of(client: PveClient, vm: RemoteVm) -> list[RemoteSnapshot]:
 
 def take(client: PveClient, vm: RemoteVm, name: str, description: str, *, memory: bool) -> Any:
     form: dict[str, Any] = {"snapname": check_name(name), "description": description or None}
-    if memory:
+    if memory and not vm.container:
         form["vmstate"] = 1
     return client.post(f"{path_of(vm)}/snapshot", form)
 
