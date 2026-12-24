@@ -19,6 +19,7 @@ class UsbDevice(BaseModel):
     disks: list[str]
     mountpoints: list[str]
     in_use: list[str]
+    is_input: bool
     vm: str | None
     vm_name: str | None
 

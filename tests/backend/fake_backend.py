@@ -42,6 +42,7 @@ from kvmstudio.backend.types import (
     DomainSummary,
     Drive,
     EnvironmentCheck,
+    ExportFormat,
     ForeignDisk,
     FoundVm,
     GroupState,
@@ -71,7 +72,7 @@ from kvmstudio.backend.types import (
     UninstallPlan,
     UninstallReport,
     UpdatePlan,
-    UsbStorage,
+    UsbDevice,
     VmFiles,
     VmRecord,
     default_dhcp,
@@ -150,7 +151,7 @@ class State:
         self.lock = threading.RLock()
         self._ids = itertools.count(1)
         self.reachable = True
-        self.usb: list[UsbStorage] = []
+        self.usb: list[UsbDevice] = []
         self.agent: Callable[[str, dict[str, Any]], Any] = _no_agent
 
     def new_uuid(self) -> str:
@@ -340,13 +341,23 @@ class FakeStorage:
     def copy_with_progress(
         self, src: Path, src_fmt: str, dest: Path, fmt: str, on_progress: Callable[[float], None]
     ) -> None:
-        shutil.copyfile(src, dest)
+        self._write(Path(src).read_bytes(), dest, fmt)
         on_progress(1.0)
+
+    @staticmethod
+    def _write(data: bytes, dest: Path, fmt: str) -> None:
+        """As it is, but a VMDK in pieces and an index that names them."""
+        if fmt == "vmdk":
+            half = len(data) // 2
+            for number, piece in enumerate((data[:half], data[half:]), 1):
+                (dest.parent / f"{dest.stem}-s00{number}.vmdk").write_bytes(piece)
+            data = f'"{dest.stem}-s001.vmdk"\n"{dest.stem}-s002.vmdk"\n'.encode()
+        dest.write_bytes(data)
 
     def copy_from_socket(
         self, socket: Path, dest: Path, fmt: str, on_progress: Callable[[float], None]
     ) -> None:
-        dest.write_bytes(socket.read_bytes())
+        self._write(socket.read_bytes(), dest, fmt)
         on_progress(1.0)
 
     def read_appliance(self, path: Path) -> Appliance:
@@ -362,9 +373,13 @@ class FakeStorage:
         on_read(disk.size)
 
     def convert_foreign(
-        self, disk: ForeignDisk, dest: Path, on_progress: Callable[[float], None]
+        self,
+        disk: ForeignDisk,
+        dest: Path,
+        on_progress: Callable[[float], None],
+        fmt: str = "qcow2",
     ) -> None:
-        shutil.copyfile(disk.path, dest)
+        self._write(disk.path.read_bytes(), dest, fmt)
         on_progress(1.0)
 
 
@@ -394,7 +409,7 @@ class FakeCreation:
         return created.uuid
 
     def prepare_export(
-        self, uuid: str, dest: Path, *, live: bool = False
+        self, uuid: str, dest: Path, *, live: bool = False, fmt: ExportFormat = "ova"
     ) -> Callable[[Task], dict[str, Any]]:
         if self._state.vm(uuid).active and not live:
             raise Conflict("vm.not_shut_off", "Power the virtual machine off first")
@@ -613,7 +628,7 @@ class FakeUsb:
     def __init__(self, state: State) -> None:
         self._state = state
 
-    def devices(self) -> list[UsbStorage]:
+    def devices(self) -> list[UsbDevice]:
         return list(self._state.usb)
 
     def _find(self, bus: int, device: int) -> int:
@@ -622,7 +637,7 @@ class FakeUsb:
                 return i
         raise NotFound("usb.not_found", f"no USB device {bus}:{device}")
 
-    def connect(self, uuid: str, bus: int, device: int) -> UsbStorage:
+    def connect(self, uuid: str, bus: int, device: int) -> UsbDevice:
         vm = self._state.vm(uuid)
         if not vm.active:
             raise Conflict("usb.vm_off", "The virtual machine is not running")

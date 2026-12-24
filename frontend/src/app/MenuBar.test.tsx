@@ -22,6 +22,7 @@ const key: UsbDevice = {
   disks: ["sdc"],
   mountpoints: ["/run/media/romain/USB-DISK"],
   in_use: [],
+  is_input: false,
   vm: null,
   vm_name: null,
 };

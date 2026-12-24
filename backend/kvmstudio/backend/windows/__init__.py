@@ -43,6 +43,7 @@ CAPABILITIES = Capabilities(
     virtual_networks=True,
     snapshots=True,
     linked_clones=True,
+    live_backup=True,
     serial_console=True,
     account_setup=True,
 )

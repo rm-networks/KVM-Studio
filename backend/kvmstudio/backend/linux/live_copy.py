@@ -9,9 +9,6 @@ without it the copy is what a power cut would have left.
 from __future__ import annotations
 
 import contextlib
-import os
-import shutil
-import tempfile
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -22,12 +19,10 @@ import libvirt
 from lxml import etree
 
 from ...services.tasks import Task
-from ..common import qemu_img
-from ..errors import Conflict, Failed
+from ..common.live_space import empty_images
+from ..errors import Failed
 from .connection import LibvirtConnection
 
-# Left free on the disk of the VM, which is still writing on it.
-KEEP_FREE = 2 * 1024**3
 _POLL_S = 0.5
 
 
@@ -91,21 +86,8 @@ def copies(
     conn: LibvirtConnection, uuid: str, disks: list[LiveDisk], others: list[str], task: Task
 ) -> Iterator[list[Path]]:
     """The copies, in a folder next to the disks that goes with them at the end."""
-    parent = disks[0].path.parent
-    needed = sum(os.stat(d.path).st_blocks * 512 for d in disks)
-    free = shutil.disk_usage(parent).free
-    if free < needed + KEEP_FREE:
-        raise Conflict("backup.no_space", f"{needed} bytes to copy, {free} bytes free")
-    work = Path(tempfile.mkdtemp(prefix=".backup-", dir=parent))
-    try:
-        task.leftovers.add_folder(work)
-        work.chmod(0o711)  # QEMU may run under another account
-        made = [work / f"{i}.qcow2" for i, _disk in enumerate(disks)]
-        for disk, copy in zip(disks, made, strict=True):
-            qemu_img.create_sized(copy, disk.capacity)
+    with empty_images([(d.path, d.capacity) for d in disks], task) as made:
         dom = conn.run(lambda c: c.lookupByUUIDString(uuid))
         conn.run(lambda _c: _begin(dom, _description(disks, others, made)))
         _follow(dom, task)
         yield made
-    finally:
-        shutil.rmtree(work, ignore_errors=True)

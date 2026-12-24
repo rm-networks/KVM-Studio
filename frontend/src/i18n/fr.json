@@ -53,14 +53,17 @@
     "autofitShared": "Désactivé : console partagée",
     "toTemplate": "Convertir en modèle…",
     "toVm": "Convertir en machine virtuelle…",
-    "export": "Exporter en OVA…",
+    "export": "Exporter…",
     "connect": "Se connecter à un serveur…",
     "toServer": "Copier vers un serveur…",
     "files": "Copier des fichiers…",
     "activity": "Activité…",
     "import": "Importer…",
     "backups": "Sauvegardes…",
-    "toPeer": "Copier vers un autre {{app}}…"
+    "toPeer": "Copier vers un autre {{app}}…",
+    "usbInputTitle": "Connecter {{device}} à {{name}} ?",
+    "usbInputBody": "L'hôte ne peut plus utiliser ce clavier ou cette souris jusqu'à sa déconnexion ou l'arrêt de la machine virtuelle. Gardez un autre moyen de commander l'hôte.",
+    "usbInputConfirm": "Connecter"
   },
   "toolbar": {
     "start": "Démarrer",
@@ -172,7 +175,7 @@
       "not_found": "Ce périphérique USB n'est plus branché sur l'hôte.",
       "in_vm": "Ce périphérique USB est déjà connecté à une autre machine virtuelle.",
       "mounted": "Ce périphérique USB est monté sur l'hôte : il reste à l'hôte.",
-      "in_use": "Ce périphérique USB est utilisé par l'hôte (swap, chiffrement ou LVM) : il reste à l'hôte.",
+      "in_use": "Ce périphérique USB est utilisé par l'hôte (réseau, swap, chiffrement ou LVM) : il reste à l'hôte.",
       "vm_off": "Démarrez d'abord la machine virtuelle : un périphérique USB se connecte pendant qu'elle tourne.",
       "no_controller": "La machine virtuelle n'avait pas de contrôleur USB. Il a été ajouté : il est prêt au prochain démarrage.",
       "attach_failed": "libvirt n'a pas pu connecter le périphérique.",
@@ -410,7 +413,8 @@
       "exists": "Un fichier de ce nom existe déjà dans le dossier.",
       "iso_library": "Ce dossier est une bibliothèque ISO, en lecture seule.",
       "unwritable": "Impossible d'écrire dans ce dossier.",
-      "failed": "L'export a échoué ; rien n'a été laissé derrière."
+      "failed": "L'export a échoué ; rien n'a été laissé derrière.",
+      "no_disk": "La machine virtuelle n'a pas de disque à exporter."
     },
     "pve": {
       "unreachable": "Le serveur ne répond pas.",
@@ -457,7 +461,8 @@
       "no_space_there": "Pas assez de place sur le serveur pour la copie.",
       "container": "Cette opération n'existe pas pour un conteneur.",
       "bad_id": "Ce nom contient des caractères que Proxmox VE refuse.",
-      "own_user": "Ni root, ni le compte avec lequel vous êtes connecté ne peuvent être modifiés d'ici."
+      "own_user": "Ni root, ni le compte avec lequel vous êtes connecté ne peuvent être modifiés d'ici.",
+      "damaged": "Un disque a été abîmé en chemin : la copie a été supprimée."
     },
     "options": {
       "no_folder": "Le dossier de cette machine virtuelle est introuvable."
@@ -1525,14 +1530,25 @@
   },
   "export": {
     "title": "Exporter {{name}}",
-    "intro": "Écrit la machine virtuelle dans un seul fichier .ova, que VMware, VirtualBox et Proxmox VE savent importer.",
-    "name": "Nom du fichier (sans .ova)",
+    "intro": "Écrit la machine virtuelle dans des fichiers que d'autres logiciels savent importer.",
+    "name": "Nom",
     "folder": "Dossier",
     "browse": "Parcourir…",
     "confirm": "Exporter",
-    "hint": "Les instantanés, les variables du firmware et l'état du TPM ne font pas partie du fichier. Les disques sont compressés : cela peut prendre plusieurs minutes.",
+    "hint": "Les instantanés, les variables du firmware et l'état du TPM sont laissés de côté. Les disques sont compressés : cela peut prendre plusieurs minutes.",
     "task": "Export de {{name}}",
-    "done": "Exportée dans {{path}}"
+    "done": "Exportée dans {{path}}",
+    "format": "Format",
+    "diskHint": "Chaque disque va dans son propre fichier. Les réglages de la machine virtuelle et ses instantanés n'en font pas partie.",
+    "formats": {
+      "ova": "OVA, un seul fichier pour VMware, VirtualBox et Proxmox VE",
+      "ovf": "OVF, un dossier avec les mêmes fichiers",
+      "qcow2": "Disques seuls, QCOW2 (QEMU)",
+      "vmdk": "Disques seuls, VMDK (VMware)",
+      "vdi": "Disques seuls, VDI (VirtualBox)",
+      "vhdx": "Disques seuls, VHDX (Hyper-V)",
+      "raw": "Disques seuls, image brute"
+    }
   },
   "pve": {
     "servers": "Serveurs",

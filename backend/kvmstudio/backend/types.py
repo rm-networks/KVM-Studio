@@ -12,6 +12,8 @@ from typing import Literal
 from .profiles import DiskBus, NicModel
 
 # A full copy of every disk, or overlays reading the source's disks.
+# An archive, a folder of the same files, or the disks alone in this format.
+ExportFormat = Literal["ova", "ovf", "qcow2", "vmdk", "vdi", "vhdx", "raw"]
 CloneKind = Literal["full", "linked"]
 
 PowerAction = Literal["start", "shutdown", "reboot", "reset", "poweroff", "pause", "resume"]
@@ -224,7 +226,9 @@ class OptionsChange:
 
 
 @dataclass(slots=True)
-class UsbStorage:
+class UsbDevice:
+    """A USB device of the host, hubs aside."""
+
     bus: int
     device: int
     vendor_id: str
@@ -233,7 +237,9 @@ class UsbStorage:
     size: int  # bytes, all its disks
     disks: list[str] = field(default_factory=list)  # sdc, ...
     mountpoints: list[str] = field(default_factory=list)
-    in_use: list[str] = field(default_factory=list)  # swap, dm-0 ...
+    in_use: list[str] = field(default_factory=list)  # swap, dm-0, eth1 ...
+    # Keyboard, mouse: the host loses it while a VM has it.
+    is_input: bool = False
     vm: str | None = None  # uuid of the running VM it is connected to
     vm_name: str | None = None
 

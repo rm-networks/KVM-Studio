@@ -23,7 +23,7 @@ from ..types import (
     HostUsage,
     IsoAccess,
     KvmState,
-    UsbStorage,
+    UsbDevice,
 )
 from .hardware import drive
 from .networks import Networks
@@ -168,10 +168,10 @@ class Isos:
 class Usb:
     """QEMU would need its own driver in place of the one Windows uses for the device."""
 
-    def devices(self) -> list[UsbStorage]:
+    def devices(self) -> list[UsbDevice]:
         return []
 
-    def connect(self, uuid: str, bus: int, device: int) -> UsbStorage:
+    def connect(self, uuid: str, bus: int, device: int) -> UsbDevice:
         raise Unsupported("usb.unsupported", "USB devices cannot be connected here")
 
     def disconnect(self, uuid: str, bus: int, device: int) -> None:

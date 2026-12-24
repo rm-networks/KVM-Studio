@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, type VmSummary } from "../../api/client";
+import { api, type ExportFormat, type VmSummary } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { useNotifier } from "../../components/notifier";
 import { useTasks } from "../../components/taskContext";
@@ -10,6 +10,8 @@ import { inFolder, isAbsolutePath } from "../../platform/paths";
 import { PathPicker } from "../files/PathPicker";
 import { isValidName } from "../library/names";
 
+const FORMATS: ExportFormat[] = ["ova", "ovf", "qcow2", "vmdk", "vdi", "vhdx", "raw"];
+
 interface Props {
   vm: VmSummary;
   /** Folder offered first. */
@@ -17,13 +19,14 @@ interface Props {
   onClose: () => void;
 }
 
-/** VM > Manage > Export to OVA: where to write the file; the status bar follows the rest. */
+/** VM > Manage > Export: what to write and where; the status bar follows the rest. */
 export function ExportDialog({ vm, start, onClose }: Props) {
   const { t } = useTranslation();
   const { notifyError } = useNotifier();
   const { track } = useTasks();
   const [folder, setFolder] = useState(start ?? "");
   const [name, setName] = useState(vm.name);
+  const [format, setFormat] = useState<ExportFormat>("ova");
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const off = vm.state === "shutoff";
@@ -36,12 +39,14 @@ export function ExportDialog({ vm, start, onClose }: Props) {
   };
   const submit = () => {
     setBusy(true);
-    api.exportVm(vm.uuid, folder, name).then(
+    api.exportVm(vm.uuid, folder, name, format).then(
       (task) => {
         track(
           task,
           t("export.task", { name: vm.name }),
-          t("export.done", { path: inFolder(folder, `${name}.ova`) }),
+          t("export.done", {
+            path: inFolder(folder, format === "ovf" ? name : `${name}.${format}`),
+          }),
         );
         onClose();
       },
@@ -80,6 +85,16 @@ export function ExportDialog({ vm, start, onClose }: Props) {
         <span>{t("export.name")}</span>
         <input type="text" value={name} maxLength={64} onChange={(e) => setName(e.target.value)} />
       </label>
+      <label className="field">
+        <span>{t("export.format")}</span>
+        <select value={format} onChange={(e) => setFormat(e.target.value as ExportFormat)}>
+          {FORMATS.map((f) => (
+            <option key={f} value={f}>
+              {t(`export.formats.${f}`)}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className="field">
         <label htmlFor="export-folder">{t("export.folder")}</label>
         <div className="field-with-button">
@@ -94,7 +109,9 @@ export function ExportDialog({ vm, start, onClose }: Props) {
           </button>
         </div>
       </div>
-      <p className="muted">{t("export.hint")}</p>
+      <p className="muted">
+        {t(format === "ova" || format === "ovf" ? "export.hint" : "export.diskHint")}
+      </p>
       {picking && (
         <PathPicker
           kind="folder"

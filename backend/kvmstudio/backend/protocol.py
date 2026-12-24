@@ -32,6 +32,7 @@ from .types import (
     DomainSummary,
     Drive,
     EnvironmentCheck,
+    ExportFormat,
     ForeignDisk,
     FoundVm,
     GroupState,
@@ -61,7 +62,7 @@ from .types import (
     UninstallPlan,
     UninstallReport,
     UpdatePlan,
-    UsbStorage,
+    UsbDevice,
     VmFiles,
     VmRecord,
 )
@@ -212,9 +213,13 @@ class StorageFacet(Protocol):
         """Failed when the disk does not have this digest (algorithm, value)."""
 
     def convert_foreign(
-        self, disk: ForeignDisk, dest: Path, on_progress: Callable[[float], None]
+        self,
+        disk: ForeignDisk,
+        dest: Path,
+        on_progress: Callable[[float], None],
+        fmt: str = "qcow2",
     ) -> None:
-        """A qcow2 copy of a disk made elsewhere, read from its file or its archive."""
+        """A copy of a disk made elsewhere, read from its file or its archive."""
 
 
 class CreationFacet(Protocol):
@@ -227,9 +232,9 @@ class CreationFacet(Protocol):
         """Check a clone now; the returned job copies the files, as a task."""
 
     def prepare_export(
-        self, uuid: str, dest: Path, *, live: bool = False
+        self, uuid: str, dest: Path, *, live: bool = False, fmt: ExportFormat = "ova"
     ) -> Callable[[Task], dict[str, Any]]:
-        """Check an export to the OVA file dest now; the returned job writes it.
+        """Check an export to dest now; the returned job writes it.
 
         live: a running VM too, as it is when the job starts (`live_backup`).
         """
@@ -303,9 +308,9 @@ class OptionsFacet(Protocol):
 
 
 class UsbFacet(Protocol):
-    def devices(self) -> list[UsbStorage]: ...
+    def devices(self) -> list[UsbDevice]: ...
 
-    def connect(self, uuid: str, bus: int, device: int) -> UsbStorage: ...
+    def connect(self, uuid: str, bus: int, device: int) -> UsbDevice: ...
 
     def disconnect(self, uuid: str, bus: int, device: int) -> None: ...
 

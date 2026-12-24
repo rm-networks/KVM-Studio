@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, isPeerId, type UsbDevice, type VmSummary } from "../../api/client";
 
 /**
- * USB storage devices of the host, refreshed when the VM changes state and
+ * USB devices of the host, refreshed when the VM changes state and
  * when the VM menu opens. A LAN guest gets none: the host is not theirs.
  */
 export function useUsb(vm: VmSummary | null): { devices: UsbDevice[]; reload: () => void } {

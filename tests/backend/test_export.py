@@ -7,11 +7,14 @@ import tarfile
 from pathlib import Path
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 from lxml import etree
 
-from kvmstudio.backend.common import qemu_img
+from kvmstudio.backend import Conflict
+from kvmstudio.backend.common import appliance, ova, qemu_img
 from kvmstudio.backend.common.ova import file_stem
+from kvmstudio.backend.types import ExportFormat
 
 from .helpers import AUTH
 from .test_clone import pytestmark, source, wait  # noqa: F401
@@ -22,10 +25,9 @@ NS = {
 }
 
 
-def export(client: TestClient, uuid: str, folder: Path, name: str = "web 1") -> Any:
-    return client.post(
-        f"/api/vms/{uuid}/export", headers=AUTH, json={"folder": str(folder), "name": name}
-    )
+def export(client: TestClient, uuid: str, folder: Path, name: str = "web 1", **more: str) -> Any:
+    body = {"folder": str(folder), "name": name, **more}
+    return client.post(f"/api/vms/{uuid}/export", headers=AUTH, json=body)
 
 
 def test_the_archive_is_complete(
@@ -64,6 +66,57 @@ def test_the_archive_is_complete(
     assert kinds == ["3", "4", "20", "17", "10", "10"]
     amounts = [e.text for e in root.iterfind(".//rasd:VirtualQuantity", NS)]
     assert amounts == ["1", "512"]
+
+
+def test_a_folder_that_other_software_opens(
+    lib_client: TestClient,
+    source: str,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    done = wait(lib_client, export(lib_client, source, tmp_path, "web", format="ovf").json())
+    assert done["state"] == "done", done
+    folder = tmp_path / "web"
+    names = sorted(p.name for p in folder.iterdir())
+    assert names == ["src-vm-disk1.vmdk", "src-vm.mf", "src-vm.ovf"]
+    for line in (folder / "src-vm.mf").read_text().splitlines():
+        name, digest = line.removeprefix("SHA256(").split(")= ")
+        assert hashlib.sha256((folder / name).read_bytes()).hexdigest() == digest
+    assert appliance.read(folder / "src-vm.ovf").name == "src-vm"
+    again = export(lib_client, source, tmp_path, "web", format="ovf")
+    assert again.json()["error"]["code"] == "export.exists"
+
+
+@pytest.mark.parametrize(
+    ("fmt", "known"),
+    [("qcow2", "qcow2"), ("vmdk", "vmdk"), ("vdi", "vdi"), ("vhdx", "vhdx"), ("raw", "raw")],
+)
+def test_the_disks_alone(
+    lib_client: TestClient,
+    source: str,  # noqa: F811
+    tmp_path: Path,
+    fmt: str,
+    known: str,
+) -> None:
+    done = wait(lib_client, export(lib_client, source, tmp_path, "web", format=fmt).json())
+    assert done["state"] == "done", done
+    info = qemu_img.image_info(tmp_path / f"web.{fmt}", known)
+    assert info is not None
+    assert info["virtual-size"] == 1024**3
+    assert not [p for p in tmp_path.iterdir() if p.name.startswith(".")]
+
+
+def test_each_disk_has_its_file(tmp_path: Path) -> None:
+    def names(fmt: ExportFormat) -> list[str]:
+        return [p.name for p in ova.targets(tmp_path / f"web.{fmt}", fmt, 3)]
+
+    assert names("vdi") == ["web.vdi", "web-2.vdi", "web-3.vdi"]
+    assert names("ova") == ["web.ova"]
+    (tmp_path / "web-2.vdi").touch()
+    disks = [ova.Source(tmp_path / "d", "qcow2", 1)] * 3
+    with pytest.raises(Conflict):
+        ova.check_free(tmp_path / "web.vdi", "vdi", disks)
+    with pytest.raises(Conflict):
+        ova.check_free(tmp_path / "a.vdi", "vdi", [])
 
 
 def test_what_is_refused(

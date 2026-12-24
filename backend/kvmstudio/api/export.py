@@ -1,4 +1,4 @@
-"""Export of a VM to an OVA file on the host (F-86); owner only."""
+"""Export of a VM to files on the host (F-86); owner only."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
+from ..backend.types import ExportFormat
 from ..context import Context
 from ..errors import ApiException
 from ..paths import in_iso_library, resolve
@@ -22,6 +23,7 @@ class ExportRequest(BaseModel):
     folder: str
     # Without its extension.
     name: VmName
+    format: ExportFormat = "ova"
 
 
 @router.post("/{uuid}/export", status_code=202)
@@ -32,13 +34,12 @@ async def export(ctx: Context, request: Request, uuid: str, body: ExportRequest)
     folder = resolve(body.folder)
     if not folder.is_dir():
         raise ApiException(404, "files.no_folder", f"{folder} is not a folder")
-    dest = folder / f"{body.name}.ova"
+    # The folder of an OVF has the name alone.
+    dest = folder / (body.name if body.format == "ovf" else f"{body.name}.{body.format}")
     if in_iso_library(dest, ctx.config):
         raise ApiException(403, "export.iso_library", "ISO libraries are read only")
-    if dest.exists():
-        raise ApiException(409, "export.exists", f"{dest} already exists")
     if not os.access(folder, os.W_OK | os.X_OK):
         raise ApiException(403, "export.unwritable", f"Cannot write in {folder}")
-    job = await run_in_threadpool(ctx.backend.creation.prepare_export, uuid, dest)
+    job = await run_in_threadpool(ctx.backend.creation.prepare_export, uuid, dest, fmt=body.format)
     registry: TaskRegistry = request.app.state.tasks
     return task_info(registry.start("export", job))

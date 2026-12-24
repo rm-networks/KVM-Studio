@@ -1,13 +1,14 @@
-"""USB storage of the host, connected to a running VM (Removable Devices).
+"""USB devices of the host, connected to a running VM (Removable Devices).
 
-Only USB devices with a mass storage interface are listed, with the disks the
-kernel made of them: a SATA or NVMe disk is never on the USB bus, so it never
-shows, removable or not. A device is passed by its bus and device numbers,
+Every device but the hubs is listed, storage first, with the disks the kernel
+made of it: a SATA or NVMe disk is never on the USB bus, so it never shows,
+removable or not. A device is passed by its bus and device numbers,
 live only: it goes back to the host when the VM stops. libvirt gives QEMU the
 device node (owner and SELinux label), so no root operation is needed here.
 
 The host keeps what it uses: a device whose disk or partitions are mounted,
-used as swap, or held by device mapper (LUKS, LVM) is refused, with the reason.
+used as swap, or held by device mapper (LUKS, LVM), and a network adapter that is
+connected, are refused, with the reason.
 """
 
 from __future__ import annotations
@@ -18,10 +19,13 @@ import libvirt
 from lxml import etree
 
 from ..errors import Conflict, NotFound
-from ..types import UsbStorage
+from ..types import UsbDevice
 from .connection import LibvirtConnection
 
+# Classes of USB interfaces.
+INPUT = "03"
 MASS_STORAGE = "08"
+HUB = "09"
 SYSFS = Path("/sys")
 MOUNTINFO = Path("/proc/self/mountinfo")
 SWAPS = Path("/proc/swaps")
@@ -54,16 +58,20 @@ def _swaps(swaps: Path) -> set[str]:
     return {line.split()[0].rsplit("/", 1)[-1] for line in _read(swaps).splitlines()[1:] if line}
 
 
-def _is_storage(dev: Path) -> bool:
-    return any(
-        _read(iface / "bInterfaceClass") == MASS_STORAGE for iface in dev.glob(f"{dev.name}:*")
-    )
+def _classes(dev: Path) -> set[str]:
+    return {_read(iface / "bInterfaceClass") for iface in dev.glob(f"{dev.name}:*")}
+
+
+def _networks(dev: Path) -> list[str]:
+    """The network cards the kernel made of it that are connected."""
+    cards = dev.glob(f"{dev.name}:*/net/*")
+    return sorted(card.name for card in cards if _read(card / "operstate") == "up")
 
 
 def host_devices(
     sysfs: Path = SYSFS, mountinfo: Path = MOUNTINFO, swaps: Path = SWAPS
-) -> list[UsbStorage]:
-    """USB mass storage devices plugged into the host, with their disks."""
+) -> list[UsbDevice]:
+    """USB devices plugged into the host, with their disks."""
     mounts = _mounts(mountinfo)
     swapped = _swaps(swaps)
     blocks = []
@@ -73,10 +81,13 @@ def host_devices(
         blocks.append((block.name, block.resolve()))
     found = []
     for dev in sorted((sysfs / "bus" / "usb" / "devices").glob("*")):
-        if ":" in dev.name or not (dev / "busnum").exists() or not _is_storage(dev):
+        if ":" in dev.name or not (dev / "busnum").exists():
             continue
+        if _read(dev / "bDeviceClass") == HUB:
+            continue
+        classes = _classes(dev)
         real = dev.resolve()
-        usb = UsbStorage(
+        usb = UsbDevice(
             bus=int(_read(dev / "busnum") or 0),
             device=int(_read(dev / "devnum") or 0),
             vendor_id=_read(dev / "idVendor"),
@@ -84,8 +95,10 @@ def host_devices(
             name=" ".join(p for p in (_read(dev / "manufacturer"), _read(dev / "product")) if p)
             or f"{_read(dev / 'idVendor')}:{_read(dev / 'idProduct')}",
             size=0,
+            in_use=_networks(dev),
+            is_input=INPUT in classes,
         )
-        for name, path in blocks:
+        for name, path in blocks if MASS_STORAGE in classes else []:
             if real not in path.parents:
                 continue
             node = sysfs / "class" / "block" / name
@@ -98,14 +111,14 @@ def host_devices(
                     usb.in_use.append(f"swap ({part.name})")
                 usb.in_use += sorted(h.name for h in (part / "holders").glob("*"))
         found.append(usb)
-    return found
+    return sorted(found, key=lambda d: (not d.disks, d.is_input, d.name.casefold()))
 
 
 def _usb_hostdevs(root: etree._Element) -> list[etree._Element]:
     return list(root.iterfind("devices/hostdev[@type='usb']"))
 
 
-def _matches(hostdev: etree._Element, usb: UsbStorage) -> bool:
+def _matches(hostdev: etree._Element, usb: UsbDevice) -> bool:
     address = hostdev.find("source/address")
     if address is not None and address.get("bus") and address.get("device"):
         return (int(address.get("bus", "0"), 0), int(address.get("device", "0"), 0)) == (
@@ -122,7 +135,7 @@ def _matches(hostdev: etree._Element, usb: UsbStorage) -> bool:
     )
 
 
-def list_devices(conn: LibvirtConnection) -> list[UsbStorage]:
+def list_devices(conn: LibvirtConnection) -> list[UsbDevice]:
     devices = host_devices()
 
     def op(c: libvirt.virConnect) -> None:
@@ -137,14 +150,14 @@ def list_devices(conn: LibvirtConnection) -> list[UsbStorage]:
     return devices
 
 
-def _find(devices: list[UsbStorage], bus: int, device: int) -> UsbStorage:
+def _find(devices: list[UsbDevice], bus: int, device: int) -> UsbDevice:
     for usb in devices:
         if (usb.bus, usb.device) == (bus, device):
             return usb
-    raise NotFound("usb.not_found", f"no USB storage device {bus}:{device}")
+    raise NotFound("usb.not_found", f"no USB device {bus}:{device}")
 
 
-def _hostdev(usb: UsbStorage) -> etree._Element:
+def _hostdev(usb: UsbDevice) -> etree._Element:
     hostdev = etree.Element("hostdev", mode="subsystem", type="usb", managed="yes")
     source = etree.SubElement(hostdev, "source")
     etree.SubElement(source, "address", bus=str(usb.bus), device=str(usb.device))
@@ -181,7 +194,7 @@ def _ensure_controller(c: libvirt.virConnect, dom: libvirt.virDomain) -> None:
         ) from exc
 
 
-def connect(conn: LibvirtConnection, uuid: str, bus: int, device: int) -> UsbStorage:
+def connect(conn: LibvirtConnection, uuid: str, bus: int, device: int) -> UsbDevice:
     usb = _find(list_devices(conn), bus, device)
     if usb.vm == uuid:
         return usb

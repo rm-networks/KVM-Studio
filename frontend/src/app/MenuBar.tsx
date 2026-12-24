@@ -49,7 +49,7 @@ interface Props {
   /** Closes the window; only in window mode. */
   onQuit?: () => void;
   drives: CdromDevice[];
-  /** USB storage of the host: connected to this VM, or not. */
+  /** USB devices of the host: connected to this VM, or not. */
   usb: UsbDevice[];
   /** A menu of the bar opened (its key), to refresh what it lists. */
   onMenuOpen?: (menu: string) => void;

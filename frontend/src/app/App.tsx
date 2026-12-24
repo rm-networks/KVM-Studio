@@ -5,6 +5,7 @@ import { ApiError, api, isPeerId, type UsbDevice, type VmSummary } from "../api/
 import { ErrorMessage } from "../components/ErrorMessage";
 import { NotificationProvider } from "../components/Notifications";
 import { useTasks } from "../components/taskContext";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useNotifier } from "../components/notifier";
 import { TaskTrackerProvider } from "../components/TaskTracker";
 import { ExportDialog } from "../features/export/ExportDialog";
@@ -381,7 +382,9 @@ function MainWindow() {
     consoleFullscreen: toggleConsoleFullscreen,
     appFullscreen: toggleFullscreen,
   });
-  const toggleUsb = (vm: VmSummary, device: UsbDevice, connect: boolean) => {
+  // A keyboard or a mouse the host would lose: asked first.
+  const [usbAsked, setUsbAsked] = useState<{ vm: VmSummary; device: UsbDevice } | null>(null);
+  const toggleUsb = (vm: VmSummary, device: UsbDevice, connect: boolean, sure = false) => {
     const title = t(connect ? "menu.usbConnectFailed" : "menu.usbDisconnectFailed", {
       device: device.name,
       name: vm.name,
@@ -391,9 +394,14 @@ function MainWindow() {
       notify(title, t("menu.usbMountedRefused", { path: device.mountpoints.join(", ") }));
       return;
     }
-    (connect
-      ? api.connectUsb(vm.uuid, device.bus, device.device)
-      : api.disconnectUsb(vm.uuid, device.bus, device.device)
+    if (connect && device.is_input && !sure) {
+      setUsbAsked({ vm, device });
+      return;
+    }
+    return (
+      connect
+        ? api.connectUsb(vm.uuid, device.bus, device.device)
+        : api.disconnectUsb(vm.uuid, device.bus, device.device)
     )
       .catch((err: unknown) => notifyError(title, err))
       .finally(reloadUsb);
@@ -415,7 +423,7 @@ function MainWindow() {
     guestTools: (vm) => setGuestToolsFor(vm.uuid),
     changeMedia: (vm, target) => setMediaTarget({ vm, target }),
     eject: (vm, target) => setMedia(vm, target, null),
-    usb: toggleUsb,
+    usb: (vm, device, connect) => void toggleUsb(vm, device, connect),
     exportVm: guest ? undefined : (vm) => setExportFor(vm.uuid),
     backups: guest ? undefined : (vm) => setBackupsFor(vm.uuid),
     files: guest ? undefined : (vm) => setFilesFor(vm.uuid),
@@ -621,6 +629,19 @@ function MainWindow() {
                       start={library?.root ?? null}
                       onClose={() => setExportFor(null)}
                     />
+                  )}
+                  {usbAsked && (
+                    <ConfirmDialog
+                      title={t("menu.usbInputTitle", {
+                        device: usbAsked.device.name,
+                        name: usbAsked.vm.name,
+                      })}
+                      confirmLabel={t("menu.usbInputConfirm")}
+                      onConfirm={async () => toggleUsb(usbAsked.vm, usbAsked.device, true, true)}
+                      onClose={() => setUsbAsked(null)}
+                    >
+                      <p>{t("menu.usbInputBody")}</p>
+                    </ConfirmDialog>
                   )}
                   {filesFor && vmByUuid.get(filesFor) && (
                     <GuestFilesDialog

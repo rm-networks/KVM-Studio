@@ -4276,6 +4276,12 @@ export interface components {
       folder: string;
       /** Name */
       name: string;
+      /**
+       * Format
+       * @default ova
+       * @enum {string}
+       */
+      format: "ova" | "ovf" | "qcow2" | "vmdk" | "vdi" | "vhdx" | "raw";
     };
     /** Failure */
     Failure: {
@@ -6606,6 +6612,8 @@ export interface components {
       bridge?: string | null;
       /** Name */
       name: string;
+      /** Accepted Key */
+      accepted_key?: string | null;
     };
     /** UsbAddress */
     UsbAddress: {
@@ -6634,6 +6642,8 @@ export interface components {
       mountpoints: string[];
       /** In Use */
       in_use: string[];
+      /** Is Input */
+      is_input: boolean;
       /** Vm */
       vm: string | null;
       /** Vm Name */

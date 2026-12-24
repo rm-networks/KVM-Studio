@@ -6,13 +6,18 @@ import shutil
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from kvmstudio.backend.common import live_space
 from kvmstudio.backend.errors import Conflict, Unsupported
 from kvmstudio.backend.types import NewVm, NicChoice, OptionsChange, ScanChoice
-from kvmstudio.backend.windows import WindowsBackend
+from kvmstudio.backend.windows import WindowsBackend, live_copy
+from kvmstudio.backend.windows.command import device_id
+from kvmstudio.backend.windows.runtime import Runtime
 from kvmstudio.config import Config
+from kvmstudio.services.tasks import Cancelled, Task
 
 from .lab import FakeSystem, open_backend, programs
 
@@ -134,6 +139,47 @@ def test_a_running_vm_takes_no_snapshot(backend: WindowsBackend, config: Config)
     with pytest.raises(Unsupported) as err:
         backend.snapshots.check_new(uuid, "now", "", True)
     assert err.value.code == "snapshot.power_off_first"
+
+
+def test_a_running_vm_is_copied_as_it_was_at_one_instant(
+    backend: WindowsBackend, config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(live_space, "KEEP_FREE", 0)
+    uuid = backend.creation.create(config, new_vm("web"))
+    disk = Path(backend.vms.record(uuid).disks[0].path or "")
+    write_mark(disk, b"A")
+    backend.vms.power(uuid, "start")
+    with pytest.raises(Conflict):
+        backend.creation.prepare_export(uuid, tmp_path / "no.ova")
+
+    begin = live_copy._begin
+
+    def then_the_guest_writes(runtime: Runtime, uuid: str, actions: list[dict[str, Any]]) -> None:
+        begin(runtime, uuid, actions)
+        device = f"/machine/peripheral/{device_id('vda')}/virtio-backend"
+        write = f'qemu-io -d {device} "write -P 66 0 64k"'
+        said = runtime.execute(uuid, "human-monitor-command", **{"command-line": write})
+        assert "wrote" in said or said == "", said
+
+    monkeypatch.setattr(live_copy, "_begin", then_the_guest_writes)
+    file = tmp_path / "web.ova"
+    backend.creation.prepare_export(uuid, file, live=True)(Task("t", "backup"))
+    found = backend.storage.read_appliance(file)
+    copy = tmp_path / "copy.qcow2"
+    backend.storage.convert_foreign(found.disks[0], copy, lambda _part: None)
+    assert read_mark(copy) == b"A"
+    assert backend.vms.record(uuid).active
+
+    cancelled = Task("t", "backup")
+    cancelled.cancel.set()
+    with pytest.raises(Cancelled):
+        backend.creation.prepare_export(uuid, tmp_path / "b.ova", live=True)(cancelled)
+    assert [p.name for p in disk.parent.iterdir() if p.name.startswith(".")] == []
+    assert not (tmp_path / "b.ova").exists()
+    # Nothing of a copy stays in the VM: another one can be made.
+    backend.creation.prepare_export(uuid, tmp_path / "c.ova", live=True)(Task("t", "backup"))
+    backend.vms.power(uuid, "poweroff")
+    assert read_mark(disk) == b"B"
 
 
 def test_the_consoles_answer(backend: WindowsBackend, config: Config) -> None:

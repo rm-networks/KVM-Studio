@@ -15,6 +15,7 @@ from ..types import (
     AddedDisk,
     CloneKind,
     DiskSize,
+    ExportFormat,
     FoundVm,
     Hardware,
     Limits,
@@ -26,7 +27,7 @@ from ..types import (
     ScanChoice,
     ScanOutcome,
     Snapshot,
-    UsbStorage,
+    UsbDevice,
 )
 from . import clone, create, disks, export, hardware, options, scan, snapshots, usb
 from .connection import LibvirtConnection
@@ -57,10 +58,10 @@ class Creation:
         return lambda task: clone.run(self._conn, plan, task)
 
     def prepare_export(
-        self, uuid: str, dest: Path, *, live: bool = False
+        self, uuid: str, dest: Path, *, live: bool = False, fmt: ExportFormat = "ova"
     ) -> Callable[[Task], dict[str, Any]]:
-        """Check an export to the OVA file dest now; the returned job writes it."""
-        return export.prepare(self._conn, uuid, dest, live=live)
+        """Check an export to dest now; the returned job writes it."""
+        return export.prepare(self._conn, uuid, dest, live=live, fmt=fmt)
 
 
 @facet
@@ -176,10 +177,10 @@ class Usb:
     def __init__(self, conn: LibvirtConnection) -> None:
         self._conn = conn
 
-    def devices(self) -> list[UsbStorage]:
+    def devices(self) -> list[UsbDevice]:
         return usb.list_devices(self._conn)
 
-    def connect(self, uuid: str, bus: int, device: int) -> UsbStorage:
+    def connect(self, uuid: str, bus: int, device: int) -> UsbDevice:
         return usb.connect(self._conn, uuid, bus, device)
 
     def disconnect(self, uuid: str, bus: int, device: int) -> None:

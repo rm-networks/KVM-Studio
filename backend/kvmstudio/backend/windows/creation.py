@@ -21,8 +21,8 @@ from ..common import ova, ovf, qemu_img
 from ..common.disk_files import existing_disk, move_file
 from ..errors import Conflict, Denied, Failed, Invalid, NotFound, Unsupported
 from ..profiles import PROFILES, DiskBus
-from ..types import MAX_NICS, CloneKind, NewVm
-from . import disk_images
+from ..types import MAX_NICS, CloneKind, ExportFormat, NewVm
+from . import disk_images, live_copy
 from .networks import Networks
 from .runtime import Runtime
 from .store import Card, Disk, Machine, Store
@@ -292,11 +292,13 @@ class Creation:
     # Export
 
     def prepare_export(
-        self, uuid: str, dest: Path, *, live: bool = False
+        self, uuid: str, dest: Path, *, live: bool = False, fmt: ExportFormat = "ova"
     ) -> Callable[[Task], dict[str, Any]]:
         machine = self._store.get(uuid)
-        not_running(self._runtime, uuid)
-        sources = []
+        running = self._runtime.active(uuid)
+        if running and not live:
+            not_running(self._runtime, uuid)
+        sources, targets = [], []
         for disk in machine.drives("disk"):
             if disk.path is None:
                 continue
@@ -305,6 +307,8 @@ class Creation:
             if info is None or not os.access(path, os.R_OK):
                 raise Denied("clone.unreadable_disk", f"Cannot read {path}")
             sources.append(ova.Source(path, disk.format, int(info["virtual-size"])))
+            targets.append(disk.target)
+        ova.check_free(dest, fmt, sources)
         profile = PROFILES.get(machine.metadata.get("profile", ""), PROFILES["other"])
 
         def describe(disks: list[ovf.OvfDisk]) -> bytes:
@@ -322,7 +326,18 @@ class Creation:
                 )
             )
 
-        return lambda task: ova.write(task, machine.name, sources, describe, dest)
+        def job(task: Task) -> dict[str, Any]:
+            if not running or not sources:
+                return ova.write(task, machine.name, sources, describe, dest, fmt)
+            disks = [(t, s.path, s.capacity) for t, s in zip(targets, sources, strict=True)]
+            with live_copy.copies(self._runtime, uuid, disks, task) as made:
+                frozen = [
+                    ova.Source(path, "qcow2", source.capacity)
+                    for path, source in zip(made, sources, strict=True)
+                ]
+                return ova.write(task, machine.name, frozen, describe, dest, fmt)
+
+        return job
 
 
 def _variables_file(vm: NewVm, vm_dir: Path, config: Config, *, in_place: bool) -> Path:

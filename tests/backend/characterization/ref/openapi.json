@@ -1506,6 +1506,20 @@
       "title": "Folder",
       "type": "string"
      },
+     "format": {
+      "default": "ova",
+      "enum": [
+       "ova",
+       "ovf",
+       "qcow2",
+       "vmdk",
+       "vdi",
+       "vhdx",
+       "raw"
+      ],
+      "title": "Format",
+      "type": "string"
+     },
      "name": {
       "title": "Name",
       "type": "string"
@@ -7830,6 +7844,17 @@
    },
    "UploadRequest": {
     "properties": {
+     "accepted_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accepted Key"
+     },
      "bridge": {
       "anyOf": [
        {
@@ -7909,6 +7934,10 @@
       "title": "In Use",
       "type": "array"
      },
+     "is_input": {
+      "title": "Is Input",
+      "type": "boolean"
+     },
      "mountpoints": {
       "items": {
        "type": "string"
@@ -7965,6 +7994,7 @@
      "disks",
      "mountpoints",
      "in_use",
+     "is_input",
      "vm",
      "vm_name"
     ],

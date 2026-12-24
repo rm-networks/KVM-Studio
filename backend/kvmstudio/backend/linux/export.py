@@ -14,12 +14,13 @@ from ...services.tasks import Task
 from ..common import ova, ovf, qemu_img
 from ..errors import Conflict, Denied, Invalid
 from ..profiles import PROFILES
+from ..types import ExportFormat
 from . import domain_xml, hardware, live_copy, options
 from .connection import LibvirtConnection
 
 
 def prepare(
-    conn: LibvirtConnection, uuid: str, dest: Path, *, live: bool = False
+    conn: LibvirtConnection, uuid: str, dest: Path, *, live: bool = False, fmt: ExportFormat = "ova"
 ) -> Callable[[Task], dict[str, Any]]:
     def op(c: libvirt.virConnect) -> tuple[str, bool]:
         dom = c.lookupByUUIDString(uuid)
@@ -43,6 +44,7 @@ def prepare(
             raise Denied("clone.unreadable_disk", f"Cannot read {path}")
         sources.append(ova.Source(path, disk.format, int(info["virtual-size"])))
         copied.append(live_copy.LiveDisk(disk.target, path, sources[-1].capacity))
+    ova.check_free(dest, fmt, sources)
     hw = hardware.read(xml, active)
     opts = options.read(xml, active=active, autostart=False)
     profile = PROFILES.get(opts.profile or "other", PROFILES["other"])
@@ -64,12 +66,12 @@ def prepare(
 
     def job(task: Task) -> dict[str, Any]:
         if not active or not copied:
-            return ova.write(task, opts.name, sources, describe, dest)
+            return ova.write(task, opts.name, sources, describe, dest, fmt)
         with live_copy.copies(conn, uuid, copied, others, task) as made:
             frozen = [
                 ova.Source(path, "qcow2", source.capacity)
                 for path, source in zip(made, sources, strict=True)
             ]
-            return ova.write(task, opts.name, frozen, describe, dest)
+            return ova.write(task, opts.name, frozen, describe, dest, fmt)
 
     return job

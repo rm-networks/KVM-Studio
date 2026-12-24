@@ -1,4 +1,4 @@
-"""USB storage of the host: listing from a fake sysfs, connection checks."""
+"""USB devices of the host: listing from a fake sysfs, connection checks."""
 
 from __future__ import annotations
 
@@ -65,7 +65,7 @@ def host(tmp_path: Path) -> tuple[Path, Path, Path]:
     sys = tmp_path / "sys"
     key = _usb_device(sys, "2-2", 2, 11, "08", "Cruzer Edge")
     _disk(sys, key / "2-2:1.0" / "host6" / "target6:0:0" / "6:0:0:0", "sdc", "8:32", 62521344, 1)
-    _usb_device(sys, "2-6", 2, 4, "03", "Keyboard")  # HID, never listed
+    _usb_device(sys, "2-6", 2, 4, "03", "Keyboard")
     # An internal SATA disk, removable or not, is not on the USB bus.
     _disk(sys, sys / PCI / "ata1" / "host0" / "target0:0:0" / "0:0:0:0", "sda", "8:0", 1000, 2)
     mountinfo = tmp_path / "mountinfo"
@@ -78,14 +78,32 @@ def host(tmp_path: Path) -> tuple[Path, Path, Path]:
     return sys, mountinfo, swaps
 
 
-def test_lists_usb_storage_only(host: tuple[Path, Path, Path]) -> None:
+def test_the_devices_of_the_host(host: tuple[Path, Path, Path]) -> None:
     sys, mountinfo, swaps = host
     found = usb.host_devices(sys, mountinfo, swaps)
-    assert len(found) == 1
+    assert [(d.name, d.is_input) for d in found] == [
+        ("SanDisk Cruzer Edge", False), ("SanDisk Keyboard", True),
+    ]  # fmt: skip
     key = found[0]
     assert (key.bus, key.device, key.name, key.disks) == (2, 11, "SanDisk Cruzer Edge", ["sdc"])
     assert key.size == 62521344 * 512
     assert key.mountpoints == ["/run/media/romain/USB DISK"]
+
+
+def test_a_connected_network_adapter_stays_with_the_host(
+    host: tuple[Path, Path, Path],
+) -> None:
+    sys, mountinfo, swaps = host
+    adapter = _usb_device(sys, "2-3", 2, 5, "ff", "Ethernet")
+    _write(adapter / "bDeviceClass", "00")
+    _write(adapter / "2-3:1.0" / "net" / "enp0s20u3" / "operstate", "up")
+    _write(_usb_device(sys, "usb2", 2, 1, "09", "Root hub") / "bDeviceClass", "09")
+    found = {d.name: d.in_use for d in usb.host_devices(sys, mountinfo, swaps)}
+    assert found["SanDisk Ethernet"] == ["enp0s20u3"]
+    assert "SanDisk Root hub" not in found
+    _write(adapter / "2-3:1.0" / "net" / "enp0s20u3" / "operstate", "down")
+    found = {d.name: d.in_use for d in usb.host_devices(sys, mountinfo, swaps)}
+    assert found["SanDisk Ethernet"] == []
 
 
 def test_swap_and_device_mapper_count_as_in_use(host: tuple[Path, Path, Path]) -> None:
@@ -98,7 +116,7 @@ def test_swap_and_device_mapper_count_as_in_use(host: tuple[Path, Path, Path]) -
     assert key.in_use == ["swap (sdc1)", "dm-0"]
 
 
-def _key(**overrides: Any) -> usb.UsbStorage:
+def _key(**overrides: Any) -> usb.UsbDevice:
     values: dict[str, Any] = {
         "bus": 2,
         "device": 11,
@@ -107,7 +125,7 @@ def _key(**overrides: Any) -> usb.UsbStorage:
         "name": "SanDisk Cruzer Edge",
         "size": 32 * 1000**3,
     }
-    return usb.UsbStorage(**{**values, **overrides})
+    return usb.UsbDevice(**{**values, **overrides})
 
 
 @pytest.fixture

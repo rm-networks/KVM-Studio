@@ -53,14 +53,17 @@
     "autofitShared": "Off while the console is shared",
     "toTemplate": "Convert to Template…",
     "toVm": "Convert to Virtual Machine…",
-    "export": "Export to OVA…",
+    "export": "Export…",
     "connect": "Connect to Server…",
     "toServer": "Copy to a Server…",
     "files": "Copy Files…",
     "activity": "Activity…",
     "import": "Import…",
     "backups": "Backups…",
-    "toPeer": "Copy to Another {{app}}…"
+    "toPeer": "Copy to Another {{app}}…",
+    "usbInputTitle": "Connect {{device}} to {{name}}?",
+    "usbInputBody": "The host can no longer use this keyboard or mouse until you disconnect it or the virtual machine stops. Keep another way to control the host.",
+    "usbInputConfirm": "Connect"
   },
   "toolbar": {
     "start": "Start",
@@ -172,7 +175,7 @@
       "not_found": "This USB device is no longer plugged into the host.",
       "in_vm": "This USB device is already connected to another virtual machine.",
       "mounted": "This USB device is mounted on the host, so it stays with the host.",
-      "in_use": "This USB device is used by the host (swap, encryption or LVM), so it stays with the host.",
+      "in_use": "This USB device is used by the host (network, swap, encryption or LVM), so it stays with the host.",
       "vm_off": "Start the virtual machine first: a USB device is connected while it runs.",
       "no_controller": "The virtual machine had no USB controller. One was added: it is ready at the next start.",
       "attach_failed": "libvirt could not connect the device.",
@@ -410,7 +413,8 @@
       "exists": "A file with this name already exists in the folder.",
       "iso_library": "This folder is an ISO library, which is read only.",
       "unwritable": "This folder cannot be written.",
-      "failed": "The export failed; nothing was left behind."
+      "failed": "The export failed; nothing was left behind.",
+      "no_disk": "The virtual machine has no disk to export."
     },
     "pve": {
       "unreachable": "The server does not answer.",
@@ -457,7 +461,8 @@
       "no_space_there": "Not enough room on the server for the copy.",
       "container": "This does not exist for a container.",
       "bad_id": "This name has characters that Proxmox VE refuses.",
-      "own_user": "Neither root nor the account you are signed in with can be changed from here."
+      "own_user": "Neither root nor the account you are signed in with can be changed from here.",
+      "damaged": "A disk was damaged on the way: the copy was removed."
     },
     "options": {
       "no_folder": "The folder of this virtual machine is missing."
@@ -1525,14 +1530,25 @@
   },
   "export": {
     "title": "Export {{name}}",
-    "intro": "Writes the virtual machine to a single .ova file, that VMware, VirtualBox and Proxmox VE can import.",
-    "name": "File name (without .ova)",
+    "intro": "Writes the virtual machine to files that other software can import.",
+    "name": "Name",
     "folder": "Folder",
     "browse": "Browse…",
     "confirm": "Export",
-    "hint": "Snapshots, firmware variables and TPM state are not part of the file. The disks are compressed: it can take several minutes.",
+    "hint": "Snapshots, firmware variables and TPM state are left out. The disks are compressed: it can take several minutes.",
     "task": "Export of {{name}}",
-    "done": "Exported to {{path}}"
+    "done": "Exported to {{path}}",
+    "format": "Format",
+    "diskHint": "Each disk goes to a file of its own. The settings of the virtual machine and its snapshots are not part of it.",
+    "formats": {
+      "ova": "OVA, a single file for VMware, VirtualBox and Proxmox VE",
+      "ovf": "OVF, a folder with the same files",
+      "qcow2": "Disks only, QCOW2 (QEMU)",
+      "vmdk": "Disks only, VMDK (VMware)",
+      "vdi": "Disks only, VDI (VirtualBox)",
+      "vhdx": "Disks only, VHDX (Hyper-V)",
+      "raw": "Disks only, raw image"
+    }
   },
   "pve": {
     "servers": "Servers",

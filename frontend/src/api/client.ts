@@ -91,6 +91,7 @@ export type ActivityEntry = components["schemas"]["ActivityEntry"];
 export type ImportPlan = components["schemas"]["ImportPlan"];
 export type ImportRequest = components["schemas"]["ImportRequest"];
 export type TaskInfo = components["schemas"]["TaskInfo"];
+export type ExportFormat = NonNullable<components["schemas"]["ExportRequest"]["format"]>;
 export type PveAccess = components["schemas"]["PveAccess"];
 export type PvePermission = components["schemas"]["PvePermission"];
 export type PveServer = components["schemas"]["PveServer"];
@@ -249,8 +250,8 @@ export const api = {
     task(request<TaskInfo>("POST", `${vmPath(uuid)}/clone`, body), uuid),
   setTemplate: (uuid: string, template: boolean) =>
     request<undefined>("PUT", `${vmPath(uuid)}/template`, { template }),
-  exportVm: (uuid: string, folder: string, name: string) =>
-    request<TaskInfo>("POST", `${vmPath(uuid)}/export`, { folder, name }),
+  exportVm: (uuid: string, folder: string, name: string, format: ExportFormat) =>
+    request<TaskInfo>("POST", `${vmPath(uuid)}/export`, { folder, name, format }),
   linkedClones: (uuid: string) =>
     request<{ names: string[] }>("GET", `${vmPath(uuid)}/linked-clones`),
   task: (id: string) => task(request<TaskInfo>("GET", taskPath(id)), id),
@@ -579,7 +580,14 @@ export const api = {
     request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/transfer`, body),
   pveUpload: (
     server: string,
-    body: { uuid: string; node: string; storage: string; bridge: string | null; name: string },
+    body: {
+      uuid: string;
+      node: string;
+      storage: string;
+      bridge: string | null;
+      name: string;
+      accepted_key: string | null;
+    },
   ) => request<TaskInfo>("POST", `${pvePath(server)}/upload`, body),
   networks: (scope?: string) => request<Network[]>("GET", scoped("/networks", scope)),
   networkSuggestion: () => request<NetworkSuggestion>("GET", "/api/networks/suggestion"),
