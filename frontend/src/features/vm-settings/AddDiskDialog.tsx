@@ -79,7 +79,7 @@ export function AddDiskDialog({ uuid, off, onAdd, onCancel }: Props) {
               value={size}
               onChange={(e) => setSize(Number(e.target.value))}
             />
-            {t("units.gibShort")}
+            {t("units.gb")}
           </label>
           {folder && (
             <p className="muted">

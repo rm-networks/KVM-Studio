@@ -2,9 +2,8 @@ import { Cpu, HardDrive, type LucideIcon, MemoryStick } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { type ShownDisk, useMemoryText } from "./vmResources";
-
-const GIB = 1024 ** 3;
+import { formatMemory, formatSize } from "../../i18n/units";
+import type { ShownDisk } from "./vmResources";
 
 export function DeviceRow({
   icon: Icon,
@@ -36,17 +35,12 @@ export function Resources({
   vm: { vcpus: number; memory_mib: number };
   disks: ShownDisk[];
 }) {
-  const { t, i18n } = useTranslation();
-  const memory = useMemoryText();
-  const size = (bytes: number) =>
-    t("units.gib", {
-      value: (bytes / GIB).toLocaleString(i18n.language, { maximumFractionDigits: 1 }),
-    });
+  const { t } = useTranslation();
   return (
     <>
       {vm.memory_mib > 0 && (
         <DeviceRow icon={MemoryStick} label={t("summary.memory")}>
-          {memory(vm.memory_mib)}
+          {formatMemory(vm.memory_mib)}
         </DeviceRow>
       )}
       {vm.vcpus > 0 && (
@@ -56,7 +50,7 @@ export function Resources({
       )}
       {disks.map((disk) => (
         <DeviceRow key={disk.name} icon={HardDrive} label={t("summary.disk", { name: disk.name })}>
-          {disk.bytes === null ? t("summary.sizeUnknown") : size(disk.bytes)}
+          {disk.bytes === null ? t("summary.sizeUnknown") : formatSize(disk.bytes)}
         </DeviceRow>
       ))}
     </>

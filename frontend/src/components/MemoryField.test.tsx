@@ -113,7 +113,7 @@ describe("MemoryField", () => {
     );
 
     const slider = screen.getByRole("slider", { name: "Mémoire de la VM" });
-    expect(slider.getAttribute("aria-valuetext")).toBe("2 Gio");
+    expect(slider.getAttribute("aria-valuetext")).toBe("2 Go");
     fireEvent.change(slider, { target: { value: "610" } });
     expect(onChange).toHaveBeenLastCalledWith(4096);
 
@@ -135,7 +135,7 @@ describe("MemoryField", () => {
     render(
       <MemoryField value={2048} onChange={() => undefined} hostMib={HOST_16} label="Mémoire" />,
     );
-    for (const name of ["512 Mio", "1 Gio", "2 Gio", "4 Gio", "8 Gio", "16 Gio"]) {
+    for (const name of ["512 Mo", "1 Go", "2 Go", "4 Go", "8 Go", "16 Go"]) {
       expect(screen.getByText(name)).toBeTruthy();
     }
   });
@@ -143,7 +143,7 @@ describe("MemoryField", () => {
   it("keeps the size of a VM that carries more memory than the host", () => {
     render(<MemoryField value={8192} onChange={() => undefined} hostMib={3072} label="Mémoire" />);
     const slider = screen.getByRole("slider", { name: "Mémoire" });
-    expect(slider.getAttribute("aria-valuetext")).toBe("8 Gio");
-    expect(screen.getByText("8 Gio")).toBeTruthy();
+    expect(slider.getAttribute("aria-valuetext")).toBe("8 Go");
+    expect(screen.getByText("8 Go")).toBeTruthy();
   });
 });

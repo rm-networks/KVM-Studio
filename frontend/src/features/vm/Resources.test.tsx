@@ -65,7 +65,7 @@ describe("resources of a VM", () => {
     render(<VmTab vm={makeVm({ name: "FW" })} onSettings={vi.fn()} />);
     const row = async (name: string) =>
       (await screen.findByText(`Disque (${name})`)).closest("tr")?.textContent;
-    expect(await row("vda")).toContain("20 Gio");
+    expect(await row("vda")).toContain("20 Go");
     expect(await row("vdb")).toContain("Taille inconnue");
   });
 });

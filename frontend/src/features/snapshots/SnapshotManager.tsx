@@ -7,7 +7,7 @@ import { Dialog } from "../../components/Dialog";
 import { useNotifier } from "../../components/notifier";
 import { useTasks } from "../../components/taskContext";
 import { features } from "../../platform/features";
-import { formatSize } from "../iso-picker/isoTree";
+import { formatSize } from "../../i18n/units";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { AutoSnapshots } from "./AutoSnapshots";
 import { EditSnapshotDialog } from "./EditSnapshotDialog";
@@ -35,7 +35,6 @@ export function SnapshotManager({ vm, onClose }: { vm: VmSummary; onClose: () =>
   const [pending, setPending] = useState<Pending>(null);
   const [busy, setBusy] = useState(false);
   const [lost, setLost] = useState<LostSnapshot[]>([]);
-  const units: [string, string, string] = [t("units.mb"), t("units.gb"), t("units.kb")];
 
   const load = useCallback(
     () =>
@@ -139,7 +138,7 @@ export function SnapshotManager({ vm, onClose }: { vm: VmSummary; onClose: () =>
                 )}
                 {snap.size ? (
                   <p className="muted">
-                    {t("snapshots.memorySize", { size: formatSize(snap.size, units) })}
+                    {t("snapshots.memorySize", { size: formatSize(snap.size) })}
                   </p>
                 ) : null}
                 <p className="snap-description">
@@ -197,7 +196,7 @@ export function SnapshotManager({ vm, onClose }: { vm: VmSummary; onClose: () =>
             <span>
               {t("snapshots.lost", {
                 name: s.name,
-                about: [date(s.created), s.size ? formatSize(s.size, units) : ""]
+                about: [date(s.created), s.size ? formatSize(s.size) : ""]
                   .filter(Boolean)
                   .join(", "),
               })}

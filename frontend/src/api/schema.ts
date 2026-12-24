@@ -6980,6 +6980,11 @@ export interface components {
        * @enum {string}
        */
       language: "en" | "fr";
+      /**
+       * Size Units
+       * @enum {string}
+       */
+      size_units: "gb" | "gib";
       /** Vm Tabs */
       vm_tabs: boolean;
       /** Clipboard Notice */
@@ -7007,6 +7012,12 @@ export interface components {
        * @enum {string}
        */
       rendering: "auto" | "opengl" | "software";
+      /**
+       * Size Units
+       * @default gb
+       * @enum {string}
+       */
+      size_units: "gb" | "gib";
       /**
        * Vm Tabs
        * @default true

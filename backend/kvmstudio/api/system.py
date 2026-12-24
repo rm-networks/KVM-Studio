@@ -36,6 +36,7 @@ class KvmInfo(BaseModel):
 class UiPreferences(BaseModel):
     theme: Literal["system", "light", "dark"]
     language: Literal["en", "fr"]
+    size_units: Literal["gb", "gib"]
     vm_tabs: bool
     clipboard_notice: bool
     # None: the default list of the interface.
@@ -106,6 +107,7 @@ def info(ctx: Context, request: Request) -> AppInfo:
         ui=UiPreferences(
             theme=ctx.config.ui.theme,
             language=resolve(ctx.config.ui.language),
+            size_units=ctx.config.ui.size_units,
             vm_tabs=ctx.config.ui.vm_tabs,
             clipboard_notice=ctx.config.ui.clipboard_notice,
             hotkeys=ctx.config.hotkeys,

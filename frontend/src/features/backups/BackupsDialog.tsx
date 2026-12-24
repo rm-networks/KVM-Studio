@@ -15,7 +15,7 @@ import { ErrorMessage } from "../../components/ErrorMessage";
 import { useTasks } from "../../components/taskContext";
 import { features } from "../../platform/features";
 import { BrowseButton } from "../files/BrowseButton";
-import { formatSize } from "../iso-picker/isoTree";
+import { formatSize } from "../../i18n/units";
 import "./BackupsDialog.css";
 
 const asError = (err: unknown) =>
@@ -37,7 +37,6 @@ export function BackupsDialog({ vm, onRestore, onClose }: Props) {
   const [deleting, setDeleting] = useState<string | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
-  const units: [string, string, string] = [t("units.mb"), t("units.gb"), t("units.kb")];
 
   const load = useCallback(
     () => api.backups(vm.uuid).then(setFound, (err: unknown) => setError(asError(err))),
@@ -155,7 +154,7 @@ export function BackupsDialog({ vm, onRestore, onClose }: Props) {
                           timeStyle: "short",
                         })}
                       </td>
-                      <td>{formatSize(b.size, units)}</td>
+                      <td>{formatSize(b.size)}</td>
                       <td>{t(b.scheduled ? "backups.scheduled" : "backups.byHand")}</td>
                     </tr>
                   ))}
@@ -212,7 +211,7 @@ export function BackupsDialog({ vm, onRestore, onClose }: Props) {
             <p className="muted">
               {found?.free === null
                 ? t("backups.absent")
-                : t("backups.free", { size: formatSize(found?.free ?? 0, units) })}
+                : t("backups.free", { size: formatSize(found?.free ?? 0) })}
             </p>
             {!canRun && <p className="muted">{t("backups.offFirst")}</p>}
           </>

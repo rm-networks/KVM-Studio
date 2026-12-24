@@ -47,6 +47,7 @@ close_reminder = true    # remind that VMs keep running (with "keep")
 [ui]
 theme = "system"         # "system" | "light" | "dark"
 language = "en"          # "en" | "fr"
+size_units = "gb"         # "gb" (GB, MB, TB) | "gib" (GiB, MiB, TiB), both counted in 1024
 rendering = "auto"       # "auto" | "opengl" | "software", Windows only
 vm_tabs = true           # bar of the open VM tabs
 clipboard_notice = true  # bar over the console of a VM without copy and paste

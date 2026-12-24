@@ -12,6 +12,7 @@ import {
   type PveNic,
   type PveNode,
 } from "../../api/client";
+import { formatMemory } from "../../i18n/units";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { MemoryField } from "../../components/MemoryField";
@@ -146,7 +147,7 @@ export function SettingsDialog({ remote, onSaved, onClose }: Props) {
             id: "memory",
             icon: MemoryStick,
             label: t("summary.memory"),
-            summary: t("units.mib", { value: draft.memory_mib }),
+            summary: formatMemory(draft.memory_mib),
           },
           {
             id: "cpu",

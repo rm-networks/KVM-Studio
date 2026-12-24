@@ -7,7 +7,7 @@ import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import type { FileKind } from "../../platform/hostClipboard";
 import { folderOf } from "../../platform/paths";
-import { formatSize } from "../iso-picker/isoTree";
+import { formatSize } from "../../i18n/units";
 import "./PathPicker.css";
 
 export type PathKind = FileKind | "folder";
@@ -33,7 +33,6 @@ export function PathPicker({ kind, title, start, onChoose, onClose }: Props) {
   const [listing, setListing] = useState<FileListing | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const units: [string, string, string] = [t("units.mb"), t("units.gb"), t("units.kb")];
 
   const load = (path: string | null, fallback = false) => {
     api
@@ -144,9 +143,7 @@ export function PathPicker({ kind, title, start, onChoose, onClose }: Props) {
                 >
                   <Icon aria-hidden />
                   <span className="path-name">{entry.name}</span>
-                  {!entry.folder && (
-                    <span className="path-size">{formatSize(entry.size, units)}</span>
-                  )}
+                  {!entry.folder && <span className="path-size">{formatSize(entry.size)}</span>}
                 </li>
               );
             })}

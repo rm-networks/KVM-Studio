@@ -84,7 +84,7 @@ def expand(conn: LibvirtConnection, config: Config, uuid: str, target: str, gib:
     wanted = gib * GIB
     if not 0 < gib <= MAX_GIB or wanted <= current:
         raise Invalid(
-            "disk.not_larger", f"the new size must be larger than {current / GIB:.1f} GiB"
+            "disk.not_larger", f"the new size must be larger than {current / GIB:.1f} GB"
         )
     if active:
         conn.run(
@@ -241,7 +241,7 @@ def add(
         chain = disk_format.checked_chain(path, fmt, config, confined=confined)
     else:
         if not 0 < size_gib <= MAX_GIB:
-            raise Invalid("disk.bad_size", f"size between 1 and {MAX_GIB} GiB")
+            raise Invalid("disk.bad_size", f"size between 1 and {MAX_GIB} GB")
         folder = default_dir(conn, config, uuid)
         name = conn.run(lambda c: c.lookupByUUIDString(uuid).name())
         path = _new_path(folder, name, fmt)

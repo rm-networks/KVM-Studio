@@ -16,7 +16,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { Meter } from "../../components/Meter";
 import { useCoresOf } from "../../components/useCoresOf";
-import { useSizeOf } from "../../components/useSizeOf";
+import { formatUse } from "../../i18n/units";
 import { useNotifier } from "../../components/notifier";
 import { socketUrl } from "../console/socketUrl";
 import { TerminalView } from "../console/SerialConsole";
@@ -47,7 +47,6 @@ interface PanelProps {
 function Summary({ server, node, active }: PanelProps & { active: boolean }) {
   const { t } = useTranslation();
   const { notify, notifyError } = useNotifier();
-  const size = useSizeOf();
   const cores = useCoresOf();
   const [usage, setUsage] = useState<PveUsage | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -101,14 +100,14 @@ function Summary({ server, node, active }: PanelProps & { active: boolean }) {
           icon={MemoryStick}
           label={t("home.memory")}
           percent={(100 * usage.memory_used) / usage.memory_total}
-          detail={size(usage.memory_used, usage.memory_total)}
+          detail={formatUse(usage.memory_used, usage.memory_total)}
         />
         {usage.disk_total > 0 && (
           <Meter
             icon={HardDrive}
             label={t("pve.systemDisk")}
             percent={(100 * usage.disk_used) / usage.disk_total}
-            detail={size(usage.disk_used, usage.disk_total)}
+            detail={formatUse(usage.disk_used, usage.disk_total)}
           />
         )}
       </section>
@@ -120,7 +119,7 @@ function Summary({ server, node, active }: PanelProps & { active: boolean }) {
             icon={Database}
             label={s.name}
             percent={s.total ? (100 * s.used) / s.total : 0}
-            detail={size(s.used, s.total)}
+            detail={formatUse(s.used, s.total)}
           />
         ))}
       </section>

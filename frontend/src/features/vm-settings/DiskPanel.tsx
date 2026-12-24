@@ -4,8 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api, type DiskSize, type Drive } from "../../api/client";
 import { useNotifier } from "../../components/notifier";
 import { PromptDialog } from "../../components/PromptDialog";
-
-const GIB = 1024 ** 3;
+import { GIB, formatSize } from "../../i18n/units";
 
 /** A disk of the VM: its sizes, and Expand (F-44). */
 export function DiskPanel({ uuid, disk }: { uuid: string; disk: Drive }) {
@@ -27,7 +26,6 @@ export function DiskPanel({ uuid, disk }: { uuid: string; disk: Drive }) {
     void load();
   }, [load]);
 
-  const gib = (bytes: number) => (bytes / GIB).toFixed(bytes % GIB === 0 ? 0 : 1);
   const current = size ? Math.ceil(size.capacity / GIB) : 0;
 
   return (
@@ -40,7 +38,10 @@ export function DiskPanel({ uuid, disk }: { uuid: string; disk: Drive }) {
       {size && (
         <>
           <p>
-            {t("disk.sizes", { capacity: gib(size.capacity), allocation: gib(size.allocation) })}
+            {t("disk.sizes", {
+              capacity: formatSize(size.capacity),
+              allocation: formatSize(size.allocation),
+            })}
           </p>
           <div className="settings-row">
             <button
@@ -65,13 +66,13 @@ export function DiskPanel({ uuid, disk }: { uuid: string; disk: Drive }) {
             const n = Number(value);
             return Number.isInteger(n) && n * GIB > size.capacity
               ? null
-              : t("disk.larger", { current: gib(size.capacity) });
+              : t("disk.larger", { current: formatSize(size.capacity) });
           }}
           onSubmit={(value) =>
             api.expandDisk(uuid, disk.target, Number(value)).then((next) => {
               setSize(next);
               setExpanding(false);
-              notify(t("disk.expanded", { size: gib(next.capacity) }), t("disk.guestHint"));
+              notify(t("disk.expanded", { size: formatSize(next.capacity) }), t("disk.guestHint"));
             })
           }
           onClose={() => setExpanding(false)}

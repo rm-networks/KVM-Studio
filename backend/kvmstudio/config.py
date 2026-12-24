@@ -70,6 +70,8 @@ class UiSettings(_Section):
     # How the window is drawn on Windows. "auto": OpenGL with an NVIDIA card, where
     # Direct3D leaves black squares; what Qt chooses otherwise.
     rendering: Literal["auto", "opengl", "software"] = "auto"
+    # Name of the units: GB or GiB, both counted in 1024.
+    size_units: Literal["gb", "gib"] = "gb"
     # Bar of the open VM tabs above the console.
     vm_tabs: bool = True
     # Bar over the console of a VM that has no copy and paste.

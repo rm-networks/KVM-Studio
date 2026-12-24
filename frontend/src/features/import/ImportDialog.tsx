@@ -16,7 +16,7 @@ import { ErrorMessage } from "../../components/ErrorMessage";
 import { MemoryField } from "../../components/MemoryField";
 import { useTasks } from "../../components/taskContext";
 import { baseName } from "../../platform/paths";
-import { formatSize } from "../iso-picker/isoTree";
+import { formatSize } from "../../i18n/units";
 import { freeName } from "./freeName";
 import { isValidName } from "../library/names";
 import "./ImportDialog.css";
@@ -47,7 +47,6 @@ export function ImportDialog({ path, library, initialFolder, taken, onImported, 
   const [plugs, setPlugs] = useState<string[]>([]);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
-  const units: [string, string, string] = [t("units.mb"), t("units.gb"), t("units.kb")];
 
   useEffect(() => {
     let gone = false;
@@ -221,8 +220,8 @@ export function ImportDialog({ path, library, initialFolder, taken, onImported, 
                 <li key={disk.name}>
                   {t("import.disk", {
                     name: disk.name,
-                    size: formatSize(disk.size, units),
-                    capacity: formatSize(disk.capacity, units),
+                    size: formatSize(disk.size),
+                    capacity: formatSize(disk.capacity),
                   })}
                 </li>
               ))}

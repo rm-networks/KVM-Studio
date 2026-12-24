@@ -16,7 +16,7 @@ import { useNotifier } from "../../components/notifier";
 import { useTasks } from "../../components/taskContext";
 import { baseName } from "../../platform/paths";
 import { BrowseButton } from "../files/BrowseButton";
-import { formatSize } from "../iso-picker/isoTree";
+import { formatSize } from "../../i18n/units";
 import { asError } from "./useNode";
 
 interface Props {
@@ -97,7 +97,6 @@ export function ImagesPanel({ server, node }: Props) {
   const [chosen, setChosen] = useState("");
   const [fetching, setFetching] = useState(false);
   const [deleting, setDeleting] = useState<PveImage | null>(null);
-  const units: [string, string, string] = [t("units.mb"), t("units.gb"), t("units.kb")];
 
   const load = useCallback(
     () => api.pveImages(server.id, node).then(setImages, (err: unknown) => setError(asError(err))),
@@ -173,7 +172,7 @@ export function ImagesPanel({ server, node }: Props) {
             <tr key={image.volume}>
               <td>{image.name}</td>
               <td>{image.storage}</td>
-              <td>{formatSize(image.size, units)}</td>
+              <td>{formatSize(image.size)}</td>
               <td>
                 <button type="button" className="button" onClick={() => setDeleting(image)}>
                   {t("pve.deleteImage")}

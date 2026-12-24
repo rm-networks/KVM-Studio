@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 
 import type { TaskInfo } from "../../api/client";
-import { formatSize } from "../iso-picker/isoTree";
+import { formatSize } from "../../i18n/units";
 
 /** Seconds as a person says them: rounded, more finely as the end comes. */
 export function timeLeft(seconds: number, t: TFunction): string {
@@ -14,17 +14,15 @@ export function timeLeft(seconds: number, t: TFunction): string {
 
 /** "Sending: 1.2 GB of 4.0 GB, 85 MB/s, 33 s left", with what is known of it. */
 export function progressText(info: TaskInfo, t: TFunction): string {
-  const units: [string, string, string] = [t("units.mb"), t("units.gb"), t("units.kb")];
-  const size = (bytes: number) => formatSize(bytes, units);
   const parts: string[] = [];
   const { done_bytes: done, total_bytes: total, speed, seconds_left: left } = info;
   if (typeof done === "number")
     parts.push(
       typeof total === "number" && total > 0
-        ? t("activity.of", { done: size(done), total: size(total) })
-        : size(done),
+        ? t("activity.of", { done: formatSize(done), total: formatSize(total) })
+        : formatSize(done),
     );
-  if (speed) parts.push(t("activity.speed", { size: size(speed) }));
+  if (speed) parts.push(t("activity.speed", { size: formatSize(speed) }));
   if (typeof left === "number") parts.push(t("activity.left", { time: timeLeft(left, t) }));
   const phase = info.phase ? t(`activity.phase.${info.phase}`) : "";
   if (parts.length === 0) return phase;

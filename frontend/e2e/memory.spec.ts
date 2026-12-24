@@ -11,7 +11,7 @@ test("the memory slider steps through the usual sizes", async ({ page }) => {
   const slider = dialog.getByRole("slider", { name: /Memory/ });
   const exact = dialog.getByRole("spinbutton", { name: "Exact value" });
   // The test VM carries 8 GiB on a host that reports 3 GiB: its size is a stop.
-  await expect(slider).toHaveAttribute("aria-valuetext", "8 GiB");
+  await expect(slider).toHaveAttribute("aria-valuetext", "8 GB");
   await expect(exact).toHaveValue("8192");
 
   // One stop down lands on a common size, not on an arbitrary number.

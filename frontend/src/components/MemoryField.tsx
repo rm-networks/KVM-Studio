@@ -1,5 +1,6 @@
 import { type CSSProperties, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { formatMemory } from "../i18n/units";
 
 import "./MemoryField.css";
 import {
@@ -62,11 +63,7 @@ export function MemoryField({ value, onChange, hostMib, label }: Props) {
   }, []);
 
   const scale = memoryScale(value, hostMib);
-  const size = (mib: number) =>
-    mib >= 1024 && mib % 1024 === 0
-      ? `${mib / 1024} ${t("units.gibShort")}`
-      : `${mib} ${t("units.mibShort")}`;
-  const named = new Set(namedStops(scale, trackPx, (mib) => textWidth(size(mib))));
+  const named = new Set(namedStops(scale, trackPx, (mib) => textWidth(formatMemory(mib))));
   const filled = `${placeOf(scale, value) * 100}%`;
 
   // The arrow keys go from one usual size to the next; the field takes the rest.
@@ -99,7 +96,7 @@ export function MemoryField({ value, onChange, hostMib, label }: Props) {
           value={Math.round(placeOf(scale, value) * RESOLUTION)}
           style={{ "--memory-filled": filled } as CSSProperties}
           aria-label={label}
-          aria-valuetext={size(value)}
+          aria-valuetext={formatMemory(value)}
           onKeyDown={onKey}
           onChange={(e) => onChange(sizeAt(scale, Number(e.target.value) / RESOLUTION))}
         />
@@ -109,9 +106,9 @@ export function MemoryField({ value, onChange, hostMib, label }: Props) {
               key={mib}
               className={named.has(mib) ? "memory-tick memory-tick-named" : "memory-tick"}
               style={{ left: `${placeOf(scale, mib) * 100}%` }}
-              title={size(mib)}
+              title={formatMemory(mib)}
             >
-              {named.has(mib) && <span className="memory-tick-label">{size(mib)}</span>}
+              {named.has(mib) && <span className="memory-tick-label">{formatMemory(mib)}</span>}
             </span>
           ))}
         </div>
@@ -126,7 +123,7 @@ export function MemoryField({ value, onChange, hostMib, label }: Props) {
           value={value}
           onChange={(e) => onChange(Number(e.target.value))}
         />
-        <span>{t("units.mibShort")}</span>
+        <span>{t("units.mb")}</span>
       </span>
     </div>
   );

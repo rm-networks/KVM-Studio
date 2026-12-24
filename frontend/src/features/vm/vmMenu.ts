@@ -7,7 +7,7 @@ import { baseName } from "../../platform/paths";
 import { onlyLooks } from "../../platform/viewer";
 import { useConsole } from "../console/consoleRegistry";
 import { hotkeyKeys, hotkeyLabel, useHotkeys } from "../console/hotkeys";
-import { formatSize } from "../iso-picker/isoTree";
+import { formatSize } from "../../i18n/units";
 import { useLibraryActions } from "../library/libraryActionsContext";
 import { powerActions, vmAllows } from "./power";
 import { useVmActions } from "./vmActionsContext";
@@ -84,12 +84,11 @@ export function useVmMenu(
       ],
     ),
   );
-  const units: [string, string, string] = [t("units.mb"), t("units.gb"), t("units.kb")];
   const usbEntries: MenuEntry[] = usb.map((device) => {
     const inThis = vm !== null && device.vm === vm.uuid;
     const elsewhere = device.vm !== null && !inThis;
     const details = [
-      device.size > 0 ? formatSize(device.size, units) : null,
+      device.size > 0 ? formatSize(device.size) : null,
       elsewhere ? t("menu.usbInVm", { name: device.vm_name }) : null,
       device.mountpoints.length ? t("menu.usbMounted", { path: device.mountpoints[0] }) : null,
     ].filter(Boolean);

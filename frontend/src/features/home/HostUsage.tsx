@@ -5,15 +5,13 @@ import { useTranslation } from "react-i18next";
 import { api, type HostUsage as Usage } from "../../api/client";
 import { Meter } from "../../components/Meter";
 import { useCoresOf } from "../../components/useCoresOf";
-import { useSizeOf } from "../../components/useSizeOf";
-import { formatSize } from "../iso-picker/isoTree";
+import { formatSize, formatUse } from "../../i18n/units";
 
 const REFRESH_MS = 3000;
 
 /** Processors, memory, disk and network of the host, read again while Home is in sight. */
 export function HostUsage() {
   const { t } = useTranslation();
-  const size = useSizeOf();
   const cores = useCoresOf();
   const [usage, setUsage] = useState<Usage | null>(null);
 
@@ -39,10 +37,7 @@ export function HostUsage() {
   const { processor, network } = usage;
   const rate = (bytes: number) =>
     t("activity.speed", {
-      size:
-        bytes < 1024
-          ? `0 ${t("units.kb")}`
-          : formatSize(bytes, [t("units.mb"), t("units.gb"), t("units.kb")]),
+      size: formatSize(bytes < 1024 ? 0 : bytes),
     });
   return (
     <section className="usage" aria-label={t("home.host")}>
@@ -60,13 +55,13 @@ export function HostUsage() {
         icon={MemoryStick}
         label={t("home.memory")}
         percent={(100 * usage.memory_used) / usage.memory_total}
-        detail={size(usage.memory_used, usage.memory_total)}
+        detail={formatUse(usage.memory_used, usage.memory_total)}
       />
       <Meter
         icon={HardDrive}
         label={t("home.disk")}
         percent={(100 * usage.disk_used) / usage.disk_total}
-        detail={size(usage.disk_used, usage.disk_total)}
+        detail={formatUse(usage.disk_used, usage.disk_total)}
       />
       {network && (
         <div className="usage-row">

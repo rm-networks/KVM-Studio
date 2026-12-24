@@ -33,7 +33,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("progressText", () => {
   it("tells what is known, and nothing else", () => {
     const full = progressText(copy, t);
-    for (const part of ["1.0", "4.0", "100", "35 s"]) expect(full).toContain(part);
+    for (const part of ["1 Go", "4 Go", "100 Mo/s", "35 s"]) expect(full).toContain(part);
     const start = progressText({ ...copy, speed: null, seconds_left: null }, t);
     expect(start).not.toContain("/s");
     expect(progressText({ ...copy, phase: "", done_bytes: null }, t)).not.toContain("GB");

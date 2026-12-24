@@ -1419,6 +1419,115 @@
     "title": "Drive",
     "type": "object"
    },
+   "EasyInstall": {
+    "properties": {
+     "disk_gib": {
+      "maximum": 16384.0,
+      "minimum": 10.0,
+      "title": "Disk Gib",
+      "type": "integer"
+     },
+     "edition": {
+      "default": 1,
+      "title": "Edition",
+      "type": "integer"
+     },
+     "folder": {
+      "default": "",
+      "title": "Folder",
+      "type": "string"
+     },
+     "iso": {
+      "title": "Iso",
+      "type": "string"
+     },
+     "memory_mib": {
+      "maximum": 4194304.0,
+      "minimum": 64.0,
+      "title": "Memory Mib",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "network": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Network"
+     },
+     "password": {
+      "format": "password",
+      "maxLength": 127,
+      "title": "Password",
+      "type": "string",
+      "writeOnly": true
+     },
+     "product_key": {
+      "default": "",
+      "format": "password",
+      "title": "Product Key",
+      "type": "string",
+      "writeOnly": true
+     },
+     "region": {
+      "title": "Region",
+      "type": "string"
+     },
+     "ssh": {
+      "default": false,
+      "title": "Ssh",
+      "type": "boolean"
+     },
+     "user": {
+      "maxLength": 32,
+      "title": "User",
+      "type": "string"
+     },
+     "vcpus": {
+      "maximum": 512.0,
+      "minimum": 1.0,
+      "title": "Vcpus",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "iso",
+     "name",
+     "memory_mib",
+     "vcpus",
+     "disk_gib",
+     "user",
+     "password",
+     "region"
+    ],
+    "title": "EasyInstall",
+    "type": "object"
+   },
+   "Edition": {
+    "properties": {
+     "index": {
+      "title": "Index",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "index",
+     "name"
+    ],
+    "title": "Edition",
+    "type": "object"
+   },
    "EjectResult": {
     "properties": {
      "drives": {
@@ -1667,6 +1776,10 @@
       "title": "Dhcp Reservations",
       "type": "boolean"
      },
+     "easy_install": {
+      "title": "Easy Install",
+      "type": "boolean"
+     },
      "engine": {
       "title": "Engine",
       "type": "string"
@@ -1711,6 +1824,7 @@
      "snapshots_with_memory",
      "network_addressing",
      "bridged_network",
+     "easy_install",
      "pci",
      "shared_folders",
      "dhcp_reservations",
@@ -3709,6 +3823,43 @@
      "sharing"
     ],
     "title": "Me",
+    "type": "object"
+   },
+   "Media": {
+    "properties": {
+     "editions": {
+      "items": {
+       "$ref": "#/components/schemas/Edition"
+      },
+      "title": "Editions",
+      "type": "array"
+     },
+     "guest_tools": {
+      "title": "Guest Tools",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "system": {
+      "enum": [
+       "windows11",
+       "windows10",
+       "windows-server",
+       "ubuntu"
+      ],
+      "title": "System",
+      "type": "string"
+     }
+    },
+    "required": [
+     "system",
+     "name",
+     "editions",
+     "guest_tools"
+    ],
+    "title": "Media",
     "type": "object"
    },
    "MediaChange": {
@@ -8016,6 +8167,14 @@
       "title": "Language",
       "type": "string"
      },
+     "size_units": {
+      "enum": [
+       "gb",
+       "gib"
+      ],
+      "title": "Size Units",
+      "type": "string"
+     },
      "theme": {
       "enum": [
        "system",
@@ -8033,6 +8192,7 @@
     "required": [
      "theme",
      "language",
+     "size_units",
      "vm_tabs",
      "clipboard_notice",
      "hotkeys"
@@ -8065,6 +8225,15 @@
        "software"
       ],
       "title": "Rendering",
+      "type": "string"
+     },
+     "size_units": {
+      "default": "gb",
+      "enum": [
+       "gb",
+       "gib"
+      ],
+      "title": "Size Units",
       "type": "string"
      },
      "theme": {
@@ -9194,6 +9363,295 @@
     "summary": "Give Up",
     "tags": [
      "copies"
+    ]
+   }
+  },
+  "/api/easy-install": {
+   "post": {
+    "operationId": "create_api_easy_install_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EasyInstall"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Created"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Create",
+    "tags": [
+     "create"
+    ]
+   }
+  },
+  "/api/easy-install/media": {
+   "get": {
+    "description": "What an image installs; easy.unknown_media when it cannot be done unattended.",
+    "operationId": "media_api_easy_install_media_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "iso",
+      "required": true,
+      "schema": {
+       "title": "Iso",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Media"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Media",
+    "tags": [
+     "create"
+    ]
+   }
+  },
+  "/api/easy-install/regions": {
+   "get": {
+    "operationId": "regions_api_easy_install_regions_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "type": "string"
+         },
+         "title": "Response Regions Api Easy Install Regions Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Regions",
+    "tags": [
+     "create"
     ]
    }
   },

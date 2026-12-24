@@ -603,6 +603,22 @@ export function PreferencesDialog({ onClose, onSaved, onScan }: Props) {
                   ))}
                 </select>
               </label>
+              <label className="prefs-field prefs-inline">
+                <span>{t("prefs.sizeUnits")}</span>
+                <select
+                  value={config.ui.size_units}
+                  onChange={(e) =>
+                    update("ui", {
+                      ...config.ui,
+                      size_units: e.target.value as Config["ui"]["size_units"],
+                    })
+                  }
+                >
+                  <option value="gb">{t("prefs.sizeUnitsGb")}</option>
+                  <option value="gib">{t("prefs.sizeUnitsGib")}</option>
+                </select>
+              </label>
+              <p className="prefs-muted">{t("prefs.sizeUnitsHint")}</p>
               {features().engine === "qemu" && (
                 <>
                   <label className="prefs-field prefs-inline">

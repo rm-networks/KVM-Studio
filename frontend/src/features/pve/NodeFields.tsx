@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { formatSize } from "../../i18n/units";
 
 import type { NodeChoice } from "./useNode";
 import { diskStorages } from "./useNode";
@@ -36,7 +37,7 @@ export function NodeFields({ choice, storage, onStorage, bridge, onBridge }: Pro
       >
         {diskStorages(resources).map((s) => (
           <option key={s.name} value={s.name}>
-            {t("pve.storageFree", { name: s.name, free: Math.floor(s.free / 1024 ** 3) })}
+            {t("pve.storageFree", { name: s.name, free: formatSize(s.free) })}
           </option>
         ))}
       </select>

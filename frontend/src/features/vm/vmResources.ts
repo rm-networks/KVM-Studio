@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, type PveVm } from "../../api/client";
+import { formatMemory } from "../../i18n/units";
 
 export interface ShownDisk {
   name: string;
@@ -72,20 +73,11 @@ export function useRemoteDisks(server: string, vm: PveVm | undefined): ShownDisk
   );
 }
 
-export function useMemoryText(): (mib: number) => string {
-  const { t } = useTranslation();
-  return (mib) =>
-    mib >= 1024 && mib % 1024 === 0
-      ? t("units.gib", { value: mib / 1024 })
-      : t("units.mib", { value: mib });
-}
-
 /** "2 vCPU, 4 GiB of memory" on its own line, for the tooltip of a VM; "" when not known. */
 export function useResourcesLine(): (vm: { vcpus: number; memory_mib: number }) => string {
   const { t } = useTranslation();
-  const memory = useMemoryText();
   return ({ vcpus, memory_mib }) =>
     vcpus > 0 && memory_mib > 0
-      ? `\n${t("summary.resources", { vcpus, memory: memory(memory_mib) })}`
+      ? `\n${t("summary.resources", { vcpus, memory: formatMemory(memory_mib) })}`
       : "";
 }

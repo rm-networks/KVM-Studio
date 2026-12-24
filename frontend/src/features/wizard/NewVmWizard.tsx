@@ -11,6 +11,7 @@ import {
   type ProfileInfo,
   type VmSummary,
 } from "../../api/client";
+import { GIB, formatMemory, formatSize } from "../../i18n/units";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { MemoryField } from "../../components/MemoryField";
 import { Wizard } from "../../components/Wizard";
@@ -441,11 +442,7 @@ export function NewVmWizard({
                 </tr>
                 <tr>
                   <td>{t("summary.memory")}</td>
-                  <td>
-                    {memory >= 1024
-                      ? t("units.gib", { value: memory / 1024 })
-                      : t("units.mib", { value: memory })}
-                  </td>
+                  <td>{formatMemory(memory)}</td>
                 </tr>
                 <tr>
                   <td>{t("summary.processors")}</td>
@@ -456,7 +453,7 @@ export function NewVmWizard({
                   <td>
                     {source === "existing"
                       ? `${existingDisk.trim()} (${t(`wizard.existing.${existingMode}`)})`
-                      : `${diskGib} ${t("units.gb")}, ${t(`wizard.bus.${diskBus}`)}, ${diskFormat}${preallocate ? `, ${t("wizard.preallocated")}` : ""}`}
+                      : `${formatSize(diskGib * GIB)}, ${t(`wizard.bus.${diskBus}`)}, ${diskFormat}${preallocate ? `, ${t("wizard.preallocated")}` : ""}`}
                   </td>
                 </tr>
                 <tr>

@@ -32,7 +32,7 @@ const info = {
     libvirt_version: "12.0.0",
     hypervisor_version: "10.2.2",
   },
-  ui: { theme: "system", language: "fr", vm_tabs: true, clipboard_notice: true },
+  ui: { theme: "system", language: "fr", size_units: "gb", vm_tabs: true, clipboard_notice: true },
 };
 
 const vms = [

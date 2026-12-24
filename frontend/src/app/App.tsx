@@ -59,6 +59,7 @@ import { type PowerTarget, vmAllows } from "../features/vm/power";
 import { useVmActions } from "../features/vm/vmActionsContext";
 import { VmTab } from "../features/vm/VmTab";
 import { storeGuestLanguage } from "../i18n";
+import { formatSize, nameUnits } from "../i18n/units";
 import { filePicker } from "../platform/folders";
 import { ActivityDialog } from "../features/activity/ActivityDialog";
 import { BackupsDialog } from "../features/backups/BackupsDialog";
@@ -149,6 +150,7 @@ function MainWindow() {
     if (!info) return;
     // A guest keeps the language of their own browser.
     const language = info.role !== "owner" ? i18n.language : info.ui.language;
+    nameUnits(info.ui.size_units);
     void i18n.changeLanguage(language);
     document.documentElement.lang = language;
     document.documentElement.dataset.mode = info.mode;
@@ -176,10 +178,12 @@ function MainWindow() {
   // Preferences, Memory: the server says once when the running VMs go past the limit.
   useEffect(() => {
     if (!memoryOver || guest) return;
-    const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} ${t("units.gb")}`;
     notify(
       t("memory.overTitle"),
-      t("memory.overText", { used: gb(memoryOver.used), limit: gb(memoryOver.limit) }),
+      t("memory.overText", {
+        used: formatSize(memoryOver.used),
+        limit: formatSize(memoryOver.limit),
+      }),
     );
   }, [memoryOver, guest, notify, t]);
 
@@ -489,6 +493,7 @@ function MainWindow() {
                             current: i18n.language,
                             onChange: (language) => {
                               storeGuestLanguage(language);
+                              nameUnits(info.ui.size_units);
                               void i18n.changeLanguage(language);
                               document.documentElement.lang = language;
                             },

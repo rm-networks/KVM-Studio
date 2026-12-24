@@ -14,10 +14,10 @@ import { useTranslation } from "react-i18next";
 import { api, type AccessReport, type IsoFile, type IsoListing } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { useNotifier } from "../../components/notifier";
+import { formatSize } from "../../i18n/units";
 import {
   buildIsoTree,
   fileName,
-  formatSize,
   type IsoFolder,
   type IsoSort,
   searchIsos,
@@ -160,7 +160,6 @@ export function IsoPicker({ title, scope, onPick, onClose }: Props) {
     return sortIsos(base, sort, descending);
   }, [searching, listing, query, roots, folderId, sort, descending]);
 
-  const units: [string, string, string] = [t("units.mb"), t("units.gb"), t("units.kb")];
   const dateFormat = new Intl.DateTimeFormat(i18n.language, {
     dateStyle: "short",
     timeStyle: "short",
@@ -272,7 +271,7 @@ export function IsoPicker({ title, scope, onPick, onClose }: Props) {
                         {searching ? file.relative : fileName(file)}
                       </span>
                     </td>
-                    <td className="iso-num">{formatSize(file.size, units)}</td>
+                    <td className="iso-num">{formatSize(file.size)}</td>
                     <td className="iso-num">{dateFormat.format(new Date(file.mtime * 1000))}</td>
                   </tr>
                 ))}

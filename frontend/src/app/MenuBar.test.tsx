@@ -120,7 +120,7 @@ describe("MenuBar", () => {
     expect(opened).toEqual(["vm"]);
     fireEvent.click(await screen.findByRole("menuitem", { name: "Périphériques amovibles" }));
     const mounted = await screen.findByRole("menuitemcheckbox", {
-      name: "SanDisk Cruzer Edge (29.8 Go, monté sur /run/media/romain/USB-DISK)",
+      name: "SanDisk Cruzer Edge (29,8 Go, monté sur /run/media/romain/USB-DISK)",
     });
     const other = screen.getByRole("menuitemcheckbox", { name: /Kingston \(.*dans W11\)/ });
     expect(other.getAttribute("aria-disabled")).toBe("true");

@@ -38,14 +38,14 @@ describe("DiskPanel", () => {
         <DiskPanel uuid="u1" disk={disk} />
       </NotificationProvider>,
     );
-    expect(await screen.findByText("Taille : 20 Gio, 3 Gio occupés sur l'hôte")).toBeTruthy();
+    expect(await screen.findByText("Taille : 20 Go, 3 Go occupés sur l'hôte")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Agrandir…" }));
-    const field = screen.getByLabelText("Nouvelle taille (Gio)");
+    const field = screen.getByLabelText("Nouvelle taille (Go)");
     fireEvent.change(field, { target: { value: "10" } });
-    expect(screen.getByText("Plus grande que 20 Gio")).toBeTruthy();
+    expect(screen.getByText("Plus grande que 20 Go")).toBeTruthy();
     fireEvent.change(field, { target: { value: "30" } });
     fireEvent.click(screen.getByRole("button", { name: "Agrandir" }));
     await waitFor(() => expect(posted).toEqual([{ gib: 30 }]));
-    expect(await screen.findByText("Taille : 30 Gio, 3 Gio occupés sur l'hôte")).toBeTruthy();
+    expect(await screen.findByText("Taille : 30 Go, 3 Go occupés sur l'hôte")).toBeTruthy();
   });
 });

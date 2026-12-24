@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { IsoFile } from "../../api/client";
-import { buildIsoTree, formatSize, searchIsos, sortIsos } from "./isoTree";
+import { buildIsoTree, searchIsos, sortIsos } from "./isoTree";
 
 function iso(relative: string, size = 1, mtime = 0, library = "ISO"): IsoFile {
   return { library, relative, path: `/srv/iso/${relative}`, size, mtime };
@@ -47,11 +47,5 @@ describe("sortIsos and searchIsos", () => {
       "Windows/Server/SRV2025.iso",
     ]);
     expect(searchIsos(files, "  ")).toHaveLength(4);
-  });
-
-  it("formats sizes", () => {
-    expect(formatSize(6 * 1024 ** 3, ["Mo", "Go", "Ko"])).toBe("6.0 Go");
-    expect(formatSize(700 * 1024 ** 2, ["Mo", "Go", "Ko"])).toBe("700 Mo");
-    expect(formatSize(10, ["Mo", "Go", "Ko"])).toBe("1 Ko");
   });
 });

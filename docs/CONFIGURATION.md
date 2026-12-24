@@ -91,6 +91,7 @@ not KVM Studio. You find them again the next time it starts.
 | `theme` | `"system"` | `"system"`, `"light"`, `"dark"` |
 | `rendering` | `"auto"` | How the window is drawn, on Windows only: `"auto"` (OpenGL with an NVIDIA card, where Direct3D leaves black squares; what Qt chooses otherwise), `"opengl"`, or `"software"` (without the graphics card, slower). Applied on restart. |
 | `language` | `"en"` | `"en"` or `"fr"`. The desktop language is not looked at. `"system"`, from versions before 1.0.0, reads as `"en"`. |
+| `size_units` | `"gb"` | Name of the units of size: `"gb"` (GB, MB, TB) or `"gib"` (GiB, MiB, TiB). Only the name changes: sizes are counted in 1024 in both cases, as hypervisors and Windows do, so 8 GB of memory is 8192 MB and no VM or disk changes size. |
 | `vm_tabs` | `true` | Shows the bar of the open VM tabs. Without it, a VM is opened from the library or the Tabs menu. |
 | `clipboard_notice` | `true` | Shows a bar over the console of a VM whose copy and paste is off. The bar can also be closed for one VM. |
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { PveDiskCreate, PveDrive, PveNode } from "../../api/client";
+import { formatSize } from "../../i18n/units";
 import { Dialog } from "../../components/Dialog";
 import { BUSES, ESXI_BUSES, diskStorages } from "./useNode";
 
@@ -60,7 +61,7 @@ export function AddRemoteDisk({
         >
           {storages.map((s) => (
             <option key={s.name} value={s.name}>
-              {t("pve.storageFree", { name: s.name, free: Math.floor(s.free / 1024 ** 3) })}
+              {t("pve.storageFree", { name: s.name, free: formatSize(s.free) })}
             </option>
           ))}
         </select>

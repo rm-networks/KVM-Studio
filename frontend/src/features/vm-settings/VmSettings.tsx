@@ -24,6 +24,7 @@ import {
   type VmOptions,
   type VmSummary,
 } from "../../api/client";
+import { formatMemory } from "../../i18n/units";
 import { Dialog } from "../../components/Dialog";
 import { MemoryField } from "../../components/MemoryField";
 import { nominalHost } from "../../components/memorySizes";
@@ -242,10 +243,7 @@ export function VmSettings({ vm, owner = true, onClose }: Props) {
           sel: { kind: "memory" },
           icon: MemoryStick,
           label: t("summary.memory"),
-          summary:
-            memory % 1024 === 0
-              ? t("units.gib", { value: memory / 1024 })
-              : t("units.mib", { value: memory }),
+          summary: formatMemory(memory),
         },
         { sel: { kind: "cpu" }, icon: Cpu, label: t("summary.processors"), summary: String(vcpus) },
         ...hw.disks.map((d) => ({
@@ -456,7 +454,9 @@ export function VmSettings({ vm, owner = true, onClose }: Props) {
                 />
                 {host && (
                   <p className="muted">
-                    {t("settings.hostMemory", { value: nominalHost(host.memory_mib) / 1024 })}
+                    {t("settings.hostMemory", {
+                      value: formatMemory(nominalHost(host.memory_mib)),
+                    })}
                   </p>
                 )}
                 {memory % 4 !== 0 && <p className="field-error">{t("settings.memoryMultiple")}</p>}

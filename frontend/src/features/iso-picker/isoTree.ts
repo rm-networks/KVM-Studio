@@ -72,10 +72,3 @@ export function searchIsos(isos: IsoFile[], query: string): IsoFile[] {
   const needle = normalize(query.trim());
   return needle ? isos.filter((iso) => normalize(iso.relative).includes(needle)) : isos;
 }
-
-export function formatSize(bytes: number, units: [string, string, string]): string {
-  const [mb, gb, kb] = units;
-  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} ${gb}`;
-  if (bytes >= 1024 ** 2) return `${Math.round(bytes / 1024 ** 2)} ${mb}`;
-  return `${Math.max(1, Math.round(bytes / 1024))} ${kb}`;
-}
