@@ -364,7 +364,7 @@ Owner only, like everything that concerns other computers.
 - **F-115** ESXi servers (1.1.9): signing in as for Proxmox VE. Power, console, settings, snapshots, new VMs, datastores, disc images and networks (port groups); the network the server itself uses is never changed. No clone, guest files or shell. Copies: F-119. A free licence only allows looking.
 - **F-116** The KVM Studio of another computer (1.1.9): with one of its accounts, its VMs are in the library and do what that account may do there. Copies: F-123.
 - **F-117** Drag and drop (1.1.9): a VM dropped on a Proxmox VE server is copied there, from this computer or from another server; dropped on a folder, it is copied here. A dialog asks for the storage, the network and the name first.
-- **F-118** Activity (1.2.0, owner only): Help > Activity shows the operations under way (speed, amount, time left, cancel) and the log of what was done, by whom, and what failed. No password nor content is written there.
+- **F-118** Activity (1.2.0, owner only): Help > Activity shows the operations under way (speed, amount, time left, cancel) and the log of what was done, by whom, and what failed, with the reason (1.2.3). No password nor content is written there.
 - **F-119** Copies of VMs from and to ESXi (1.2.0), over HTTPS, each disk compared with its checksum; also between ESXi and Proxmox VE.
 - **F-120** Care of snapshots (1.2.0): free names and descriptions, tree, sizes, snapshots found in a disk but unknown to the hypervisor, room checked first.
 - **F-121** Labs (1.2.0): the VMs of a library folder start in ranks with a pause between them, and shut down in the opposite order.

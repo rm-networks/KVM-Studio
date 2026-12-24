@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.2.3 (2026-12-24)
+
+More to read at a glance, and errors that say why.
+
+New:
+
+- Home shows the cores and threads of the processor (8C/16T), its model, and what the
+  network cards receive and send. The page of a server shows its cores and threads too.
+- The page of a VM lists its disks and their size, the same way for this computer,
+  Proxmox VE and ESXi. In the library, the tooltip of a VM gives its processors and memory.
+
+Better:
+
+- When a VM does not start, the cause is said when it is known: disk not there, not
+  readable, damaged or in use, no memory or disk space left, network stopped, missing
+  bridge, no UEFI firmware that fits.
+- Other failures show the message of the system or of the server at once, no longer folded.
+- Help > Activity keeps the reason of each failure, passwords and tokens removed.
+- An operation found again after the window is reloaded says which VM or server it is for.
+
+Fixed:
+
+- A missing disk or a missing bridge was shown as "libvirt cannot be reached".
+- Pause was offered for the VMs of ESXi, which cannot do it.
+- About twenty errors had no text of their own.
+
 ## 1.2.2 (2026-12-24)
 
 What 1.2.0 left aside or did in part.

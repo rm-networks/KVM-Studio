@@ -136,6 +136,11 @@ all USB devices (F-57), accounts and a role that only looks (F-100, F-128), copi
 servers that go on after a cut (F-119), exports to OVF and to disk images (F-86), backups
 of a running VM on Windows (F-122), package repositories and Arch Linux.
 
+## 1.2.3: done
+
+Cores, threads, model and network on Home, disks on the page of each VM, the known causes
+of a VM that does not start, the reason of failures in the activity log (F-118).
+
 ## Next
 
 In this order:

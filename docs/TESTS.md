@@ -1,4 +1,4 @@
-# Tests of 1.2.2
+# Tests of 1.2.3
 
 What was tested, how, and what was not. Two kinds of tests are told apart:
 
@@ -16,6 +16,17 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | ESXi | 9.0.0, one host |
 | Windows 10 | with Npcap 1.90 |
 | Two computers with KVM Studio | Debian 13, system libvirt with AppArmor, as VMs of the Proxmox VE server |
+
+## Real tests of 1.2.3
+
+| Test | Result |
+| --- | --- |
+| Cores and threads of this computer, of Proxmox VE and of ESXi | on this computer and on Proxmox VE, the same as `lscpu`. None of the three has two threads per core: that case is only automatic |
+| Page and tooltip of a VM of Proxmox VE and of ESXi | memory, processors and size of the disk are those of the server |
+| VM started on Debian 13 with a disk missing, not readable, damaged or in use, too much memory, a stopped network, a missing bridge; memory saved on a full disk | each cause recognised |
+| VM of Proxmox VE started while locked | the message of the server is shown, and kept in the activity log |
+| Page loaded, then reloaded, during a copy on Proxmox VE | the operation is still followed |
+| Pause of a running VM of ESXi | no longer offered |
 
 ## Real tests of 1.2.2
 
@@ -80,7 +91,7 @@ hardware. No graphics card was given to a VM.
 
 ## Where each request stands
 
-**There**: worked before 1.2.0. **New** or **better**: done and tested in 1.2.0 or 1.2.2.
+**There**: worked before 1.2.0. **New** or **better**: done and tested in 1.2.0 or later.
 **Partial**: read the last column. **No**: not done.
 
 | Subject | State | What remains |

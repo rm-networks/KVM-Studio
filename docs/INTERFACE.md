@@ -43,7 +43,9 @@ window.
 - A VM of another KVM Studio dropped on a folder is copied here; a VM of this
   computer dropped on another computer is copied there.
 - Home: new VM, connect to a server, and the processors, memory and disk of
-  this computer (green, orange from 80 %, red above 95 %); not for a guest.
+  this computer (green, orange from 80 %, red above 95 %), its cores and threads
+  (`8C/16T`; only the threads when the cores are not known) and the traffic of its
+  network cards; not for a guest.
 - Tabs in the middle: Home, then one tab per open VM. Preferences >
   Interface hides the tab bar; a VM is then opened from the library or the
   Tabs menu.
