@@ -1,4 +1,4 @@
-# Tests of 1.2.1
+# Tests of 1.2.2
 
 What was tested, how, and what was not. Two kinds of tests are told apart:
 
@@ -17,7 +17,7 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Windows 10 | with Npcap 1.90 |
 | Two computers with KVM Studio | Debian 13, system libvirt with AppArmor, as VMs of the Proxmox VE server |
 
-## Real tests of 1.2.1
+## Real tests of 1.2.2
 
 | Test | Result |
 | --- | --- |
@@ -80,7 +80,7 @@ hardware. No graphics card was given to a VM.
 
 ## Where each request stands
 
-**There**: worked before 1.2.0. **New** or **better**: done and tested in 1.2.0 or 1.2.1.
+**There**: worked before 1.2.0. **New** or **better**: done and tested in 1.2.0 or 1.2.2.
 **Partial**: read the last column. **No**: not done.
 
 | Subject | State | What remains |

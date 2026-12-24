@@ -39,7 +39,7 @@ class Peer(BaseModel):
     port: int = Field(default=DEFAULT_PORT, ge=1, le=65535)
     # PEM of the certificate the user accepted; None: signed by a known authority.
     certificate: str | None = None
-    # The account used there; empty: "guest", the only one before 1.2.1.
+    # The account used there; empty: "guest", the only one before 1.2.2.
     user: str = ""
     # Its password is in the keyring of the system.
     saved: bool = False

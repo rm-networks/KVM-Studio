@@ -4,7 +4,7 @@ A "guest" manages the VMs, a "viewer" only looks at them; neither touches the
 host (roles.py). They are kept in accounts.json of the settings folder, readable
 by the user alone, with an argon2 hash in place of each password.
 
-Before 1.2.1 there was one account without a name, whose hash was in guest.hash:
+Before 1.2.2 there was one account without a name, whose hash was in guest.hash:
 it is read as the account "guest", which is also who signs in without a name.
 """
 

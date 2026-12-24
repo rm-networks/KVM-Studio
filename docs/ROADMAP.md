@@ -129,7 +129,7 @@ reservations (F-79), labs (F-121), backups (F-122), guests listed and logged out
 (F-126, F-127). What was tested, and how: [TESTS.md](TESTS.md). What does not
 work: [LIMITATIONS.md](LIMITATIONS.md).
 
-## 1.2.1: done
+## 1.2.2: done
 
 What 1.2.0 left aside: bridged networks on Windows (F-75), shared folders (F-65), PCI and
 all USB devices (F-57), accounts and a role that only looks (F-100, F-128), copies with

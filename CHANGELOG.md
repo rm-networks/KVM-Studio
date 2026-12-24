@@ -1,8 +1,11 @@
 # Changelog
 
-## 1.2.1 (2026-12-24)
+## 1.2.2 (2026-12-24)
 
 What 1.2.0 left aside or did in part.
+
+1.2.1 was tagged but never published: a fault on Windows was found just before. All of it
+is here.
 
 New:
 
@@ -31,7 +34,7 @@ Fixed:
   the AMX instructions (recent Xeon). They are no longer announced to VMs.
 
 The single guest password of former versions becomes the account "guest". A KVM Studio
-older than 1.2.1 connects with that account.
+older than 1.2.2 connects with that account.
 
 ## 1.2.0 (2026-12-24)
 

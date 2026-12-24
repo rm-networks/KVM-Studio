@@ -158,7 +158,7 @@ nmcli device status
 | NAT | `<forward mode='nat'/>` with DHCP | MVP |
 | NAT port forwarding | nftables table `inet kvmstudio` managed by the helper; other tables are never changed | V1 |
 | Bridged (wired) | `<forward mode='bridge'>` with macvtap | 1.1.9 |
-| Bridged on Windows (wired) | frames carried by Npcap | 1.2.1 |
+| Bridged on Windows (wired) | frames carried by Npcap | 1.2.2 |
 | Transparent Bridged for Wi-Fi (proxy ARP and DHCP relay) | to prototype | V2 |
 
 VM cards are named `ks-<id>-<n>` (15 characters at most). The prefixes reserved

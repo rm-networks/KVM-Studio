@@ -24,7 +24,7 @@ CHECK_SLOTS = asyncio.Semaphore(MAX_CHECKS)
 
 
 class Login(BaseModel):
-    # None: the account "guest", the only one before 1.2.1.
+    # None: the account "guest", the only one before 1.2.2.
     user: str = Field(default="", max_length=64)
     password: str = Field(max_length=MAX_PASSWORD)
 

@@ -71,7 +71,7 @@ server does not answer, its last known VMs stay in the library, greyed out.
 
 On the other computer, make an account in Preferences > Interface and turn on
 sharing. Here, sign in with that name and password (`guest` for a KVM Studio older than
-1.2.1). Its VMs do what this account may do there: use and
+1.2.2). Its VMs do what this account may do there: use and
 change VMs, not the settings of that computer, its networks or its files.
 
 VMs are copied both ways when both sides run 1.2.0 or later. Each disk is sent

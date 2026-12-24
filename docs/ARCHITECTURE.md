@@ -234,7 +234,7 @@ restart).
 Accounts are made in Preferences > Interface and kept in `accounts.json`, each with a
 name, a role and the argon2 hash of its password. An unknown name takes as long to
 refuse as a wrong password. Changing or removing an account ends its sessions. The
-single password of versions before 1.2.1 (`guest.hash`) is read as the account `guest`,
+single password of versions before 1.2.2 (`guest.hash`) is read as the account `guest`,
 which is also who signs in without a name. Login attempts are limited (`login_max_attempts`). A session ends after 30 minutes without activity and
 after 24 hours in any case; its consoles close with it (code 4401). The owner lists
 the sessions and ends one.
