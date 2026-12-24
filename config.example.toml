@@ -10,7 +10,7 @@ mode = "desktop"
 [web]
 port = 60080         # HTTP, this computer only
 https_port = 60443   # HTTPS, for sharing on the local network
-# Web mode only: other computers log in with the guest password (set it in
+# Other computers log in with an account (add one in
 # Edit > Preferences > Interface first, or KVM Studio refuses to start).
 share_on_lan = false
 tls = "auto"           # self-signed certificate, made at the first start

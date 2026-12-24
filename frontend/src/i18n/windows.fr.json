@@ -21,7 +21,7 @@
     "summaryHint": "La source n'est pas modifiée. Les variables du firmware sont copiées."
   },
   "sharing": {
-    "enableHint": "Les autres ordinateurs ouvrent l'adresse HTTPS ci-dessous et se connectent avec le mot de passe invité. L'invité gère les VMs, pas les réglages de cet ordinateur. Appliqué au redémarrage ; Windows demande la première fois s'il faut laisser {{app}} passer son pare-feu.",
+    "enableHint": "Les autres ordinateurs ouvrent l'adresse HTTPS ci-dessous et se connectent avec l'un des comptes. Ils n'atteignent jamais les réglages de cet ordinateur. Appliqué au redémarrage ; Windows demande la première fois s'il faut laisser {{app}} passer son pare-feu.",
     "firewallNone": "C'est Windows qui décide quels réseaux joignent ce port : Paramètres > Confidentialité et sécurité > Sécurité Windows > Pare-feu."
   },
   "prefs": {

@@ -63,7 +63,7 @@ def test_the_window_shares_too(config_path: tuple[Path, int]) -> None:
 
 
 def test_the_window_opens_when_sharing_cannot_start(config_path: tuple[Path, int]) -> None:
-    path, _port = config_path  # no guest password
+    path, _port = config_path  # no account
     backend = BackendProcess(path, "desktop", "t")
     http = backend.start()
     try:

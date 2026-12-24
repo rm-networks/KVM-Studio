@@ -142,7 +142,7 @@ def require_access(request: Request) -> None:
         raise ApiException(401, "auth.invalid_token", "Missing or invalid session token")
     request.state.role = role  # known to the activity log even when refused
     if role != "owner" and guest_forbidden(request.method, request.url.path):
-        raise ApiException(403, "auth.guest_forbidden", "Not allowed with the guest account")
+        raise ApiException(403, "auth.guest_forbidden", "Kept for the owner of the computer")
     if role == "viewer" and request.method not in ("GET", "HEAD"):
         raise ApiException(403, "auth.viewer_forbidden", "This account only looks")
 
@@ -188,5 +188,5 @@ def check_guest_networks(request: Request, names: list[str | None]) -> None:
     for name in names:
         if name is not None and not known.get(name, "").startswith(BRIDGE_PREFIX):
             raise ApiException(
-                403, "auth.guest_network", f"The guest account only uses kvmnet networks: {name}"
+                403, "auth.guest_network", f"A sharing account only uses kvmnet networks: {name}"
             )

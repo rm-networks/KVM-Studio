@@ -187,8 +187,8 @@
       "invalid_token": "Session invalide. Relancez {{app}} ou, en mode web, ouvrez le lien affiché dans le terminal.",
       "bad_password": "Nom ou mot de passe incorrect.",
       "locked": "Trop d'essais manqués : réessayez dans quelques minutes.",
-      "guest_forbidden": "Le compte invité ne peut pas faire cela : c'est réservé au propriétaire de l'ordinateur.",
-      "guest_network": "Le compte invité ne branche les VMs que sur les réseaux kvmnet.",
+      "guest_forbidden": "C'est réservé au propriétaire de l'ordinateur.",
+      "guest_network": "Ce compte ne branche les VMs que sur les réseaux kvmnet.",
       "no_sharing": "Le partage sur le réseau local est désactivé.",
       "viewer_forbidden": "Ce compte regarde seulement : il ne peut rien changer."
     },
@@ -294,7 +294,7 @@
       "iso_missing": "Le dossier d'une bibliothèque ISO n'existe pas.",
       "location_not_writable": "Impossible de créer le dossier KVM-Studio à cet emplacement : votre compte doit pouvoir y écrire.",
       "iso_through_helper": "Les bibliothèques ISO s'ajoutent et se retirent avec les boutons de la liste.",
-      "share_needs_password": "Définissez le mot de passe invité avant de partager sur le réseau local.",
+      "share_needs_password": "Ajoutez un compte avant de partager sur le réseau local.",
       "share_same_port": "Le HTTPS demande son propre port, différent de celui du mode web."
     },
     "console": {
@@ -481,7 +481,7 @@
       "failed": "Windows n'a pas pu activer l'hyperviseur."
     },
     "peer": {
-      "login_failed": "Mot de passe invité incorrect.",
+      "login_failed": "Nom ou mot de passe incorrect.",
       "locked": "Trop d'essais : patientez un moment avant de recommencer.",
       "not_kvm_studio": "Aucun {{app}} ne partage ses machines virtuelles à cette adresse.",
       "unknown": "Cet ordinateur n'est plus dans la liste.",

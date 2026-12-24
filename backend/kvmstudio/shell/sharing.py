@@ -1,6 +1,6 @@
 """Start and stop LAN sharing (F-105, F-106), in the backend process.
 
-Refused without a guest password. The certificate is made again when it
+Refused without an account. The certificate is made again when it
 expires or the computer's addresses change (see tls.py); the helper
 opens the HTTPS port in the firewall (firewalld or ufw) and closes it when
 the backend stops. Without a helper, sharing still starts: the port may then

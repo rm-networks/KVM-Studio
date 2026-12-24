@@ -64,7 +64,7 @@ def test_share_on_lan_needs_the_guest_password(
 ) -> None:
     path = write_config(tmp_path, "[web]\nshare_on_lan = true\n")
     assert main(["--config", str(path), "--mode", "web"]) == 2
-    assert "guest password" in capsys.readouterr().err
+    assert "needs an account" in capsys.readouterr().err
 
 
 def test_reload_requires_web_mode(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

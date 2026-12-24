@@ -49,7 +49,7 @@ class SaveResult(BaseModel):
 def _check(new: Config) -> None:
     if new.web.share_on_lan and not accounts.all_accounts():
         raise ApiException(
-            422, "prefs.share_needs_password", "Set the guest password before sharing on the LAN"
+            422, "prefs.share_needs_password", "Add an account before sharing on the LAN"
         )
     if new.web.share_on_lan and new.web.https_port == new.web.port:
         raise ApiException(422, "prefs.share_same_port", "HTTPS needs a port of its own")

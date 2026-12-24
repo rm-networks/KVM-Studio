@@ -187,8 +187,8 @@
       "invalid_token": "Invalid session. Restart {{app}} or, in web mode, open the link printed in the terminal.",
       "bad_password": "Wrong name or password.",
       "locked": "Too many failed attempts: try again in a few minutes.",
-      "guest_forbidden": "The guest account cannot do this: it is kept for the owner of the computer.",
-      "guest_network": "The guest account only connects VMs to kvmnet networks.",
+      "guest_forbidden": "This is kept for the owner of the computer.",
+      "guest_network": "This account only connects VMs to kvmnet networks.",
       "no_sharing": "Sharing on the local network is off.",
       "viewer_forbidden": "This account only looks: it cannot change anything."
     },
@@ -294,7 +294,7 @@
       "iso_missing": "The folder of an ISO library does not exist.",
       "location_not_writable": "Cannot create the KVM-Studio folder there: your account must be able to write to it.",
       "iso_through_helper": "ISO libraries are added and removed with the buttons of the list.",
-      "share_needs_password": "Set the guest password before sharing on the local network.",
+      "share_needs_password": "Add an account before sharing on the local network.",
       "share_same_port": "HTTPS needs a port of its own, not the web mode port."
     },
     "console": {
@@ -481,7 +481,7 @@
       "failed": "Windows could not turn on the hypervisor."
     },
     "peer": {
-      "login_failed": "Wrong guest password.",
+      "login_failed": "Wrong name or password.",
       "locked": "Too many attempts: wait a moment before trying again.",
       "not_kvm_studio": "There is no {{app}} sharing its virtual machines at this address.",
       "unknown": "This computer is not in the list any more.",

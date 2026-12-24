@@ -21,7 +21,7 @@
     "summaryHint": "The source is not changed. The firmware variables are copied."
   },
   "sharing": {
-    "enableHint": "Other computers open the HTTPS address below and log in with the guest password. The guest manages VMs, not this computer's settings. Applied on restart; Windows asks to let {{app}} through its firewall the first time.",
+    "enableHint": "Other computers open the HTTPS address below and log in with one of the accounts. They never reach this computer's settings. Applied on restart; Windows asks to let {{app}} through its firewall the first time.",
     "firewallNone": "Windows decides which networks reach this port: Settings > Privacy & security > Windows Security > Firewall."
   },
   "prefs": {

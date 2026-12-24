@@ -1,7 +1,7 @@
 """The other KVM Studio the user connected to, and the sessions open now.
 
 A peer is a colleague's KVM Studio with LAN sharing on: we sign in there with
-its guest password, as a browser would, and it applies the rights of a guest
+one of its accounts, as a browser would, and it applies the rights of that account
 to everything we ask. peers.json keeps where it is and which certificate was
 accepted; the password stays in memory until the connection is closed.
 """

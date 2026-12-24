@@ -28,7 +28,7 @@ def run(config: Config, config_path: Path | None, *, open_browser: bool, reload:
         print(t("cli.share_needs_password"), file=sys.stderr)
         return 2
     if config.web.share_on_lan and reload:
-        # Development server: one listener only, the guest account stays off.
+        # Development server: one listener only, sharing stays off.
         print(t("cli.share_not_in_reload"), file=sys.stderr)
 
     port = config.web.port

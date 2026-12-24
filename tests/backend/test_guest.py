@@ -1,4 +1,4 @@
-"""Guest account of LAN sharing: login, lockout, and the rights checked on every route."""
+"""Accounts of LAN sharing: login, lockout, and the rights checked on every route."""
 
 from __future__ import annotations
 
