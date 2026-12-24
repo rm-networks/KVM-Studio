@@ -388,17 +388,20 @@ def to_server(
                     # What is sent, then the disk the server makes of it.
                     _room(client, storage, 2 * image.stat().st_size)
                     left.mark(written=i + 1)
-                sent_disk = _send(
-                    client, task, image, storage, folder,
-                    lambda p, tell=tell: tell(0.3 + 0.5 * p),  # type: ignore[misc]
-                )  # fmt: skip
+                if not left.done.get("sent"):
+                    sent_disk = _send(
+                        client, task, image, storage, folder,
+                        lambda p, tell=tell: tell(0.3 + 0.5 * p),  # type: ignore[misc]
+                    )  # fmt: skip
+                    left.mark(sent=sent_disk)
+                sent_disk = left.done["sent"]
                 task.enter("creating")
                 # A name of its own: the server may still be making the one of a cut copy.
                 made_disk = f"[{storage}] {folder}/{secrets.token_hex(3)}-{i}.vmdk"
                 files.copy_disk(
                     client, sent_disk, made_disk, lambda tell=tell: tell(0.8)  # type: ignore[misc]
                 )  # fmt: skip
-                left.mark(disks=[*left.done["disks"], made_disk])
+                left.mark(disks=[*left.done["disks"], made_disk], sent="")
                 files.delete(client, sent_disk)
                 image.unlink()
             left.last_step()
