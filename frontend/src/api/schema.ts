@@ -2240,7 +2240,7 @@ export interface paths {
     put?: never;
     /**
      * Send File
-     * @description Copy a file of this computer into the guest: follow /tasks/{id}.
+     * @description Copy files and folders of this computer into the guest: follow /tasks/{id}.
      */
     post: operations["send_file_api_pve_servers__server_id__vms__vmid__files_send_post"];
     delete?: never;
@@ -2260,7 +2260,7 @@ export interface paths {
     put?: never;
     /**
      * Fetch File
-     * @description Copy a file of the guest to this computer: follow /tasks/{id}.
+     * @description Copy files of the guest to this computer: follow /tasks/{id}.
      */
     post: operations["fetch_file_api_pve_servers__server_id__vms__vmid__files_fetch_post"];
     delete?: never;
@@ -2844,7 +2844,7 @@ export interface paths {
     put?: never;
     /**
      * Send File
-     * @description Copy a file of this computer into the guest: follow /tasks/{id}.
+     * @description Copy files and folders of this computer into the guest: follow /tasks/{id}.
      */
     post: operations["send_file_api_vms__uuid__files_send_post"];
     delete?: never;
@@ -2864,7 +2864,7 @@ export interface paths {
     put?: never;
     /**
      * Fetch File
-     * @description Copy a file of the guest to this computer: follow /tasks/{id}.
+     * @description Copy files of the guest to this computer: follow /tasks/{id}.
      */
     post: operations["fetch_file_api_vms__uuid__files_fetch_post"];
     delete?: never;
@@ -3788,8 +3788,8 @@ export interface components {
     };
     /** FetchFile */
     FetchFile: {
-      /** Path */
-      path: string;
+      /** Paths */
+      paths: string[];
       /** Folder */
       folder: string;
     };
@@ -5477,8 +5477,8 @@ export interface components {
     };
     /** SendFile */
     SendFile: {
-      /** Path */
-      path: string;
+      /** Paths */
+      paths: string[];
       /** Folder */
       folder: string;
       /**

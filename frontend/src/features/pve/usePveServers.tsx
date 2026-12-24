@@ -220,9 +220,9 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
       <GuestFilesDialog
         name={vm.name}
         access={{
-          send: (path, folder, replace) =>
-            api.pveSendFile(server.id, vm.vmid, { path, folder, replace }),
-          fetch: (path, folder) => api.pveFetchFile(server.id, vm.vmid, { path, folder }),
+          send: (paths, folder, replace) =>
+            api.pveSendFile(server.id, vm.vmid, { paths, folder, replace }),
+          fetch: (paths, folder) => api.pveFetchFile(server.id, vm.vmid, { paths, folder }),
         }}
         onClose={close}
       />

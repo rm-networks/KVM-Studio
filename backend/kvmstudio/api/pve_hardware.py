@@ -224,10 +224,10 @@ def remove_nic(request: Request, server_id: str, vmid: int, key: str, digest: st
 
 @router.post("/files/send", status_code=202)
 def send_file(request: Request, server_id: str, vmid: int, body: SendFile) -> TaskInfo:
-    """Copy a file of this computer into the guest: follow /tasks/{id}."""
+    """Copy files and folders of this computer into the guest: follow /tasks/{id}."""
     files = RemoteFiles(*_vm(request, server_id, vmid))
     job = guest_files.prepare_send(
-        files, Path(body.path).expanduser(), body.folder, replace=body.replace
+        files, [Path(p).expanduser() for p in body.paths], body.folder, replace=body.replace
     )
     registry: TaskRegistry = request.app.state.tasks
     return task_info(registry.start("guest_files", job))
@@ -235,9 +235,9 @@ def send_file(request: Request, server_id: str, vmid: int, body: SendFile) -> Ta
 
 @router.post("/files/fetch", status_code=202)
 def fetch_file(request: Request, server_id: str, vmid: int, body: FetchFile) -> TaskInfo:
-    """Copy a file of the guest to this computer: follow /tasks/{id}."""
+    """Copy files of the guest to this computer: follow /tasks/{id}."""
     files = RemoteFiles(*_vm(request, server_id, vmid))
-    job = guest_files.prepare_fetch(files, body.path, Path(body.folder).expanduser())
+    job = guest_files.prepare_fetch(files, body.paths, Path(body.folder).expanduser())
     registry: TaskRegistry = request.app.state.tasks
     return task_info(registry.start("guest_files", job))
 

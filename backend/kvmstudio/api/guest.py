@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
@@ -47,15 +47,15 @@ class EjectResult(BaseModel):
 
 
 class SendFile(BaseModel):
-    # A file of this computer, and a folder of the guest.
-    path: str = Field(max_length=4096)
+    # Files and folders of this computer, and a folder of the guest.
+    paths: list[Annotated[str, Field(max_length=4096)]] = Field(min_length=1, max_length=200)
     folder: str = Field(max_length=1024)
     replace: bool = False
 
 
 class FetchFile(BaseModel):
-    # A file of the guest, and a folder of this computer.
-    path: str = Field(max_length=1024)
+    # Files of the guest, and a folder of this computer.
+    paths: list[Annotated[str, Field(max_length=1024)]] = Field(min_length=1, max_length=200)
     folder: str = Field(max_length=4096)
 
 
@@ -111,9 +111,12 @@ def _files(ctx: AppContext, uuid: str) -> guest_files.AgentFiles:
 
 @router.post("/{uuid}/files/send", status_code=202)
 def send_file(ctx: Context, request: Request, uuid: str, body: SendFile) -> TaskInfo:
-    """Copy a file of this computer into the guest: follow /tasks/{id}."""
+    """Copy files and folders of this computer into the guest: follow /tasks/{id}."""
     job = guest_files.prepare_send(
-        _files(ctx, uuid), Path(body.path).expanduser(), body.folder, replace=body.replace
+        _files(ctx, uuid),
+        [Path(p).expanduser() for p in body.paths],
+        body.folder,
+        replace=body.replace,
     )
     registry: TaskRegistry = request.app.state.tasks
     return task_info(registry.start("guest_files", job))
@@ -121,7 +124,7 @@ def send_file(ctx: Context, request: Request, uuid: str, body: SendFile) -> Task
 
 @router.post("/{uuid}/files/fetch", status_code=202)
 def fetch_file(ctx: Context, request: Request, uuid: str, body: FetchFile) -> TaskInfo:
-    """Copy a file of the guest to this computer: follow /tasks/{id}."""
-    job = guest_files.prepare_fetch(_files(ctx, uuid), body.path, Path(body.folder).expanduser())
+    """Copy files of the guest to this computer: follow /tasks/{id}."""
+    job = guest_files.prepare_fetch(_files(ctx, uuid), body.paths, Path(body.folder).expanduser())
     registry: TaskRegistry = request.app.state.tasks
     return task_info(registry.start("guest_files", job))

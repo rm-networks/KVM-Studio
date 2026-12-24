@@ -3,15 +3,27 @@
 The QEMU guest agent reads and writes them inside the guest, so nothing goes
 over its network and nothing is shared for good. It works as the
 administrator of the guest: a file sent belongs to it.
+
+Where the agent may also start commands, folders are made, a file only takes
+its place once complete, and what arrived is compared with what was sent.
+Some systems forbid it: single files still go, and the result says that they
+were not compared.
 """
 
 from __future__ import annotations
 
 import base64
+import contextlib
+import functools
+import hashlib
 import os
 import re
+import secrets
 import shutil
-from collections.abc import Callable, Iterator
+import sys
+import time
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -24,7 +36,13 @@ PIECE = 48 * 1024
 BLOCK = 21 * PIECE
 # Room left on the disk of this computer, whatever the guest pretends to send.
 KEEP_FREE = 512 * 1024 * 1024
+# A folder with more files goes faster as an archive.
+MAX_FILES = 5000
+# Paths given to one command: Windows takes short command lines only.
+BATCH = 20
+COMMAND_TIMEOUT = 600.0
 _WINDOWS_PATH = re.compile(r"^[A-Za-z]:[\\/]")
+_NOT_ON_WINDOWS = re.compile(r'[<>:"/\\|?*]|[. ]$')
 
 # A command of the agent and its arguments; its answer, or an error of the API.
 Ask = Callable[[str, dict[str, Any]], Any]
@@ -37,6 +55,9 @@ class GuestFiles(Protocol):
 
     def write(self, path: str, blocks: Iterator[bytes]) -> None:
         """Replaces the file."""
+
+    def run(self, command: Sequence[str]) -> tuple[int, str]:
+        """A command of the guest, to its end: its exit code and what it wrote."""
 
 
 def is_guest_path(path: str) -> bool:
@@ -99,36 +120,243 @@ class AgentFiles:
         finally:
             self._ask("guest-file-close", {"handle": handle})
 
+    def run(self, command: Sequence[str]) -> tuple[int, str]:
+        program, *arguments = command
+        started = self._ask(
+            "guest-exec", {"path": program, "arg": arguments, "capture-output": True}
+        )
+        for _ in patience():
+            state = self._ask("guest-exec-status", {"pid": started["pid"]})
+            if state.get("exited"):
+                said = base64.b64decode(state.get("out-data") or "")
+                return int(state.get("exitcode", -1)), said.decode(errors="replace")
+        raise ApiException(504, "guest.agent_refused", f"{program}: the guest does not answer")
+
+
+def patience() -> Iterator[None]:
+    """Asks often at first, then less, as long as a command may take."""
+    pause, end = 0.02, time.monotonic() + COMMAND_TIMEOUT
+    while time.monotonic() < end:
+        yield
+        time.sleep(pause)
+        pause = min(pause * 1.5, 1.0)
+
+
+def powershell(script: str) -> list[str]:
+    encoded = base64.b64encode(script.encode("utf-16-le")).decode()
+    return ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded]
+
+
+def powershell_text(value: str) -> str:
+    """A string PowerShell takes as it is: typographic quotes would end it too."""
+    return "'" + re.sub("(['\u2018\u2019\u201a\u201b])", r"\1\1", value) + "'"
+
+
+class Guest:
+    """The small commands a copy needs in the guest, for its kind of system."""
+
+    def __init__(self, files: GuestFiles, windows: bool) -> None:
+        self._files, self._windows = files, windows
+
+    @functools.cached_property
+    def runs(self) -> bool:
+        """Whether the agent may start commands."""
+        try:
+            return self._run("exit 0", "exit 0")[0] == 0
+        except ApiException as exc:
+            if exc.code in ("guest.files_disabled", "guest.agent_refused", "guest.no_file"):
+                return False
+            raise
+
+    def _run(self, shell: str, script: str, paths: Sequence[str] = ()) -> tuple[int, str]:
+        """shell has the paths in "$@"; script has them in $p."""
+        if self._windows:
+            given = ",".join(powershell_text(p) for p in paths)
+            head = f"$ErrorActionPreference = 'Stop'; $p = @({given}); "
+            return self._files.run(powershell(head + script))
+        return self._files.run(["/bin/sh", "-c", shell, "sh", *paths])
+
+    def _do(self, shell: str, script: str, paths: Sequence[str]) -> None:
+        code, _said = self._run(shell, script, paths)
+        if code:
+            raise ApiException(409, "guest.agent_refused", f"{paths[-1]}: exit code {code}")
+
+    def exists(self, path: str) -> bool:
+        if not self.runs:
+            return self._files.exists(path)
+        test = "if (Test-Path -LiteralPath $p[0]) { exit 0 } else { exit 1 }"
+        return self._run('[ -e "$1" ] || [ -L "$1" ]', test, [path])[0] == 0
+
+    def make_folders(self, paths: Sequence[str]) -> None:
+        for at in range(0, len(paths), BATCH):
+            make = "foreach ($f in $p) { $null = [IO.Directory]::CreateDirectory($f) }"
+            self._do('mkdir -p -- "$@"', make, paths[at : at + BATCH])
+
+    def finish(self, part: str, path: str, digest: str) -> bool:
+        """A complete file takes its name; one it replaces keeps its owner and rights.
+
+        Whether it was compared: a few systems have nothing to do it with.
+        """
+        code, _said = self._run(
+            "command -v sha256sum >/dev/null; known=$?; "
+            'if [ $known = 0 ]; then sum=$(sha256sum < "$1"); '
+            '[ "${sum%% *}" = "$3" ] || exit 3; fi; '
+            'if [ -e "$2" ]; then cat -- "$1" > "$2" && rm -f -- "$1"; '
+            'else mv -- "$1" "$2"; fi || exit 5; [ $known = 0 ] || exit 4',
+            "if ((Get-FileHash -LiteralPath $p[0] -Algorithm SHA256).Hash -ne $p[2]) { exit 3 }; "
+            "[IO.File]::Copy($p[0], $p[1], $true); [IO.File]::Delete($p[0])",
+            [part, path, digest],
+        )
+        if code == 3:
+            raise ApiException(409, "guest.damaged", path)
+        if code not in (0, 4):
+            raise ApiException(409, "guest.agent_refused", f"{path}: exit code {code}")
+        return code == 0
+
+    def empty(self, path: str) -> None:
+        self._do(': > "$1"', "[IO.File]::WriteAllBytes($p[0], [byte[]]@())", [path])
+
+    def make_alias(self, path: str) -> str:
+        """Another path to a file, in plain letters; remove it after use."""
+        if self._windows:
+            alias = f"C:\\Windows\\Temp\\kvm-studio-{secrets.token_hex(8)}"
+        else:
+            alias = f"/tmp/.kvm-studio-{secrets.token_hex(8)}"  # noqa: S108
+        self._do('ln -s -- "$1" "$2"', "[IO.File]::Copy($p[0], $p[1])", [path, alias])
+        return alias
+
+    def remove(self, path: str) -> None:
+        with contextlib.suppress(ApiException):  # best effort, after a failure
+            self._run('rm -f -- "$1"', "[IO.File]::Delete($p[0])", [path])
+
+    def sha256(self, path: str) -> str:
+        """Empty when the guest has nothing to work it out with."""
+        script = "(Get-FileHash -LiteralPath $p[0] -Algorithm SHA256).Hash"
+        code, said = self._run('sha256sum < "$1"', script, [path])
+        return said.partition(" ")[0].strip().lower() if code == 0 else ""
+
+
+@dataclass(frozen=True, slots=True)
+class _Sent:
+    source: Path
+    path: str
+    size: int
+
+
+def _inside(folder: str, *names: str) -> str:
+    mark = "/" if folder.startswith("/") else "\\"
+    return mark.join((folder.rstrip("/\\"), *names))
+
+
+def _checked_name(name: str, windows: bool) -> str:
+    """A name of this computer that the guest can also give to a file."""
+    if any(ord(c) < 32 for c in name) or (windows and _NOT_ON_WINDOWS.search(name)):
+        raise ApiException(422, "guest.bad_name", name)
+    return name
+
+
+def _listed(source: Path, folder: str, windows: bool) -> tuple[list[_Sent], list[str]]:
+    """The files of a source, and the folders to make for them. Links are not followed."""
+
+    def there(path: Path) -> str:
+        names = path.relative_to(source.parent).parts
+        return _inside(folder, *(_checked_name(n, windows) for n in names))
+
+    if source.is_file():
+        return [_Sent(source, there(source), source.stat().st_size)], []
+    if not source.is_dir():
+        raise ApiException(404, "files.no_file", f"{source} is not a file")
+    files, folders = [], []
+    for root, _folders, names in os.walk(source, onerror=_raise):
+        folders.append(there(Path(root)))
+        for name in sorted(names):
+            path = Path(root) / name
+            if path.is_symlink() or not path.is_file():
+                continue
+            files.append(_Sent(path, there(path), path.stat().st_size))
+            if len(files) > MAX_FILES:
+                raise ApiException(422, "guest.too_many_files", str(source))
+    return files, folders
+
+
+def _raise(exc: OSError) -> None:
+    raise ApiException(403, "files.not_readable", str(exc)) from exc
+
 
 def prepare_send(
-    files: GuestFiles, source: Path, folder: str, *, replace: bool
+    files: GuestFiles, sources: Sequence[Path], folder: str, *, replace: bool
 ) -> Callable[[Task], dict[str, Any]]:
     """Check a copy to the guest now; the returned job does it."""
-    if not source.is_file():
-        raise ApiException(404, "files.no_file", f"{source} is not a file")
     if not is_guest_path(folder):
         raise ApiException(422, "guest.bad_path", f"not a full path of the guest: {folder}")
-    end = "" if folder.endswith(("/", "\\")) else "/" if folder.startswith("/") else "\\"
-    path = f"{folder}{end}{source.name}"
-    if not replace and files.exists(path):
-        raise ApiException(409, "guest.file_exists", path)
+    windows = not folder.startswith("/")
+    plan: list[_Sent] = []
+    folders: list[str] = []
+    for source in sources:
+        if not source.is_absolute():
+            raise ApiException(422, "files.no_file", f"{source} is not a full path")
+        found, needed = _listed(source, folder, windows)
+        plan += found
+        folders += needed
+    guest = Guest(files, windows)
+    if folders and not guest.runs:
+        raise ApiException(409, "guest.no_folders", "the agent may not start commands")
+    if not replace:
+        for source in sources:
+            path = _inside(folder, source.name)
+            if guest.exists(path):
+                raise ApiException(409, "guest.file_exists", path)
 
     def job(task: Task) -> dict[str, Any]:
-        with source.open("rb") as stream:
-            size, done = os.fstat(stream.fileno()).st_size or 1, 0
-
-            def blocks() -> Iterator[bytes]:
-                nonlocal done
-                while block := stream.read(BLOCK):
-                    task.measure("sending", done, size)
-                    task.report(done / size, source.name)
-                    yield block
-                    done += len(block)
-
-            files.write(path, blocks())
-        return {"path": path}
+        total, before, verified = sum(f.size for f in plan) or 1, 0, guest.runs
+        guest.make_folders(folders)
+        for number, item in enumerate(plan, 1):
+            step = (
+                item.source.name if len(plan) == 1 else f"{item.source.name} ({number}/{len(plan)})"
+            )
+            verified &= _send(files, guest, task, item, before, total, step)
+            before += item.size
+        return {
+            "path": _inside(folder, sources[0].name),
+            "files": len(plan),
+            "verified": verified,
+        }
 
     return job
+
+
+def _step(name: str, number: int, count: int) -> str:
+    return name if count == 1 else f"{name} ({number}/{count})"
+
+
+def _send(
+    files: GuestFiles, guest: Guest, task: Task, item: _Sent, before: int, total: int, step: str
+) -> bool:
+    """One file to its place; whether it was compared."""
+    digest = hashlib.sha256()
+    target = f"{item.path}.{task.id[:8]}.part" if guest.runs else item.path
+    done = before
+    with item.source.open("rb") as stream:
+
+        def blocks() -> Iterator[bytes]:
+            nonlocal done
+            while block := stream.read(BLOCK):
+                task.measure("sending", done, total)
+                task.report(done / total, step)
+                digest.update(block)
+                yield block
+                done += len(block)
+
+        try:
+            files.write(target, blocks())
+            if not guest.runs:
+                return False
+            task.report(min(1.0, done / total), step)
+            return guest.finish(target, item.path, digest.hexdigest())
+        except BaseException:
+            if guest.runs:
+                guest.remove(target)
+            raise
 
 
 def _free_name(folder: Path, name: str) -> Path:
@@ -140,36 +368,53 @@ def _free_name(folder: Path, name: str) -> Path:
     return target
 
 
-def prepare_fetch(files: GuestFiles, path: str, folder: Path) -> Callable[[Task], dict[str, Any]]:
-    """Check a copy from the guest now; the returned job does it."""
+def _name_here(path: str) -> str:
+    """The guest chose this name, not the person: only a plain file name is taken."""
     if not is_guest_path(path):
         raise ApiException(422, "guest.bad_path", f"not a full path of the guest: {path}")
+    name = re.split(r"[\\/]" if _WINDOWS_PATH.match(path) else "/", path)[-1]
+    plain = name not in ("", ".", "..") and len(name.encode()) <= 200 and "\x7f" not in name
+    if not plain or (sys.platform == "win32" and not is_file_name(name)):
+        raise ApiException(422, "guest.bad_path", f"not the name of a file: {path}")
+    return name
+
+
+def prepare_fetch(
+    files: GuestFiles, paths: Sequence[str], folder: Path
+) -> Callable[[Task], dict[str, Any]]:
+    """Check a copy from the guest now; the returned job does it."""
     if not folder.is_absolute() or not folder.is_dir():
         raise ApiException(404, "files.no_folder", f"{folder} is not a folder")
-    # The guest chose this name, not the person: only a plain file name is taken.
-    name = re.split(r"[\\/]" if _WINDOWS_PATH.match(path) else "/", path)[-1]
-    if not is_file_name(name):
-        raise ApiException(422, "guest.bad_path", f"not the name of a file: {path}")
-    if not files.exists(path):
-        raise ApiException(404, "guest.no_file", path)
+    names = [_name_here(path) for path in paths]
+    for path in paths:
+        if not files.exists(path):
+            raise ApiException(404, "guest.no_file", path)
+    guest = Guest(files, not paths[0].startswith("/"))
 
     def job(task: Task) -> dict[str, Any]:
-        part = folder / f".{name[:200]}.{task.id[:8]}.part"
-        try:
-            with part.open("xb") as stream:
-                done = 0
-                for block in files.read(path):
-                    # The size is not known before the end: only the amount is told.
-                    done += len(block)
-                    task.measure("receiving", done)
-                    task.report(task.progress, name)
-                    if shutil.disk_usage(folder).free < KEEP_FREE + len(block):
-                        raise ApiException(409, "files.disk_full", f"{folder} is almost full")
-                    stream.write(block)
-            target = _free_name(folder, name)
-            part.rename(target)
-        finally:
-            part.unlink(missing_ok=True)
-        return {"path": str(target)}
+        verified, made, before = guest.runs, [], 0
+        for number, (path, name) in enumerate(zip(paths, names, strict=True), 1):
+            step = _step(name, number, len(paths))
+            part = folder / f".{name[:60]}.{task.id[:8]}.part"
+            digest = hashlib.sha256()
+            try:
+                with part.open("xb") as stream:
+                    for block in files.read(path):
+                        # The size is not known before the end: only the amount is told.
+                        before += len(block)
+                        task.measure("receiving", before)
+                        task.report((number - 1) / len(paths), step)
+                        if shutil.disk_usage(folder).free < KEEP_FREE + len(block):
+                            raise ApiException(409, "files.disk_full", f"{folder} is almost full")
+                        digest.update(block)
+                        stream.write(block)
+                # A log written meanwhile differs without being damaged: told, not refused.
+                verified = verified and guest.sha256(path) == digest.hexdigest()
+                target = _free_name(folder, name)
+                part.rename(target)
+                made.append(str(target))
+            finally:
+                part.unlink(missing_ok=True)
+        return {"path": made[0], "files": len(made), "verified": verified}
 
     return job

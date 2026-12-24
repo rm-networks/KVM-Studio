@@ -1515,14 +1515,19 @@
       "title": "Folder",
       "type": "string"
      },
-     "path": {
-      "maxLength": 1024,
-      "title": "Path",
-      "type": "string"
+     "paths": {
+      "items": {
+       "maxLength": 1024,
+       "type": "string"
+      },
+      "maxItems": 200,
+      "minItems": 1,
+      "title": "Paths",
+      "type": "array"
      }
     },
     "required": [
-     "path",
+     "paths",
      "folder"
     ],
     "title": "FetchFile",
@@ -6153,10 +6158,15 @@
       "title": "Folder",
       "type": "string"
      },
-     "path": {
-      "maxLength": 4096,
-      "title": "Path",
-      "type": "string"
+     "paths": {
+      "items": {
+       "maxLength": 4096,
+       "type": "string"
+      },
+      "maxItems": 200,
+      "minItems": 1,
+      "title": "Paths",
+      "type": "array"
      },
      "replace": {
       "default": false,
@@ -6165,7 +6175,7 @@
      }
     },
     "required": [
-     "path",
+     "paths",
      "folder"
     ],
     "title": "SendFile",
@@ -20891,7 +20901,7 @@
   },
   "/api/pve/servers/{server_id}/vms/{vmid}/files/fetch": {
    "post": {
-    "description": "Copy a file of the guest to this computer: follow /tasks/{id}.",
+    "description": "Copy files of the guest to this computer: follow /tasks/{id}.",
     "operationId": "fetch_file_api_pve_servers__server_id__vms__vmid__files_fetch_post",
     "parameters": [
      {
@@ -21013,7 +21023,7 @@
   },
   "/api/pve/servers/{server_id}/vms/{vmid}/files/send": {
    "post": {
-    "description": "Copy a file of this computer into the guest: follow /tasks/{id}.",
+    "description": "Copy files and folders of this computer into the guest: follow /tasks/{id}.",
     "operationId": "send_file_api_pve_servers__server_id__vms__vmid__files_send_post",
     "parameters": [
      {
@@ -26612,7 +26622,7 @@
   },
   "/api/vms/{uuid}/files/fetch": {
    "post": {
-    "description": "Copy a file of the guest to this computer: follow /tasks/{id}.",
+    "description": "Copy files of the guest to this computer: follow /tasks/{id}.",
     "operationId": "fetch_file_api_vms__uuid__files_fetch_post",
     "parameters": [
      {
@@ -26725,7 +26735,7 @@
   },
   "/api/vms/{uuid}/files/send": {
    "post": {
-    "description": "Copy a file of this computer into the guest: follow /tasks/{id}.",
+    "description": "Copy files and folders of this computer into the guest: follow /tasks/{id}.",
     "operationId": "send_file_api_vms__uuid__files_send_post",
     "parameters": [
      {

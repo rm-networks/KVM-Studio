@@ -330,7 +330,11 @@
       "agent_refused": "The guest agent refused.",
       "refused": "The guest agent refused.",
       "bad_path": "Give a full path of the virtual machine: /home/me or C:\\Users\\me.",
-      "file_exists": "A file with this name is already there. Replace it?"
+      "file_exists": "A file with this name is already there. Replace it?",
+      "bad_name": "This name has characters that the system of the virtual machine refuses.",
+      "too_many_files": "This folder has too many files (5000 at most): make an archive of it.",
+      "no_folders": "The agent of this machine may not start commands: only files can be sent, not folders.",
+      "damaged": "The file arrived different from the original: the copy was cancelled and the old file is intact."
     },
     "clone": {
       "unreadable_disk": "A disk of the source cannot be read by your account.",
@@ -387,7 +391,8 @@
       "no_folder": "This folder does not exist.",
       "unreadable": "This folder cannot be read.",
       "no_file": "This file does not exist.",
-      "disk_full": "The disk of this computer is almost full: the copy was stopped."
+      "disk_full": "The disk of this computer is almost full: the copy was stopped.",
+      "not_readable": "A file or a folder cannot be read."
     },
     "scan": {
       "gone": "This virtual machine is no longer in the folder: scan again.",
@@ -1723,16 +1728,22 @@
     "title": "Copy Files, {{name}}",
     "send": "From this computer to the virtual machine",
     "fetch": "From the virtual machine to this computer",
-    "file": "File of this computer",
     "folder": "Folder of this computer",
     "guestFolder": "Folder of the virtual machine",
-    "guestFile": "File of the virtual machine",
     "copy": "Copy",
     "replace": "Replace",
-    "hint": "Goes through the QEMU guest agent, not the network: it must run in the virtual machine (VM > Install Guest Tools). It works as the administrator of the guest. Made for documents, not for very large files.",
+    "hint": "Goes through the QEMU guest agent, not the network: it must run in the virtual machine (VM > Install Guest Tools). It works as the administrator of the guest. What is copied is compared with the original when the guest allows it. Made for documents, not for very large files.",
     "task": "Copy of {{file}} ({{name}})",
     "sent": "{{file}} is in {{name}}",
-    "fetched": "{{file}} was copied from {{name}}"
+    "fetched": "{{file}} was copied from {{name}}",
+    "chosen": "To copy",
+    "addFile": "Add File…",
+    "addFolder": "Add Folder…",
+    "remove": "Remove {{file}}",
+    "several_one": "{{count}} item",
+    "several_other": "{{count}} items",
+    "guestFiles": "Files of the virtual machine, one per line",
+    "unverified": "Their content could not be compared."
   },
   "peers": {
     "title": "Other computers",

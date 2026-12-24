@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import base64
 import itertools
+import json
+import shutil
+import socket
+import subprocess
+import tempfile
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -30,10 +36,22 @@ class Agent:
         self.open: dict[int, tuple[str, int]] = {}
         self._handles = itertools.count(1000)
         self.disabled = False
+        # Commands: how each one ended; None where the guest forbids them.
+        self.ended: list[tuple[int, bytes]] | None = None
 
     def __call__(self, command: str, arguments: dict[str, Any]) -> Any:
         if self.disabled:
             raise Conflict("guest.refused", f"Command {command} has been disabled")
+        if command == "guest-exec":
+            if self.ended is None:
+                raise Conflict("guest.refused", "Command guest-exec has been disabled")
+            self.ended.append(self.execute([arguments["path"], *arguments["arg"]]))
+            return {"pid": len(self.ended) - 1}
+        if command == "guest-exec-status":
+            assert self.ended is not None
+            exit_code, said = self.ended[arguments["pid"]]
+            said = base64.b64encode(said).decode()
+            return {"exited": True, "exitcode": exit_code, "out-data": said}
         if command == "guest-file-open":
             path, mode = arguments["path"], arguments["mode"]
             if mode == "wb":
@@ -60,6 +78,9 @@ class Agent:
             end = at + len(data) >= len(self.files[path])
             return {"count": len(data), "buf-b64": base64.b64encode(data).decode(), "eof": end}
         return {}
+
+    def execute(self, command: list[str]) -> tuple[int, bytes]:
+        raise AssertionError(command)
 
 
 @pytest.fixture
@@ -88,18 +109,18 @@ def test_a_file_goes_and_comes_back(lab: tuple[TestClient, Agent, str], tmp_path
     data = bytes(range(256)) * 9000  # more than two blocks
     source = tmp_path / "photo été.bin"
     source.write_bytes(data)
-    body = {"path": str(source), "folder": "/srv"}
+    body = {"paths": [str(source)], "folder": "/srv"}
     task = _end(http, http.post(f"{url}/send", json=body))
-    assert task["result"] == {"path": "/srv/photo été.bin"}
+    assert task["result"] == {"path": "/srv/photo été.bin", "files": 1, "verified": False}
     assert agent.files == {"/srv/photo été.bin": data}
     # Never over a file of the guest without being told to.
     assert code(http.post(f"{url}/send", json=body)) == "guest.file_exists"
     assert _end(http, http.post(f"{url}/send", json={**body, "replace": True}))["state"] == "done"
 
-    back = {"path": "/srv/photo été.bin", "folder": str(tmp_path)}
+    back = {"paths": ["/srv/photo été.bin"], "folder": str(tmp_path)}
     task = _end(http, http.post(f"{url}/fetch", json=back))
     # Nor over a file of this computer.
-    assert task["result"] == {"path": str(tmp_path / "photo été (2).bin")}
+    assert task["result"]["path"] == str(tmp_path / "photo été (2).bin")
     assert (tmp_path / "photo été (2).bin").read_bytes() == data
     assert not list(tmp_path.glob(".*.part"))
     assert agent.open == {}
@@ -108,13 +129,13 @@ def test_a_file_goes_and_comes_back(lab: tuple[TestClient, Agent, str], tmp_path
 def test_windows_paths(lab: tuple[TestClient, Agent, str], tmp_path: Path) -> None:
     http, agent, url = lab
     (tmp_path / "a.txt").write_text("a")
-    body = {"path": str(tmp_path / "a.txt"), "folder": "C:\\Users\\Public"}
+    body = {"paths": [str(tmp_path / "a.txt")], "folder": "C:\\Users\\Public"}
     _end(http, http.post(f"{url}/send", json=body))
     assert list(agent.files) == ["C:\\Users\\Public\\a.txt"]
-    back = {"path": "C:\\Users\\Public\\a.txt", "folder": str(tmp_path)}
-    assert _end(http, http.post(f"{url}/fetch", json=back))["result"] == {
-        "path": str(tmp_path / "a (2).txt")
-    }
+    back = {"paths": ["C:\\Users\\Public\\a.txt"], "folder": str(tmp_path)}
+    assert _end(http, http.post(f"{url}/fetch", json=back))["result"]["path"] == str(
+        tmp_path / "a (2).txt"
+    )
 
 
 def test_what_is_refused(
@@ -123,17 +144,17 @@ def test_what_is_refused(
     http, agent, url = lab
     agent.files = {"/etc/motd": b"hello", "/..": b"x"}
     for path in ("motd", "/etc/", "/..", "/a\nb"):
-        answer = http.post(f"{url}/fetch", json={"path": path, "folder": str(tmp_path)})
+        answer = http.post(f"{url}/fetch", json={"paths": [path], "folder": str(tmp_path)})
         assert code(answer) == "guest.bad_path", path
-    gone = {"path": "/etc/none", "folder": str(tmp_path)}
+    gone = {"paths": ["/etc/none"], "folder": str(tmp_path)}
     assert code(http.post(f"{url}/fetch", json=gone)) == "guest.no_file"
     # A guest that never stops sending does not fill the disk.
     monkeypatch.setattr(guest_files, "KEEP_FREE", 2**60)
-    task = _end(http, http.post(f"{url}/fetch", json={**gone, "path": "/etc/motd"}))
+    task = _end(http, http.post(f"{url}/fetch", json={**gone, "paths": ["/etc/motd"]}))
     assert (task["state"], task["error_code"]) == ("failed", "files.disk_full")
     assert [f.name for f in tmp_path.iterdir() if f.name != "state"] == []
     agent.disabled = True
-    answer = http.post(f"{url}/fetch", json={**gone, "path": "/etc/motd"})
+    answer = http.post(f"{url}/fetch", json={**gone, "paths": ["/etc/motd"]})
     assert code(answer) == "guest.files_disabled"
 
 
@@ -143,15 +164,158 @@ def test_files_of_a_vm_of_a_server(studio: Studio, pve: FakePve, tmp_path: Path)
     data = bytes(range(251)) * 6000
     source = tmp_path / "a.bin"
     source.write_bytes(data)
-    body = {"path": str(source), "folder": "/srv"}
+    body = {"paths": [str(source)], "folder": "/srv"}
     assert studio.finish(studio.http.post(f"{url}/send", json=body))["state"] == "done"
     assert pve.guest_files["/srv/a.bin"] == data
-    sent = pve.called("POST", ".*/agent/exec")
+    sent = [f for f in pve.called("POST", ".*/agent/exec") if "input-data" in f]
     assert len(sent) == len(data) // PIECE + 1
     # The API takes no more for the input of a command.
     assert max(len(form["input-data"]) for form in sent) <= 65536
-    back = {"path": "/srv/a.bin", "folder": str(tmp_path)}
+    back = {"paths": ["/srv/a.bin"], "folder": str(tmp_path)}
     done = studio.finish(studio.http.post(f"{url}/fetch", json=back))
     assert Path(done["result"]["path"]).read_bytes() == data
+    assert done["result"]["verified"]
+
+    # Accents never reach the API as they are: they would hang the agent.
+    odd = tmp_path / "été à l'aube.txt"
+    odd.write_text("é")
+    body = {"paths": [str(odd)], "folder": "/srv"}
+    assert studio.finish(studio.http.post(f"{url}/send", json=body))["result"]["verified"]
+    assert code(studio.http.post(f"{url}/send", json=body)) == "guest.file_exists"
+    back = {"paths": [f"/srv/{odd.name}"], "folder": str(tmp_path)}
+    done = studio.finish(studio.http.post(f"{url}/fetch", json=back))
+    assert Path(done["result"]["path"]).read_text() == "é"
+    assert sorted(pve.guest_files) == ["/srv/a.bin", f"/srv/{odd.name}"]  # nothing left over
     pve.guest_files = None  # type: ignore[assignment]
     assert code(studio.http.post(f"{url}/send", json=body)) == "guest.no_agent"
+
+
+# With a real agent, which runs here as the person testing: its "guest" is this computer.
+
+needs_agent = pytest.mark.skipif(shutil.which("qemu-ga") is None, reason="no QEMU guest agent")
+
+
+class RealAgent:
+    def __init__(self, folder: Path) -> None:
+        path = folder / "agent.sock"
+        self.process = subprocess.Popen(  # noqa: S603
+            [shutil.which("qemu-ga") or "", "-m", "unix-listen", "-p", str(path), "-t", str(folder),
+             "-f", str(folder / "agent.pid"), "-l", str(folder / "agent.log")]
+        )  # fmt: skip
+        for _ in range(200):
+            if path.exists():
+                break
+            time.sleep(0.02)
+        self._socket = socket.socket(socket.AF_UNIX)
+        self._socket.settimeout(10)
+        self._socket.connect(str(path))
+        self._stream = self._socket.makefile("rwb")
+
+    def __call__(self, command: str, arguments: dict[str, Any]) -> Any:
+        message = {"execute": command, "arguments": arguments}
+        self._stream.write(json.dumps(message).encode() + b"\n")
+        self._stream.flush()
+        answer = json.loads(self._stream.readline())
+        if "error" in answer:
+            raise Conflict("guest.refused", answer["error"]["desc"])
+        return answer["return"]
+
+    def close(self) -> None:
+        self._stream.close()
+        self._socket.close()
+        self.process.kill()  # it holds nothing: its files are in the folder of the test
+        self.process.wait(10)
+
+
+@pytest.fixture
+def real(tmp_path: Path) -> Iterator[tuple[TestClient, str]]:
+    # A socket has a short path, whatever the folder of the test.
+    with tempfile.TemporaryDirectory(prefix="ks-") as short:
+        agent = RealAgent(Path(short))
+        backend = FakeBackend()
+        backend.state.agent = agent
+        vm = backend.state.add_vm("web", state="running").uuid
+        app = create_app(Config(), backend, "t", mode="web")
+        headers = {"Authorization": "Bearer t"}
+        yield TestClient(app, base_url="http://127.0.0.1", headers=headers), f"/api/vms/{vm}/files"
+        agent.close()
+
+
+@needs_agent
+def test_folders_and_files_with_a_real_agent(real: tuple[TestClient, str], tmp_path: Path) -> None:
+    http, url = real
+    here, guest, back = (tmp_path / n for n in ("ici", "invité's $HOME", "retour"))
+    (here / "projet/vide").mkdir(parents=True)
+    (here / "projet/sous dossier").mkdir()
+    guest.mkdir()
+    back.mkdir()
+    data = bytes(range(256)) * 9000
+    (here / "projet/-rf").write_bytes(data)
+    (here / 'projet/sous dossier/a"b\\c;$(x).txt').write_text("texte")
+    (here / "projet/lien").symlink_to("/etc/passwd")
+    (here / "seul.txt").write_text("seul")
+    body = {"paths": [str(here / "projet"), str(here / "seul.txt")], "folder": str(guest)}
+    task = _end(http, http.post(f"{url}/send", json=body))
+    assert task["state"] == "done", (task["error_code"], task["error_detail"])
+    assert task["result"] == {"path": str(guest / "projet"), "files": 3, "verified": True}
+    arrived = {str(p.relative_to(guest)) for p in guest.rglob("*")}
+    # A link is not followed: what it points at was not chosen.
+    assert arrived == {
+        "projet", "projet/vide", "projet/-rf", "projet/sous dossier",
+        'projet/sous dossier/a"b\\c;$(x).txt', "seul.txt",
+    }  # fmt: skip
+    assert (guest / "projet/-rf").read_bytes() == data
+
+    assert code(http.post(f"{url}/send", json=body)) == "guest.file_exists"
+    # What a file replaces keeps its rights.
+    (guest / "seul.txt").chmod(0o640)
+    (here / "seul.txt").write_text("changé")
+    assert _end(http, http.post(f"{url}/send", json={**body, "replace": True}))["state"] == "done"
+    assert (guest / "seul.txt").read_text() == "changé"
+    assert (guest / "seul.txt").stat().st_mode & 0o777 == 0o640
+
+    wanted = [str(guest / "projet/-rf"), str(guest / "seul.txt")]
+    task = _end(http, http.post(f"{url}/fetch", json={"paths": wanted, "folder": str(back)}))
+    assert task["result"] == {"path": str(back / "-rf"), "files": 2, "verified": True}
+    assert (back / "-rf").read_bytes() == data
+
+
+@needs_agent
+def test_a_damaged_or_cut_copy_leaves_the_old_file(
+    real: tuple[TestClient, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    http, url = real
+    guest = tmp_path / "guest"
+    guest.mkdir()
+    (guest / "a.txt").write_text("before")
+    (tmp_path / "a.txt").write_text("after")
+    write = guest_files.AgentFiles.write
+
+    def damaged(self: Any, path: str, blocks: Iterator[bytes]) -> None:
+        write(self, path, iter([b"".join(blocks)[:-1] + b"?"]))
+
+    def cut(self: Any, path: str, blocks: Iterator[bytes]) -> None:
+        write(self, path, blocks)
+        raise Conflict("guest.no_agent", "stopped")
+
+    body = {"paths": [str(tmp_path / "a.txt")], "folder": str(guest), "replace": True}
+    for way, expected in ((damaged, "guest.damaged"), (cut, "guest.no_agent")):
+        monkeypatch.setattr(guest_files.AgentFiles, "write", way)
+        task = _end(http, http.post(f"{url}/send", json=body))
+        assert (task["state"], task["error_code"]) == ("failed", expected)
+        assert [(p.name, p.read_text()) for p in guest.iterdir()] == [("a.txt", "before")]
+
+
+def test_names_and_folders_a_guest_cannot_take(
+    lab: tuple[TestClient, Agent, str], tmp_path: Path
+) -> None:
+    http, agent, url = lab
+    odd = tmp_path / "..\\..\\Windows\\x.dll"
+    odd.write_text("x")
+    windows = {"paths": [str(odd)], "folder": "C:\\Users"}
+    assert code(http.post(f"{url}/send", json=windows)) == "guest.bad_name"
+    # No folder is made without commands: said before anything is written.
+    (tmp_path / "d").mkdir()
+    folder = {"paths": [str(tmp_path / "d")], "folder": "/srv"}
+    assert code(http.post(f"{url}/send", json=folder)) == "guest.no_folders"
+    assert not agent.files

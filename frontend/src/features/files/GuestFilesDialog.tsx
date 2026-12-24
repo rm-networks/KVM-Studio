@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -5,13 +6,14 @@ import { ApiError, type TaskInfo } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { useTasks } from "../../components/taskContext";
-import { baseName, isAbsolutePath } from "../../platform/paths";
+import { baseName, folderOf, isAbsolutePath } from "../../platform/paths";
 import { BrowseButton } from "./BrowseButton";
+import "./GuestFilesDialog.css";
 
 /** How files reach the guest: a VM of this computer, or one of a server. */
 export interface GuestFilesAccess {
-  send: (path: string, folder: string, replace: boolean) => Promise<TaskInfo>;
-  fetch: (path: string, folder: string) => Promise<TaskInfo>;
+  send: (paths: string[], folder: string, replace: boolean) => Promise<TaskInfo>;
+  fetch: (paths: string[], folder: string) => Promise<TaskInfo>;
 }
 
 interface Props {
@@ -22,28 +24,48 @@ interface Props {
 
 const FOLDERS = ["/tmp", "C:\\Users\\Public\\Desktop"];
 
-/** Copies one file between this computer and a running VM, through its guest agent. */
+/** Copies files between this computer and a running VM, through its guest agent. */
 export function GuestFilesDialog({ name, access, onClose }: Props) {
   const { t } = useTranslation();
   const { track } = useTasks();
   const [way, setWay] = useState<"send" | "fetch">("send");
+  // To send: files and folders of this computer. To fetch: where they go.
+  const [chosen, setChosen] = useState<string[]>([]);
   const [here, setHere] = useState("");
   const [there, setThere] = useState("");
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const exists = error?.code === "guest.file_exists";
 
+  // One path of the guest per line.
+  const wanted = there
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const ready =
+    way === "send" ? chosen.length > 0 && there !== "" : isAbsolutePath(here) && wanted.length > 0;
+  const add = (path: string) => {
+    setError(null);
+    setChosen((all) => (all.includes(path) ? all : [...all, path]));
+  };
+
   const start = (replace: boolean) => {
     setBusy(true);
     setError(null);
-    const file = baseName(way === "send" ? here : there);
-    const work = way === "send" ? access.send(here, there, replace) : access.fetch(there, here);
+    const paths = way === "send" ? chosen : wanted;
+    const file =
+      paths.length === 1
+        ? baseName(paths[0] as string)
+        : t("guestFiles.several", { count: paths.length });
+    const work = way === "send" ? access.send(paths, there, replace) : access.fetch(paths, here);
     work.then(
       (task) => {
         track(
           task,
           t("guestFiles.task", { file, name }),
-          t(way === "send" ? "guestFiles.sent" : "guestFiles.fetched", { file, name }),
+          (result) =>
+            t(way === "send" ? "guestFiles.sent" : "guestFiles.fetched", { file, name }) +
+            (result.verified ? "" : ` ${t("guestFiles.unverified")}`),
         );
         onClose();
       },
@@ -55,16 +77,79 @@ export function GuestFilesDialog({ name, access, onClose }: Props) {
   };
   const choose = (next: "send" | "fetch") => {
     setWay(next);
+    setChosen([]);
     setHere("");
     setThere("");
     setError(null);
   };
 
-  const hereField = (
+  const last = chosen.at(-1) ?? null;
+  const sendFields = (
     <>
-      <label htmlFor="guest-files-here">
-        {t(way === "send" ? "guestFiles.file" : "guestFiles.folder")}
-      </label>
+      <span>{t("guestFiles.chosen")}</span>
+      <div>
+        <ul className="list guest-files-list" aria-label={t("guestFiles.chosen")}>
+          {chosen.map((path) => (
+            <li key={path}>
+              <span title={path}>{path}</span>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={t("guestFiles.remove", { file: baseName(path) })}
+                onClick={() => setChosen((all) => all.filter((p) => p !== path))}
+              >
+                <X aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="guest-files-add">
+          <BrowseButton
+            kind="file"
+            start={last}
+            title={t("guestFiles.addFile")}
+            label={t("guestFiles.addFile")}
+            onPick={add}
+          />
+          <BrowseButton
+            kind="folder"
+            start={last && folderOf(last)}
+            title={t("guestFiles.addFolder")}
+            label={t("guestFiles.addFolder")}
+            onPick={add}
+          />
+        </div>
+      </div>
+      <label htmlFor="guest-files-there">{t("guestFiles.guestFolder")}</label>
+      <input
+        id="guest-files-there"
+        type="text"
+        value={there}
+        list="guest-files-folders"
+        placeholder={FOLDERS.join("  |  ")}
+        onChange={(e) => {
+          setThere(e.target.value);
+          setError(null);
+        }}
+      />
+      <datalist id="guest-files-folders">
+        {FOLDERS.map((folder) => (
+          <option key={folder} value={folder} />
+        ))}
+      </datalist>
+    </>
+  );
+  const fetchFields = (
+    <>
+      <label htmlFor="guest-files-there">{t("guestFiles.guestFiles")}</label>
+      <textarea
+        id="guest-files-there"
+        rows={3}
+        value={there}
+        placeholder="/etc/fstab"
+        onChange={(e) => setThere(e.target.value)}
+      />
+      <label htmlFor="guest-files-here">{t("guestFiles.folder")}</label>
       <div className="field-with-button">
         <input
           id="guest-files-here"
@@ -73,33 +158,12 @@ export function GuestFilesDialog({ name, access, onClose }: Props) {
           onChange={(e) => setHere(e.target.value)}
         />
         <BrowseButton
-          key={way}
-          kind={way === "send" ? "file" : "folder"}
+          kind="folder"
           start={here || null}
-          title={t(way === "send" ? "guestFiles.file" : "guestFiles.folder")}
+          title={t("guestFiles.folder")}
           onPick={setHere}
         />
       </div>
-    </>
-  );
-  const thereField = (
-    <>
-      <label htmlFor="guest-files-there">
-        {t(way === "send" ? "guestFiles.guestFolder" : "guestFiles.guestFile")}
-      </label>
-      <input
-        id="guest-files-there"
-        type="text"
-        value={there}
-        list={way === "send" ? "guest-files-folders" : undefined}
-        placeholder={way === "send" ? FOLDERS.join("  |  ") : "/etc/fstab"}
-        onChange={(e) => setThere(e.target.value)}
-      />
-      <datalist id="guest-files-folders">
-        {FOLDERS.map((folder) => (
-          <option key={folder} value={folder} />
-        ))}
-      </datalist>
     </>
   );
 
@@ -114,7 +178,7 @@ export function GuestFilesDialog({ name, access, onClose }: Props) {
           <button
             type="button"
             className="button button-primary"
-            disabled={busy || !isAbsolutePath(here) || !there}
+            disabled={busy || !ready}
             onClick={() => start(exists)}
           >
             {t(exists ? "guestFiles.replace" : "guestFiles.copy")}
@@ -131,19 +195,7 @@ export function GuestFilesDialog({ name, access, onClose }: Props) {
           {t(`guestFiles.${id}`)}
         </label>
       ))}
-      <div className="form">
-        {way === "send" ? (
-          <>
-            {hereField}
-            {thereField}
-          </>
-        ) : (
-          <>
-            {thereField}
-            {hereField}
-          </>
-        )}
-      </div>
+      <div className="form">{way === "send" ? sendFields : fetchFields}</div>
       <p className="muted">{t("guestFiles.hint")}</p>
       {error && <ErrorMessage error={error} />}
     </Dialog>

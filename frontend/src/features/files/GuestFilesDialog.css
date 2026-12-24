@@ -1,0 +1,27 @@
+.guest-files-list {
+  height: 96px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.guest-files-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+}
+
+.guest-files-list li > span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guest-files-add {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}

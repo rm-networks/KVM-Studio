@@ -330,7 +330,11 @@
       "agent_refused": "L'agent invité a refusé.",
       "refused": "L'agent invité a refusé.",
       "bad_path": "Donnez un chemin complet de la machine virtuelle : /home/moi ou C:\\Users\\moi.",
-      "file_exists": "Un fichier de ce nom y est déjà. Le remplacer ?"
+      "file_exists": "Un fichier de ce nom y est déjà. Le remplacer ?",
+      "bad_name": "Ce nom contient des caractères que le système de la machine virtuelle refuse.",
+      "too_many_files": "Ce dossier contient trop de fichiers (5000 au plus) : faites-en une archive.",
+      "no_folders": "L'agent de cette machine n'a pas le droit de lancer de commandes : seuls des fichiers peuvent être envoyés, pas des dossiers.",
+      "damaged": "Le fichier est arrivé différent de l'original : la copie a été annulée, l'ancien fichier est intact."
     },
     "clone": {
       "unreadable_disk": "Un disque de la source n'est pas lisible par votre compte.",
@@ -387,7 +391,8 @@
       "no_folder": "Ce dossier n'existe pas.",
       "unreadable": "Ce dossier ne peut pas être lu.",
       "no_file": "Ce fichier n'existe pas.",
-      "disk_full": "Le disque de cet ordinateur est presque plein : la copie a été arrêtée."
+      "disk_full": "Le disque de cet ordinateur est presque plein : la copie a été arrêtée.",
+      "not_readable": "Un fichier ou un dossier n'est pas lisible."
     },
     "scan": {
       "gone": "Cette machine virtuelle n'est plus dans le dossier : relancez la recherche.",
@@ -1723,16 +1728,22 @@
     "title": "Copier des fichiers, {{name}}",
     "send": "De cet ordinateur vers la machine virtuelle",
     "fetch": "De la machine virtuelle vers cet ordinateur",
-    "file": "Fichier de cet ordinateur",
     "folder": "Dossier de cet ordinateur",
     "guestFolder": "Dossier de la machine virtuelle",
-    "guestFile": "Fichier de la machine virtuelle",
     "copy": "Copier",
     "replace": "Remplacer",
-    "hint": "Passe par l'agent invité QEMU, pas par le réseau : il doit tourner dans la machine virtuelle (VM > Installer les outils invités). Il agit en administrateur de l'invité. Fait pour des documents, pas pour de très gros fichiers.",
+    "hint": "Passe par l'agent invité QEMU, pas par le réseau : il doit tourner dans la machine virtuelle (VM > Installer les outils invités). Il agit en administrateur de l'invité. Le contenu copié est comparé à l'original quand l'invité le permet. Prévu pour des documents, pas pour de très gros fichiers.",
     "task": "Copie de {{file}} ({{name}})",
     "sent": "{{file}} est dans {{name}}",
-    "fetched": "{{file}} a été copié depuis {{name}}"
+    "fetched": "{{file}} a été copié depuis {{name}}",
+    "chosen": "À copier",
+    "addFile": "Ajouter un fichier…",
+    "addFolder": "Ajouter un dossier…",
+    "remove": "Retirer {{file}}",
+    "several_one": "{{count}} élément",
+    "several_other": "{{count}} éléments",
+    "guestFiles": "Fichiers de la machine virtuelle, un par ligne",
+    "unverified": "Leur contenu n'a pas pu être comparé."
   },
   "peers": {
     "title": "Autres ordinateurs",

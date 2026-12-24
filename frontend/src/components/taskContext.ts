@@ -6,8 +6,8 @@ export interface TrackedTask {
   info: TaskInfo;
   /** Shown in the status bar while it runs: "Snapshot of FW-OPN". */
   label: string;
-  /** Notified when it ends well. */
-  doneTitle: string;
+  /** Notified when it ends well; may depend on how it went. */
+  doneTitle: string | ((result: TaskInfo["result"]) => string);
   cancelling: boolean;
 }
 
@@ -16,7 +16,7 @@ export interface TaskTracker {
   track: (
     info: TaskInfo,
     label: string,
-    doneTitle: string,
+    doneTitle: TrackedTask["doneTitle"],
     onEnd?: (info: TaskInfo) => void,
   ) => void;
   cancel: (id: string) => void;

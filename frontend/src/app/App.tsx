@@ -611,9 +611,9 @@ function MainWindow() {
                     <GuestFilesDialog
                       name={vmByUuid.get(filesFor)?.name ?? ""}
                       access={{
-                        send: (path, folder, replace) =>
-                          api.sendFile(filesFor, { path, folder, replace }),
-                        fetch: (path, folder) => api.fetchFile(filesFor, { path, folder }),
+                        send: (paths, folder, replace) =>
+                          api.sendFile(filesFor, { paths, folder, replace }),
+                        fetch: (paths, folder) => api.fetchFile(filesFor, { paths, folder }),
                       }}
                       onClose={() => setFilesFor(null)}
                     />

@@ -229,6 +229,8 @@ class FakePve:
     def _agent(self, command: str, form: dict[str, Any]) -> tuple[int, Any]:
         if self.guest_files is None:
             return 595, None
+        # The real one hangs the agent of the guest until it restarts.
+        assert str(form).isascii(), form
         if command == "file-write":
             self.guest_files[form["file"]] = form["content"].encode()
         elif command == "file-read":
@@ -243,14 +245,42 @@ class FakePve:
             )
             return 200, {"content": block, "truncated": int(at + count < len(data))}
         elif command == "exec":
-            path, place = form["command"][-2:]
+            script, *given = form["command"][2:]
+            if script.startswith("s=$1; shift"):
+                script, *rest = given[1:]
+                given = [given[0], *(base64.b64decode(a).decode() for a in rest)]
+            if script.startswith("ln -s"):
+                self.guest_files[given[2]] = self.guest_files[given[1]]
+                return 200, {"pid": 7}
+            if script.startswith("rm -f"):
+                self.guest_files.pop(given[1], None)
+                return 200, {"pid": 7}
+            if script.startswith(": >"):
+                self.guest_files[given[1]] = b""
+                return 200, {"pid": 7}
+            if script == "exit 0":
+                return 200, {"pid": 7}
+            if "known" in script:
+                part, path, digest = given[1:]
+                data = self.guest_files.pop(part)
+                assert hashlib.sha256(data).hexdigest() == digest
+                self.guest_files[path] = data
+                return 200, {"pid": 7}
+            if script.startswith("[ -e"):
+                return 200, {"pid": 7 if given[1] in self.guest_files else 8}
+            if script.startswith("sha256sum"):
+                self.said = hashlib.sha256(self.guest_files[given[1]]).hexdigest() + "  -\n"
+                return 200, {"pid": 9}
+            path, place = given[-2:]
             data, at = self.guest_files[path], int(place) * 49152
             piece = base64.b64decode(form["input-data"])
             with self.lock:
                 data = self.guest_files[path].ljust(at, b"\0")
                 self.guest_files[path] = data[:at] + piece + data[at + len(piece) :]
             return 200, {"pid": 7}
-        return 200, {"exited": 1, "exitcode": 0}
+        pid = int(form.get("pid", 7))
+        said = {"out-data": self.said} if pid == 9 else {}
+        return 200, {"exited": 1, "exitcode": int(pid == 8), **said}
 
     def _handler(self) -> type[BaseHTTPRequestHandler]:
         fake = self

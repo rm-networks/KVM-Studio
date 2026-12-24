@@ -17,7 +17,8 @@ export function TaskTrackerProvider({ children }: { children: ReactNode }) {
   const finish = useCallback(
     (task: TrackedTask, info: TaskInfo) => {
       setTasks((list) => list.filter((x) => x.info.id !== info.id));
-      if (info.state === "done") notify(task.doneTitle);
+      if (info.state === "done")
+        notify(typeof task.doneTitle === "string" ? task.doneTitle : task.doneTitle(info.result));
       else if (info.state === "cancelled") notify(t("tasks.cancelled", { label: task.label }));
       else
         notifyError(
