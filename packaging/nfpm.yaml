@@ -86,6 +86,45 @@ overrides:
       - libsecret-tools
       - virtiofsd
 
+  archlinux:
+    depends:
+      - python>=3.11
+      - libvirt-python
+      - python-fastapi
+      - uvicorn
+      - python-pydantic
+      - python-websockets
+      - python-lxml
+      - python-tomli-w
+      - python-argon2-cffi
+      - openssl
+      - python-bottle
+      - python-typing_extensions
+      - python-pyqt6-webengine
+      - python-qtpy
+      - libvirt
+      # NAT networks of libvirt.
+      - dnsmasq
+      - qemu-desktop
+      - qemu-img
+      - libisoburn
+      - openssh
+      - edk2-ovmf
+      - swtpm
+      - nftables
+      - acl
+      - polkit
+    # pacman gives these scripts other arguments: stage.py puts the usual ones.
+    scripts:
+      postinstall: packaging/scripts/postinstall.sh
+      preremove: build/stage/files/arch/preremove.sh
+      postremove: build/stage/files/arch/postremove.sh
+
+archlinux:
+  packager: KVM Studio
+  scripts:
+    postupgrade: packaging/scripts/postinstall.sh
+
 contents:
   - dst: /opt/kvm-studio
     type: dir

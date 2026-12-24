@@ -132,7 +132,7 @@ jobs:
           tar xzf "nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz" nfpm
           install -m 755 nfpm /usr/local/bin/nfpm
 
-      - name: Build the .rpm and the .deb
+      - name: Build the packages
         run: |
           base=$(python3 -c "import tomllib; print(tomllib.load(open('backend/pyproject.toml', 'rb'))['project']['version'].split('.dev')[0])")
           case "$GITHUB_REF" in
@@ -143,6 +143,7 @@ jobs:
           mkdir -p dist dist-upgrade
           nfpm package -f packaging/nfpm.yaml -p rpm -t dist/
           nfpm package -f packaging/nfpm.yaml -p deb -t dist/
+          nfpm package -f packaging/nfpm.yaml -p archlinux -t dist/
           # An older .deb, to test an upgrade with dpkg.
           VERSION=0.0.1 nfpm package -f packaging/nfpm.yaml -p deb -t dist-upgrade/
 
@@ -168,6 +169,11 @@ jobs:
         with:
           name: kvm-studio-deb
           path: dist/*.deb
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kvm-studio-arch
+          path: dist/*.pkg.tar.zst
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -228,6 +234,35 @@ jobs:
       - name: Purge
         run: |
           apt-get purge -y kvm-studio
+          test ! -e /opt/kvm-studio
+          test ! -e /etc/kvm-studio
+          test ! -e /var/lib/kvm-studio
+
+  arch:
+    # Install, run and remove the package on Arch Linux as it is today.
+    needs: package
+    runs-on: ubuntu-latest
+    container: archlinux@sha256:4d20337386fe97f8da4f9815250ea19adbb813db31a8e2cf47d9c8dceefd6c7b # archlinux:latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: kvm-studio-arch
+          path: new
+
+      - name: Install the package
+        run: |
+          pacman -Syu --noconfirm
+          pacman -U --noconfirm new/*.pkg.tar.zst
+          /opt/kvm-studio/bin/kvmstudio-helper --help > /dev/null
+
+      - name: Start the backend
+        run: .github/scripts/package-smoke.sh
+
+      - name: Remove
+        run: |
+          pacman -R --noconfirm kvm-studio
           test ! -e /opt/kvm-studio
           test ! -e /etc/kvm-studio
           test ! -e /var/lib/kvm-studio
@@ -294,11 +329,15 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [package, deb, windows]
+    needs: [package, deb, arch, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: kvm-studio-rpm
@@ -314,9 +353,35 @@ jobs:
           name: kvm-studio-windows
           path: dist
 
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: kvm-studio-arch
+          path: dist
+
+      - name: Sign the .rpm and build the package repositories
+        env:
+          SIGNING_KEY: ${{ secrets.PACKAGE_SIGNING_KEY }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends apt-utils createrepo-c rpm gnupg pacman-package-manager makepkg libarchive-tools zstd
+          # The runner is deleted after the job, and the key with it.
+          printf '%s\n' "$SIGNING_KEY" | gpg --batch --import
+          rpmsign --define "__gpg /usr/bin/gpg" --define "_gpg_name KVM Studio packages" --addsign dist/*.rpm
+          packaging/repository.sh dist site \
+            "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
       - name: Checksums
         working-directory: dist
-        run: sha256sum *.rpm *.deb *.exe > SHA256SUMS && cat SHA256SUMS
+        run: sha256sum *.rpm *.deb *.pkg.tar.zst *.exe > SHA256SUMS && cat SHA256SUMS
+
+      # Says which commit and which run built each file: gh attestation verify FILE.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
 
       - name: Publish the release
         env:
@@ -325,7 +390,21 @@ jobs:
         run: |
           sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)
           gh api "repos/$GITHUB_REPOSITORY/git/tags/$sha" --jq .message > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/*.rpm dist/*.deb dist/*.exe dist/SHA256SUMS \
+          gh release create "$GITHUB_REF_NAME" dist/*.rpm dist/*.deb dist/*.pkg.tar.zst dist/*.exe dist/SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" \
             --title "KVM Studio ${GITHUB_REF_NAME#v}" \
             --notes-file notes.md
+
+  repositories:
+    # The APT, DNF and pacman repositories, on GitHub Pages.
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

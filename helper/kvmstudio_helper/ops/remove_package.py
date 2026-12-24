@@ -30,7 +30,9 @@ def _removal() -> list[str]:
         return ["--", "dnf", "remove", "-y", PACKAGE]
     if which("apt-get"):
         return ["--setenv=DEBIAN_FRONTEND=noninteractive", "--", "apt-get", "remove", "-y", PACKAGE]
-    raise HelperError("failed", "neither dnf nor apt-get was found")
+    if which("pacman"):
+        return ["--", "pacman", "-R", "--noconfirm", PACKAGE]
+    raise HelperError("failed", "dnf, apt-get and pacman were not found")
 
 
 def prepare(params: Mapping[str, object], config: HelperConfig, peer: Peer) -> Task:

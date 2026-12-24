@@ -2120,7 +2120,7 @@
     "name": "Nom dans la machine virtuelle",
     "readOnly": "Lecture seule",
     "onlyRead": "La machine virtuelle ne fait que lire ce dossier.",
-    "rights": "Depuis la machine virtuelle, on y écrit avec vos droits. Un instantané qui garde la mémoire ne peut pas être pris tant qu'un dossier est partagé.",
+    "rights": "Depuis la machine virtuelle, on y écrit avec vos droits.",
     "asRoot": "Ce dossier n'a pas été partagé par {{app}} : la machine virtuelle y a les droits de root.",
     "mount": "Dans la machine virtuelle (Linux), ouvrez un terminal et tapez :",
     "windows": "Sous Windows, installez WinFsp et les outils invités VirtIO : le dossier apparaît comme un lecteur.",

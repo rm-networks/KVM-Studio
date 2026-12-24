@@ -140,6 +140,7 @@ def test_missing_group(accounts: object, monkeypatch: pytest.MonkeyPatch) -> Non
     ("tools", "expected"),
     [
         ({"dnf"}, ["--", "dnf", "remove", "-y", "kvm-studio"]),
+        ({"pacman"}, ["--", "pacman", "-R", "--noconfirm", "kvm-studio"]),
         (
             {"apt-get"},
             [

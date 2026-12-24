@@ -51,6 +51,15 @@ def render_templates(name: str) -> None:
         shutil.copymode(ROOT / "packaging" / rel, target)
 
 
+def render_arch_scripts(name: str) -> None:
+    """pacman gives a version to the scripts of a removal, which tell it from an upgrade by 0."""
+    folder = STAGE / "files" / "arch"
+    folder.mkdir(parents=True)
+    for script in ("preremove.sh", "postremove.sh"):
+        text = (ROOT / "packaging" / "scripts" / script).read_text().replace("@APP_NAME@", name)
+        (folder / script).write_text(text.replace("#!/bin/sh\n", "set -- 0\n", 1))
+
+
 def main() -> int:
     dist = ROOT / "frontend" / "dist"
     if not (dist / "index.html").is_file():
@@ -58,6 +67,7 @@ def main() -> int:
         return 1
     shutil.rmtree(STAGE, ignore_errors=True)
     render_templates(app_name())
+    render_arch_scripts(app_name())
     lib = STAGE / "lib"
     ignore = shutil.ignore_patterns("__pycache__", "*.pyc")
     shutil.copytree(ROOT / "backend" / "kvmstudio", lib / "kvmstudio", ignore=ignore)
