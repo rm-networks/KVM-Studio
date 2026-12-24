@@ -1,0 +1,160 @@
+# Guides
+
+- [First virtual machine](#first-virtual-machine)
+- [Networks of a lab](#networks-of-a-lab)
+- [A VM on the local network (bridged)](#a-vm-on-the-local-network-bridged)
+- [Importing an OVA, an OVF or a disk](#importing-an-ova-an-ovf-or-a-disk)
+- [Connecting to Proxmox VE](#connecting-to-proxmox-ve)
+- [Connecting to ESXi](#connecting-to-esxi)
+- [Connecting to another KVM Studio](#connecting-to-another-kvm-studio)
+- [Copying a VM from one place to another](#copying-a-vm-from-one-place-to-another)
+- [Files in and out of a VM](#files-in-and-out-of-a-vm)
+- [Snapshots and backups](#snapshots-and-backups)
+- [A lab that starts in order](#a-lab-that-starts-in-order)
+- [Troubleshooting](#troubleshooting)
+
+## First virtual machine
+
+1. In the first-run assistant, choose where VMs are stored and the folder of
+   your ISO images. Both can be changed later in Edit > Preferences.
+2. File > New Virtual Machine, Typical. Pick the ISO image: its name is enough
+   for KVM Studio to suggest the system.
+3. Choose a name and a disk size. The disk file grows as it fills.
+4. Start the VM. The console opens in a tab: click in it to type there.
+5. Once the system is installed, VM > Install Guest Tools puts a CD in the VM.
+   Run it there to get copy and paste, a display that follows the window, and
+   file copies.
+
+A Windows 11 VM needs a TPM, which the Linux version provides. See
+[WINDOWS.md](WINDOWS.md) for the Windows version.
+
+## Networks of a lab
+
+Edit > Virtual Network Editor lists the networks. Two exist from the start:
+`kvmnet8` (NAT, the VMs go out through this computer) and `kvmnet1` (host-only,
+the VMs and this computer).
+
+A firewall between two segments takes three networks:
+
+1. Keep `kvmnet8` for the outside.
+2. Add two host-only networks, for instance `LAN` and `DMZ`. Untick DHCP and the
+   host card on both: the firewall will give the addresses.
+3. Create the firewall VM with the firewall profile, which has three network
+   cards, and plug them into the three networks.
+4. Plug the other VMs into `LAN` or `DMZ`.
+
+Diagram shows which VM is on which network. Reservations always
+gives the same address to a card. Before a network is
+deleted, the editor names the VMs that use it.
+
+## A VM on the local network (bridged)
+
+Linux only. In the Virtual Network Editor, Add Bridged asks for a wired card. A VM
+plugged into this network gets its address from your router and is reached like
+any other computer. The settings of the card do not change.
+
+The VM and this computer do not see each other through that network. Add a second
+card to the VM, on `kvmnet1`, when they must. Wi-Fi cards are not offered, because
+access points refuse the addresses of VMs.
+
+## Importing an OVA, an OVF or a disk
+
+File > Import takes `.ova` and `.ovf` files, and disks alone: VMDK, VDI, VHD,
+VHDX, QCOW2 and raw images. The file is only read.
+
+1. The window shows what was found: system, memory, processors, firmware, disks
+   and network cards. Change what you need.
+2. Choose the network of each card.
+3. Read what is listed as left out: a device without an equivalent here is not
+   imported.
+4. Keep SATA as disk controller for a system that comes from another hypervisor:
+   it needs no extra driver. Change to virtio once the drivers are installed.
+
+When the OVA holds checksums, they are compared. An image that refers to another
+file of the computer is refused.
+
+An imported system may still need a repair: network settings bound to the former
+card, drivers of the former hypervisor, or a Windows activation.
+
+## Connecting to Proxmox VE
+
+1. File > Connect to Server, Proxmox VE. Type the address and the account, for
+   instance `root@pam`, or a token as `user@realm!token`.
+2. Compare the fingerprint with the one in the web interface of the server: node >
+   System > Certificates.
+3. The VMs appear under the server. Double-click the server for its page: load,
+   networks, disc images, access, tasks, log and shell.
+
+## Connecting to ESXi
+
+The same window, ESXi server. The account is usually `root`. A host with the free
+licence can only be looked at.
+
+## Connecting to another KVM Studio
+
+1. On the other computer, Edit > Preferences > Interface: set a guest password,
+   tick the sharing box, restart KVM Studio. Its address and fingerprint are shown
+   there.
+2. Here, File > Connect to Server, KVM Studio of another computer. Type the
+   address and the guest password, and compare the fingerprint.
+
+## Copying a VM from one place to another
+
+Shut the VM down first. Then drag it onto a server, onto another computer, or onto
+My Computer. The same copies are in the right-click menu, under Manage. A window
+asks for the name, the storage or folder, and the network.
+
+- It is always a copy: the original stays where it is. Delete it yourself once the
+  copy has started properly.
+- Snapshots and the state of the TPM do not follow. A Windows with BitLocker asks
+  for its recovery key: have it at hand.
+- The network cards get new MAC addresses. A system with a fixed address may need
+  its network set again.
+- Help > Activity shows the progress, the speed and the time left, and cancels.
+- A copy between two servers goes through this computer, which needs the room for
+  the largest disk.
+
+## Files in and out of a VM
+
+The VM has to run with the QEMU guest agent, which the guest tools install. VM >
+Copy Files sends or fetches several files and folders at once. They are compared
+once copied. A file that exists already is only replaced if you say so.
+
+Files travel through the agent, a few megabytes per second at best. For tens of
+gigabytes, use a network share between the VM and this computer.
+
+## Snapshots and backups
+
+A snapshot is a point to come back to. It lives inside the disk of the VM, so it is
+lost with that disk. VM > Snapshot Manager takes them, by hand or automatically.
+
+A backup is a whole copy in another folder, best on another disk. VM > Backups sets
+the folder, how often, and how many to keep. Check reads a backup again and
+compares it with its digest. Restore makes a new VM and leaves the present one
+alone. On Linux the VM can run meanwhile. Scheduled backups are only made while KVM
+Studio is open.
+
+A backup holds neither the state of the TPM nor the UEFI variables.
+
+## A lab that starts in order
+
+Put the VMs of the lab in a folder of the library. Right-click it, Start Order: the
+domain controller first, a pause, then the servers, then the clients. Start the
+Machines follows that order, Shut Down the Machines follows it backwards.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| "Permission denied" when a VM starts (Linux) | KVM Studio opens the way through your own folders by itself. If the disk is under a folder of another account, give QEMU the right to go through it: `sudo setfacl -m u:qemu:x <folder>` (`libvirt-qemu` on Debian and Ubuntu). |
+| No VM can be created, "not in the libvirt group" | Accept the first-run assistant's offer, then log out of the session and in again. |
+| VMs are very slow | Turn on VT-x or AMD-V in the firmware of the computer. On Windows, turn on Windows Hypervisor Platform. |
+| No network in the VMs (Linux with Docker) | Docker blocks forwarded traffic. KVM Studio reports it and changes nothing: allow the `kvmnet` bridges in the `DOCKER-USER` chain. |
+| Copy and paste does not leave a Linux VM | A Wayland session does not send its copies yet. Use an X11 session in the VM. |
+| "The certificate has changed" | The server was reinstalled or its certificate renewed. If you know of neither, do not go on. |
+| A copy to Proxmox VE is refused for want of a storage | Accept the content type Import on a storage: Summary tab of the server. |
+| ESXi refuses every change | The host has the free licence. |
+| An operation was cut short | What it left behind is removed at the next start, and on a server at the next connection. |
+
+`kvm-studio --check` checks the computer and the configuration. Help > Activity
+keeps what was done and what failed.

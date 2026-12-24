@@ -1,0 +1,81 @@
+# Servers and other computers
+
+File > Connect to Server adds three kinds of machines to the library, next to
+this computer. Each has its own connector and shows only what it can do.
+
+| | Proxmox VE | ESXi | Another KVM Studio |
+| --- | --- | --- | --- |
+| Tested with | 9.3.1 | 9.0.0 | 1.2.0 |
+| Sign-in | user and password (with a TOTP code if any), or API token | user and password | guest password |
+| Power, pause, reset | yes | yes | yes |
+| Console | yes | yes | yes |
+| New VMs, settings | yes | yes, with a paid licence | yes |
+| Snapshots | yes | yes, with a paid licence | yes |
+| Copy a VM from it | yes, from Linux, as `root@pam` | yes | yes |
+| Copy a VM to it | yes (8.4 or later) | yes, with a paid licence | yes |
+| Networks | bridges, bonds, VLAN | port groups, isolated switches | list only |
+| Disc images | send, download by address, delete | send, delete | those of its libraries |
+| Tasks and log | tasks, system journal | tasks, events | no |
+| Shell | yes | no | no |
+| Pools, users, permissions | yes | no | no |
+| Files of a running VM | yes, with the guest agent | no | no |
+
+## Signing in
+
+The certificate of a server is checked before the password leaves this
+computer. When no known authority signed it, KVM Studio shows its SHA-256
+fingerprint: compare it with the one the server shows. The certificate you
+accept is remembered, and a different one later is announced as a change.
+
+The password stays in memory until you disconnect or close KVM Studio. Tick
+"Remember the password" to give it to the keyring of the system: the Secret
+Service of the session on Linux (GNOME Keyring, KWallet), the Credential Manager
+on Windows. KVM Studio writes it in none of its own files. The box only shows
+when there is a keyring; on Linux it takes `secret-tool` (package `libsecret` on
+Fedora, `libsecret-tools` on Debian and Ubuntu). Forgetting the server erases
+the password too.
+
+A connection that drops is taken up again by itself, session included. While a
+server does not answer, its last known VMs stay in the library, greyed out.
+
+## Proxmox VE
+
+- **An account with fewer rights.** An API token does everything but copying a VM
+  from the server. The user name is then `user@realm!token` and the password is
+  the secret of the token. What its roles do not allow is refused by the server,
+  and its answer is shown.
+- **Copying from the server.** Proxmox VE has no API to download a disk. KVM
+  Studio reads it over SSH, which takes a connection as `root@pam` with its
+  password. The SSH key of the server is confirmed like its certificate.
+- **Copying to the server.** A storage has to accept the content type Import.
+  The Summary tab offers to turn it on.
+- **Access.** Pools, users of the `pve` realm and roles given to users. Neither
+  root nor the account you are signed in with can be changed from there. Groups,
+  custom roles, tokens and other realms stay in the web interface.
+- **Containers** are listed with a cube: power, terminal, snapshots, removal.
+  They are created and set up in the web interface of the server.
+- Clusters: each node is chosen at the top of the server's tab. Live migration
+  between nodes stays in the web interface.
+
+## ESXi
+
+- A host under the free licence refuses every change made through its API. KVM
+  Studio can then only show it. This is a limit of the product, not of the
+  account.
+- VMs are copied over HTTPS with the checksum of each disk. They have to be off.
+- The network the host itself is managed through is never offered for a change.
+- vCenter is not supported: connect to each host.
+
+## Another KVM Studio
+
+On the other computer, turn on sharing in Preferences > Interface, and set a
+guest password there. From here, its VMs do what a guest may do there: use and
+change VMs, not the settings of that computer, its networks or its files.
+
+VMs are copied both ways when both sides run 1.2.0 or later. Each disk is sent
+with its SHA-256 digest, and a copy interrupted by the network goes on from where
+it was for a minute and a half before it gives up.
+
+On the shared computer, Preferences > Interface lists who is logged in and logs
+someone out, consoles included. A session ends after 30 minutes without activity
+and after 24 hours in any case.

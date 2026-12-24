@@ -171,7 +171,7 @@ Only what works is shown: an entry, a tile or a setting that is not available ye
 
 | Menu | Entries |
 | --- | --- |
-| File | New Virtual Machine… (Ctrl+N), Open… (Ctrl+O: libvirt XML, OVA/OVF), Scan for Virtual Machines…, Configure Auto Start of VMs…, Close Tab (Ctrl+W), Connect to Server… (F-110), Quit |
+| File | New Virtual Machine… (Ctrl+N), Open… (Ctrl+O: libvirt XML), Import… (F-85), Scan for Virtual Machines…, Configure Auto Start of VMs…, Close Tab (Ctrl+W), Connect to Server… (F-110), Quit |
 | Edit | Cut / Copy / Paste, Virtual Network Editor…, Preferences… (Ctrl+P) |
 | View | Full Screen (Ctrl+Alt+Enter), Toggle Application Full Screen (F11), Autofit Guest, Console View, Fit Guest Now, Fit Window Now, Customize › (library, toolbar, status bar, thumbnails) |
 | VM | Open in a Tab, Power ›, Removable Devices ›, Pause (Ctrl+Shift+P), Send Key ›, Grab Input (Ctrl+G), Snapshot Manager…, Capture Screen (Ctrl+Alt+PrtScn), Manage › (clone, rename, move to, file moves, remove, delete from disk), Install Guest Tools…, Settings… (Ctrl+D) |
@@ -295,7 +295,7 @@ The library folders are real folders on disk: what the user sees in the tree mat
 - **F-65** Shared folders host → VM through virtiofs.
 - **F-66** VM screenshot (clipboard and/or file).
 - **F-67** Live thumbnails of the running VMs.
-- **F-68** Copy Files (1.1.9, owner only): one file at a time between this computer and a running VM, through the guest agent; a file already there is only replaced on request.
+- **F-68** Copy Files (owner only): files and folders, several at once, between this computer and a running VM, through the guest agent; compared once copied. A file already there is only replaced on request.
 
 ### 6.8 Virtual networks
 
@@ -308,16 +308,16 @@ The library folders are real folders on disk: what the user sees in the tree mat
 - **F-76** Quick lab segments (LAN-1, LAN-2, DMZ…) = Host-only without a host adapter.
 - **F-77** Clean computer: every network created by KVM Studio has a bridge named `kvmnetN`, whatever its displayed name (for example Host-Only-3); VM cards `ks-*`; they and the `vnet*` cards libvirt names itself are declared unmanaged in NetworkManager → invisible in the network applet (`virbr*` and the other interfaces are left alone). `kvm-studio --check` reports a missing `/etc/NetworkManager/conf.d/90-kvm-studio.conf` and prints the sudo command installing it.
 - **F-78** Network diagnostics: IP routing, nftables, subnet overlap with the LAN, Docker or a firewall blocking forwarding, with a fix offered.
-- **F-79** Topology view: which VMs and cards on which kvmnet (V2).
+- **F-79** Network diagram (1.2.0): which VMs and cards on which network. It shows, it does not edit.
 
 ### 6.9 Snapshots, clones, import
 
 - **F-80** Take, revert, delete a snapshot, with a name and a description. A name takes letters without accents, digits, "-", "_" and "." (not first), up to 100 characters: QEMU refuses anything else in the job of a running VM's snapshot. The dialog says which character is refused as the name is typed.
 - **F-81** Tree manager with "You are here".
 - **F-82** Internal qcow2 snapshots: with libvirt 12 they work for UEFI VMs whose firmware variables are stored as qcow2, TPM included, powered off (disks) or running (disks and memory, the VM goes on). Where libvirt refuses (raw disk, raw firmware variables of older VMs), the Take Snapshot dialog says so beforehand and libvirt's message is shown. A snapshot taken powered off does not hold the TPM state, which the dialog mentions. "Include RAM" is greyed out and unchecked for a powered-off VM, checked for a running one (tooltip: without the memory, restoring is like pulling the plug); libvirt only snapshots a running VM internally with its memory, so unchecking it asks to shut the VM down first (a disk-only snapshot would be an external one, whose restore leaves overlay files in the VM folder). A snapshot runs in the background: the manager can be closed, the status bar shows it with a Cancel button and a discreet notification tells when it ends. libvirt 12 reports no progress for an internal snapshot and cannot abort it: the bar moves without a percentage, and Cancel deletes the snapshot as soon as it is written. Other actions on the VM meanwhile wait for libvirt, which after 30 s answers that another operation holds the VM, shown in plain words. Take, Restore and Delete with a name and a description, from the toolbar and the Snapshot Manager (VM menu and the VM's context menu in the library) (tree with "You are here"); Restore and Delete ask first. A VM whose disks back linked clones can neither take, restore nor delete snapshots, and a VM with snapshots is not moved to another folder (libvirt keeps the disk paths in them).
-- **F-83** AutoProtect: scheduled snapshots with rotation.
+- **F-83** Automatic snapshots (1.2.0): taken while the VM runs and KVM Studio is open, with the number to keep.
 - **F-84** Full clone and linked clone (details in 6.9.1).
-- **F-85** OVA/OVF/VMDK import: extraction, qcow2 conversion, translation of the OVF hardware, import report.
+- **F-85** Import (1.2.0, owner only) of OVA, OVF and disks alone (VMDK, VDI, VHD, VHDX, QCOW2, raw): checksums compared, hardware translated, what has no equivalent listed. The file is only read, and an image that refers to another file is refused.
 - **F-86** Export to OVA (1.1.7), owner only: VM > Manage > Export to OVA… writes one `.ova` file (OVF descriptor, compressed VMDK disks, SHA-256 manifest) in a folder of the host, in the background. The VM must be powered off and stays unchanged. Snapshots, the TPM state and the UEFI variables are not part of the format.
 - **F-87** Templates (1.1.7): VM > Manage > Convert to Template on a powered-off VM without snapshots. A template never starts, its disks are read only and its hardware is not changed; it is only cloned, linked by default. Convert to Virtual Machine undoes it, except while linked clones depend on it.
 
@@ -360,11 +360,21 @@ Owner only, like everything that concerns other computers.
 - **F-112** New VM on a server: system, ISO image, memory, processors, disk, storage, bridge, UEFI, Secure Boot and TPM; under Advanced, the VM number, pool, processor type, machine, display, bus, card, VLAN, tags and notes.
 - **F-113** Copy a VM to a server: disks and UEFI variables are uploaded through the API to a storage with the content type Import (Proxmox VE 8.4 or later), imported, then the uploads are removed.
 - **F-114** Copy a VM from a server: Proxmox VE has no API to download a disk, so the disks are read over SSH as root, which takes a connection as `root@pam` with its password. The SSH key is confirmed like the certificate.
-- **F-115** ESXi servers (1.1.9): signing in as for Proxmox VE. Power, console, settings, snapshots, new VMs, datastores, disc images and networks (port groups); the network the server itself uses is never changed. No copy of VMs, clone, guest files or shell. A free licence only allows looking.
-- **F-116** The KVM Studio of another computer (1.1.9): with its guest password, its VMs are in the library and do what its guest may do there.
+- **F-115** ESXi servers (1.1.9): signing in as for Proxmox VE. Power, console, settings, snapshots, new VMs, datastores, disc images and networks (port groups); the network the server itself uses is never changed. No clone, guest files or shell. Copies: F-119. A free licence only allows looking.
+- **F-116** The KVM Studio of another computer (1.1.9): with its guest password, its VMs are in the library and do what its guest may do there. Copies: F-123.
 - **F-117** Drag and drop (1.1.9): a VM dropped on a Proxmox VE server is copied there, from this computer or from another server; dropped on a folder, it is copied here. A dialog asks for the storage, the network and the name first.
+- **F-118** Activity (1.2.0, owner only): Help > Activity shows the operations under way (speed, amount, time left, cancel) and the log of what was done, by whom, and what failed. No password nor content is written there.
+- **F-119** Copies of VMs from and to ESXi (1.2.0), over HTTPS, each disk compared with its checksum; also between ESXi and Proxmox VE.
+- **F-120** Care of snapshots (1.2.0): free names and descriptions, tree, sizes, snapshots found in a disk but unknown to the hypervisor, room checked first.
+- **F-121** Labs (1.2.0): the VMs of a library folder start in ranks with a pause between them, and shut down in the opposite order.
+- **F-122** Backups (1.2.0, owner only): whole copies in OVA in a chosen folder, on demand or scheduled, checked, restored as a new VM. Of a running VM on Linux, of a VM that is off on Windows.
+- **F-123** Copies of VMs between two KVM Studio (1.2.0), both ways, with the rights of the guest account. Each disk goes with its SHA-256 digest, goes on after a cut, and is checked before QEMU opens it.
+- **F-124** Who is logged in (1.2.0): the owner sees the guests and logs one out, consoles included.
+- **F-125** Password of a server kept by the keyring of the system (1.2.0), only when the box is ticked.
+- **F-126** Pools, users and permissions of a Proxmox VE server (1.2.0).
+- **F-127** Containers of a Proxmox VE server (1.2.0): power, terminal, snapshots, removal. Not their creation nor their settings.
 - All copies need the VM powered off and leave the source as it is. Snapshots and the TPM state are not copied; the interface says what was left out.
-- Containers, live migration and the other settings stay in the web interface of the server, one click away.
+- The creation of containers, live migration and the other settings stay in the web interface of the server, one click away.
 
 ## 7. Prioritization
 
@@ -376,7 +386,7 @@ The MVP is Romain's personal tool on Fedora: installed from the .rpm, it builds 
 | MVP | Romain, Fedora | F-01, F-02, F-03, F-04, F-10, F-12, F-20, F-22, F-24, F-30, F-31, F-33, F-34, F-35, F-40, F-41, F-52, F-53, F-60, F-61, F-62, F-64, F-70, F-71, F-72, F-73 (without port forwarding), F-76, F-77, F-90, F-93, F-94 (window + local web), F-95 (.rpm + first run) | OPNsense 3 NIC lab + Windows 11 installed, guest tools in one click, copy and paste OK, clean network applet |
 | Before V1 | Romain, Fedora | F-36, F-84, English as the source language, redesign of the interface, vnet* hidden from NetworkManager | Acceptance feedback of 0.1.0 handled |
 | V1 | Friends, Fedora + Debian/Ubuntu | F-05, F-11, F-13, F-21, F-23, F-25, F-42 to F-45, F-50, F-51, F-54, F-55, F-63, F-73 (port forwarding), F-80 to F-82, F-91, F-92, F-95 (.deb), F-100 to F-106 (LAN sharing + guest account) | A friend installs the .deb or the .rpm and builds their lab alone; working together on the LAN |
-| V2 | Public | F-26 (Easy Install), F-44 (host mount), F-46, F-56, F-57 (other USB devices), F-65 (virtiofs), F-66, F-67, F-74 (Bridged over Wi-Fi), F-78, F-79, F-83, F-85, COPR/APT repositories | A former Workstation user moves their VMs over for good |
+| V2 | Public | F-26 (Easy Install), F-44 (host mount), F-46, F-56, F-57 (other USB devices), F-65 (virtiofs), F-66, F-67, F-74 (Bridged over Wi-Fi), F-78, COPR/APT repositories | A former Workstation user moves their VMs over for good |
 | Later | Public | Other distributions (Arch, openSUSE), PCI passthrough, shareable lab templates | - |
 
 Advised order in the MVP: foundation → UTF-8 copy and paste prototype → list and states → life cycle → library folders → kvmnet + hiding → ISO picker → assistant → console + copy and paste + guest tools → several NICs → .rpm package.

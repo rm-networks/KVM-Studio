@@ -46,9 +46,15 @@ Please keep the details private until a fixed release is published.
   manages virtual machines but not the host: preferences, the network
   editor, ISO access rights, USB devices, imports and host files outside the
   VM library are refused on every route.
-- Passwords and token secrets of Proxmox VE servers are never written to disk,
-  and nothing is sent to a server before its certificate, or its SSH key, is
-  known or accepted by the user.
+- KVM Studio never writes the password of a server, or the secret of a token, in
+  its own files. On request, it hands it to the keyring of the system. Nothing
+  is sent to a server before its certificate, or its SSH key, is known or
+  accepted by the user.
+- A disk that comes from elsewhere (import, server, other KVM Studio) is checked
+  before QEMU opens it: an image that refers to another file is refused.
+- The members of the `libvirt` group control QEMU, and through it files of the
+  whole computer: being in that group amounts to being an administrator. Only
+  add accounts you would trust with `sudo`.
 
 - On Windows nothing of KVM Studio runs as administrator once installed; only
   turning the hypervisor of Windows on asks for one. QEMU runs as the user and

@@ -65,8 +65,16 @@ addresses from the local network, and other computers reach them directly.
   It is written as a libvirt dnsmasq option
   (`<dnsmasq:option value='dhcp-option=option:router,X'/>`), which virt-manager
   and virsh keep. A NAT network always announces the host address.
-- KVM Studio reserves no DHCP address. Static hosts an administrator sets with
-  `virsh net-update` (`<host mac=... ip=.../>`) are kept as they are.
+- **Reservations** (Reservations, networks with DHCP): the same address for a card,
+  given or taken back without restarting the network. The VM gets it at its next
+  request. They are the `<host mac=... ip=.../>` of libvirt: those set with `virsh
+  net-update` show too.
+
+## Diagram
+
+Diagram draws the networks, the VMs plugged into them, this computer and its
+physical cards. Dashed lines show a stopped network or an unplugged card. It is a
+view: changes are made in the editor and in the settings of the VMs.
 
 ## Changes
 

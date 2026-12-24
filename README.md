@@ -24,16 +24,21 @@ On both, VMs keep running when KVM Studio closes.
   not send its copies to the host yet.
 - Virtual network editor: NAT, host-only and bridged networks, DHCP, NAT port
   forwarding. The host network applet stays free of KVM Studio's interfaces.
-- Snapshots (with or without the memory), clones, disks added, removed and
+- Import of OVA and OVF files, and of VMDK, VDI, VHD, VHDX, QCOW2 and raw disks.
+- Backups: whole copies on another disk, on demand or scheduled, while the VM runs on
+  Linux.
+- Labs: a folder of VMs that start in order.
+- Snapshots (with or without the memory, by hand or automatic), clones, disks added, removed and
   expanded, USB storage devices of the host connected to a running VM.
 - Templates that only serve to make full or linked clones, and export of a VM
   to an OVA file.
 - Proxmox VE and ESXi servers in the library: consoles, settings, new VMs,
-  snapshots, networks and disc images. VMs are copied to and from Proxmox VE by
-  drag and drop.
+  snapshots, networks and disc images.
 - The KVM Studio of a colleague, shared on the local network, in the same
   library.
-- Files copied between the computer and a running VM.
+- VMs copied between this computer, Proxmox VE, ESXi and another KVM Studio, by drag
+  and drop, with their checksums.
+- Files and folders copied between the computer and a running VM.
 - Processors, memory and disk of the host on the Home tab.
 - Guest tools CD for Windows and Linux, started by the user in the guest.
 - Interface in English and French.
@@ -41,6 +46,7 @@ On both, VMs keep running when KVM Studio closes.
 | | |
 |---|---|
 | ![Console of a VM](docs/screenshots/console.png) | ![VM settings](docs/screenshots/vm-settings.png) |
+| ![A Proxmox VE server](docs/screenshots/server.png) | ![Copy from another computer](docs/screenshots/copy.png) |
 | ![Virtual network editor](docs/screenshots/network-editor.png) | ![New Virtual Machine assistant](docs/screenshots/new-vm-wizard.png) |
 | ![Preferences, Interface](docs/screenshots/preferences.png) | ![About](docs/screenshots/about.png) |
 
@@ -101,12 +107,16 @@ guest account when LAN sharing is on. See [SECURITY.md](SECURITY.md).
 
 ## Documentation
 
+- [Guides](docs/GUIDES.md): first VM, networks, imports, copies, backups, troubleshooting
 - [Installation](docs/INSTALL.md)
 - [Configuration](docs/CONFIGURATION.md)
 - [Interface](docs/INTERFACE.md)
 - [Virtual networks](docs/NETWORKING.md)
+- [Servers and other computers](docs/SERVERS.md)
 - [KVM Studio on Windows](docs/WINDOWS.md)
 - [Windows guests](docs/WINDOWS-GUESTS.md)
+- [Limitations](docs/LIMITATIONS.md)
+- [Tests](docs/TESTS.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Backends](docs/BACKENDS.md)
 - [Specifications](docs/SPECIFICATIONS.md)

@@ -39,10 +39,12 @@ close KVM Studio first: the installer refuses to replace programs in use.
 | Snapshots | Of a VM that is off: disks, UEFI variables and settings. The memory is not saved. |
 | Suspending VMs on close | Not available: they keep running, or are shut down. |
 | USB devices of the host | Not available. |
-| Bridged networks | Not available: they need a network driver, and joining it to the main card of the computer. |
+| Bridged networks | Not available, see below. |
 | Networks | NAT and host-only, with DHCP and port forwarding. The addresses of the gateway and of the host are not chosen, and no network card is added to Windows. |
 | Host-only networks | Between VMs only: Windows itself is not on them. |
-| Proxmox VE | Copying a VM from a server, to this computer or to another server, is not available. The rest works. |
+| Proxmox VE | Copying a VM from a Proxmox VE server, to this computer or to another server, is not available. The rest works, copies from ESXi and from another KVM Studio included. |
+| Backups | Of a VM that is off. |
+| Automatic snapshots | Not available: they hold the memory of a running VM. |
 | Uninstall | See below. |
 
 VMs keep running when KVM Studio closes. Signing out of Windows or shutting it
@@ -62,6 +64,14 @@ that process also gives them addresses and reaches the outside in your name:
 
 A forwarded port on 127.0.0.1 needs nothing more. On any other address, Windows
 asks once whether QEMU may pass its firewall.
+
+### Why no bridged network
+
+It takes a driver between the card of the computer and the VMs. The known ones are
+either tied to another product, or not signed for current Windows versions, or have
+to join the main card in a bridge, which cuts the network of the computer when it
+goes wrong. None can be installed, updated and removed safely by KVM Studio today. To
+reach a VM from the local network, forward a port on `0.0.0.0`.
 
 ## Files
 

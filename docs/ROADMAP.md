@@ -119,10 +119,29 @@ the KVM Studio of another computer (F-116), drag and drop between computer and
 servers (F-117), files in and out of the guests (F-68), bridged networks on
 Linux (F-75).
 
-## V2 (public release)
+## 1.2.0: done
 
-Easy Install, virtiofs shared folders, network diagnostics, bridged networks on
-Windows and over Wi-Fi, USB
-devices other than storage,
-thumbnails, topology, AutoProtect, import of OVF,
-COPR and APT repositories.
+Import (F-85), copies from and to ESXi (F-119) and another KVM Studio (F-123),
+copies that are checked, resumed and cleaned up, activity (F-118), automatic
+snapshots (F-83) and their care (F-120), network diagram and address
+reservations (F-79), labs (F-121), backups (F-122), guests listed and logged out
+(F-124), passwords in the keyring (F-125), access and containers of Proxmox VE
+(F-126, F-127). What was tested, and how: [TESTS.md](TESTS.md). What does not
+work: [LIMITATIONS.md](LIMITATIONS.md).
+
+## Next
+
+In this order:
+
+1. A signed installer for Windows. Without a certificate, SmartScreen warns.
+2. Bridged networks on Windows. It takes a signed driver that others maintain, and a
+   way back that never leaves the computer without its network. Not before both.
+3. Shared folders (virtiofs, F-65) and copy and paste out of a Wayland session.
+4. Several accounts for sharing, some of which only look.
+5. Easy Install (F-26), network diagnostics (F-78), USB devices other than
+   storage.
+
+## Later
+
+Bridged over Wi-Fi (F-74), thumbnails, PCI passthrough, COPR and APT repositories,
+other distributions.

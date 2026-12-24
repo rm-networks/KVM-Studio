@@ -233,7 +233,9 @@ restart).
 
 A single guest account, usable by several people at once. Its password is set
 in Preferences > Interface and stored as an argon2 hash. Login attempts are
-limited (`login_max_attempts`) and sessions expire after inactivity.
+limited (`login_max_attempts`). A session ends after 30 minutes without activity and
+after 24 hours in any case; its consoles close with it (code 4401). The owner lists
+the sessions and ends one.
 
 Two roles: `owner` (window mode session or login from 127.0.0.1) and `guest`.
 The backend checks the rights on every route.
@@ -441,8 +443,48 @@ for the local half of a copy.
 - `guest_files.py`: files of a guest through the agent of the server. Reads go
   1 MiB at a time, the size after which the server cuts its base64 answer.
 
+- `access.py`: pools, users and permissions. It never changes root nor the account
+  signed in, which could lock everyone out.
+- A container is a VM whose path is `/lxc/` in the API. What only makes sense for a
+  VM refuses it.
+
 A copy between two servers reads one like a copy from a server, and sends each
 disk to the other without defining a VM here.
+
+## Copies
+
+Every copy has two halves that ignore each other. A `Source` (`services/copies.py`)
+describes a VM and writes its disks one by one; a destination asks for them. This
+computer, Proxmox VE, ESXi and another KVM Studio each provide one or both, so any
+source goes to any destination.
+
+- A disk that comes from elsewhere goes through `common/foreign.py` before QEMU
+  opens it: format read from the content, no backing file, no reference to
+  another file.
+- What an operation makes, here or on a server, is written down in a small locked
+  file (`services/unfinished.py`). One found unlocked at the next start belongs to
+  an operation that was cut, and is cleaned up; on a server, at the next
+  connection.
+- Between two KVM Studio, one side only answers requests (`services/handover.py`,
+  `/api/handover`), so that a computer behind a firewall can still copy both ways.
+  Disks travel as qcow2 in pieces with their place, which is how a cut copy goes
+  on, and with a SHA-256 digest. A copy nobody asks about for 30 minutes is
+  dropped. The routes are open to guests, held to the same limits as the creation
+  of a VM.
+
+## Backups
+
+`services/backups.py` writes an OVA and a small JSON note beside it. On Linux,
+`backend/linux/live_copy.py` asks libvirt for a push backup of a running VM
+(`virDomainBackupBegin`), which gives the disks at one instant. The schedule is in
+the metadata of the VM, so it follows it. Restoring is an ordinary import.
+
+## Passwords of servers
+
+`services/keyring.py` calls `secret-tool` on Linux, with the password on its
+standard input, and the Credential Manager on Windows. The key is the identifier
+of the server in our list, tied to its address, port and user: the password kept
+for one server is never sent to another.
 
 ## ESXi servers
 
@@ -450,14 +492,16 @@ disk to the other without defining a VM here.
 Its routes, `/api/esxi`, answer with the same shapes as those of Proxmox VE, so
 the interface uses the same pages and hides what ESXi does not do. Certificates
 are accepted the same way; `esxi.json` holds no secret. An answer with a
-document type is refused, so no XML entity is ever expanded. The console is the
+document type is refused, so no XML entity is ever expanded. Disks are read and
+sent under an HTTPS lease that has to be renewed; a lease that ends early removes
+the VM it was making. The console is the
 server's own WebSocket (`webmks` ticket), which speaks RFB.
 
 ## Another KVM Studio
 
 `peers/` signs in to the HTTPS sharing of another computer with its guest
 password, and relays an allow-list of routes and the two console WebSockets
-under `/api/peers/{id}/api/`. The other computer applies the rights of its
+under `/api/peers/{id}/api/`. Copies are in `peers/transfer.py`. The other computer applies the rights of its
 guest account: nothing more is possible from here than from a browser.
 
 Every route and console of these three is refused to a guest of LAN sharing.

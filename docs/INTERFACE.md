@@ -36,10 +36,12 @@ window.
   Hotkeys; the full screen bar has the same list.
 - Library tree on the left (folders and VMs), then the servers and the other
   computers, with their VMs. A disconnected one asks for its password when it
-  is opened. A VM dropped on a Proxmox VE server is copied there; a VM of a
+  is opened. A VM dropped on a server is copied there; a VM of a
   server dropped on a folder is copied here. A dialog confirms first.
-- A server has its own tab: Summary, Networks, Disc Images, Tasks and Shell
-  (the first three for ESXi).
+- A server has its own tab: Summary, Networks, Disc Images, Access, Tasks, Log and
+  Shell (neither Access nor Shell for ESXi).
+- A VM of another KVM Studio dropped on a folder is copied here; a VM of this
+  computer dropped on another computer is copied there.
 - Home: new VM, connect to a server, and the processors, memory and disk of
   this computer (green, orange from 80 %, red above 95 %); not for a guest.
 - Tabs in the middle: Home, then one tab per open VM. Preferences >
@@ -61,6 +63,9 @@ The right click on a library folder has Open Folder Directory, which opens the
 folder in the file manager of the desktop (owner only). Help > Documentation
 opens the project page in the default browser. When the running VMs hold more
 host memory than the limit of Preferences > Memory, a notice says so once.
+
+Help > Activity (owner only) shows the operations under way and the log of what was
+done. Closing its window stops nothing.
 
 The menu entries are detailed in section 5 of the
 [specifications](SPECIFICATIONS.md).
