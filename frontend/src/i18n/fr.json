@@ -532,6 +532,10 @@
       "no_space": "Il n'y a pas assez de place sur l'ordinateur de destination.",
       "incomplete": "Il manque un disque.",
       "damaged": "Le disque reçu n'est pas identique à l'original : rien n'a été créé. Recommencez la copie."
+    },
+    "keyring": {
+      "nothing": "Le mot de passe est nécessaire.",
+      "failed": "Le trousseau du système n'a pas répondu."
     }
   },
   "about": {
@@ -2009,5 +2013,11 @@
     "checking": "Vérification d'une sauvegarde de {{name}}",
     "intact": "La sauvegarde de {{name}} est intacte",
     "deleteIntro": "Supprimer définitivement cette sauvegarde ?"
+  },
+  "keyring": {
+    "remember": "Retenir le mot de passe",
+    "kept": "enregistré",
+    "hint": "Le mot de passe est confié au trousseau du système, chiffré pour votre session. {{app}} ne l'écrit dans aucun de ses fichiers.",
+    "notKept": "Le trousseau du système n'a pas pu garder le mot de passe : il sera redemandé."
   }
 }

@@ -143,3 +143,66 @@ def work_area() -> tuple[int, int]:
     if not ctypes.windll.user32.SystemParametersInfoW(0x30, 0, ctypes.byref(area), 0):
         return sys.maxsize, sys.maxsize
     return area.right - area.left, area.bottom - area.top
+
+
+class _Credential(ctypes.Structure):
+    _fields_ = (
+        ("flags", wintypes.DWORD),
+        ("type", wintypes.DWORD),
+        ("target", wintypes.LPWSTR),
+        ("comment", wintypes.LPWSTR),
+        ("written", wintypes.FILETIME),
+        ("size", wintypes.DWORD),
+        ("blob", ctypes.c_void_p),
+        ("persist", wintypes.DWORD),
+        ("attribute_count", wintypes.DWORD),
+        ("attributes", ctypes.c_void_p),
+        ("alias", wintypes.LPWSTR),
+        ("user", wintypes.LPWSTR),
+    )
+
+
+_CRED_GENERIC = 1
+_CRED_THIS_COMPUTER = 2
+_ERROR_NOT_FOUND = 1168
+_advapi32.CredWriteW.argtypes = [ctypes.POINTER(_Credential), wintypes.DWORD]
+_advapi32.CredReadW.argtypes = [
+    wintypes.LPCWSTR,
+    wintypes.DWORD,
+    wintypes.DWORD,
+    ctypes.POINTER(ctypes.POINTER(_Credential)),
+]
+_advapi32.CredDeleteW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD]
+_advapi32.CredFree.argtypes = [ctypes.c_void_p]
+
+
+def credential_write(target: str, secret: bytes) -> None:
+    """Keep a secret in the Credential Manager of the account."""
+    blob = ctypes.create_string_buffer(secret, len(secret))
+    credential = _Credential(
+        type=_CRED_GENERIC,
+        target=target,
+        size=len(secret),
+        blob=ctypes.cast(blob, ctypes.c_void_p),
+        persist=_CRED_THIS_COMPUTER,
+        user="",
+    )
+    if not _advapi32.CredWriteW(ctypes.byref(credential), 0):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
+def credential_read(target: str) -> bytes | None:
+    found = ctypes.POINTER(_Credential)()
+    if not _advapi32.CredReadW(target, _CRED_GENERIC, 0, ctypes.byref(found)):
+        error = ctypes.get_last_error()
+        if error == _ERROR_NOT_FOUND:
+            return None
+        raise ctypes.WinError(error)
+    try:
+        return ctypes.string_at(found.contents.blob, found.contents.size)
+    finally:
+        _advapi32.CredFree(found)
+
+
+def credential_erase(target: str) -> None:
+    _advapi32.CredDeleteW(target, _CRED_GENERIC, 0)

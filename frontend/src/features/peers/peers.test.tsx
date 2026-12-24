@@ -8,7 +8,13 @@ import { ConnectDialog } from "../pve/ConnectDialog";
 import { peerMenu, type PeersActions } from "./peersContext";
 import { usePeers } from "./usePeers";
 
-const peer: PeerInfo = { id: "ab12", host: "192.0.2.7", port: 60443, connected: true };
+const peer: PeerInfo = {
+  id: "ab12",
+  host: "192.0.2.7",
+  port: 60443,
+  connected: true,
+  saved: false,
+};
 const vm = { uuid: "u-1", name: "web", state: "running" } as VmSummary;
 
 function answer(routes: Record<string, unknown>) {
@@ -69,7 +75,7 @@ describe("another KVM Studio", () => {
   });
 
   it("signs in with the guest password only", async () => {
-    const calls = answer({ "POST /api/peers": peer });
+    const calls = answer({ "POST /api/peers": peer, "GET /api/keyring": { available: false } });
     const done = vi.fn();
     render(<ConnectDialog onConnected={() => {}} onPeer={done} onClose={() => {}} />);
     fireEvent.click(screen.getByLabelText("KVM Studio d'un autre ordinateur"));
@@ -78,12 +84,26 @@ describe("another KVM Studio", () => {
     fireEvent.change(screen.getByLabelText("Mot de passe invité"), { target: { value: "secret" } });
     fireEvent.click(screen.getByRole("button", { name: "Se connecter" }));
     await waitFor(() => expect(done).toHaveBeenCalledWith(peer));
-    expect(calls[0]?.[2]).toEqual({
+    expect(calls.find(([method]) => method === "POST")?.[2]).toEqual({
       host: "192.0.2.7",
       port: 60443,
       password: "secret",
       accepted_fingerprint: null,
+      remember: null,
     });
+  });
+
+  it("connects with the password the keyring holds", async () => {
+    const calls = answer({ "POST /api/peers": peer, "GET /api/keyring": { available: true } });
+    const done = vi.fn();
+    const known = { ...peer, connected: false, saved: true };
+    render(<ConnectDialog peer={known} onConnected={() => {}} onPeer={done} onClose={() => {}} />);
+    expect(await screen.findByLabelText("Retenir le mot de passe")).toHaveProperty("checked", true);
+    expect(screen.getByLabelText("Mot de passe invité")).toHaveProperty("value", "");
+    fireEvent.click(screen.getByRole("button", { name: "Se connecter" }));
+    await waitFor(() => expect(done).toHaveBeenCalled());
+    const sent = calls.find(([method]) => method === "POST")?.[2];
+    expect(sent).toMatchObject({ password: "", remember: true });
   });
 
   it("lists the VMs of the connected peers", async () => {

@@ -33,6 +33,8 @@ class Server(BaseModel):
     certificate: str | None = None
     # Address -> SSH host key accepted, "ssh-ed25519 AAAA...".
     ssh_keys: dict[str, str] = Field(default_factory=dict)
+    # Its password is in the keyring of the system.
+    saved: bool = False
 
 
 _LIST = TypeAdapter(list[Server])
@@ -93,6 +95,10 @@ class Connections(ABC, Generic[C]):
                 return server
         raise ApiException(404, "pve.no_server", f"no server {server_id}")
 
+    def known(self, host: str, port: int, username: str) -> Server | None:
+        key = check_host(host), port, self._username(username)
+        return next((s for s in self.all() if (s.host, s.port, s.username) == key), None)
+
     def connected(self, server_id: str) -> bool:
         return server_id in self._sessions
 
@@ -120,9 +126,7 @@ class Connections(ABC, Generic[C]):
         the password leaves this computer.
         """
         host, username = check_host(host), self._username(username)
-        known = next(
-            (s for s in self.all() if (s.host, s.port, s.username) == (host, port, username)), None
-        )
+        known = self.known(host, port, username)
         certificate = known.certificate if known else None
         shown = api.check_certificate(host, port, certificate)
         if shown is not None:
@@ -143,10 +147,17 @@ class Connections(ABC, Generic[C]):
                 username=username,
                 certificate=certificate,
                 ssh_keys=known.ssh_keys if known else {},
+                saved=known.saved if known else False,
             )
             self._save([s for s in servers if s.id != server.id] + [server])
             self._sessions[server.id] = client
         return server
+
+    def mark_saved(self, id_: str, saved: bool) -> None:
+        with self._lock:
+            self._save(
+                [s.model_copy(update={"saved": saved}) if s.id == id_ else s for s in self.all()]
+            )
 
     def disconnect(self, server_id: str) -> None:
         with self._lock:

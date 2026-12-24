@@ -36,6 +36,7 @@ const server: PveServer = {
   port: 8006,
   username: "root@pam",
   connected: true,
+  saved: false,
 };
 const vm = (values: Partial<PveVm> = {}): PveVm => ({
   vmid: 100,

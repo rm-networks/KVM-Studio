@@ -238,6 +238,7 @@ export const api = {
     request<TaskInfo>("POST", `${peerPath(peer)}/download`, { ...body, uuid: rootOf(uuid).rest }),
   peerUpload: (peer: string, uuid: string, body: CopyPlace) =>
     request<TaskInfo>("POST", `${peerPath(peer)}/upload`, { ...body, uuid }),
+  keyring: () => request<{ available: boolean }>("GET", "/api/keyring"),
   forgetPeer: (peer: string) => request<undefined>("DELETE", peerPath(peer)),
   /** force: start a VM even though linked clones depend on its disks. */
   power: (uuid: string, action: PowerAction, force = false) =>

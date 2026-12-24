@@ -15,7 +15,7 @@ from ..pve.servers import Connections, Server, Servers
 from ..services import activity
 from ..services.copies import from_computer, to_computer
 from ..services.tasks import TaskRegistry
-from . import copies
+from . import copies, keyring
 from .clone import TaskInfo, task_info
 from .vms import VmName
 
@@ -32,6 +32,8 @@ class PveServer(BaseModel):
     port: int
     username: str
     connected: bool
+    # Its password is in the keyring of the system.
+    saved: bool = False
 
 
 class PveVm(BaseModel):
@@ -87,7 +89,10 @@ class ConnectRequest(BaseModel):
     host: str = Field(max_length=255)
     port: int = Field(default=8006, ge=1, le=65535)
     username: str = Field(max_length=128)
-    password: str = Field(min_length=1, max_length=1024)
+    # Empty: the one the keyring holds for this server.
+    password: str = Field(default="", max_length=1024)
+    # Keep it in the keyring of the system, or no longer; None: as it was.
+    remember: bool | None = None
     otp: str | None = Field(default=None, max_length=64)
     # The certificate the user was shown and accepted.
     accepted_fingerprint: str | None = None
@@ -174,6 +179,23 @@ def _servers(request: Request) -> Servers:
     return servers
 
 
+def signed_in(servers: Connections[Any], body: ConnectRequest) -> Server:
+    who = body.host, body.port, body.username
+
+    def connect(password: str) -> Server:
+        return servers.connect(*who, password, otp=body.otp, accepted=body.accepted_fingerprint)
+
+    known = servers.known(*who)
+    return keyring.sign_in(known, body.password, body.remember, connect, servers.mark_saved)
+
+
+def forgotten(servers: Connections[Any], server_id: str) -> None:
+    for server in servers.all():
+        if server.id == server_id:
+            keyring.forget(server)
+    servers.forget(server_id)
+
+
 def shown_server(servers: Connections[Any], server: Server) -> PveServer:
     return PveServer(
         id=server.id,
@@ -181,6 +203,7 @@ def shown_server(servers: Connections[Any], server: Server) -> PveServer:
         port=server.port,
         username=server.username,
         connected=servers.connected(server.id),
+        saved=server.saved,
     )
 
 
@@ -210,14 +233,7 @@ def list_servers(request: Request) -> list[PveServer]:
 def connect(request: Request, body: ConnectRequest) -> PveServer:
     servers = _servers(request)
     activity.about(body.host)
-    server = servers.connect(
-        body.host,
-        body.port,
-        body.username,
-        body.password,
-        otp=body.otp,
-        accepted=body.accepted_fingerprint,
-    )
+    server = signed_in(servers, body)
     client = servers.client(server.id)
     copies.clean_later(request, server.host, lambda: transfer.clean(client))
     return shown_server(servers, server)
@@ -231,7 +247,7 @@ def disconnect(request: Request, server_id: str) -> Response:
 
 @router.delete("/servers/{server_id}", status_code=204)
 def forget(request: Request, server_id: str) -> Response:
-    _servers(request).forget(server_id)
+    forgotten(_servers(request), server_id)
     return Response(status_code=204)
 
 

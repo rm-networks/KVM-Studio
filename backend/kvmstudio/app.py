@@ -36,6 +36,7 @@ from .api import (
     hardware,
     imports,
     isos,
+    keyring,
     labs,
     library,
     networks,
@@ -124,6 +125,7 @@ def _routes() -> list[BaseRoute]:
     private.include_router(imports.router)
     private.include_router(backups_api.router)
     private.include_router(handover.router)
+    private.include_router(keyring.router)
     private.include_router(labs.router)
     private.include_router(library.router)
     private.include_router(networks.router)

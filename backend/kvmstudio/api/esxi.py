@@ -33,7 +33,9 @@ from .pve import (
     PveVm,
     TransferRequest,
     UploadRequest,
+    forgotten,
     shown_server,
+    signed_in,
 )
 from .pve_hardware import (
     PveDevice,
@@ -108,9 +110,7 @@ def list_servers(request: Request) -> list[PveServer]:
 def connect(request: Request, body: EsxiConnect) -> PveServer:
     servers = _servers(request)
     activity.about(body.host)
-    server = servers.connect(
-        body.host, body.port, body.username, body.password, accepted=body.accepted_fingerprint
-    )
+    server = signed_in(servers, body)
     client = servers.client(server.id)
     copies.clean_later(request, server.host, lambda: transfer.clean(client))
     return shown_server(servers, server)
@@ -124,7 +124,7 @@ def disconnect(request: Request, server_id: str) -> Response:
 
 @router.delete("/{server_id}", status_code=NO_CONTENT)
 def forget(request: Request, server_id: str) -> Response:
-    _servers(request).forget(server_id)
+    forgotten(_servers(request), server_id)
     return Response(status_code=NO_CONTENT)
 
 

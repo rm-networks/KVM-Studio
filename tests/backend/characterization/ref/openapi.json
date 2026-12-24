@@ -588,8 +588,8 @@
       "title": "Otp"
      },
      "password": {
+      "default": "",
       "maxLength": 1024,
-      "minLength": 1,
       "title": "Password",
       "type": "string"
      },
@@ -600,6 +600,17 @@
       "title": "Port",
       "type": "integer"
      },
+     "remember": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Remember"
+     },
      "username": {
       "maxLength": 128,
       "title": "Username",
@@ -608,8 +619,7 @@
     },
     "required": [
      "host",
-     "username",
-     "password"
+     "username"
     ],
     "title": "ConnectRequest",
     "type": "object"
@@ -1373,8 +1383,8 @@
       "title": "Otp"
      },
      "password": {
+      "default": "",
       "maxLength": 1024,
-      "minLength": 1,
       "title": "Password",
       "type": "string"
      },
@@ -1385,6 +1395,17 @@
       "title": "Port",
       "type": "integer"
      },
+     "remember": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Remember"
+     },
      "username": {
       "maxLength": 128,
       "title": "Username",
@@ -1393,8 +1414,7 @@
     },
     "required": [
      "host",
-     "username",
-     "password"
+     "username"
     ],
     "title": "EsxiConnect",
     "type": "object"
@@ -3038,6 +3058,19 @@
     "title": "KeptFile",
     "type": "object"
    },
+   "KeyringState": {
+    "properties": {
+     "available": {
+      "title": "Available",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "available"
+    ],
+    "title": "KeyringState",
+    "type": "object"
+   },
    "KvmInfo": {
     "description": "KVM on the host, checked at each start (kernel updates can break it).",
     "properties": {
@@ -4627,6 +4660,7 @@
       "type": "string"
      },
      "password": {
+      "default": "",
       "maxLength": 256,
       "title": "Password",
       "type": "string"
@@ -4637,11 +4671,21 @@
       "minimum": 1.0,
       "title": "Port",
       "type": "integer"
+     },
+     "remember": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Remember"
      }
     },
     "required": [
-     "host",
-     "password"
+     "host"
     ],
     "title": "PeerConnect",
     "type": "object"
@@ -4700,6 +4744,11 @@
      "port": {
       "title": "Port",
       "type": "integer"
+     },
+     "saved": {
+      "default": false,
+      "title": "Saved",
+      "type": "boolean"
      }
     },
     "required": [
@@ -5926,6 +5975,11 @@
      "port": {
       "title": "Port",
       "type": "integer"
+     },
+     "saved": {
+      "default": false,
+      "title": "Saved",
+      "type": "boolean"
      },
      "username": {
       "title": "Username",
@@ -14551,6 +14605,84 @@
     "tags": [
      "isos"
     ]
+   }
+  },
+  "/api/keyring": {
+   "get": {
+    "operationId": "state_api_keyring_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KeyringState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "State"
    }
   },
   "/api/labs": {

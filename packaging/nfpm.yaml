@@ -49,6 +49,8 @@ overrides:
       - polkit
     recommends:
       - firewalld
+      # Passwords of servers in the keyring, when asked for.
+      - libsecret
   deb:
     # Debian 13 and Ubuntu 26.04 LTS package names.
     depends:
@@ -79,6 +81,7 @@ overrides:
       - polkitd
     recommends:
       - firewalld | ufw
+      - libsecret-tools
 
 contents:
   - dst: /opt/kvm-studio

@@ -39,6 +39,8 @@ class Peer(BaseModel):
     port: int = Field(default=DEFAULT_PORT, ge=1, le=65535)
     # PEM of the certificate the user accepted; None: signed by a known authority.
     certificate: str | None = None
+    # Its password is in the keyring of the system.
+    saved: bool = False
 
 
 _LIST = TypeAdapter(list[Peer])
@@ -185,6 +187,10 @@ class Peers:
     def _save(self, peers: list[Peer]) -> None:
         write_private(peers_path(), _LIST.dump_json(peers, indent=2) + b"\n")
 
+    def known(self, host: str, port: int) -> Peer | None:
+        key = check_host(host), port
+        return next((p for p in self.all() if (p.host, p.port) == key), None)
+
     def connected(self, peer_id: str) -> bool:
         return peer_id in self._sessions
 
@@ -202,7 +208,7 @@ class Peers:
         Nothing is sent before its certificate is accepted.
         """
         host = check_host(host)
-        known = next((p for p in self.all() if (p.host, p.port) == (host, port)), None)
+        known = self.known(host, port)
         certificate = known.certificate if known else None
         shown = check_certificate(host, port, certificate)
         if shown is not None:
@@ -221,10 +227,17 @@ class Peers:
                 host=host,
                 port=port,
                 certificate=certificate,
+                saved=known.saved if known else False,
             )
             self._save([p for p in self.all() if p.id != peer.id] + [peer])
             self._sessions[peer.id] = client
         return peer
+
+    def mark_saved(self, id_: str, saved: bool) -> None:
+        with self._lock:
+            self._save(
+                [s.model_copy(update={"saved": saved}) if s.id == id_ else s for s in self.all()]
+            )
 
     def disconnect(self, peer_id: str) -> None:
         with self._lock:

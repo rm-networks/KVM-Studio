@@ -532,6 +532,10 @@
       "no_space": "There is not enough room on the computer it goes to.",
       "incomplete": "A disk is missing.",
       "damaged": "The disk that came is not the same as the original: nothing was made. Start the copy again."
+    },
+    "keyring": {
+      "nothing": "The password is needed.",
+      "failed": "The keyring of the system did not answer."
     }
   },
   "about": {
@@ -1788,7 +1792,7 @@
     "hint": "The guest password is the one chosen on that computer. It is not saved: it is asked at each connection.",
     "forgetConfirm": "Forget {{host}}? Nothing changes on that computer.",
     "computer": "Computer",
-    "uploadTitle": "Copy {{name}} to another computer",
+    "uploadTitle": "Copy {{name}} to Another Computer",
     "uploadIntro": "A copy is made on the other computer, with the rights of a guest. The virtual machine stays on this one; its snapshots are not copied.",
     "downloadIntro": "A copy is made on this computer. The virtual machine stays on {{host}}.",
     "uploadTask": "Copy of {{name}} to {{host}}",
@@ -2009,5 +2013,11 @@
     "checking": "Checking a backup of {{name}}",
     "intact": "The backup of {{name}} is intact",
     "deleteIntro": "Delete this backup for good?"
+  },
+  "keyring": {
+    "remember": "Remember the password",
+    "kept": "saved",
+    "hint": "The password goes to the keyring of the system, encrypted for your session. {{app}} writes it in none of its files.",
+    "notKept": "The keyring of the system could not keep the password: it will be asked again."
   }
 }

@@ -15,7 +15,7 @@ from ..peers import transfer
 from ..peers.peers import DEFAULT_PORT, Peer, Peers
 from ..services import activity
 from ..services.copies import from_computer, to_computer
-from . import copies
+from . import copies, keyring
 from .clone import TaskInfo
 from .vms import VmName
 
@@ -34,12 +34,17 @@ class PeerInfo(BaseModel):
     host: str
     port: int
     connected: bool
+    # Its password is in the keyring of the system.
+    saved: bool = False
 
 
 class PeerConnect(BaseModel):
     host: str = Field(max_length=255)
     port: int = Field(default=DEFAULT_PORT, ge=1, le=65535)
-    password: str = Field(max_length=MAX_PASSWORD)
+    # Empty: the one the keyring holds for this KVM Studio.
+    password: str = Field(default="", max_length=MAX_PASSWORD)
+    # Keep it in the keyring of the system, or no longer; None: as it was.
+    remember: bool | None = None
     # The certificate the user was shown and agreed to.
     accepted_fingerprint: str | None = None
 
@@ -50,7 +55,13 @@ def _peers(request: Request) -> Peers:
 
 
 def _info(peers: Peers, peer: Peer) -> PeerInfo:
-    return PeerInfo(id=peer.id, host=peer.host, port=peer.port, connected=peers.connected(peer.id))
+    return PeerInfo(
+        id=peer.id,
+        host=peer.host,
+        port=peer.port,
+        connected=peers.connected(peer.id),
+        saved=peer.saved,
+    )
 
 
 @router.get("")
@@ -63,8 +74,13 @@ def known(request: Request) -> list[PeerInfo]:
 def connect(request: Request, body: PeerConnect) -> PeerInfo:
     peers = _peers(request)
     activity.about(body.host)
+
+    def connect(password: str) -> Peer:
+        return peers.connect(body.host, body.port, password, body.accepted_fingerprint)
+
+    known = peers.known(body.host, body.port)
     return _info(
-        peers, peers.connect(body.host, body.port, body.password, body.accepted_fingerprint)
+        peers, keyring.sign_in(known, body.password, body.remember, connect, peers.mark_saved)
     )
 
 
@@ -76,7 +92,11 @@ def disconnect(request: Request, peer_id: str) -> Response:
 
 @router.delete("/{peer_id}", status_code=204)
 def forget(request: Request, peer_id: str) -> Response:
-    _peers(request).forget(peer_id)
+    peers = _peers(request)
+    for peer in peers.all():
+        if peer.id == peer_id:
+            keyring.forget(peer)
+    peers.forget(peer_id)
     return Response(status_code=204)
 
 

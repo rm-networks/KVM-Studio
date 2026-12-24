@@ -1,10 +1,11 @@
 import { ShieldAlert } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, api, isEsxiId, type PeerInfo, type PveServer } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
+import { useNotifier } from "../../components/notifier";
 import { DEFAULT_PORT, ESXI_PORT, PEER_PORT, splitAddress } from "./address";
 
 type Kind = "pve" | "esxi" | "peer";
@@ -38,13 +39,24 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
   );
   const [username, setUsername] = useState(server?.username ?? "root@pam");
   const [password, setPassword] = useState("");
+  const [saved, setSaved] = useState(known?.saved ?? false);
+  const [remember, setRemember] = useState(known?.saved ?? false);
+  const [keyring, setKeyring] = useState(false);
   const [otp, setOtp] = useState("");
+  const { notify } = useNotifier();
   const [askOtp, setAskOtp] = useState(false);
   // A certificate nobody vouches for: its fingerprint, and whether it replaced a known one.
   const [unknown, setUnknown] = useState<{ fingerprint: string; changed: boolean } | null>(null);
   const [accepted, setAccepted] = useState<string>();
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api.keyring().then(
+      (state) => setKeyring(state.available),
+      () => setKeyring(false),
+    );
+  }, []);
 
   const connect = (fingerprint = accepted) => {
     setBusy(true);
@@ -53,15 +65,25 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
       ...splitAddress(address, port),
       password,
       accepted_fingerprint: fingerprint ?? null,
+      remember: keyring ? remember : null,
+    };
+    const checked = <T extends { host: string; saved?: boolean }>(done: (on: T) => void) => {
+      return (on: T) => {
+        if (keyring && remember && !on.saved) notify(on.host, t("keyring.notKept"));
+        done(on);
+      };
     };
     (kind === "peer"
-      ? api.connectPeer(to).then(onPeer)
+      ? api.connectPeer(to).then(checked(onPeer))
       : kind === "esxi"
-        ? api.esxiConnect({ ...to, username, otp: null }).then(onConnected)
-        : api.pveConnect({ ...to, username, otp: askOtp && otp ? otp : null }).then(onConnected)
+        ? api.esxiConnect({ ...to, username, otp: null }).then(checked(onConnected))
+        : api
+            .pveConnect({ ...to, username, otp: askOtp && otp ? otp : null })
+            .then(checked(onConnected))
     ).catch((err: unknown) => {
       setBusy(false);
       setUnknown(null);
+      if (!password) setSaved(false); // the one kept does not do: ask for it
       const failure = err instanceof ApiError ? err : new ApiError(0, "http.error", String(err));
       if (
         failure.code === "pve.unknown_certificate" ||
@@ -83,7 +105,11 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
     } else connect();
   };
   const ready =
-    address.trim() && (kind === "peer" || username.trim()) && password && (!askOtp || otp) && !busy;
+    address.trim() &&
+    (kind === "peer" || username.trim()) &&
+    (password || saved) &&
+    (!askOtp || otp) &&
+    !busy;
 
   return (
     <Dialog
@@ -180,6 +206,7 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
                 id={`${form}-password`}
                 type="password"
                 value={password}
+                placeholder={saved ? t("keyring.kept") : ""}
                 autoComplete="off"
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -198,7 +225,17 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
                 </>
               )}
             </div>
-            <p className="muted">{t(`${TEXTS[kind]}.hint`)}</p>
+            {keyring && (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={remember}
+                  onChange={(e) => setRemember(e.target.checked)}
+                />
+                {t("keyring.remember")}
+              </label>
+            )}
+            <p className="muted">{t(remember ? "keyring.hint" : `${TEXTS[kind]}.hint`)}</p>
           </>
         )}
       </form>
