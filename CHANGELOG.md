@@ -1,5 +1,52 @@
 # Changelog
 
+## 1.2.0 (2026-12-24)
+
+Copies between every kind of server, backups, and a closer look at what KVM Studio
+does.
+
+New:
+
+- File > Import reads OVA and OVF files, and VMDK, VDI, VHD, VHDX, QCOW2 and raw
+  disks. It shows what was found, and what has no equivalent here.
+- VMs are copied from and to ESXi servers, and between ESXi and Proxmox VE.
+- VMs are copied from and to the KVM Studio of another computer, by the menu or by
+  drag and drop. Both sides need 1.2.0.
+- Backups (VM > Backups): whole copies in a folder of your choice, on demand or
+  scheduled, checked, and restored as a new VM. On Linux the VM can run meanwhile.
+- Labs: the VMs of a library folder start in the order you set, with pauses, and shut
+  down in the opposite order.
+- Automatic snapshots, free snapshot names and descriptions, their sizes, and the
+  removal of snapshots left in a disk.
+- Virtual Network Editor: a diagram of the networks and their VMs, addresses
+  reserved for a card, and the VMs concerned named before a network is deleted.
+- Help > Activity: operations under way with their speed and time left, and the log
+  of what was done and what failed.
+- Several files and folders at once in Copy Files, compared once copied.
+- Proxmox VE: pools, users and permissions; containers, with their terminal and
+  snapshots; the system journal. ESXi: tasks and events.
+- The password of a server can be kept in the keyring of the system.
+- Preferences > Interface lists the guests logged in, and logs one out.
+
+More reliable:
+
+- Copies check the room and the names first, compare digests at the end, and leave
+  nothing behind when they fail. What a crash leaves is removed at the next start.
+- A session with a server is renewed after the computer sleeps. A server that stops
+  answering keeps its VMs in the library, greyed out.
+- The console of a guest closes with their session, which lasts 24 hours at most.
+
+Fixed:
+
+- On Linux, a VM kept under a home folder closed to other accounts did not start. KVM
+  Studio now lets QEMU go through those folders, and nothing more.
+- The packages declare nftables, which port forwarding needs: it was missing on a new
+  Debian 13.
+- Names with accents in files sent to a VM of a Proxmox VE server.
+
+What is still missing is in docs/LIMITATIONS.md, and what was tested in
+docs/TESTS.md.
+
 ## 1.1.9 (2026-12-23)
 
 Servers driven like this computer, files in and out of the VMs, and bridged
