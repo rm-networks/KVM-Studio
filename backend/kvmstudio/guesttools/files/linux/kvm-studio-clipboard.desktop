@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=KVM Studio clipboard
+Comment=Copy and paste with the host in a Wayland session
+Exec=/usr/local/bin/kvm-studio-clipboard
+Terminal=false
+NoDisplay=true

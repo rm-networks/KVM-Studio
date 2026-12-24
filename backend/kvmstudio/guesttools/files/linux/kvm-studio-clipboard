@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Copy and paste with the host, in a Wayland session.
+
+spice-vdagent is an X11 program: it does not see what a Wayland application
+copies. This one takes its place next to spice-vdagentd, which it speaks to in
+the same way, and reads and writes the clipboard with wl-clipboard. It leaves
+spice-vdagent at work in an X11 session, and where the compositor lets no
+program follow the clipboard (GNOME).
+"""
+
+import contextlib
+import ctypes
+import fcntl
+import glob
+import os
+import selectors
+import socket
+import struct
+import subprocess
+import sys
+import time
+
+DAEMON = "/run/spice-vdagentd/spice-vdagent-sock"
+RESOLUTION, GRAB, REQUEST, DATA = 0, 2, 3, 4  # vdagentd-proto.h
+HEADER = struct.Struct("=4I")  # type, two arguments, size of what follows
+CLIPBOARD, NOTHING, TEXT = 0, 0, 1  # vd_agent.h
+KINDS = {"text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING", "TEXT"}
+# How often the size of the screen is looked at.
+TICK_S = 2.0
+
+
+def run(*command, **options):
+    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+        return subprocess.run(command, timeout=5, check=False, **options)
+    return None
+
+
+def copied():
+    """The text in the clipboard, None when it holds something else."""
+    kinds = run("wl-paste", "--list-types", stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    if kinds is None or not KINDS & set(kinds.stdout.decode(errors="replace").splitlines()):
+        return None
+    text = run("wl-paste", "--no-newline", "--type", "text", stdout=subprocess.PIPE)
+    return text.stdout if text is not None and text.returncode == 0 else None
+
+
+def screen():
+    """The size of the picture the graphics card shows: the pointer is placed by it."""
+    for path in sorted(glob.glob("/dev/dri/card*")):
+        with contextlib.suppress(OSError):
+            card = os.open(path, os.O_RDWR | os.O_CLOEXEC)
+            try:
+                # drm_mode_card_res: four addresses, then how many of each.
+                found = (ctypes.c_uint32 * 16)()
+                at = ctypes.addressof(found)
+                ask = bytearray(struct.pack("=4Q8I", 0, at, 0, 0, 0, 16, *[0] * 6))
+                fcntl.ioctl(card, 0xC04064A0, ask)
+                for crtc in found[: min(struct.unpack_from("=I", ask, 36)[0], 16)]:
+                    # drm_mode_crtc, which ends with the mode in use.
+                    ask = bytearray(104)
+                    struct.pack_into("=I", ask, 12, crtc)
+                    fcntl.ioctl(card, 0xC06864A1, ask)
+                    width, height = struct.unpack_from("=H8xH", ask, 40)
+                    if struct.unpack_from("=I", ask, 32)[0] and width and height:
+                        return width, height
+            finally:
+                os.close(card)
+    return None
+
+
+class Agent:
+    def __init__(self, daemon):
+        self.daemon = daemon
+        self.size = None
+        self.received = b""
+        # What came from the host last: its own copy is not offered back to it.
+        self.from_host = None
+
+    def send(self, kind, first=0, second=0, data=b""):
+        self.daemon.sendall(HEADER.pack(kind, first, second, len(data)) + data)
+
+    def tell_size(self):
+        """The daemon opens the channel to the host once it knows the size."""
+        size = screen() or self.size or (1024, 768)
+        if size != self.size:
+            self.size = size
+            self.send(RESOLUTION, *size, struct.pack("=5i", *size, 0, 0, 0))
+
+    def on_copy(self):
+        text = copied()
+        if text and text != self.from_host:
+            self.from_host = None
+            self.send(GRAB, CLIPBOARD, 0, struct.pack("=I", TEXT))
+
+    def on_messages(self):
+        data = self.daemon.recv(1 << 16)
+        if not data:
+            raise ConnectionError("the daemon ended")
+        self.received += data
+        while len(self.received) >= HEADER.size:
+            kind, first, second, size = HEADER.unpack_from(self.received)
+            end = HEADER.size + size
+            if len(self.received) < end:
+                break
+            body, self.received = self.received[HEADER.size : end], self.received[end:]
+            if first == CLIPBOARD:
+                self.on_message(kind, second, body)
+
+    def on_message(self, kind, wanted, body):
+        if kind == GRAB and struct.pack("=I", TEXT) in [body[i : i + 4] for i in range(0, len(body), 4)]:
+            self.send(REQUEST, CLIPBOARD, TEXT)
+        elif kind == REQUEST:
+            text = copied() if wanted == TEXT else None
+            self.send(DATA, CLIPBOARD, NOTHING if text is None else TEXT, text or b"")
+        elif kind == DATA and wanted == TEXT and body:
+            # The host sends the line ends of Windows, and an end of string.
+            text = body.rstrip(b"\0").replace(b"\r\n", b"\n")
+            self.from_host = text
+            run("wl-copy", "--type", "text/plain;charset=utf-8", input=text)
+
+
+def follow():
+    """Tells each change of the clipboard with a line; None when nobody may follow it."""
+    try:
+        watch = subprocess.Popen(
+            ["wl-paste", "--watch", "echo"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+        )
+    except OSError:
+        return None
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        watch.wait(1)
+        return None
+    return watch
+
+
+def stop_the_other():
+    """The daemon takes one agent for each session."""
+    run("pkill", "-u", str(os.getuid()), "-x", "spice-vdagent")
+
+
+def serve(watch):
+    """Until the daemon ends the connection."""
+    with socket.socket(socket.AF_UNIX) as daemon, selectors.DefaultSelector() as ready:
+        daemon.connect(DAEMON)
+        agent = Agent(daemon)
+        ready.register(daemon, selectors.EVENT_READ, agent.on_messages)
+        ready.register(watch.stdout, selectors.EVENT_READ)
+        agent.tell_size()
+        while watch.poll() is None:
+            for key, _events in ready.select(TICK_S):
+                if key.data:
+                    key.data()
+                elif os.read(watch.stdout.fileno(), 4096):
+                    agent.on_copy()
+            agent.tell_size()
+
+
+def main():
+    if os.environ.get("XDG_SESSION_TYPE") != "wayland" or not os.path.exists(DAEMON):
+        return 0
+    watch = follow()
+    if watch is None:
+        return 0
+    try:
+        while watch.poll() is None:
+            stop_the_other()
+            with contextlib.suppress(OSError):
+                serve(watch)
+            time.sleep(1)
+    finally:
+        watch.kill()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
