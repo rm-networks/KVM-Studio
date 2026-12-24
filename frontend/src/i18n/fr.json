@@ -2288,7 +2288,7 @@
     "rights": "Depuis la machine virtuelle, on y écrit avec vos droits.",
     "asRoot": "Ce dossier n'a pas été partagé par {{app}} : la machine virtuelle y a les droits de root.",
     "mount": "Dans la machine virtuelle (Linux), ouvrez un terminal et tapez :",
-    "windows": "Sous Windows, installez WinFsp et les outils invités VirtIO : le dossier apparaît comme un lecteur.",
+    "windows": "Sous Windows, installez WinFsp et les outils invités VirtIO, puis tapez ceci une fois dans une invite de commandes ouverte en administrateur. Le dossier apparaît comme un lecteur ; avec plusieurs dossiers, seul le premier apparaît.",
     "confirmRemove": "Arrêter de partager ce dossier ? Ses fichiers restent sur cet ordinateur."
   },
   "pci": {

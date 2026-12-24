@@ -20,6 +20,8 @@ New:
 
 Better:
 
+- The settings of a shared folder say how to open it in a Windows guest, now that it was
+  tried there: a service has to be started once.
 - On Windows, the title bar follows the theme of KVM Studio.
 - On Windows, the display goes through OpenGL on the graphics cards where Direct3D leaves
   black squares while something moves fast.

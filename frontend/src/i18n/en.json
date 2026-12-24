@@ -2288,7 +2288,7 @@
     "rights": "Whoever writes there from the virtual machine does it with your rights.",
     "asRoot": "This folder was not shared by {{app}}: the virtual machine has the rights of root in it.",
     "mount": "In the virtual machine (Linux), open a terminal and type:",
-    "windows": "On Windows, install WinFsp and the VirtIO guest tools: the folder shows up as a drive.",
+    "windows": "On Windows, install WinFsp and the VirtIO guest tools, then type this once in a command prompt opened as administrator. The folder shows up as a drive; with several folders, only the first one does.",
     "confirmRemove": "Stop sharing this folder? Its files stay on this computer."
   },
   "pci": {

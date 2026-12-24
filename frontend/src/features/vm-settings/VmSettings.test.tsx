@@ -303,6 +303,7 @@ describe("VmSettings", () => {
     fireEvent.click(await screen.findByText("Dossier partagé"));
     expect(screen.getByText("La machine virtuelle ne fait que lire ce dossier.")).toBeTruthy();
     expect(screen.getByText(/mount -t virtiofs docs/)).toBeTruthy();
+    expect(screen.getByText(/sc start VirtioFsSvc/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Retirer" }));
     const dialog = await screen.findByRole("dialog", { name: "Retirer" });
     expect(calls).toHaveLength(0);

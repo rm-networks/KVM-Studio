@@ -157,6 +157,16 @@ opens it:
 sudo mount -t virtiofs docs /mnt
 ```
 
+In a Windows guest, install the guest tools and [WinFsp](https://winfsp.dev), then type
+once in a command prompt opened as administrator:
+
+```bat
+sc config VirtioFsSvc start= auto && sc start VirtioFsSvc
+```
+
+The folder shows up as a drive, now and at each start. With several folders, Windows only
+shows the first one.
+
 The VM writes there with your rights. Tick "Read only" when it should not write.
 
 ## A graphics card, or another PCI device, for a VM

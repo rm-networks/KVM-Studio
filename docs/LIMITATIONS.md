@@ -29,7 +29,7 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 ## Between the computer and its VMs
 
 - Shared folders exist on Linux only, need virtiofsd 1.13 or later, and are added while
-  the VM is off. In a Windows guest they take WinFsp, which was not tested.
+  the VM is off. A Windows guest takes WinFsp and shows only the first folder.
 - Files travel through the guest agent, slowly. It has to be installed.
 - A GNOME session on Wayland in a guest does not send its copied text to the computer:
   GNOME lets no program see the clipboard. Plasma and others do, with the guest tools.

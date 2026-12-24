@@ -513,7 +513,10 @@ export function VmSettings({ vm, owner = true, onClose }: Props) {
                 <pre className="mono settings-command">
                   {`sudo mount -t virtiofs ${folder.name} /mnt`}
                 </pre>
-                <p className="muted">{t("folders.windows")}</p>
+                <p>{t("folders.windows")}</p>
+                <pre className="mono settings-command">
+                  {"sc config VirtioFsSvc start= auto && sc start VirtioFsSvc"}
+                </pre>
               </fieldset>
             )}
             {pci && (
