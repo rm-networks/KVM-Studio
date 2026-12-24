@@ -39,7 +39,7 @@ def test_what_a_copy_does_there(tmp_path: Path) -> None:
     folder = tmp_path / "l'été $env [1]" / "sous dossier"
     guest.make_folders([str(folder)])
     assert guest.exists(str(folder))
-    part, path = folder / "a’b.part", folder / "a’b.txt"
+    part, path = folder / "a\u2019b.part", folder / "a\u2019b.txt"
     assert not guest.exists(str(path))
     for data in (b"first", b"second"):
         part.write_bytes(data)
@@ -57,4 +57,5 @@ def test_what_a_copy_does_there(tmp_path: Path) -> None:
     assert Path(alias).read_bytes() == b"second"
     guest.remove(alias)
     guest.remove(str(part))
-    assert not Path(alias).exists() and not part.exists()
+    assert not Path(alias).exists()
+    assert not part.exists()

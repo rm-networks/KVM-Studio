@@ -210,7 +210,9 @@ def test_guest_systems_are_recognised() -> None:
     assert {name: transfer._ostype(name) for name in names} == names
 
 
-@pytest.mark.parametrize("content", [b"", b"\xa5" * 70000, bytes(range(1, 256)) * 1200])
+@pytest.mark.parametrize(
+    "content", [b"", b"\xa5" * 70000, bytes(range(1, 256)) * 1200], ids=["empty", "same", "varied"]
+)
 def test_a_disk_stream_has_one_end(tmp_path: Path, content: bytes) -> None:
     """ESXi refuses a stream without its end, and stops at the first one."""
     raw, vmdk = tmp_path / "a.raw", tmp_path / "a.vmdk"
