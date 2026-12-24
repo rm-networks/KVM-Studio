@@ -60,6 +60,7 @@ export type VmOptionsChange = components["schemas"]["OptionsChange"];
 export type BootDevice = components["schemas"]["BootDevice"];
 export type Reservation = Required<components["schemas"]["Reservation"]>;
 export type NetworkMap = components["schemas"]["NetworkMap"];
+export type LabVm = components["schemas"]["LabVm"];
 export type PortForward = components["schemas"]["PortForward"];
 export type Snapshot = components["schemas"]["Snapshot"];
 export type LostSnapshot = components["schemas"]["LostSnapshot"];
@@ -557,6 +558,12 @@ export const api = {
       ...body,
       stop_vms: stopVms ?? null,
     }),
+  lab: (folder: string) =>
+    request<LabVm[]>("GET", `/api/labs?folder=${encodeURIComponent(folder)}`),
+  setLabPlaces: (vms: Pick<LabVm, "uuid" | "rank" | "pause">[]) =>
+    request<undefined>("PUT", "/api/labs/places", { vms }),
+  labPower: (folder: string, action: "start" | "stop") =>
+    request<TaskInfo>("POST", `/api/labs/${action}`, { folder }),
   networkMap: () => request<NetworkMap>("GET", "/api/networks/map"),
   reservations: (name: string) =>
     request<{ reservations: Reservation[] }>(

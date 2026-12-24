@@ -504,6 +504,11 @@
       "damaged": "Le fichier est abîmé : il ne correspond pas à ses sommes de contrôle. Copiez-le de nouveau.",
       "no_space": "L'espace libre ne suffit pas pour cette machine virtuelle.",
       "failed": "Le disque n'a pas pu être converti."
+    },
+    "lab": {
+      "empty": "Aucune machine virtuelle dans ce dossier.",
+      "stopped_at": "Une machine n'a pas démarré ou ne s'est pas éteinte : les suivantes ont été laissées telles quelles.",
+      "still_running": "Des machines ne se sont pas éteintes après 5 minutes. Les rangs qui restaient sont toujours allumés."
     }
   },
   "about": {
@@ -1865,6 +1870,10 @@
       "image": {
         "add": "Image disque ajoutée",
         "delete": "Image disque supprimée"
+      },
+      "lab": {
+        "start": "Machines du dossier démarrées",
+        "stop": "Machines du dossier éteintes"
       }
     },
     "task": {
@@ -1878,7 +1887,8 @@
       "pve_image": "Image disque",
       "pve_snapshot": "Instantané sur le serveur",
       "guest_files": "Copie d'un fichier",
-      "import": "Import"
+      "import": "Import",
+      "lab": "Machines d'un dossier"
     },
     "taskDone": "{{label}} : terminé",
     "auto": "{{app}}"
@@ -1902,5 +1912,24 @@
       "disk_only": "Un disque seul ne décrit pas sa machine virtuelle : vérifiez le système, la mémoire et le firmware.",
       "no_manifest": "Ce fichier n'a pas de sommes de contrôle : une copie abîmée ne peut pas être détectée."
     }
+  },
+  "lab": {
+    "start": "Démarrer les machines",
+    "stop": "Éteindre les machines",
+    "order": "Ordre de démarrage…",
+    "title": "Ordre de démarrage : {{name}}",
+    "hint": "Les machines de rang 1 démarrent d'abord, puis celles de rang 2 et ainsi de suite. L'arrêt suit l'ordre inverse. La pause laisse à une machine le temps de démarrer avant le rang suivant.",
+    "none": "Aucune machine virtuelle dans ce dossier.",
+    "rank": "Rang",
+    "pause": "Pause ensuite",
+    "last": "En dernier",
+    "seconds_one": "{{count}} s",
+    "seconds_other": "{{count}} s",
+    "starting": "Démarrage de {{name}}",
+    "stopping": "Arrêt de {{name}}",
+    "started": "Les machines de {{name}} sont démarrées",
+    "stopped": "Les machines de {{name}} sont éteintes",
+    "stopIntro": "Demander à toutes les machines virtuelles allumées de « {{name}} » de s'éteindre ? Aucune n'est coupée de force.",
+    "stopConfirm": "Éteindre"
   }
 }

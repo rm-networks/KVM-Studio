@@ -11,6 +11,12 @@ export interface LibraryActions {
   snapshots: (vm: VmSummary) => void;
   /** The folder in the host's file manager; owner only, absent for a LAN guest. */
   openFolder?: (path: string) => void;
+  /** The VMs of a folder together; owner only. */
+  lab?: {
+    start: (path: string) => void;
+    stop: (path: string) => void;
+    order: (path: string) => void;
+  };
   renameFolder: (path: string) => void;
   deleteFolder: (path: string) => void;
   /** With a folder: move right away (drag and drop). Without: ask where. */

@@ -60,6 +60,8 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
         ("POST", r"^/api/scan/import", "vm.scan"),
         ("POST", r"^/api/import", "vm.import"),
         ("DELETE", r"^/api/library/folders", "folder.delete"),
+        ("POST", r"^/api/labs/start", "lab.start"),
+        ("POST", r"^/api/labs/stop", "lab.stop"),
         ("POST", r"^/api/networks", "network.create"),
         ("DELETE", r"^/api/networks/(?P<target>[^/]+)", "network.delete"),
         ("POST", r"^/api/networks/(?:defaults|import)|^/api/setup/networks", "network.create"),
@@ -104,7 +106,7 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
 # Routes that change nothing worth telling: a console, a display order, notes.
 QUIET = re.compile(
     r"^/api/(auth/(link|redeem)|restart|tasks/[^/]+/cancel|library/(order|folders.*)"
-    r"|networks/[^/]+/plan|(scan|import)/plan|vms/[^/]+/(notes|guest-tools.*)"
+    r"|labs/places|networks/[^/]+/plan|(scan|import)/plan|vms/[^/]+/(notes|guest-tools.*)"
     r"|(pve|esxi)/servers/[^/]+/vms/[^/]+/console)$"
 )
 

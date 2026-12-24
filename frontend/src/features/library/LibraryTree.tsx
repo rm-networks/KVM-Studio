@@ -90,6 +90,15 @@ function FolderMenu({ path, children }: { path: string; children: ReactNode }) {
               onSelect={() => actions.openFolder?.(path)}
             />
           )}
+          {actions.lab && (
+            <>
+              <ContextMenu.Separator className="menu-separator" />
+              <MenuItem label={t("lab.start")} onSelect={() => actions.lab?.start(path)} />
+              <MenuItem label={t("lab.stop")} onSelect={() => actions.lab?.stop(path)} />
+              <MenuItem label={t("lab.order")} onSelect={() => actions.lab?.order(path)} />
+              <ContextMenu.Separator className="menu-separator" />
+            </>
+          )}
           {path !== "" && (
             <>
               <MenuItem label={t("menu.rename")} onSelect={() => actions.renameFolder(path)} />

@@ -504,6 +504,11 @@
       "damaged": "The file is damaged: it does not match its checksums. Copy it again.",
       "no_space": "There is not enough free space for this virtual machine.",
       "failed": "The disk could not be converted."
+    },
+    "lab": {
+      "empty": "No virtual machine in this folder.",
+      "stopped_at": "A machine did not start or shut down: the next ones were left as they were.",
+      "still_running": "Some machines are still on after 5 minutes. The ranks that were left are still running."
     }
   },
   "about": {
@@ -1865,6 +1870,10 @@
       "image": {
         "add": "Disc image added",
         "delete": "Disc image deleted"
+      },
+      "lab": {
+        "start": "Machines of the folder started",
+        "stop": "Machines of the folder shut down"
       }
     },
     "task": {
@@ -1878,7 +1887,8 @@
       "pve_image": "Disc image",
       "pve_snapshot": "Snapshot on the server",
       "guest_files": "Copy of a file",
-      "import": "Import"
+      "import": "Import",
+      "lab": "Machines of a folder"
     },
     "taskDone": "{{label}}: done",
     "auto": "{{app}}"
@@ -1902,5 +1912,24 @@
       "disk_only": "A disk alone does not describe its virtual machine: check the system, the memory and the firmware.",
       "no_manifest": "This file has no checksums: a damaged copy cannot be detected."
     }
+  },
+  "lab": {
+    "start": "Start the Machines",
+    "stop": "Shut Down the Machines",
+    "order": "Start Order…",
+    "title": "Start order: {{name}}",
+    "hint": "Machines of rank 1 start first, then those of rank 2 and so on. They shut down in the opposite order. The pause leaves a machine the time to start before the next rank.",
+    "none": "No virtual machine in this folder.",
+    "rank": "Rank",
+    "pause": "Pause after",
+    "last": "Last",
+    "seconds_one": "{{count}} s",
+    "seconds_other": "{{count}} s",
+    "starting": "Starting {{name}}",
+    "stopping": "Shutting down {{name}}",
+    "started": "The machines of {{name}} are started",
+    "stopped": "The machines of {{name}} are off",
+    "stopIntro": "Ask every running virtual machine of \"{{name}}\" to shut down? None is powered off by force.",
+    "stopConfirm": "Shut Down"
   }
 }

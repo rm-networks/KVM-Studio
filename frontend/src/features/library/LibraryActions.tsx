@@ -4,10 +4,12 @@ import { useTranslation } from "react-i18next";
 import { api, type LibraryInfo, type TidyPlan, type VmSummary } from "../../api/client";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useNotifier } from "../../components/notifier";
+import { useTasks } from "../../components/taskContext";
 import { baseName } from "../../platform/paths";
 import { DeleteFolderDialog } from "./DeleteFolderDialog";
 import { FolderNameDialog } from "./FolderNameDialog";
 import { type LibraryActions, LibraryActionsContext } from "./libraryActionsContext";
+import { LabDialog } from "./LabDialog";
 import { MoveFolderDialog } from "./MoveFolderDialog";
 import { MoveVmDialog } from "./MoveVmDialog";
 import { parentOf } from "./tree";
@@ -16,6 +18,8 @@ type Pending =
   | { kind: "new"; parent: string }
   | { kind: "rename"; path: string }
   | { kind: "delete"; path: string }
+  | { kind: "labOrder"; path: string }
+  | { kind: "labStop"; path: string }
   | { kind: "move"; vm: VmSummary; importFiles: boolean }
   | { kind: "moveFolder"; path: string; parent: string; before: string | null }
   | { kind: "tidy"; vm: VmSummary; plan: TidyPlan }
@@ -41,6 +45,24 @@ export function LibraryActionsProvider({
   const { notify, notifyError } = useNotifier();
   const [pending, setPending] = useState<Pending>(null);
   const available = Boolean(library?.root);
+  const { track } = useTasks();
+  const labName = useCallback(
+    (path: string) => (path ? baseName(path) : t("library.myComputer")),
+    [t],
+  );
+  const labPower = useCallback(
+    (path: string, action: "start" | "stop") =>
+      api
+        .labPower(path, action)
+        .then((task) =>
+          track(
+            task,
+            t(action === "start" ? "lab.starting" : "lab.stopping", { name: labName(path) }),
+            t(action === "start" ? "lab.started" : "lab.stopped", { name: labName(path) }),
+          ),
+        ),
+    [labName, t, track],
+  );
 
   const move = useCallback(
     (vm: VmSummary, folder: string) => {
@@ -64,6 +86,15 @@ export function LibraryActionsProvider({
               .catch((err: unknown) =>
                 notifyError(t("library.openFolderFailed", { name: path || library?.root }), err),
               );
+          }
+        : undefined,
+      lab: hostFiles
+        ? {
+            start: (path) => {
+              labPower(path, "start").catch((err: unknown) => notifyError(labName(path), err));
+            },
+            stop: (path) => setPending({ kind: "labStop", path }),
+            order: (path) => setPending({ kind: "labOrder", path }),
           }
         : undefined,
       renameFolder: (path) => setPending({ kind: "rename", path }),
@@ -101,7 +132,7 @@ export function LibraryActionsProvider({
           );
       },
     }),
-    [available, hostFiles, move, library, notifyError, onNewVm, onSnapshots, t],
+    [available, hostFiles, labName, labPower, move, library, notifyError, onNewVm, onSnapshots, t],
   );
 
   const close = () => setPending(null);
@@ -133,6 +164,23 @@ export function LibraryActionsProvider({
           onSubmit={(name) => api.renameFolder(pending.path, name).then(close)}
           onClose={close}
         />
+      )}
+      {pending?.kind === "labOrder" && (
+        <LabDialog
+          folder={pending.path}
+          title={t("lab.title", { name: labName(pending.path) })}
+          onClose={close}
+        />
+      )}
+      {pending?.kind === "labStop" && (
+        <ConfirmDialog
+          title={t("lab.stop")}
+          confirmLabel={t("lab.stopConfirm")}
+          onConfirm={() => labPower(pending.path, "stop")}
+          onClose={close}
+        >
+          <p>{t("lab.stopIntro", { name: labName(pending.path) })}</p>
+        </ConfirmDialog>
       )}
       {pending?.kind === "delete" && <DeleteFolderDialog path={pending.path} onClose={close} />}
       {pending?.kind === "moveFolder" && (
