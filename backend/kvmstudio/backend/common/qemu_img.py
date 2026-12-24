@@ -20,6 +20,8 @@ from pathlib import Path
 from typing import Any, Literal
 
 TIMEOUT = 30
+# For a disk about to be used: a large copy that just ended keeps the storage busy.
+PATIENT = 300
 # A console program started by a window must not open a console on Windows.
 NO_WINDOW: int = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 MAX_CHAIN = 64
@@ -67,7 +69,10 @@ def format_from_name(path: Path | str) -> str:
 
 
 def backing_chain(
-    path: Path, fmt: str, stop: Callable[[Path], bool] | None = None
+    path: Path,
+    fmt: str,
+    stop: Callable[[Path], bool] | None = None,
+    timeout: float = TIMEOUT,
 ) -> list[tuple[str, str]] | None:
     """The backing files below path and their formats, top first; None if unreadable.
 
@@ -79,7 +84,7 @@ def backing_chain(
     chain: list[tuple[str, str]] = []
     current, current_fmt = path, fmt
     while current_fmt == "qcow2":
-        info = image_info(current, "qcow2")
+        info = image_info(current, "qcow2", timeout)
         if info is None:
             return None
         backing = info.get("full-backing-filename") or info.get("backing-filename")
@@ -98,10 +103,13 @@ def backing_chain(
 
 
 def backing_files(
-    path: Path, fmt: str, stop: Callable[[Path], bool] | None = None
+    path: Path,
+    fmt: str,
+    stop: Callable[[Path], bool] | None = None,
+    timeout: float = TIMEOUT,
 ) -> list[str] | None:
     """Absolute paths of the backing chain below path, or None if unreadable."""
-    chain = backing_chain(path, fmt, stop)
+    chain = backing_chain(path, fmt, stop, timeout)
     return None if chain is None else [name for name, _fmt in chain]
 
 
@@ -126,9 +134,11 @@ def _as(fmt: str | None) -> list[str]:
     return ["-f", fmt] if fmt else []
 
 
-def image_info(path: Path | str, fmt: str | None) -> dict[str, Any] | None:
+def image_info(
+    path: Path | str, fmt: str | None, timeout: float = TIMEOUT
+) -> dict[str, Any] | None:
     try:
-        info = json.loads(_run(["info", "--output=json", "-U", *_as(fmt), str(path)]))
+        info = json.loads(_run(["info", "--output=json", "-U", *_as(fmt), str(path)], timeout))
     except (QemuImgError, subprocess.SubprocessError, OSError, ValueError):
         return None
     return info if isinstance(info, dict) else None

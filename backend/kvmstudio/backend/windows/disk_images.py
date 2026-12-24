@@ -40,7 +40,8 @@ def format_of(store: Store, path: Path) -> str:
 
 def checked_chain(path: Path, fmt: str, config: Config, *, confined: bool) -> list[tuple[str, str]]:
     """The backing files of a disk about to be used or copied, allowed for this person."""
-    chain = qemu_img.backing_chain(path, fmt, stop=rules.chain_stop(config, confined=confined))
+    stop = rules.chain_stop(config, confined=confined)
+    chain = qemu_img.backing_chain(path, fmt, stop, qemu_img.PATIENT)
     if chain is None:
         raise Invalid("disk.unreadable_image", f"{path} is not a readable {fmt} image")
     names = [name for name, _fmt in chain]

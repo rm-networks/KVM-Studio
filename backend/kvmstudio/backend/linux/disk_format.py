@@ -61,7 +61,8 @@ def checked_chain(path: Path, fmt: str, config: Config, *, confined: bool) -> li
     The owner may use any base, the chain is only logged. For a guest, every
     file of the chain must be in the library; nothing outside it is opened.
     """
-    chain = qemu_img.backing_files(path, fmt, stop=rules.chain_stop(config, confined=confined))
+    stop = rules.chain_stop(config, confined=confined)
+    chain = qemu_img.backing_files(path, fmt, stop, qemu_img.PATIENT)
     if chain is None:
         raise Invalid("disk.unreadable_image", f"{path} is not a readable {fmt} image")
     if chain:

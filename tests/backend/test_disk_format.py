@@ -19,7 +19,7 @@ from fastapi.testclient import TestClient
 from lxml import etree
 
 from kvmstudio.backend.common import qemu_img
-from kvmstudio.backend.linux import clone, create, disks, scan
+from kvmstudio.backend.linux import clone, create, disk_format, disks, scan
 from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.backend.types import ExistingMode
 from kvmstudio.config import Config
@@ -345,3 +345,11 @@ def test_library_import_copies_a_raw_disk_as_raw(
     copy = library / "test-imp" / "test-imp.raw"
     assert not holds_secret(copy)
     assert driver_type(disk_elements(conn, "test-imp")[0]) == "raw"
+
+
+def test_a_new_disk_is_read_patiently(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A large copy that just ended keeps the storage busy: it is not a damaged image."""
+    monkeypatch.setattr(qemu_img, "TIMEOUT", 0.0001)
+    image = tmp_path / "a.qcow2"
+    qemu_img._run(["create", "-q", "-f", "qcow2", str(image), "1M"], timeout=30)
+    assert disk_format.checked_chain(image, "qcow2", Config(), confined=False) == []
