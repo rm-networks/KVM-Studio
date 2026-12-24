@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from kvmstudio.backend import Conflict
+from kvmstudio.backend import Conflict, Failed
 from kvmstudio.backend.windows import local_socket
 from kvmstudio.backend.windows.command import Sockets
 from kvmstudio.backend.windows.switch import Forward, Switch, Uplink
@@ -157,6 +157,14 @@ def test_a_card_is_plugged_while_another_vm_talks(folder: Path, nat: Switch) -> 
 def test_dhcp_gives_the_first_address_of_the_range(folder: Path, nat: Switch) -> None:
     nat.plug(A)
     assert Cable(folder, A).dhcp_offer() == "192.168.108.128"
+
+
+def test_a_card_that_cannot_listen_is_told(folder: Path, nat: Switch) -> None:
+    Sockets(folder, "").card(A).mkdir()
+    with pytest.raises(Failed):
+        nat.plug(A)
+    nat.plug(B)
+    assert Cable(folder, B).dhcp_offer() == "192.168.108.128"
 
 
 def test_a_network_without_address_gives_none(folder: Path) -> None:

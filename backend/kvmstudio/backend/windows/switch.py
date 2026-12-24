@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import contextlib
 import ipaddress
+import re
 import subprocess
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,6 +25,8 @@ from .qmp import Qmp, QmpClosed, QmpError
 
 HUB = 1
 UPLINK = "uplink"
+LISTEN_S = 10.0
+LISTEN_POLL_S = 0.005
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,14 +133,28 @@ class Switch:
         try:
             self._qmp.execute("netdev_add", **netdev)
             if netdev["type"] == "stream":
-                # QEMU ends when a frame comes before it listens there. Down, the end takes
-                # none; QEMU puts it up when the VM connects.
-                self._qmp.execute("set_link", name=name, up=False)
+                self._wait_for_listening(name)
             self._qmp.execute(
                 "netdev_add", type="hubport", id=f"hub-{name}", hubid=HUB, netdev=name
             )
         except (QmpError, QmpClosed) as exc:
             raise Failed("libvirt.error", str(exc)) from exc
+
+    def _wait_for_listening(self, name: str) -> None:
+        """QEMU says yes before it listens, and ends if a frame or a removal comes first."""
+        state = re.compile(rf"\b{re.escape(name)}: index=\d+,type=stream,(.*)")
+        end = time.monotonic() + LISTEN_S
+        while True:
+            found = state.search(self._monitor("info network"))
+            said = found[1].strip() if found else "gone"
+            if said != "initializing":
+                break
+            if time.monotonic() > end:
+                raise Failed("libvirt.error", f"{name}: not listening after {LISTEN_S:.0f} s")
+            time.sleep(LISTEN_POLL_S)
+        if said == "gone" or said.startswith("error"):
+            self._leave(name)
+            raise Failed("libvirt.error", f"{name}: {said}")
 
     def _leave(self, name: str) -> None:
         for part in (f"hub-{name}", name):
