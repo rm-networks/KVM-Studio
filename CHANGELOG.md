@@ -25,6 +25,11 @@ Better:
   computer uses stays with it; a keyboard or a mouse asks first.
 - Each file of a release has an attestation of the build it comes from.
 
+Fixed:
+
+- On Windows, a Linux VM stopped as soon as it started on the Intel processors that have
+  the AMX instructions (recent Xeon). They are no longer announced to VMs.
+
 The single guest password of former versions becomes the account "guest". A KVM Studio
 older than 1.2.1 connects with that account.
 

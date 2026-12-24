@@ -13,6 +13,7 @@ Run $setup "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/TASKS=", "/LOG=$e
 & "$app\kvm-studio.cmd" --version
 if ($LASTEXITCODE) { throw "the application does not run" }
 & "$app\kvm-studio.cmd" --check
+(Get-CimInstance Win32_Processor)[0].Name  # some faults are those of one processor
 & "$app\python\python.exe" .github\scripts\windows-smoke.py
 if ($LASTEXITCODE) { throw "the application does not work" }
 

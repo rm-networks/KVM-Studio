@@ -22,6 +22,7 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Test | Result |
 | --- | --- |
 | Copies from and to Proxmox VE and ESXi, network cut for 40 s in the middle | go on, disks identical, nothing left behind |
+| Windows on a Xeon 6973P-C, which has AMX | Linux stopped at boot with AMX announced to it; without, it reaches its prompt in 9 seconds |
 | Bridged on Windows 10: address asked to a real DHCP server, then 3000 large packets to the gateway and back | address given, 3000 out of 3000 come back; the network of the computer works before, during and after; nothing left running |
 | Speed of the same | 10 Mbit/s each way, in a test machine whose own network stack reached 21 Mbit/s one way. Not measured on a real computer |
 | Accounts over HTTPS: one that uses, one that only looks | the second sees the console, but its keys do not arrive and every change is refused |

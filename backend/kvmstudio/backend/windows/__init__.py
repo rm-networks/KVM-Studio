@@ -93,6 +93,11 @@ class Uninstall:
         raise Unsupported("uninstall.from_settings", "Remove KVM Studio in the Settings of Windows")
 
 
+# The processor of the computer, without AMX: on the Intel processors that have it,
+# QEMU announces it but not the state that goes with it, and Linux stops at once.
+HOST_CPU = "host,-amx-tile,-amx-int8,-amx-bf16,-amx-fp16"
+
+
 class WindowsBackend:
     capabilities = CAPABILITIES
 
@@ -107,7 +112,7 @@ class WindowsBackend:
             accelerator = system.accelerator()
             if accelerator is None:
                 return Engine("tcg", "max", programs.firmware)
-            return Engine(accelerator, cpu or "host", programs.firmware)
+            return Engine(accelerator, cpu or HOST_CPU, programs.firmware)
 
         def subnets() -> list[tuple[str, ipaddress.IPv4Network]]:
             return [(name, interface.network) for name, interface in system.addresses()]
