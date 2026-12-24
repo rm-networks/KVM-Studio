@@ -162,6 +162,9 @@ sudo systemctl enable --now libvirtd.socket
 sudo usermod -aG libvirt "$USER"
 ```
 
+The firmware Arch packages holds no Secure Boot keys: untick Secure Boot when you create
+a VM.
+
 `sudo pacman -R kvm-studio` removes the package files; VMs, networks and settings stay.
 
 ## System updates

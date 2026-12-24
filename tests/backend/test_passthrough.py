@@ -148,11 +148,11 @@ def _give(folder: Path) -> None:
 @pytest.fixture
 def config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Config:
     home = tmp_path / "home"
-    for name in ("work", "vms/web", "iso"):
+    for name in ("work", "KVM-Studio/VM/web", "iso"):
         (home / name).mkdir(parents=True)
     monkeypatch.setattr(Path, "home", lambda: home)
     config = Config()
-    config.storage.vm_default_location = home / "vms"
+    config.storage.vm_default_location = home  # the library is in KVM-Studio, there
     config.iso_libraries = [IsoLibrary(name="ISO", path=home / "iso")]
     _give(home)
     monkeypatch.setattr(os, "getuid", lambda: PERSON)
@@ -164,13 +164,13 @@ def test_which_folders_can_be_shared(config: Config, tmp_path: Path) -> None:
     assert folders.check_folder(config, str(home / "work")) == (home / "work", False)
     # ISO libraries are only read, whoever asks.
     assert folders.check_folder(config, str(home / "iso")) == (home / "iso", True)
-    (home / "work" / "way").symlink_to(home / "vms")
+    (home / "work" / "way").symlink_to(home / "KVM-Studio")
     for path, error in (
         (str(home), Denied),
         (str(tmp_path), Denied),
         ("/etc", Denied),
-        (str(home / "vms"), Denied),
-        (str(home / "vms" / "web"), Denied),
+        (str(home / "KVM-Studio"), Denied),
+        (str(home / "KVM-Studio" / "VM" / "web"), Denied),
         (str(home / "work" / "way"), Denied),
         (str(home / "none"), NotFound),
         ("work", Invalid),

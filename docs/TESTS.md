@@ -33,7 +33,7 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | USB: storage and keyboard connected to a running VM, then taken back | works |
 | USB: mounted storage, network card that is up | refused |
 | APT, DNF and pacman repositories added on Debian 13, Fedora 45 and Arch Linux | signatures accepted, package downloaded |
-| Package on Arch Linux, in a container | installs, starts, leaves nothing behind |
+| Arch Linux, in a virtual machine | networks made, a VM with UEFI and TPM runs, snapshot, shared folder |
 
 The PCI and USB devices were those of a virtual machine used as a computer, not real
 hardware. No graphics card was given to a VM.
@@ -68,7 +68,6 @@ hardware. No graphics card was given to a VM.
 
 - A graphics card given to a VM, and a real USB device other than storage.
 - A shared folder in a Windows guest.
-- VMs on a real Arch Linux computer.
 - Npcap over a real network card.
 - Windows 11.
 - Clusters of Proxmox VE with several nodes, and versions older than 9.

@@ -18,6 +18,7 @@ import libvirt
 from lxml import etree
 
 from ...config import Config
+from ...paths import library_root
 from ..errors import Conflict, Denied, Invalid, NotFound, Unsupported
 from ..types import SharedFolder
 from .connection import LibvirtConnection
@@ -57,7 +58,7 @@ def check_folder(config: Config, path: str) -> tuple[Path, bool]:
     # Keys, passwords and settings are there: a folder inside is enough.
     if Path.home().resolve().is_relative_to(folder):
         raise Denied("folder.home", f"{folder} holds the whole home folder")
-    root = config.storage.vm_default_location
+    root = library_root(config)
     if root is not None:
         library = root.resolve()
         # A guest would rewrite the disks of the others.
