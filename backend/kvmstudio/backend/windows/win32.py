@@ -137,6 +137,7 @@ _HARDWARE, _FILTER = 1, 2
 
 _iphlpapi.FreeMibTable.argtypes = [ctypes.c_void_p]
 _iphlpapi.FreeMibTable.restype = None
+_kernel32.GetTickCount64.restype = ctypes.c_uint64
 _kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 _kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
 _kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
@@ -272,6 +273,9 @@ class Win32System:
         status.length = ctypes.sizeof(status)
         _kernel32.GlobalMemoryStatusEx(ctypes.byref(status))
         return status.total - status.available, status.total
+
+    def uptime(self) -> int:
+        return int(_kernel32.GetTickCount64()) // 1000
 
     def addresses(self) -> list[tuple[str, ipaddress.IPv4Interface]]:
         names = dict(socket.if_nameindex()) | {a.index: a.name for a in self.adapters()}

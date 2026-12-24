@@ -25,7 +25,7 @@ router = APIRouter(prefix="/peers", tags=["peers"])
 # What our interface asks of a peer for its VMs. The peer refuses the rest to
 # a guest anyway; its own connections and sessions are none of our business.
 RELAYED = re.compile(
-    r"^(vms|isos|networks|host|library|library/folders|library/order|profiles|profiles/guess|"
+    r"^(vms|isos|networks|host|host/summary|library|library/folders|library/order|profiles|profiles/guess|"
     r"vms/[^/]+(/.*)?|library/folders/[a-z-]+|tasks/[^/]+(/cancel)?)$"
 )
 

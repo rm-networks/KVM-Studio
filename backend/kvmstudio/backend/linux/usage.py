@@ -84,4 +84,5 @@ class UsageMeter:
             disk_total=(disk.f_blocks - disk.f_bfree + disk.f_bavail) * disk.f_frsize,
             processor=self._processor,
             network=self._network.rates(),
+            uptime=int(float((self._proc / "uptime").read_text().split()[0])),
         )

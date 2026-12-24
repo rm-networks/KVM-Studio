@@ -2018,6 +2018,8 @@
     "unverified": "Leur contenu n'a pas pu être comparé."
   },
   "peers": {
+    "versionValue": "{{app}} {{version}}",
+    "noSummary": "Le {{app}} de cet ordinateur est antérieur à la version 1.2.5 : il n'indique pas son activité. Ses machines virtuelles fonctionnent comme avant.",
     "title": "Autres ordinateurs",
     "kind": "{{app}} d'un autre ordinateur",
     "intro": "Utilisez les machines virtuelles d'un collègue depuis ici. Sur son ordinateur, le partage sur le réseau local doit être activé (Préférences, Interface).",

@@ -1,4 +1,3 @@
-import { Cpu, Database, HardDrive, MemoryStick } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -10,13 +9,9 @@ import {
   type PveLogRow,
   type PveServer,
   type PveTask,
-  type PveUsage,
 } from "../../api/client";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
-import { Meter } from "../../components/Meter";
-import { useCoresOf } from "../../components/useCoresOf";
-import { formatUse } from "../../i18n/units";
 import { useNotifier } from "../../components/notifier";
 import { socketUrl } from "../console/socketUrl";
 import { TerminalView } from "../console/SerialConsole";
@@ -25,6 +20,8 @@ import { EsxiNetworks } from "./EsxiNetworks";
 import { ImagesPanel } from "./ImagesPanel";
 import { NetworksPanel } from "./NetworksPanel";
 import { usePve } from "./pveContext";
+import { UsageView } from "./UsageView";
+import { useUsage } from "./useUsage";
 import { asError } from "./useNode";
 import "../vm/VmTab.css";
 import "../vm-settings/VmSettings.css";
@@ -47,35 +44,8 @@ interface PanelProps {
 function Summary({ server, node, active }: PanelProps & { active: boolean }) {
   const { t } = useTranslation();
   const { notify, notifyError } = useNotifier();
-  const cores = useCoresOf();
-  const [usage, setUsage] = useState<PveUsage | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
-
-  useEffect(() => {
-    if (!active) return;
-    let gone = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const read = async () => {
-      if (document.visibilityState !== "hidden") {
-        try {
-          const found = await api.pveUsage(server.id, node);
-          if (gone) return;
-          setUsage(found);
-          setError(null);
-        } catch (err) {
-          if (gone) return;
-          setError(asError(err));
-        }
-      }
-      timer = setTimeout(() => void read(), REFRESH_MS);
-    };
-    void read();
-    return () => {
-      gone = true;
-      clearTimeout(timer);
-    };
-  }, [server.id, node, active]);
-
+  const read = useCallback(() => api.pveUsage(server.id, node), [server.id, node]);
+  const { usage, error } = useUsage(read, active);
   const acceptImports = (storage: string) =>
     api.pveAcceptImports(server.id, storage).then(
       () => notify(t("pve.importsAccepted", { storage })),
@@ -83,87 +53,34 @@ function Summary({ server, node, active }: PanelProps & { active: boolean }) {
     );
 
   if (!usage) return error ? <ErrorMessage error={error} /> : <p>{t("library.loading")}</p>;
-  const hours = Math.floor(usage.uptime / 3600);
   const imports = usage.storages.some((s) => s.content.includes("import"));
   const candidate = usage.storages.find((s) => FILE_STORAGES.includes(s.type));
   return (
     <>
       {error && <ErrorMessage error={error} />}
-      <section className="usage" aria-label={node}>
-        <Meter
-          icon={Cpu}
-          label={t("home.cpu")}
-          percent={usage.cpu_percent}
-          {...cores(usage.cpu_cores, usage.cpus)}
-        />
-        <Meter
-          icon={MemoryStick}
-          label={t("home.memory")}
-          percent={(100 * usage.memory_used) / usage.memory_total}
-          detail={formatUse(usage.memory_used, usage.memory_total)}
-        />
-        {usage.disk_total > 0 && (
-          <Meter
-            icon={HardDrive}
-            label={t("pve.systemDisk")}
-            percent={(100 * usage.disk_used) / usage.disk_total}
-            detail={formatUse(usage.disk_used, usage.disk_total)}
-          />
+      <UsageView
+        name={node}
+        usage={usage}
+        version={t(isEsxiId(server.id) ? "esxi.versionValue" : "pve.versionValue", {
+          version: usage.version,
+        })}
+      >
+        {!imports && candidate && (
+          <tr>
+            <td>{t("pve.imports")}</td>
+            <td>
+              <p className="muted">{t("pve.importsOff")}</p>
+              <button
+                type="button"
+                className="button"
+                onClick={() => void acceptImports(candidate.name)}
+              >
+                {t("pve.acceptImportsOn", { storage: candidate.name })}
+              </button>
+            </td>
+          </tr>
         )}
-      </section>
-      <section className="usage" aria-label={t("pve.storages")}>
-        <h2 className="usage-title">{t("pve.storages")}</h2>
-        {usage.storages.map((s) => (
-          <Meter
-            key={s.name}
-            icon={Database}
-            label={s.name}
-            percent={s.total ? (100 * s.used) / s.total : 0}
-            detail={formatUse(s.used, s.total)}
-          />
-        ))}
-      </section>
-      <table className="facts">
-        <tbody>
-          <tr>
-            <td>{t("pve.version")}</td>
-            <td>
-              {t(isEsxiId(server.id) ? "esxi.versionValue" : "pve.versionValue", {
-                version: usage.version,
-              })}
-            </td>
-          </tr>
-          <tr>
-            <td>{t("pve.cpuModel")}</td>
-            <td>{usage.cpu_model}</td>
-          </tr>
-          <tr>
-            <td>{t("pve.uptime")}</td>
-            <td>
-              {t("pve.uptimeValue", {
-                days: Math.floor(hours / 24),
-                hours: hours % 24,
-                minutes: Math.floor(usage.uptime / 60) % 60,
-              })}
-            </td>
-          </tr>
-          {!imports && candidate && (
-            <tr>
-              <td>{t("pve.imports")}</td>
-              <td>
-                <p className="muted">{t("pve.importsOff")}</p>
-                <button
-                  type="button"
-                  className="button"
-                  onClick={() => void acceptImports(candidate.name)}
-                >
-                  {t("pve.acceptImportsOn", { storage: candidate.name })}
-                </button>
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+      </UsageView>
     </>
   );
 }

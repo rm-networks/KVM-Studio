@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ApiError, api, isPeerId, type UsbDevice, type VmSummary } from "../api/client";
+import { ApiError, api, isPeerId, isPeerTab, type UsbDevice, type VmSummary } from "../api/client";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { NotificationProvider } from "../components/Notifications";
 import { useTasks } from "../components/taskContext";
@@ -53,7 +53,8 @@ import { remoteAllows, remoteMenu } from "../features/pve/pveMenu";
 import { ServerTab } from "../features/pve/ServerTab";
 import { PveVmTab } from "../features/pve/PveVmTab";
 import { usePveServers } from "../features/pve/usePveServers";
-import { PeersContext } from "../features/peers/peersContext";
+import { PeersContext, findPeer } from "../features/peers/peersContext";
+import { PeerTab } from "../features/peers/PeerTab";
 import { usePeers } from "../features/peers/usePeers";
 import { type PowerTarget, vmAllows } from "../features/vm/power";
 import { useVmActions } from "../features/vm/vmActionsContext";
@@ -294,6 +295,7 @@ function MainWindow() {
       vmByUuid.get(uuid)?.name ??
       findRemote(pve, uuid)?.vm.name ??
       knownNames.get(uuid) ??
+      findPeer(peers, uuid)?.host ??
       tabNames.get(uuid) ??
       "",
   }));
@@ -598,6 +600,8 @@ function MainWindow() {
                             <ServerTab server={findServer(pve, uuid)} active={uuid === activeTab} />
                           ) : isRemoteTab(uuid) ? (
                             <PveVmTab remote={findRemote(pve, uuid)} />
+                          ) : isPeerTab(uuid) ? (
+                            <PeerTab peer={findPeer(peers, uuid)} active={uuid === activeTab} />
                           ) : (
                             <VmTab
                               vm={vmByUuid.get(uuid)}

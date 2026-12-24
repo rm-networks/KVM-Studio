@@ -14,6 +14,7 @@ def test_figures_of_proc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     )
     _host(tmp_path, ["0"], {})
     (tmp_path / "net/dev").write_text("Inter-|\n face |\n")
+    (tmp_path / "uptime").write_text("90061.52 100.00\n")
     stat = tmp_path / "stat"
     stat.write_text("cpu  100 0 100 700 100 0 0 0 50 0\ncpu0 1 1\n")
     # Between the two readings: 60 busy ticks, 40 idle ones.
@@ -26,6 +27,7 @@ def test_figures_of_proc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     assert found.cpu_percent == 60.0
     assert (found.memory_used, found.memory_total) == (600 * 1024, 1000 * 1024)
     assert found.network is None
+    assert found.uptime == 90061
     assert 0 < found.disk_used <= found.disk_total
     # Asked again at once: the same figure, not a reading of a few ticks.
     stat.write_text("cpu  150 0 110 731 110 0 0 0 80 0\n")

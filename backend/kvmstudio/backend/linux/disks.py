@@ -83,9 +83,7 @@ def expand(conn: LibvirtConnection, config: Config, uuid: str, target: str, gib:
     current = size(conn, config, uuid, target).capacity
     wanted = gib * GIB
     if not 0 < gib <= MAX_GIB or wanted <= current:
-        raise Invalid(
-            "disk.not_larger", f"the new size must be larger than {current / GIB:.1f} GB"
-        )
+        raise Invalid("disk.not_larger", f"the new size must be larger than {current / GIB:.1f} GB")
     if active:
         conn.run(
             lambda c: c.lookupByUUIDString(uuid).blockResize(

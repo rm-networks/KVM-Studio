@@ -890,7 +890,14 @@ class FakePlatform:
 
     def usage(self, folder: Path) -> HostUsage:
         return HostUsage(
-            12.5, 4 * GIB, 16 * GIB, 100 * GIB, 400 * GIB, Processor("Fake CPU", 8, 16), (1000, 500)
+            12.5,
+            4 * GIB,
+            16 * GIB,
+            100 * GIB,
+            400 * GIB,
+            Processor("Fake CPU", 8, 16),
+            (1000, 500),
+            uptime=3600,
         )
 
     def host_addresses(self) -> list[str]:

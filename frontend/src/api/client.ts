@@ -5,6 +5,7 @@ import { getToken } from "./token";
 export type AppInfo = components["schemas"]["AppInfo"];
 export type AuthMe = components["schemas"]["Me"];
 export type HostUsage = components["schemas"]["HostUsage"];
+export type HostSummary = components["schemas"]["HostSummary"];
 export type SharingState = components["schemas"]["SharingState"];
 export type DiskSize = components["schemas"]["DiskSize"];
 export type DiskCreate = components["schemas"]["DiskCreate"];
@@ -180,6 +181,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 const PEER_ID = /^kvm:([0-9a-f]+):(.*)$/;
 export const peerScope = (peer: string) => `kvm:${peer}:`;
 export const isPeerId = (id: string) => PEER_ID.test(id);
+/** The tab of the other computer itself: its scope, without a VM. */
+export const isPeerTab = (id: string) => PEER_ID.exec(id)?.[2] === "";
 
 /** Where to ask: this computer, or the KVM Studio an id belongs to. */
 function rootOf(id?: string): { root: string; rest: string } {
@@ -330,6 +333,8 @@ export const api = {
       scoped(`/profiles/guess?iso=${encodeURIComponent(iso)}`, scope),
     ),
   hostUsage: () => request<HostUsage>("GET", "/api/host/usage"),
+  /** Of another computer too, with the rights of a guest there. */
+  hostSummary: (scope?: string) => request<HostSummary>("GET", scoped("/host/summary", scope)),
   host: (scope?: string) => request<HostCapabilities>("GET", scoped("/host", scope)),
   createVm: (body: NewVmRequest, scope?: string) =>
     request<{ uuid: string }>("POST", scoped("/vms", scope), body).then(({ uuid }) => ({

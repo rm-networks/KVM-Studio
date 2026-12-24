@@ -46,6 +46,9 @@ class FakeSystem:
     def memory(self) -> tuple[int, int]:
         return 4 * 1024**3, 16 * 1024**3
 
+    def uptime(self) -> int:
+        return 3600
+
     def addresses(self) -> list[tuple[str, ipaddress.IPv4Interface]]:
         return [("Ethernet", ipaddress.IPv4Interface("10.20.0.5/24"))]
 

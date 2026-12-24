@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 
-import type { PeerInfo, VmSummary } from "../../api/client";
+import { peerScope, type PeerInfo, type VmSummary } from "../../api/client";
 import { type MenuEntry, item, sep } from "../../components/menuModel";
 
 import type { Away } from "../pve/away";
@@ -29,6 +29,10 @@ export interface PeersActions {
 export const PeersContext = createContext<PeersActions | null>(null);
 
 export const usePeersContext = () => useContext(PeersContext);
+
+/** The other computer a tab shows, rather than one of its VMs. */
+export const findPeer = (peers: PeersActions | null, tab: string): PeerInfo | null =>
+  peers?.peers.find((p) => peerScope(p.id) === tab) ?? null;
 
 export function peerMenu(
   peer: PeerInfo,

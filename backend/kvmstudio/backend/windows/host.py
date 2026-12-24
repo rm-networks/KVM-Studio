@@ -93,6 +93,7 @@ class Platform:
             disk_total=disk.total,
             processor=self._processor,
             network=self._network.rates(),
+            uptime=self._system.uptime(),
         )
 
     def listening_ports(self) -> dict[str, list[int]]:

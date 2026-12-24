@@ -8,7 +8,7 @@ import {
 import { type DragEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { PeerInfo, VmSummary } from "../../api/client";
+import { peerScope, type PeerInfo, type VmSummary } from "../../api/client";
 import type { MenuEntry } from "../../components/menuModel";
 import { DRAG_TYPE, PEER_TYPE, SERVER_TYPE } from "../library/drag";
 import { RowMenu } from "../library/RowMenu";
@@ -90,6 +90,9 @@ export function PeerTree({
           if (!next.delete(peer.id)) next.add(peer.id);
           setClosed(next);
         };
+        const id = peerScope(peer.id);
+        const here = id === active;
+        const show = () => (peer.connected ? onOpen(id, peer.host) : peers.connect(peer));
         const silent = peer.connected && peers.away.has(peer.id);
         const state = !peer.connected
           ? ` (${t("pve.disconnected")})`
@@ -100,11 +103,14 @@ export function PeerTree({
           <li key={peer.id} role="none">
             <RowMenu entries={[...peerMenu(peer, peers, t), ...menu(peer.id)]}>
               <div
-                className={dropOn === peer.id ? "tree-row drop-target" : "tree-row"}
+                className={["tree-row", here && "selected", dropOn === peer.id && "drop-target"]
+                  .filter(Boolean)
+                  .join(" ")}
                 {...(peer.connected ? dropProps(peer) : {})}
                 role="treeitem"
                 aria-level={depth + 1}
                 aria-expanded={open}
+                aria-selected={here}
                 tabIndex={0}
                 draggable
                 onDragStart={(e) => {
@@ -113,10 +119,18 @@ export function PeerTree({
                 }}
                 style={{ paddingLeft: 4 + depth * 16 }}
                 title={`${t("peers.kind")}, ${peer.host}:${peer.port}${state}`}
-                onClick={toggle}
-                onKeyDown={(e) => onRowKey(e, toggle)}
+                onClick={show}
+                onKeyDown={(e) => onRowKey(e, show)}
               >
-                <span className="tree-twisty">{open ? <ChevronDown /> : <ChevronRight />}</span>
+                <span
+                  className="tree-twisty"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggle();
+                  }}
+                >
+                  {open ? <ChevronDown /> : <ChevronRight />}
+                </span>
                 <MonitorSmartphone className="tree-icon" />
                 <span className="tree-label">
                   {peer.host}

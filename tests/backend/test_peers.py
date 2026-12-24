@@ -89,6 +89,11 @@ def test_the_vms_of_a_colleague(http: TestClient, peer: int) -> None:
     assert refused.status_code == 422
     # The rights are those of a guest there.
     assert _code(http.post(f"{base}/vms/{vm['uuid']}/export", json={})) == "auth.guest_forbidden"
+    # How busy their computer is, but not where anything is on it.
+    summary = http.get(f"{base}/host/summary").json()
+    assert summary["memory_total"] > 0
+    assert summary["uptime"] > 0
+    assert _code(http.get(f"{base}/host/usage")) == "peer.not_relayed"
     # Nor anything our interface has no use for.
     for path in ("preferences", "peers", "auth/logout", "session/running", "vms%2F..%2Fsharing"):
         assert _code(http.get(f"{base}/{path}")) == "peer.not_relayed", path

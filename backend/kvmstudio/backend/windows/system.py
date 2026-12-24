@@ -43,6 +43,9 @@ class System(Protocol):
     def memory(self) -> tuple[int, int]:
         """(used, total) bytes."""
 
+    def uptime(self) -> int:
+        """Seconds since Windows started."""
+
     def addresses(self) -> list[tuple[str, ipaddress.IPv4Interface]]:
         """The IPv4 addresses of the host, loopback left out, with their interface."""
 

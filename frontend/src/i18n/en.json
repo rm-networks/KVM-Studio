@@ -2018,6 +2018,8 @@
     "unverified": "Their content could not be compared."
   },
   "peers": {
+    "versionValue": "{{app}} {{version}}",
+    "noSummary": "The {{app}} of this computer is older than 1.2.5: it does not say how busy it is. Its virtual machines work as before.",
     "title": "Other computers",
     "kind": "{{app}} of another computer",
     "intro": "Use the virtual machines of a colleague from here. On their computer, sharing on the local network must be on (Preferences, Interface).",

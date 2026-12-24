@@ -7,12 +7,13 @@ from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from .. import __version__
 from ..auth.roles import check_guest_networks
 from ..backend import types as model
 from ..backend.profiles import PROFILES, DiskBus, Family, NicModel, guess_profile
 from ..context import Context
 from ..paths import library_root
-from ..services import activity
+from ..services import activity, host_summary
 
 router = APIRouter(tags=["create"])
 
@@ -141,6 +142,50 @@ async def host_usage(ctx: Context) -> HostUsage:
     folder = root if root is not None and root.is_dir() else Path.home()
     found = await run_in_threadpool(ctx.backend.platform.usage, folder)
     return HostUsage.model_validate(found, from_attributes=True)
+
+
+class HostRoom(BaseModel):
+    name: str
+    used: int
+    total: int
+
+
+class HostSummary(BaseModel):
+    """What a guest may know of the host: no path, no user, no program."""
+
+    version: str
+    cpu_model: str
+    cpus: int
+    cpu_cores: int | None
+    cpu_percent: float
+    memory_used: int
+    memory_total: int
+    # The disk of the system, then the places of the VMs and of the ISO images.
+    disk_used: int
+    disk_total: int
+    uptime: int
+    storages: list[HostRoom]
+
+
+@router.get("/host/summary")
+def host_state(ctx: Context) -> HostSummary:
+    found = host_summary.usage(ctx.backend)
+    return HostSummary(
+        version=__version__,
+        cpu_model=found.processor.model,
+        cpus=found.processor.threads or 0,
+        cpu_cores=found.processor.cores,
+        cpu_percent=found.cpu_percent,
+        memory_used=found.memory_used,
+        memory_total=found.memory_total,
+        disk_used=found.disk_used,
+        disk_total=found.disk_total,
+        uptime=found.uptime,
+        storages=[
+            HostRoom(name=r.name, used=r.used, total=r.total)
+            for r in host_summary.rooms(ctx.config)
+        ],
+    )
 
 
 @router.post("/vms", status_code=201)

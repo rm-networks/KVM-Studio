@@ -58,6 +58,8 @@ class HostUsage:
     processor: Processor = Processor()
     # Bytes received and sent a second, None without a network card.
     network: tuple[int, int] | None = None
+    # Seconds since the host started.
+    uptime: int = 0
 
 
 @dataclass(frozen=True, slots=True)

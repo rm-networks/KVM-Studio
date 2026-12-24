@@ -20,7 +20,7 @@ from kvmstudio.auth import accounts
 from kvmstudio.auth.guest import GuestSessions, LoginLimiter
 from kvmstudio.auth.roles import Sharing, guest_forbidden
 from kvmstudio.backend.linux.connection import LibvirtConnection
-from kvmstudio.config import Config
+from kvmstudio.config import Config, IsoLibrary
 
 from .conftest import TOKEN
 
@@ -199,6 +199,32 @@ def test_every_forbidden_route_answers_403(
         r = guest_client.request(method, path, json={})
         assert r.status_code == 403, (method, path, r.status_code)
         assert r.json()["error"]["code"] == "auth.guest_forbidden"
+
+
+def test_what_a_guest_knows_of_the_host(
+    guest_client: TestClient, config: Config, tmp_path: Path
+) -> None:
+    config.storage.vm_default_location = tmp_path
+    (tmp_path / "KVM-Studio/VM").mkdir(parents=True)
+    config.iso_libraries = [
+        IsoLibrary(name="ISO", path=tmp_path),
+        IsoLibrary(name="Gone", path=tmp_path / "unplugged"),
+    ]
+    answer = guest_client.get("/api/host/summary")
+    assert answer.status_code == 200
+    found = answer.json()
+    assert set(found) == {
+        "version", "cpu_model", "cpus", "cpu_cores", "cpu_percent", "memory_used", "memory_total",
+        "disk_used", "disk_total", "uptime", "storages",
+    }  # fmt: skip
+    assert [s["name"] for s in found["storages"]] == ["ISO", "KVM-Studio"]
+    assert all(set(s) == {"name", "used", "total"} for s in found["storages"])
+    assert str(tmp_path) not in answer.text
+    assert str(Path.home()) not in answer.text
+    # Nothing can be changed there, and the rest of the host stays closed.
+    for method in ("POST", "PUT", "PATCH", "DELETE"):
+        assert guest_client.request(method, "/api/host/summary", json={}).status_code == 405
+    assert guest_client.get("/api/host/usage").status_code == 403
 
 
 def test_guest_cards_only_on_kvmnet_networks(guest_client: TestClient) -> None:

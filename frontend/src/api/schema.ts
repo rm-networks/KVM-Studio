@@ -257,6 +257,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/host/summary": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Host State */
+    get: operations["host_state_api_host_summary_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/vms": {
     parameters: {
       query?: never;
@@ -4984,6 +5001,43 @@ export interface components {
       /** Threads */
       threads: number | null;
     };
+    /** HostRoom */
+    HostRoom: {
+      /** Name */
+      name: string;
+      /** Used */
+      used: number;
+      /** Total */
+      total: number;
+    };
+    /**
+     * HostSummary
+     * @description What a guest may know of the host: no path, no user, no program.
+     */
+    HostSummary: {
+      /** Version */
+      version: string;
+      /** Cpu Model */
+      cpu_model: string;
+      /** Cpus */
+      cpus: number;
+      /** Cpu Cores */
+      cpu_cores: number | null;
+      /** Cpu Percent */
+      cpu_percent: number;
+      /** Memory Used */
+      memory_used: number;
+      /** Memory Total */
+      memory_total: number;
+      /** Disk Used */
+      disk_used: number;
+      /** Disk Total */
+      disk_total: number;
+      /** Uptime */
+      uptime: number;
+      /** Storages */
+      storages: components["schemas"]["HostRoom"][];
+    };
     /** HostUsage */
     HostUsage: {
       /** Cpu Percent */
@@ -7989,6 +8043,80 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HostUsage"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  host_state_api_host_summary_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HostSummary"];
         };
       };
       /** @description Unauthorized */
