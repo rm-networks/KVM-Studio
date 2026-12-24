@@ -15,6 +15,8 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
   minutes late.
 - Snapshots are inside the qcow2 disk: none on raw disks, none on a VM whose disks
   back linked clones.
+- With a QEMU older than 10.1 (Debian 13), a running VM that has copy and paste takes no
+  snapshot, automatic ones included, and is not suspended: QEMU refuses.
 - On Windows, neither USB nor PCI devices of the computer are passed to a VM.
 - A PCI device needs an IOMMU (VT-d, AMD-Vi). Devices the processor does not isolate
   from each other go together, and a group this computer uses is refused. The graphics

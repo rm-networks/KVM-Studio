@@ -71,6 +71,8 @@ class _LibvirtError(libvirt.libvirtError):
                 " up guest memory 'pc.ram': Cannot allocate memory", "host.no_memory"),
         (1, 10, 'internal error: qemu: -blockdev {"a":1}: Failed to get "write" lock\n'
                 "Is another process using the image [/vm/a.qcow2]?", "vm.file_in_use"),
+        (55, 10, "Requested operation is not valid: cannot migrate domain: The vdagent chardev"
+                 " doesn't yet support migration", "vm.copy_paste_unsaved"),
         (1, 10, "internal error: qemu: Image is not in qcow2 format", "vm.file_format"),
     ],
 )  # fmt: skip

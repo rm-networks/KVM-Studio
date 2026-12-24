@@ -246,6 +246,7 @@
       "nvram_failed": "The UEFI variables of the VM could not be written.",
       "file_missing": "A disk or a CD image of this virtual machine is not there any more. Put it back, or remove it in the settings.",
       "file_denied": "Virtual machines may not read one of the files of this one. Move it to the folder of the virtual machines, or change its permissions.",
+      "copy_paste_unsaved": "The QEMU of this computer is older than 10.1: it cannot save the memory of a virtual machine that has copy and paste. Shut it down first, or turn copy and paste off in Settings > Options > Isolation.",
       "file_in_use": "A disk of this virtual machine is in use by another one, or by another program.",
       "file_format": "A disk of this virtual machine is damaged, or is not in the format its settings say.",
       "no_firmware": "No UEFI firmware of this computer fits these settings. Turn Secure Boot off, or install the UEFI firmware package (edk2 or OVMF)."

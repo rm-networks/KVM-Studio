@@ -246,6 +246,7 @@
       "nvram_failed": "Les variables UEFI de la VM n'ont pas pu être écrites.",
       "file_missing": "Un disque ou une image CD de cette machine virtuelle n'est plus là. Remettez-le en place, ou retirez-le dans les paramètres.",
       "file_denied": "Les machines virtuelles n'ont pas le droit de lire l'un des fichiers de celle-ci. Déplacez-le dans le dossier des machines virtuelles, ou changez ses droits.",
+      "copy_paste_unsaved": "Le QEMU de cet ordinateur est antérieur à la version 10.1 : il ne sait pas enregistrer la mémoire d'une machine virtuelle qui a le copier-coller. Éteignez-la d'abord, ou désactivez le copier-coller dans Paramètres > Options > Isolation.",
       "file_in_use": "Un disque de cette machine virtuelle est utilisé par une autre, ou par un autre programme.",
       "file_format": "Un disque de cette machine virtuelle est abîmé, ou n'est pas dans le format indiqué par ses paramètres.",
       "no_firmware": "Aucun firmware UEFI de cet ordinateur ne convient à ces réglages. Désactivez Secure Boot, ou installez le paquet du firmware UEFI (edk2 ou OVMF)."
