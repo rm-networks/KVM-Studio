@@ -7,6 +7,7 @@ import {
   api,
   isEsxiId,
   pveSocketPath,
+  type PveLogRow,
   type PveServer,
   type PveTask,
   type PveUsage,
@@ -28,10 +29,10 @@ import "../vm-settings/VmSettings.css";
 import "./ServerTab.css";
 
 const REFRESH_MS = 3000;
-const PANELS = ["summary", "networks", "images", "tasks", "shell"] as const;
+const PANELS = ["summary", "networks", "images", "tasks", "log", "shell"] as const;
 type Panel = (typeof PANELS)[number];
-/** An ESXi server gives neither its tasks nor a shell. */
-const ESXI_PANELS: readonly Panel[] = ["summary", "networks", "images"];
+/** An ESXi server gives no shell. */
+const ESXI_PANELS: readonly Panel[] = PANELS.filter((p) => p !== "shell");
 
 /** Storages that hold files: only those can take a disk image to import. */
 const FILE_STORAGES = ["dir", "nfs", "cifs", "btrfs", "cephfs"];
@@ -219,6 +220,82 @@ function Tasks({ server, node }: PanelProps) {
   );
 }
 
+/** The events of an ESXi server, or the system journal of a Proxmox VE one. */
+function Log({ server, node }: PanelProps) {
+  const { t, i18n } = useTranslation();
+  const [rows, setRows] = useState<PveLogRow[] | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [wanted, setWanted] = useState("");
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    let gone = false;
+    api.pveLog(server.id, node).then(
+      (found) => {
+        if (gone) return;
+        setRows(found);
+        setError(null);
+      },
+      (err: unknown) => !gone && setError(asError(err)),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [server.id, node, round]);
+  if (error) return <ErrorMessage error={error} />;
+  if (!rows) return <p>{t("library.loading")}</p>;
+  const search = wanted.trim().toLowerCase();
+  const shown = rows.filter((row) =>
+    [row.text, row.user, row.target].some((part) => part.toLowerCase().includes(search)),
+  );
+  const dated = rows.some((row) => row.time !== null);
+  return (
+    <>
+      <div className="server-log-tools">
+        <input
+          type="search"
+          aria-label={t("library.search")}
+          placeholder={t("library.search")}
+          value={wanted}
+          onChange={(e) => setWanted(e.target.value)}
+        />
+        <button type="button" className="button" onClick={() => setRound(round + 1)}>
+          {t("pve.logRefresh")}
+        </button>
+      </div>
+      {dated ? (
+        <table className="table">
+          <thead>
+            <tr>
+              <th>{t("pve.logDate")}</th>
+              <th>{t("pve.taskTarget")}</th>
+              <th>{t("pve.taskUser")}</th>
+              <th>{t("pve.logText")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((row, i) => (
+              <tr key={i}>
+                <td>
+                  {row.time !== null &&
+                    new Date(row.time * 1000).toLocaleString(i18n.language, {
+                      dateStyle: "short",
+                      timeStyle: "medium",
+                    })}
+                </td>
+                <td>{row.target}</td>
+                <td>{row.user}</td>
+                <td>{row.text}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <pre className="server-log">{shown.map((row) => row.text).join("\n")}</pre>
+      )}
+    </>
+  );
+}
+
 function Shell({ server, node }: PanelProps) {
   const id = server.id;
   const source = useCallback(async () => {
@@ -338,6 +415,7 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
                 (esxi ? <EsxiNetworks server={server} /> : <NetworksPanel {...shown} />)}
               {panel === "images" && <ImagesPanel {...shown} />}
               {panel === "tasks" && active && <Tasks {...shown} />}
+              {panel === "log" && <Log {...shown} />}
             </div>
           )}
           {shell && (

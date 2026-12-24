@@ -65,6 +65,12 @@ class FakeEsxi:
             "Management Network": ("vSwitch0", 0),
             "VM Network": ("vSwitch0", 0),
         }
+        self.collectors: list[str] = []
+        self.events = [
+            (1, "root", "<vm><name>web</name></vm>", "web is powered on"),
+            (3, "vpxuser", "", "User vpxuser logged in"),
+            (2, "root", "", "User root logged in"),
+        ]
         self.switches = ["vSwitch0"]
         self._results: list[tuple[str, str]] = []
         self._keys = 4000
@@ -108,6 +114,11 @@ class FakeEsxi:
             return "<returnval><ticket>t1</ticket></returnval>"
         elif method == "RetrievePropertiesEx":
             return self._read(args)
+        elif method == "CreateCollectorForEvents":
+            self.collectors.append("collector-1")
+            return "<returnval>collector-1</returnval>"
+        elif method == "DestroyCollector":
+            self.collectors.remove(target)
         elif method in ("ExportVm", "ImportVApp"):
             made = method == "ImportVApp"
             if made:
@@ -261,10 +272,30 @@ class FakeEsxi:
                 for key, path in self._urls(vmid)
             )
             rows = {target: {"state": "ready", "info": f"<entity>{vmid}</entity>{urls}"}}
+        elif kind == "EventHistoryCollector":
+            rows = {target: {"latestPage": "".join(
+                f"<Event><key>{key}</key><createdTime>2026-12-24T00:14:25.718966Z</createdTime>"
+                f"<userName>{user}</userName>{vm}<fullFormattedMessage>{said}</fullFormattedMessage>"
+                "</Event>"
+                for key, user, vm, said in self.events
+            )}}  # fmt: skip
+        elif kind == "TaskManager":
+            rows = {target: {"recentTask": "".join(
+                f"<ManagedObjectReference>task-{i}</ManagedObjectReference>"
+                for i in range(len(self._results) + 1)  # the last one is forgotten
+            )}}  # fmt: skip
+        elif kind == "Task" and int(target.removeprefix("task-")) >= len(self._results):
+            rows = {}
         elif kind == "Task":
             result, fault = self._results[int(target.removeprefix("task-"))]
             error = f'<error><fault xsi:type="{fault}"/></error>'
-            info = f"<state>{'error' if fault else 'success'}</state>{error if fault else result}"
+            info = (
+                f"<key>{target}</key><name>Rename_Task</name><entityName>web</entityName>"
+                "<reason><userName>root</userName></reason>"
+                "<startTime>2026-12-24T00:14:25Z</startTime>"
+                "<completeTime>2026-12-24T00:14:27Z</completeTime>"
+                f"<state>{'error' if fault else 'success'}</state>{error if fault else result}"
+            )
             rows = {target: {"info": info}}
         elif kind == "VirtualMachine":
             rows = {target: self._vm(self.vms[int(target)])}

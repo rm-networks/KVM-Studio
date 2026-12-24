@@ -7,16 +7,22 @@ import re
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 from ..errors import ApiException
-from ..pve.node import Image, NodePower, NodeUse, StorageUse
+from ..pve.node import Image, LogRow, NodePower, NodeUse, StorageUse, TaskRow
 from ..pve.upload import stored_name
 from ..pve.vms import MIB, NodeResources, Storage
 from ..services.tasks import Task
 from .client import DATACENTER, HOST, EsxiClient, Ref, el, number, ref, text
 from .devices import check_iso
 
+EVENTS = ("EventManager", "ha-eventmgr")
+TASKS = ("TaskManager", "ha-taskmgr")
+LATEST_EVENTS = 300
+# The server talks to itself under this name every few minutes.
+_ITSELF = "vpxuser"
 NETWORKS = ("HostNetworkSystem", "networkSystem")
 # Where images sent from this computer go.
 IMAGE_FOLDER = "ISO"
@@ -260,3 +266,63 @@ def power(client: EsxiClient, action: NodePower) -> None:
     method = "RebootHost_Task" if action == "reboot" else "ShutdownHost_Task"
     # Its VMs stop with it, as the confirmation says.
     client.call(method, HOST, el("force", True))
+
+
+# What happened
+
+
+def _when(value: str) -> int | None:
+    try:
+        return int(datetime.fromisoformat(value).timestamp())
+    except ValueError:
+        return None
+
+
+def tasks(client: EsxiClient) -> list[TaskRow]:
+    """The tasks of the last minutes: the server keeps no older one."""
+    listed = client.get(TASKS, "recentTask").get("recentTask")
+    rows = []
+    for item in listed if listed is not None else ():
+        try:
+            info = client.get(("Task", item.text or ""), "info").get("info")
+        except ApiException:
+            continue  # forgotten meanwhile
+        if info is None:
+            continue
+        done = text(info, "state") in ("success", "error")
+        rows.append(
+            TaskRow(
+                id=text(info, "key"),
+                kind=text(info, "name").removesuffix("_Task") or text(info, "descriptionId"),
+                target=text(info, "entityName"),
+                user=text(info, "reason/userName"),
+                started=_when(text(info, "startTime") or text(info, "queueTime")) or 0,
+                ended=_when(text(info, "completeTime")) if done else None,
+                status=text(info, "error/localizedMessage") or ("OK" if done else ""),
+            )
+        )
+    return sorted(rows, key=lambda row: -row.started)
+
+
+def log(client: EsxiClient) -> list[LogRow]:
+    """The latest events of the server, the last one first."""
+    made = client.call("CreateCollectorForEvents", EVENTS, el("filter"))
+    collector = ("EventHistoryCollector", text(made, "returnval"))
+    try:
+        client.call("SetCollectorPageSize", collector, el("maxCount", LATEST_EVENTS))
+        page = client.get(collector, "latestPage").get("latestPage")
+    finally:
+        with contextlib.suppress(ApiException):
+            client.call("DestroyCollector", collector)
+    events = list(page) if page is not None else []
+    events.sort(key=lambda e: -number(e, "key"))
+    return [
+        LogRow(
+            _when(text(event, "createdTime")),
+            text(event, "userName"),
+            text(event, "vm/name"),
+            text(event, "fullFormattedMessage").strip(),
+        )
+        for event in events
+        if text(event, "userName") != _ITSELF
+    ]

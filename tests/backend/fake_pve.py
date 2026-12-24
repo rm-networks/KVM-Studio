@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import gzip
 import hashlib
 import json
 import re
@@ -110,6 +111,8 @@ class FakePve:
         if path == "/nodes/pve/storage":
             return 200, [{"storage": "local", "content": self.content, "active": 1,
                           "avail": 50 * GIB, "total": 90 * GIB}]  # fmt: skip
+        if path.startswith("/nodes/pve/journal"):
+            return 200, ["s=first", "pvedaemon: one", "pvedaemon: two", "s=last"]
         if path.startswith("/nodes/pve/tasks/"):
             return 200, {"status": "stopped", "exitstatus": self.task_result}
         if path.startswith("/nodes/pve/storage/local/content"):
@@ -297,6 +300,9 @@ class FakePve:
                     status, data = fake.answer(self.command, path, form)
                 answer = json.dumps({"data": data, "changes": fake.changes}).encode()
                 self.send_response(status, REASONS.get(status))
+                if "/journal" in path:  # compressed, asked or not
+                    answer = gzip.compress(answer)
+                    self.send_header("Content-Encoding", "gzip")
                 self.send_header("Content-Length", str(len(answer)))
                 self.end_headers()
                 self.wfile.write(answer)

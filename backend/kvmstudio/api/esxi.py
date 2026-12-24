@@ -46,7 +46,7 @@ from .pve_hardware import (
     PveSnapshot,
     PveSnapshotCreate,
 )
-from .pve_node import ImageUpload, NodePowerRequest, PveImage, PveUsage
+from .pve_node import ImageUpload, NodePowerRequest, PveImage, PveLogRow, PveTask, PveUsage
 
 router = APIRouter(prefix="/esxi/servers", tags=["esxi"])
 VM = "/{server_id}/vms/{vmid}"
@@ -145,6 +145,18 @@ def node_resources(request: Request, server_id: str, node: str) -> PveNode:
 @router.get(NODE + "/usage")
 def usage(request: Request, server_id: str, node: str) -> PveUsage:
     return PveUsage.model_validate(host.usage(_client(request, server_id)), from_attributes=True)
+
+
+@router.get(NODE + "/tasks")
+def tasks(request: Request, server_id: str, node: str) -> list[PveTask]:
+    rows = host.tasks(_client(request, server_id))
+    return [PveTask.model_validate(r, from_attributes=True) for r in rows]
+
+
+@router.get(NODE + "/log")
+def log(request: Request, server_id: str, node: str) -> list[PveLogRow]:
+    rows = host.log(_client(request, server_id))
+    return [PveLogRow.model_validate(r, from_attributes=True) for r in rows]
 
 
 @router.post(NODE + "/power", status_code=NO_CONTENT)

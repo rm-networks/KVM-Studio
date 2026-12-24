@@ -23,6 +23,12 @@ def test_the_page_of_a_server(studio: Studio, pve: FakePve) -> None:  # noqa: F8
     assert [s["name"] for s in shown["storages"]] == ["local"]
 
 
+def test_the_journal_of_a_server(studio: Studio, pve: FakePve) -> None:  # noqa: F811
+    base = studio.connect()
+    rows = studio.http.get(f"{base}{NODE}/log").json()
+    assert [r["text"] for r in rows] == ["pvedaemon: two", "pvedaemon: one"]
+
+
 def test_an_image_is_sent(studio: Studio, pve: FakePve, tmp_path: Path) -> None:  # noqa: F811
     base = studio.connect()
     image = tmp_path / "my image.iso"

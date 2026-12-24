@@ -26,6 +26,7 @@ _FILE_RE = re.compile(r"^[A-Za-z0-9_][-A-Za-z0-9_.]{0,250}\.(iso|img)$", re.IGNO
 # What the editor changes; the rest is shown and left to the web interface.
 EDITABLE = ("bridge",)
 LATEST_TASKS = 30
+LATEST_LINES = 300
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,6 +85,16 @@ class NetworkChange:
     vlan_aware: bool = False
     autostart: bool = True
     comment: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class LogRow:
+    """What happened on a server; a line of a system journal has only its text."""
+
+    time: int | None
+    user: str
+    target: str
+    text: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -314,6 +325,13 @@ def tasks(client: PveClient, node: str) -> list[TaskRow]:
         )
         for t in client.get(f"{_base(node)}/tasks", limit=LATEST_TASKS, source="all") or []
     ]
+
+
+def log(client: PveClient, node: str) -> list[LogRow]:
+    """The end of the system journal of the server, the latest line first."""
+    lines = client.get(f"{_base(node)}/journal", lastentries=LATEST_LINES) or []
+    # The first and the last are not lines: they say where to read on.
+    return [LogRow(None, "", "", str(line)) for line in reversed(lines[1:-1])]
 
 
 def power(client: PveClient, node: str, action: NodePower) -> None:

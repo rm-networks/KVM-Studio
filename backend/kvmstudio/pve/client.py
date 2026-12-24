@@ -17,6 +17,7 @@ import socket
 import ssl
 import threading
 import time
+import zlib
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -252,6 +253,11 @@ class PveClient:
     @staticmethod
     def _answer(response: http.client.HTTPResponse) -> dict[str, Any]:
         raw = response.read(MAX_ANSWER)
+        if response.getheader("Content-Encoding") == "gzip":  # the journal always is
+            try:
+                raw = zlib.decompressobj(zlib.MAX_WBITS | 16).decompress(raw, MAX_ANSWER)
+            except zlib.error as exc:
+                raise ApiException(502, "pve.bad_answer", str(exc)) from exc
         try:
             answer = json.loads(raw) if raw else {}
         except ValueError:

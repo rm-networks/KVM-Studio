@@ -77,6 +77,13 @@ class PveNetworkCreate(PveNetworkChange):
     name: str = Field(max_length=15)
 
 
+class PveLogRow(BaseModel):
+    time: int | None
+    user: str
+    target: str
+    text: str
+
+
 class PveTask(BaseModel):
     id: str
     kind: str
@@ -208,6 +215,12 @@ def discard_networks(request: Request, server_id: str, node: str) -> Response:
 def tasks(request: Request, server_id: str, node: str) -> list[PveTask]:
     found = nodes.tasks(_client(request, server_id), node)
     return [PveTask.model_validate(t, from_attributes=True) for t in found]
+
+
+@router.get("/nodes/{node}/log")
+def log(request: Request, server_id: str, node: str) -> list[PveLogRow]:
+    rows = nodes.log(_client(request, server_id), node)
+    return [PveLogRow.model_validate(r, from_attributes=True) for r in rows]
 
 
 @router.post("/nodes/{node}/power", status_code=204)

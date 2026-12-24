@@ -74,3 +74,18 @@
   margin-bottom: var(--space-2);
   cursor: pointer;
 }
+
+.server-log-tools {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.server-log {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

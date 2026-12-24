@@ -1587,7 +1587,8 @@
       "networks": "Réseaux",
       "images": "Images disque",
       "tasks": "Tâches",
-      "shell": "Shell"
+      "shell": "Shell",
+      "log": "Journal"
     },
     "storages": "Stockages",
     "systemDisk": "Disque système",
@@ -1713,7 +1714,10 @@
     "answersAgain": "{{host}} répond de nouveau",
     "silent": "ne répond pas",
     "silentSince": "États de {{time}}. Nouvel essai…",
-    "silentRetry": "Nouvel essai…"
+    "silentRetry": "Nouvel essai…",
+    "logRefresh": "Actualiser",
+    "logText": "Événement",
+    "logDate": "Date"
   },
   "guestFiles": {
     "title": "Copier des fichiers, {{name}}",

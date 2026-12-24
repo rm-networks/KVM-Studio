@@ -124,6 +124,21 @@ def test_the_server_page(http: TestClient, esxi: FakeEsxi, server: str) -> None:
     assert found["bridges"] == ["VM Network"]
 
 
+def test_what_happened_on_the_server(http: TestClient, esxi: FakeEsxi, server: str) -> None:
+    esxi.add(1, "web")
+    assert http.delete(f"{server}/vms/1").status_code == 204
+    (task,) = http.get(f"{server}/nodes/x/tasks").json()
+    assert (task["kind"], task["target"], task["user"]) == ("Rename", "web", "root")
+    assert (task["ended"] - task["started"], task["status"]) == (2, "OK")
+    # The latest first, without what the server says to itself.
+    log = http.get(f"{server}/nodes/x/log").json()
+    assert [(e["target"], e["text"]) for e in log] == [
+        ("", "User root logged in"),
+        ("web", "web is powered on"),
+    ]
+    assert not esxi.collectors  # nothing is left open there
+
+
 def test_creating_changing_and_deleting(http: TestClient, esxi: FakeEsxi, server: str) -> None:
     made = http.post(f"{server}/vms", json=NEW)
     assert made.status_code == 201, made.text

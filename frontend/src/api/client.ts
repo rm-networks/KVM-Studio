@@ -95,6 +95,7 @@ export type PvePower = components["schemas"]["PowerRequest"]["action"];
 export type PveUsage = components["schemas"]["PveUsage"];
 export type PveImage = components["schemas"]["PveImage"];
 export type PveNetwork = components["schemas"]["PveNetwork"];
+export type PveLogRow = components["schemas"]["PveLogRow"];
 export type PveNetworks = components["schemas"]["PveNetworks"];
 export type PveNetworkChange = components["schemas"]["PveNetworkChange"];
 export type PveTask = components["schemas"]["PveTask"];
@@ -457,6 +458,8 @@ export const api = {
     request<undefined>("POST", `${pveNodePath(server, node)}/discard-networks`),
   pveTasks: (server: string, node: string) =>
     request<PveTask[]>("GET", `${pveNodePath(server, node)}/tasks`),
+  pveLog: (server: string, node: string) =>
+    request<PveLogRow[]>("GET", `${pveNodePath(server, node)}/log`),
   pveNodePower: (server: string, node: string, action: "reboot" | "shutdown") =>
     request<undefined>("POST", `${pveNodePath(server, node)}/power`, { action }),
   pveShell: (server: string, node: string) =>

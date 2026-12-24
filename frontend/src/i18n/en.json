@@ -1587,7 +1587,8 @@
       "networks": "Networks",
       "images": "Disc Images",
       "tasks": "Tasks",
-      "shell": "Shell"
+      "shell": "Shell",
+      "log": "Log"
     },
     "storages": "Storages",
     "systemDisk": "System disk",
@@ -1713,7 +1714,10 @@
     "answersAgain": "{{host}} answers again",
     "silent": "not answering",
     "silentSince": "States of {{time}}. Trying again…",
-    "silentRetry": "Trying again…"
+    "silentRetry": "Trying again…",
+    "logRefresh": "Refresh",
+    "logText": "Event",
+    "logDate": "Date"
   },
   "guestFiles": {
     "title": "Copy Files, {{name}}",
