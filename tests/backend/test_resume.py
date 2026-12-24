@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 import signal
@@ -254,10 +255,21 @@ def test_a_disk_is_written_from_the_last_part_that_is_safe(
     assert held[0] == 2 * MIB
 
 
+def _process(program: str, argument: str) -> int | None:
+    """The process of a program given this argument."""
+    for command in Path("/proc").glob("[0-9]*/cmdline"):
+        with contextlib.suppress(OSError):
+            arguments = command.read_text().split("\0")
+            if Path(arguments[0]).name == program and argument in arguments:
+                return int(command.parent.name)
+    return None
+
+
 def _signal(socket: Path, which: signal.Signals) -> None:
     """To what serves the disk, which then stops answering."""
-    found = subprocess.check_output(["pgrep", "-f", str(socket)])  # noqa: S603, S607
-    os.kill(int(found.split()[0]), which)
+    server = _process("qemu-nbd", f"--socket={socket}")
+    assert server is not None
+    os.kill(server, which)
 
 
 @pytest.mark.skipif(shutil.which("qemu-nbd") is None, reason="no qemu-nbd")
@@ -276,16 +288,9 @@ def test_a_copy_does_not_go_on_without_us(disk: tuple[Path, Path], tmp_path: Pat
         env={**os.environ, "PYTHONPATH": str(package)},
     )
 
-    def running() -> bool:
-        found = subprocess.run(  # noqa: S603
-            ["pgrep", "-f", f"qemu-img convert .*{served[-20:]}"],  # noqa: S607
-            capture_output=True, check=False,
-        )  # fmt: skip
-        return found.returncode == 0
-
     def wait(wanted: bool) -> None:
         for _ in range(200):
-            if running() is wanted:
+            if (_process("qemu-img", served) is not None) is wanted:
                 return
             time.sleep(0.02)
         raise AssertionError(wanted)
