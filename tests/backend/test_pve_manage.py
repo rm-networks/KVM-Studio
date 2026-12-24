@@ -47,6 +47,11 @@ def test_an_image_is_sent(studio: Studio, pve: FakePve, tmp_path: Path) -> None:
     refused = studio.http.post(url, json={"storage": "local", "path": str(secret)})
     assert code(refused) == "pve.bad_image"
 
+    # The server holds it twice: where it receives it, then in its storage.
+    pve.free = 7
+    refused = studio.http.post(url, json={"storage": "local", "path": str(image)})
+    assert code(refused) == "pve.no_space_there"
+
     volume = {"volume": "local:iso/my_image.iso"}
     assert studio.http.delete(url, params=volume).status_code == 204
     assert code(studio.http.delete(url, params={"volume": "local:vm-1-disk-0"})) == "pve.bad_value"

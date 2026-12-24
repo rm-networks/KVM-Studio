@@ -15,7 +15,7 @@ from ..errors import ApiException
 from ..services.tasks import Task
 from . import vms as remote
 from .client import PveClient
-from .upload import send_file
+from .upload import check_room, send_file
 
 NodePower = Literal["reboot", "shutdown"]
 IMAGE_SUFFIXES = (".iso", ".img")
@@ -169,6 +169,7 @@ def prepare_image(
     remote.check_id(storage)
     if file.suffix.lower() not in IMAGE_SUFFIXES or not file.is_file():
         raise ApiException(422, "pve.bad_image", f"{file} is not a disc image")
+    check_room(client, node, storage, file.stat().st_size)
 
     def job(task: Task) -> dict[str, Any]:
         def tell(part: float) -> None:

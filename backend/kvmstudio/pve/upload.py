@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import re
 import time
@@ -11,6 +12,7 @@ from typing import Literal
 
 from ..errors import ApiException
 from ..services.tasks import Task
+from . import vms as remote
 from .client import PveClient
 
 Content = Literal["iso", "import"]
@@ -37,6 +39,27 @@ def checksum(file: Path, task: Task) -> str:
             task.measure("checking", done, size)
             task.report(task.progress)
     return digest.hexdigest()
+
+
+def check_room(client: PveClient, node: str, storage: str, size: int) -> None:
+    """Refuse a file the server cannot hold, before it fills its system disk.
+
+    Proxmox VE receives it in /var/tmp, then copies it to the storage: twice the
+    room is needed when both are on the same disk.
+    """
+    found = next((s for s in remote.storages(client, node) if s.name == storage), None)
+    if found is None:
+        return  # the server says why it refuses it
+    rooms = [(found.free, size)]
+    # An account may not be allowed to see it.
+    with contextlib.suppress(ApiException):
+        disk = client.get(f"/nodes/{node}/status")["rootfs"]
+        free = int(disk.get("avail", disk["total"] - disk["used"]))
+        rooms.append((free, 2 * size if disk["total"] == found.total else size))
+    for free, needed in rooms:
+        if needed > free:
+            detail = f"{needed} bytes needed, {free} bytes free on {node}"
+            raise ApiException(409, "pve.no_space_there", detail)
 
 
 def send_file(

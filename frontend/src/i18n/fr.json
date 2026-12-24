@@ -492,7 +492,7 @@
       "no_device": "Ce périphérique n'est plus là.",
       "bad_snapshot_name": "De 2 à 40 lettres, chiffres, tirets ou tirets bas, en commençant par une lettre.",
       "too_old_for_files": "Ce serveur est trop ancien pour copier des fichiers depuis ses machines virtuelles.",
-      "no_space_there": "Pas assez de place sur le serveur pour la copie.",
+      "no_space_there": "Pas assez de place sur le serveur.",
       "container": "Cette opération n'existe pas pour un conteneur.",
       "bad_id": "Ce nom contient des caractères que Proxmox VE refuse.",
       "own_user": "Ni root, ni le compte avec lequel vous êtes connecté ne peuvent être modifiés d'ici.",

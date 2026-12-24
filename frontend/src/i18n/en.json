@@ -492,7 +492,7 @@
       "no_device": "This device is no longer there.",
       "bad_snapshot_name": "2 to 40 letters, digits, hyphens or underscores, starting with a letter.",
       "too_old_for_files": "This server is too old to copy files from its virtual machines.",
-      "no_space_there": "Not enough room on the server for the copy.",
+      "no_space_there": "Not enough room on the server.",
       "container": "This does not exist for a container.",
       "bad_id": "This name has characters that Proxmox VE refuses.",
       "own_user": "Neither root nor the account you are signed in with can be changed from here.",

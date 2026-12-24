@@ -37,7 +37,7 @@ from . import ssh
 from . import vms as remote
 from .client import PveClient
 from .servers import Server, Servers
-from .upload import checksum, send_file
+from .upload import check_room, checksum, send_file
 
 # Highest number of disks Proxmox VE takes on each bus.
 _SLOTS: dict[remote.Bus, int] = {"scsi": 31, "virtio": 16, "sata": 6, "ide": 4}
@@ -398,10 +398,7 @@ def to_server(
                     converted(0)
                     disk.write(task, image, "qcow2", converted)
                     # It goes through this storage, often the system disk of the server.
-                    size, free = image.stat().st_size, import_storage(client, node).free
-                    if size > free:
-                        detail = f"{size} bytes to copy, {free} bytes free on {staging}"
-                        raise ApiException(409, "pve.no_space_there", detail)
+                    check_room(client, node, staging, image.stat().st_size)
                     left.mark(written=i + 1)
                 volume = send(image, uploaded)
                 form[place] = f"{storage}:0,import-from={volume}"

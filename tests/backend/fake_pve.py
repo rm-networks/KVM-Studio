@@ -41,6 +41,7 @@ class FakePve:
         self.containers: dict[int, tuple[str, str]] = {}
         self.uploads: dict[str, bytes] = {}
         self.content = "images,import,iso"
+        self.free = 50 * GIB
         self.task_result = "OK"
         # Bumped, every ticket given before is refused.
         self.age = 0
@@ -93,7 +94,7 @@ class FakePve:
                 "cpuinfo": {"cpus": 8, "model": "Xeon"},
                 "cpu": 0.25,
                 "memory": {"total": 16 * GIB, "used": 4 * GIB},
-                "rootfs": {"total": 90 * GIB, "used": 40 * GIB},
+                "rootfs": {"total": 90 * GIB, "used": 90 * GIB - self.free, "avail": self.free},
                 "pveversion": "pve-manager/9.1.2/abc",
                 "uptime": 60,
             }
@@ -125,7 +126,7 @@ class FakePve:
             return 200, UPID
         if path == "/nodes/pve/storage":
             return 200, [{"storage": "local", "content": self.content, "active": 1,
-                          "avail": 50 * GIB, "total": 90 * GIB}]  # fmt: skip
+                          "avail": self.free, "total": 90 * GIB}]  # fmt: skip
         if path.startswith("/nodes/pve/journal"):
             return 200, ["s=first", "pvedaemon: one", "pvedaemon: two", "s=last"]
         if path == "/nodes/pve/tasks":
