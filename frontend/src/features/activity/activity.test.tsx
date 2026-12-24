@@ -18,6 +18,7 @@ const copy: TaskInfo = {
   result: {},
   error_code: null,
   error_detail: null,
+  target: "",
   source: "",
   destination: "pve.lan",
   phase: "sending",
@@ -48,7 +49,15 @@ describe("progressText", () => {
 describe("ActivityDialog", () => {
   it("shows the copy under way, the log, and only the failures when asked", async () => {
     const entries: ActivityEntry[] = [
-      { time: 2, kind: "vm.power", who: "10.0.0.7", target: "FW", detail: "poweroff", error: null },
+      {
+        time: 2,
+        kind: "vm.power",
+        who: "10.0.0.7",
+        target: "FW",
+        detail: "poweroff",
+        error: null,
+        message: "",
+      },
       {
         time: 1,
         kind: "vm.copy",
@@ -56,6 +65,7 @@ describe("ActivityDialog", () => {
         target: "pve.lan",
         detail: "",
         error: "pve.unreachable",
+        message: "pve.lan:8006: timed out",
       },
     ];
     vi.stubGlobal(

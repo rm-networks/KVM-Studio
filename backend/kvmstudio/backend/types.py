@@ -38,6 +38,15 @@ class DomainSummary:
 
 
 @dataclass(frozen=True, slots=True)
+class Processor:
+    """The processor of the host; None for what the system does not tell."""
+
+    model: str = ""
+    cores: int | None = None
+    threads: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class HostUsage:
     """What the host uses now; sizes in bytes."""
 
@@ -46,6 +55,9 @@ class HostUsage:
     memory_total: int
     disk_used: int
     disk_total: int
+    processor: Processor = Processor()
+    # Bytes received and sent a second, None without a network card.
+    network: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True, slots=True)

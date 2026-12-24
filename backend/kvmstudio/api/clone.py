@@ -29,6 +29,8 @@ class TaskInfo(BaseModel):
     result: dict[str, Any]
     error_code: str | None
     error_detail: str | None
+    # What it acts on, as a person names it.
+    target: str = ""
     source: str = ""
     destination: str = ""
     # What a copy is doing, and how far this phase is.
@@ -59,6 +61,7 @@ def task_info(task: Task) -> TaskInfo:
         result=task.result,
         error_code=task.error_code,
         error_detail=task.error_detail,
+        target=task.target,
         source=task.source,
         destination=task.destination,
         phase=task.phase,

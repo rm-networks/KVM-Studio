@@ -117,12 +117,21 @@ async def host(ctx: Context) -> HostInfo:
     )
 
 
+class HostProcessor(BaseModel):
+    model: str
+    cores: int | None
+    threads: int | None
+
+
 class HostUsage(BaseModel):
     cpu_percent: float
     memory_used: int
     memory_total: int
     disk_used: int
     disk_total: int
+    processor: HostProcessor
+    # Bytes received and sent a second.
+    network: tuple[int, int] | None
 
 
 @router.get("/host/usage")

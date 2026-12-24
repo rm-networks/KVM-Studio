@@ -71,14 +71,18 @@ class ActivityLog:
             # lockout bounds how many of those there can be.
             told = role is not None or guest
             if status >= 400:
-                pending.entry.error = _code(body, status)
+                pending.entry.error, pending.entry.message = _error(body, status)
             if told and not pending.deferred:
                 log: activity.Activity = conn.app.state.activity
                 await run_in_threadpool(log.add, pending.entry)
 
 
-def _code(body: bytes, status: int) -> str:
+def _error(body: bytes, status: int) -> tuple[str, str]:
+    """The code and the message of a refusal."""
     try:
-        return str(json.loads(body)["error"]["code"])
+        error = json.loads(body)["error"]
+        # What a wrong request held is not repeated: it may be a password.
+        detail = "" if error["code"] == "request.invalid" else str(error["detail"])
+        return str(error["code"]), detail
     except (ValueError, KeyError, TypeError):
-        return f"HTTP {status}"
+        return f"HTTP {status}", ""

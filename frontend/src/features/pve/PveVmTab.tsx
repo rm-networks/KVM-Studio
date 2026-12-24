@@ -1,10 +1,12 @@
-import { Camera, Copy, Cpu, Download, MemoryStick, Play, Server, Settings2 } from "lucide-react";
+import { Camera, Copy, Download, Play, Server, Settings2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, isEsxiId, pveSocketPath } from "../../api/client";
 import { useNotifier } from "../../components/notifier";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
+import { DeviceRow, Resources } from "../vm/Resources";
+import { useRemoteDisks } from "../vm/vmResources";
 import { type ConsoleSource, VncScreen } from "../console/VmConsole";
 import { HideNotice } from "../console/HideNotice";
 import { useClipboardNotice } from "../console/clipboardNotice";
@@ -99,10 +101,12 @@ function ContainerTerminal({ remote }: { remote: RemoteVm }) {
 export function PveVmTab({ remote }: { remote: RemoteVm | null }) {
   const { t } = useTranslation();
   const pve = usePve();
+  const live = remote?.vm.state === "running" || remote?.vm.state === "paused";
+  const disks = useRemoteDisks(remote?.server.id ?? "", live ? undefined : remote?.vm);
   if (!remote || !pve) return <div className="vm-tab-note">{t("pve.gone")}</div>;
   const { server, vm } = remote;
-  if (vm.container && vm.state === "running") return <ContainerTerminal remote={remote} />;
-  if (vm.state === "running" || vm.state === "paused") return <RemoteConsole remote={remote} />;
+  if (vm.container && live) return <ContainerTerminal remote={remote} />;
+  if (live) return <RemoteConsole remote={remote} />;
   const copies = vm.state === "shutoff" && !vm.container && copiesFrom(server);
   return (
     <div className="vm-summary">
@@ -145,37 +149,10 @@ export function PveVmTab({ remote }: { remote: RemoteVm | null }) {
       <h2 className="vm-summary-heading">{t("summary.devices")}</h2>
       <table className="vm-summary-devices">
         <tbody>
-          <tr>
-            <td>
-              <span className="vm-summary-device">
-                <Server aria-hidden />
-                {t("pve.server")}
-              </span>
-            </td>
-            <td>{t("pve.where", { host: server.host, node: vm.node, vmid: vm.vmid })}</td>
-          </tr>
-          <tr>
-            <td>
-              <span className="vm-summary-device">
-                <MemoryStick aria-hidden />
-                {t("summary.memory")}
-              </span>
-            </td>
-            <td>
-              {vm.memory_mib % 1024 === 0
-                ? t("units.gib", { value: vm.memory_mib / 1024 })
-                : t("units.mib", { value: vm.memory_mib })}
-            </td>
-          </tr>
-          <tr>
-            <td>
-              <span className="vm-summary-device">
-                <Cpu aria-hidden />
-                {t("summary.processors")}
-              </span>
-            </td>
-            <td>{vm.vcpus}</td>
-          </tr>
+          <DeviceRow icon={Server} label={t("pve.server")}>
+            {t("pve.where", { host: server.host, node: vm.node, vmid: vm.vmid })}
+          </DeviceRow>
+          <Resources vm={vm} disks={disks} />
         </tbody>
       </table>
     </div>

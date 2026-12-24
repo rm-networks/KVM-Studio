@@ -156,7 +156,12 @@
     "disk": "Disque",
     "percent": "{{value}} %",
     "usedOf": "{{used}} sur {{total}} Gio",
-    "connect": "Se connecter à un serveur"
+    "connect": "Se connecter à un serveur",
+    "network": "Réseau",
+    "cores": "{{cores}}C/{{threads}}T",
+    "coresTitle": "{{cores}} cœurs, {{threads}} threads",
+    "received": "Réception",
+    "sent": "Émission"
   },
   "status": {
     "connected": "Connecté à {{uri}}",
@@ -207,7 +212,7 @@
       "unreachable": "Le serveur interne de {{app}} ne répond pas."
     },
     "http": {
-      "error": "Erreur inattendue du serveur."
+      "error": "Une erreur inattendue s'est produite dans {{app}}. Rien n'indique si l'opération a été faite : vérifiez avant de réessayer."
     },
     "details": "Message d'origine",
     "retry": "Réessayer",
@@ -231,7 +236,12 @@
       "disk_not_absolute": "Donnez le chemin complet du disque, commençant par /.",
       "no_secure_boot": "Secure Boot n'est pas disponible sur ce système.",
       "no_suspend": "Suspendre une VM n'est pas disponible sur ce système.",
-      "nvram_failed": "Les variables UEFI de la VM n'ont pas pu être écrites."
+      "nvram_failed": "Les variables UEFI de la VM n'ont pas pu être écrites.",
+      "file_missing": "Un disque ou une image CD de cette machine virtuelle n'est plus là. Remettez-le en place, ou retirez-le dans les paramètres.",
+      "file_denied": "Les machines virtuelles n'ont pas le droit de lire l'un des fichiers de celle-ci. Déplacez-le dans le dossier des machines virtuelles, ou changez ses droits.",
+      "file_in_use": "Un disque de cette machine virtuelle est utilisé par une autre, ou par un autre programme.",
+      "file_format": "Un disque de cette machine virtuelle est abîmé, ou n'est pas dans le format indiqué par ses paramètres.",
+      "no_firmware": "Aucun firmware UEFI de cet ordinateur ne convient à ces réglages. Désactivez Secure Boot, ou installez le paquet du firmware UEFI (edk2 ou OVMF)."
     },
     "request": {
       "invalid": "Requête invalide."
@@ -270,7 +280,10 @@
       "no_dhcp": "Ce réseau n'a pas de DHCP.",
       "no_reservations": "Le DHCP de ce système ne réserve pas d'adresse.",
       "needs_npcap": "Un réseau ponté demande Npcap, un pilote gratuit que {{app}} ne fournit pas. Installez-le depuis npcap.com en gardant les options par défaut, puis rouvrez cette fenêtre.",
-      "card_closed": "La carte réseau ne peut pas être ouverte. Si Npcap a été installé pour les administrateurs seulement, réinstallez-le sans cette option."
+      "card_closed": "La carte réseau ne peut pas être ouverte. Si Npcap a été installé pour les administrateurs seulement, réinstallez-le sans cette option.",
+      "not_active": "Le réseau de cette machine virtuelle est arrêté. Démarrez-le dans Édition > Éditeur de réseaux virtuels.",
+      "no_bridge": "Le pont réseau de cette machine virtuelle n'existe pas sur cet ordinateur. Choisissez un autre réseau dans ses paramètres.",
+      "vms_still_running": "Des machines virtuelles de ce réseau tournent encore : elles ne se sont pas arrêtées."
     },
     "library": {
       "no_location": "Aucun emplacement des machines virtuelles n'est configuré.",
@@ -286,7 +299,11 @@
       "already_inside": "Les disques sont déjà dans le dossier {{app}}.",
       "nothing_to_tidy": "Les fichiers sont déjà dans un dossier à eux.",
       "gone": "Ce dossier n'existe plus sur le disque.",
-      "open_failed": "Le gestionnaire de fichiers n'a pas pu être ouvert."
+      "open_failed": "Le gestionnaire de fichiers n'a pas pu être ouvert.",
+      "has_snapshots": "La machine virtuelle a des instantanés : supprimez-les d'abord.",
+      "into_itself": "Un dossier ne peut pas aller dans lui-même.",
+      "no_root": "Choisissez d'abord le dossier des machines virtuelles dans les Préférences.",
+      "too_deep": "Il y a trop de dossiers les uns dans les autres."
     },
     "prefs": {
       "location_relative": "Indiquez un chemin complet (qui commence par /).",
@@ -364,7 +381,8 @@
       "power_off_first": "Éteignez la machine virtuelle pour prendre un instantané.",
       "no_space": "Pas assez d'espace libre pour un instantané.",
       "raw_disk": "Seuls les disques qcow2 gardent des instantanés.",
-      "not_found": "Cet instantané n'existe plus."
+      "not_found": "Cet instantané n'existe plus.",
+      "bad_description": "La description est trop longue."
     },
     "kvm": {
       "no_cpu_support": "Le processeur n'annonce aucune virtualisation matérielle. Activez Intel VT-x ou AMD-V dans le firmware (BIOS/UEFI).",
@@ -424,7 +442,7 @@
       "no_disk": "La machine virtuelle n'a pas de disque à exporter."
     },
     "pve": {
-      "unreachable": "Le serveur ne répond pas.",
+      "unreachable": "Le serveur ne répond pas. Vérifiez qu'il est allumé, son adresse et le réseau.",
       "bad_answer": "Réponse inattendue du serveur : est-ce le bon type de serveur ?",
       "bad_host": "Nom ou adresse de serveur invalide.",
       "bad_username": "Nom d'utilisateur invalide.",
@@ -472,7 +490,12 @@
       "damaged": "Un disque a été abîmé en chemin : la copie a été supprimée."
     },
     "options": {
-      "no_folder": "Le dossier de cette machine virtuelle est introuvable."
+      "no_folder": "Le dossier de cette machine virtuelle est introuvable.",
+      "boot_devices_changed": "Les périphériques de la machine virtuelle ont changé entre-temps. Rouvrez ses paramètres.",
+      "must_be_off": "Éteignez la machine virtuelle pour changer ce réglage.",
+      "no_os": "La définition de cette machine virtuelle est incomplète : elle ne peut pas être modifiée ici.",
+      "unknown_profile": "Système invité inconnu.",
+      "confirm": "Ce changement peut empêcher le système installé de démarrer : il faut le confirmer."
     },
     "qemu": {
       "missing": "QEMU est absent : réinstallez {{app}}."
@@ -570,6 +593,16 @@
       "in_use": "Cet ordinateur utilise ce périphérique.",
       "not_given": "Ce périphérique n'est plus dans cette machine virtuelle.",
       "unsupported": "Les périphériques PCI ne peuvent pas être donnés sur ce système."
+    },
+    "host": {
+      "no_space": "Il n'y a plus de place sur le disque de cet ordinateur. Libérez-en, puis réessayez.",
+      "no_memory": "Cet ordinateur n'a pas assez de mémoire libre. Arrêtez une autre machine virtuelle, ou donnez moins de mémoire à celle-ci."
+    },
+    "iso": {
+      "no_access_fix": "Donnez-vous le droit de lire ce fichier dans l'Explorateur : {{app}} ne peut pas le faire ici."
+    },
+    "storage": {
+      "failed": "Un disque de la machine virtuelle n'a pas pu être copié."
     }
   },
   "about": {
@@ -683,7 +716,10 @@
     "devices": "Périphériques",
     "memory": "Mémoire",
     "processors": "Processeurs",
-    "settings": "Modifier les paramètres de la machine virtuelle"
+    "settings": "Modifier les paramètres de la machine virtuelle",
+    "disk": "Disque ({{name}})",
+    "sizeUnknown": "Taille inconnue",
+    "resources": "{{vcpus}} vCPU, {{memory}} de mémoire"
   },
   "units": {
     "gib": "{{value}} Gio",
@@ -1928,7 +1964,7 @@
         "clone": "Machine virtuelle clonée",
         "template": "Modèle",
         "move": "Machine virtuelle déplacée",
-        "export": "Export en OVA",
+        "export": "Machine virtuelle exportée",
         "copy": "Machine virtuelle copiée",
         "hardware": "Paramètres modifiés",
         "stop_all": "Toutes les machines virtuelles",
@@ -1988,7 +2024,7 @@
     },
     "task": {
       "clone": "Clone",
-      "export": "Export en OVA",
+      "export": "Export",
       "snapshot": "Instantané",
       "pve_clone": "Clone sur le serveur",
       "pve_download": "Copie vers cet ordinateur",

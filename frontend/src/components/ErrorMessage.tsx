@@ -2,6 +2,8 @@ import { CircleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { ApiError } from "../api/client";
+import { ErrorReason } from "./ErrorReason";
+import { useErrorText } from "./errorText";
 import "./ErrorMessage.css";
 
 interface Props {
@@ -11,20 +13,15 @@ interface Props {
 
 export function ErrorMessage({ error, onRetry }: Props) {
   const { t } = useTranslation();
-  const message = t(`errors.${error.code}`, { defaultValue: t("errors.http.error") });
+  const text = useErrorText();
 
   return (
     <div className="error-message" role="alert">
       <div className="error-message-head">
         <CircleAlert aria-hidden />
-        <span>{message}</span>
+        <span>{text(error.code)}</span>
       </div>
-      {error.detail && (
-        <details>
-          <summary>{t("errors.details")}</summary>
-          <pre>{error.detail}</pre>
-        </details>
-      )}
+      <ErrorReason error={error} />
       {onRetry && (
         <button type="button" className="button error-message-retry" onClick={onRetry}>
           {t("errors.retry")}

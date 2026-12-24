@@ -7,6 +7,7 @@ import shutil
 import sys
 from pathlib import Path
 
+from kvmstudio.backend.types import Processor
 from kvmstudio.backend.windows import WindowsBackend
 from kvmstudio.backend.windows.programs import Programs, find_programs
 from kvmstudio.backend.windows.system import Adapter
@@ -35,6 +36,12 @@ class FakeSystem:
 
     def cpu_times(self) -> tuple[int, int]:
         return 1, 2
+
+    def processor(self) -> Processor:
+        return Processor("Test CPU", 4, 8)
+
+    def traffic(self) -> dict[str, tuple[int, int]]:
+        return {"1": (0, 0)}
 
     def memory(self) -> tuple[int, int]:
         return 4 * 1024**3, 16 * 1024**3

@@ -1,0 +1,105 @@
+"""What a person reads when something fails."""
+
+from __future__ import annotations
+
+import ast
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+import libvirt
+import pytest
+
+from kvmstudio.backend.common.causes import failure
+from kvmstudio.backend.linux.errors import translate
+from kvmstudio.services.activity import Activity, Entry
+
+ROOT = Path(__file__).parents[2]
+CODE = re.compile(r"[a-z]+\.[a-z0-9_]+")
+RAISERS = {
+    "ApiException", "Conflict", "Denied", "Failed", "Invalid", "Malformed", "NotFound",
+    "Rejected", "TimedOut", "Unavailable", "Unsupported",
+}  # fmt: skip
+STORAGE = "Cannot access storage file '/vm/a.qcow2' (as uid:107, gid:107): "
+
+
+def _raised() -> set[str]:
+    codes = set()
+    for file in (ROOT / "backend/kvmstudio").rglob("*.py"):
+        for node in ast.walk(ast.parse(file.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call):
+                continue
+            name = node.func.attr if isinstance(node.func, ast.Attribute) else ""
+            name = node.func.id if isinstance(node.func, ast.Name) else name
+            if name in RAISERS:
+                for value in node.args[:2]:
+                    if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                        codes |= {value.value} if CODE.fullmatch(value.value) else set()
+    return codes
+
+
+def test_every_error_has_a_text() -> None:
+    texts = json.loads((ROOT / "frontend/src/i18n/en.json").read_text(encoding="utf-8"))["errors"]
+    raised = _raised()
+    assert len(raised) > 200
+    missing = [c for c in raised if c.split(".")[1] not in texts.get(c.split(".")[0], {})]
+    assert sorted(missing) == []
+
+
+class _LibvirtError(libvirt.libvirtError):
+    def __init__(self, code: int, domain: int, message: str) -> None:
+        super().__init__(message)
+        self.err: Any = (code, domain, message, 2, "", "", "", 0, 0)
+
+
+@pytest.mark.parametrize(
+    ("code", "domain", "message", "expected"),
+    [
+        (38, 7, "Failed to connect socket to '/run/x': No such file", "libvirt.unreachable"),
+        # The same code, and nothing to do with the service.
+        (38, 24, STORAGE + "No such file or directory", "vm.file_missing"),
+        (38, 24, STORAGE + "Permission denied", "vm.file_denied"),
+        (38, 0, "Cannot get interface MTU on 'rien0': No such device", "net.no_bridge"),
+        (38, 0, "Something else: Input/output error", "libvirt.error"),
+        (55, 19, "Requested operation is not valid: network 'a' is not active", "net.not_active"),
+        (55, 10, "Requested operation is not valid: domain is not running",
+                 "libvirt.invalid_state"),
+        (9, 10, "operation failed: Unable to find 'efi' firmware that is compatible with the"
+                " current configuration", "vm.no_firmware"),
+        (1, 10, "internal error: QEMU unexpectedly closed the monitor (vm='cz'): qemu: cannot set"
+                " up guest memory 'pc.ram': Cannot allocate memory", "host.no_memory"),
+        (1, 10, 'internal error: qemu: -blockdev {"a":1}: Failed to get "write" lock\n'
+                "Is another process using the image [/vm/a.qcow2]?", "vm.file_in_use"),
+        (1, 10, "internal error: qemu: Image is not in qcow2 format", "vm.file_format"),
+    ],
+)  # fmt: skip
+def test_the_cause_libvirt_gives(code: int, domain: int, message: str, expected: str) -> None:
+    error = translate(_LibvirtError(code, domain, message))
+    assert (error.code, error.detail) == (expected, message)
+
+
+def test_a_failure_nobody_knows_keeps_its_message() -> None:
+    error = failure("QEMU ended with 3")
+    assert (error.code, error.detail) == ("libvirt.error", "QEMU ended with 3")
+
+
+def test_the_log_keeps_the_reason_but_no_secret(tmp_path: Path) -> None:
+    log = Activity(tmp_path / "activity.jsonl")
+    said = (
+        "500 refused: password=hunter2, Authorization: Bearer abc.def and token: xyz\n"
+        "storage 'local' is full"
+    )
+    log.add(Entry(1.0, "vm.copy", error="pve.refused", message=said))
+    text = (tmp_path / "activity.jsonl").read_text()
+    assert not any(secret in text for secret in ("hunter2", "abc.def", "xyz"))
+    assert log.latest(1)[0].message.endswith("storage 'local' is full")
+
+
+def test_a_log_of_a_former_version_is_read(tmp_path: Path) -> None:
+    file = tmp_path / "activity.jsonl"
+    file.write_text(
+        '{"time": 1, "kind": "vm.copy", "who": "owner", "target": "a", "detail": "",'
+        ' "error": "pve.refused"}\n'
+    )
+    assert Activity(file).latest(1)[0].message == ""

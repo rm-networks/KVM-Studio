@@ -40,3 +40,15 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.activity-log td.activity-target {
+  min-width: 130px;
+}
+
+.activity-message {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+  user-select: text;
+}

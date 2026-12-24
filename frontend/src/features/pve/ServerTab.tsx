@@ -15,6 +15,7 @@ import {
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { Meter } from "../../components/Meter";
+import { useCoresOf } from "../../components/useCoresOf";
 import { useSizeOf } from "../../components/useSizeOf";
 import { useNotifier } from "../../components/notifier";
 import { socketUrl } from "../console/socketUrl";
@@ -47,6 +48,7 @@ function Summary({ server, node, active }: PanelProps & { active: boolean }) {
   const { t } = useTranslation();
   const { notify, notifyError } = useNotifier();
   const size = useSizeOf();
+  const cores = useCoresOf();
   const [usage, setUsage] = useState<PveUsage | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
 
@@ -93,7 +95,7 @@ function Summary({ server, node, active }: PanelProps & { active: boolean }) {
           icon={Cpu}
           label={t("home.cpu")}
           percent={usage.cpu_percent}
-          detail={t("pve.threads", { count: usage.cpus })}
+          {...cores(usage.cpu_cores, usage.cpus)}
         />
         <Meter
           icon={MemoryStick}

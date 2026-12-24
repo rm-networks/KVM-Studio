@@ -46,6 +46,8 @@ class NodeUse:
     version: str
     cpu_model: str
     cpus: int
+    # None when the server does not tell; cpus are its threads.
+    cpu_cores: int | None
     cpu_percent: float
     memory_used: int
     memory_total: int
@@ -120,6 +122,7 @@ def usage(client: PveClient, node: str) -> NodeUse:
         version=version[1] if len(version) > 1 else "",
         cpu_model=str(status["cpuinfo"].get("model", "")),
         cpus=int(status["cpuinfo"]["cpus"]),
+        cpu_cores=int(status["cpuinfo"].get("cores") or 0) or None,
         cpu_percent=100 * float(status.get("cpu") or 0),
         memory_used=int(memory["used"]),
         memory_total=int(memory["total"]),

@@ -15,6 +15,7 @@ import { StateDot } from "../library/StateDot";
 import { onRowKey } from "../library/treeKeys";
 import { VmContextMenu } from "../library/VmContextMenu";
 import { SilentNote } from "../pve/SilentNote";
+import { useResourcesLine } from "../vm/vmResources";
 import { peerMenu, usePeersContext } from "./peersContext";
 
 interface Props {
@@ -30,6 +31,7 @@ interface Props {
 /** The other KVM Studio and their VMs, under the servers in the library. */
 export function PeerTree({ localVms, active, query, runningOnly, onOpen }: Props) {
   const { t } = useTranslation();
+  const resources = useResourcesLine();
   const peers = usePeersContext();
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [dropOn, setDropOn] = useState<string | null>(null);
@@ -121,7 +123,7 @@ export function PeerTree({ localVms, active, query, runningOnly, onOpen }: Props
                             e.dataTransfer.effectAllowed = "copy";
                           }}
                           style={{ paddingLeft: 38 }}
-                          title={`${vm.name}, ${peer.host} (${t(vm.template ? "template.label" : `state.${vm.state}`)})`}
+                          title={`${vm.name}, ${peer.host} (${t(vm.template ? "template.label" : `state.${vm.state}`)})${resources(vm)}`}
                           onClick={show}
                           onKeyDown={(e) => onRowKey(e, show)}
                         >

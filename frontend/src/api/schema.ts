@@ -3850,6 +3850,8 @@ export interface components {
       detail: string;
       /** Error */
       error: string | null;
+      /** Message */
+      message: string;
     };
     /** AddedDisk */
     AddedDisk: {
@@ -4726,6 +4728,15 @@ export interface components {
       /** Tpm */
       tpm: boolean;
     };
+    /** HostProcessor */
+    HostProcessor: {
+      /** Model */
+      model: string;
+      /** Cores */
+      cores: number | null;
+      /** Threads */
+      threads: number | null;
+    };
     /** HostUsage */
     HostUsage: {
       /** Cpu Percent */
@@ -4738,6 +4749,9 @@ export interface components {
       disk_used: number;
       /** Disk Total */
       disk_total: number;
+      processor: components["schemas"]["HostProcessor"];
+      /** Network */
+      network: [number, number] | null;
     };
     /**
      * Hotkey
@@ -6272,6 +6286,8 @@ export interface components {
       cpu_model: string;
       /** Cpus */
       cpus: number;
+      /** Cpu Cores */
+      cpu_cores: number | null;
       /** Cpu Percent */
       cpu_percent: number;
       /** Memory Used */
@@ -6624,6 +6640,11 @@ export interface components {
       error_code: string | null;
       /** Error Detail */
       error_detail: string | null;
+      /**
+       * Target
+       * @default
+       */
+      target: string;
       /**
        * Source
        * @default

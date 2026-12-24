@@ -13,7 +13,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from ..errors import Failed
+from ..common.causes import failure
 from .qmp import Event, Qmp, QmpClosed
 
 START_TIMEOUT = 60.0
@@ -33,7 +33,7 @@ def launch(
     on_event: Event | None = None,
     on_close: Callable[[], None] | None = None,
 ) -> Qmp:
-    """Start QEMU and return its control channel; Failed with what it wrote."""
+    """Start QEMU and return its control channel; an error with what it wrote."""
     log.parent.mkdir(parents=True, exist_ok=True)
     # A socket file left by a process that crashed keeps the next one from listening.
     with contextlib.suppress(FileNotFoundError):
@@ -53,7 +53,7 @@ def launch(
     deadline = time.monotonic() + START_TIMEOUT
     while time.monotonic() < deadline:
         if proc.poll() is not None:
-            raise Failed("libvirt.error", _reason(log) or f"QEMU ended with {proc.returncode}")
+            raise failure(_reason(log) or f"QEMU ended with {proc.returncode}")
         try:
             qmp = Qmp(control, on_event, on_close)
         except QmpClosed:
@@ -66,7 +66,7 @@ def launch(
             return qmp
     proc.kill()
     proc.wait()
-    raise Failed("libvirt.error", _reason(log) or "QEMU does not answer")
+    raise failure(_reason(log) or "QEMU does not answer")
 
 
 def accompany(args: list[str], folder: Path, log: Path) -> subprocess.Popen[bytes]:

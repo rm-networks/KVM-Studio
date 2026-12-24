@@ -22,6 +22,7 @@ import { useTranslation } from "react-i18next";
 import type { VmSummary } from "../../api/client";
 import { usePeersContext } from "../peers/peersContext";
 import { findRemote, usePve } from "../pve/pveContext";
+import { useResourcesLine } from "../vm/vmResources";
 import { DRAG_TYPE, FOLDER_TYPE, PEER_TYPE, REMOTE_TYPE } from "./drag";
 import { useLibraryActions } from "./libraryActionsContext";
 import { StateDot } from "./StateDot";
@@ -127,6 +128,7 @@ export function LibraryTree({
   vmsByUuid,
 }: Props) {
   const { t } = useTranslation();
+  const resources = useResourcesLine();
   const actions = useLibraryActions();
   const pve = usePve();
   const peers = usePeersContext();
@@ -373,7 +375,7 @@ export function LibraryTree({
               <div
                 className={isSelected ? "tree-row selected" : "tree-row"}
                 style={{ paddingLeft: 22 + row.depth * 16 }}
-                title={`${vm.name} (${t(vm.template ? "template.label" : `state.${vm.state}`)})${drift ? `\n${drift}` : ""}`}
+                title={`${vm.name} (${t(vm.template ? "template.label" : `state.${vm.state}`)})${resources(vm)}${drift ? `\n${drift}` : ""}`}
                 draggable={actions.available}
                 onDragStart={(e) => {
                   e.dataTransfer.setData(DRAG_TYPE, vm.uuid);

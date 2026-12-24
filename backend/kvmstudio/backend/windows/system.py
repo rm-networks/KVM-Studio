@@ -6,6 +6,9 @@ import ipaddress
 from dataclasses import dataclass
 from typing import Protocol
 
+from ..common.meters import Traffic
+from ..types import Processor
+
 
 @dataclass(frozen=True, slots=True)
 class Adapter:
@@ -29,6 +32,12 @@ class System(Protocol):
 
     def cpu_times(self) -> tuple[int, int]:
         """(busy, total) time of all the processors since the start."""
+
+    def processor(self) -> Processor:
+        """Its model, its cores and its threads."""
+
+    def traffic(self) -> Traffic:
+        """What the physical network cards carried since the start."""
 
     def memory(self) -> tuple[int, int]:
         """(used, total) bytes."""

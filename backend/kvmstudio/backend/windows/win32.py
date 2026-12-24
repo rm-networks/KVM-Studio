@@ -19,7 +19,9 @@ from ctypes import byref, wintypes
 from pathlib import Path
 
 from ...winapi import process, rows, table
+from ..common.meters import Traffic
 from ..errors import Denied, Failed
+from ..types import Processor
 from .system import Adapter
 
 _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -100,6 +102,38 @@ class _ShellExecute(ctypes.Structure):
     ]
 
 
+class _Interface(ctypes.Structure):
+    """MIB_IF_ROW2, up to the counters read here."""
+
+    _fields_ = [
+        ("luid", ctypes.c_ulonglong),
+        ("index", wintypes.ULONG),
+        ("guid", ctypes.c_ubyte * 16),
+        ("alias", ctypes.c_wchar * 257),
+        ("description", ctypes.c_wchar * 257),
+        ("mac_length", wintypes.ULONG),
+        ("mac", ctypes.c_ubyte * 64),
+        ("mtu", wintypes.ULONG),
+        ("type", wintypes.ULONG),
+        ("kinds", ctypes.c_int * 5),
+        ("flags", ctypes.c_ubyte),
+        ("states", ctypes.c_int * 3),
+        ("network", ctypes.c_ubyte * 16),
+        ("connection", ctypes.c_int),
+        ("speeds", ctypes.c_ulonglong * 2),
+        ("received", ctypes.c_ulonglong),
+        ("others", ctypes.c_ulonglong * 8),
+        ("sent", ctypes.c_ulonglong),
+        ("rest", ctypes.c_ulonglong * 8),
+    ]
+
+
+# Its first flags: a card of the computer, and a filter on top of one, which
+# counts the same bytes again.
+_HARDWARE, _FILTER = 1, 2
+
+_iphlpapi.FreeMibTable.argtypes = [ctypes.c_void_p]
+_iphlpapi.FreeMibTable.restype = None
 _kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 _kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
 _kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
@@ -152,6 +186,47 @@ class Win32System:
         ticks = [(t.dwHighDateTime << 32) + t.dwLowDateTime for t in (idle, kernel, user)]
         total = ticks[1] + ticks[2]  # the idle time is in the kernel's
         return total - ticks[0], total
+
+    def processor(self) -> Processor:
+        model = ""
+        with (
+            contextlib.suppress(OSError),
+            winreg.OpenKey(
+                winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0"
+            ) as key,
+        ):
+            model = " ".join(str(winreg.QueryValueEx(key, "ProcessorNameString")[0]).split())
+        size = wintypes.DWORD(0)
+        cores_only = 0  # RelationProcessorCore: one record for each core
+        ask = _kernel32.GetLogicalProcessorInformationEx
+        ask(cores_only, None, ctypes.byref(size))
+        buffer = ctypes.create_string_buffer(size.value)
+        if not size.value or not ask(cores_only, buffer, ctypes.byref(size)):
+            return Processor(model)
+        cores = threads = at = 0
+        while at < size.value:
+            # Relationship, size, flags, class, 20 reserved bytes, number of groups,
+            # then the mask of the threads of this core in each group.
+            length, groups = struct.unpack_from("<4xI22xH", buffer, at)
+            for group in range(groups):
+                threads += struct.unpack_from("<Q", buffer, at + 32 + 16 * group)[0].bit_count()
+            cores += 1
+            at += length
+        return Processor(model, cores, threads)
+
+    def traffic(self) -> Traffic:
+        found: Traffic = {}
+        listed = ctypes.c_void_p()
+        if _iphlpapi.GetIfTable2(ctypes.byref(listed)) != 0 or not listed.value:
+            return found
+        try:
+            count = wintypes.ULONG.from_address(listed.value).value
+            for card in (_Interface * count).from_address(listed.value + 8):
+                if card.flags & (_HARDWARE | _FILTER) == _HARDWARE:
+                    found[str(card.luid)] = (card.received, card.sent)
+        finally:
+            _iphlpapi.FreeMibTable(listed)
+        return found
 
     def memory(self) -> tuple[int, int]:
         status = _MemoryStatus()

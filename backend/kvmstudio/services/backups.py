@@ -241,7 +241,7 @@ class ScheduledBackups:
             except BackendError as exc:
                 if self._refused.get(uuid) != exc.code:
                     self._refused[uuid] = exc.code
-                    self._tell(record, exc.code)
+                    self._tell(record, exc.code, exc.detail)
                 continue
             self._refused.pop(uuid, None)
             self._tried[uuid] = now
@@ -252,21 +252,22 @@ class ScheduledBackups:
     def _start(self, record: VmRecord, job: Job) -> None:
         def work(task: Task) -> dict[str, Any]:
             error: str | None = "task.failed"
+            message = ""
             try:
                 result = job(task)
                 error = None
             except BackendError as exc:
-                error = exc.code
+                error, message = exc.code, exc.detail
                 raise
             finally:
-                self._tell(record, "task.cancelled" if task.cancel.is_set() else error)
+                self._tell(record, "task.cancelled" if task.cancel.is_set() else error, message)
             return result
 
-        self.tasks.start(KIND, work)
+        self.tasks.start(KIND, work, record.summary.name)
 
-    def _tell(self, record: VmRecord, error: str | None) -> None:
+    def _tell(self, record: VmRecord, error: str | None, message: str) -> None:
         name = record.summary.name
-        self.log.add(activity.Entry(time.time(), "backup.auto", "auto", name, "", error))
+        self.log.add(activity.Entry(time.time(), "backup.auto", "auto", name, "", error, message))
 
 
 def free_space(folder: str) -> int | None:

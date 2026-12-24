@@ -2,8 +2,8 @@
 
 One JSON line per action in activity.jsonl, readable by the owner's account
 only. Bodies of requests are never looked at, so no password can get in: an
-action has a kind, a target (the name of a VM, the address of a server) and
-the code of the error when it failed.
+action has a kind, a target (the name of a VM, the address of a server) and,
+when it failed, the code of the error and the message that came with it.
 """
 
 from __future__ import annotations
@@ -25,6 +25,12 @@ from ..config import state_dir
 # Two files of this size at most: several months of ordinary use.
 MAX_FILE = 1024 * 1024
 MAX_TARGET = 200
+MAX_MESSAGE = 500
+# No message should hold one; should a server repeat what it was sent, it is not kept.
+_SECRET = re.compile(
+    r"(?i)\b(passw(?:or)?d|passphrase|secret|token|ticket|cookie|authorization|PVEAPIToken)"
+    r"(\"?\s*[=:]\s*)(?:(?:basic|bearer)\s+)?\S+"
+)
 
 _VM = r"^/api/vms/(?P<uuid>[^/]+)"
 _SERVER = r"^/api/(?:pve|esxi)/servers/(?P<server>[^/]+)"
@@ -134,6 +140,8 @@ class Entry:
     detail: str = ""
     # The code of the error; None when it went well.
     error: str | None = None
+    # What the component that refused said, for the diagnosis.
+    message: str = ""
 
 
 @dataclass(slots=True)
@@ -176,6 +184,7 @@ class Activity:
         """Never fails: a full disk must not stop what is being told."""
         entry.target = _plain(entry.target)
         entry.detail = _plain(entry.detail)
+        entry.message = _plain(_SECRET.sub(r"\1\2***", entry.message), MAX_MESSAGE)
         line = json.dumps(asdict(entry), ensure_ascii=False) + "\n"
         with self._lock, contextlib.suppress(OSError):
             path = self.path
@@ -207,8 +216,8 @@ class Activity:
         return self.path.with_suffix(".1.jsonl")
 
 
-def _plain(text: str) -> str:
-    return "".join(c if c.isprintable() else " " for c in text)[:MAX_TARGET]
+def _plain(text: str, most: int = MAX_TARGET) -> str:
+    return "".join(c if c.isprintable() else " " for c in text)[:most]
 
 
 def _read(line: str) -> Entry | None:
@@ -223,6 +232,7 @@ def _read(line: str) -> Entry | None:
             target=str(data["target"]),
             detail=str(data["detail"]),
             error=None if error is None else str(error),
+            message=str(data.get("message", "")),  # absent before 1.2.3
         )
     except (ValueError, KeyError, TypeError):
         return None

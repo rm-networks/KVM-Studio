@@ -2774,6 +2774,7 @@ answer: {
  "speed": "<LIVE>",
  "state": "<LIVE>",
  "step": "<LIVE>",
+ "target": "<LIVE>",
  "total_bytes": "<LIVE>"
 }
 task: {
@@ -2794,6 +2795,7 @@ task: {
  "speed": null,
  "state": "done",
  "step": "",
+ "target": "Debian",
  "total_bytes": null
 }
 libvirt: virDomain.snapshotCreateXML[Debian](
@@ -2823,6 +2825,7 @@ answer: {
  "speed": "<LIVE>",
  "state": "<LIVE>",
  "step": "<LIVE>",
+ "target": "<LIVE>",
  "total_bytes": "<LIVE>"
 }
 task: {
@@ -2843,6 +2846,7 @@ task: {
  "speed": null,
  "state": "done",
  "step": "",
+ "target": "Debian",
  "total_bytes": null
 }
 libvirt: virDomain.snapshotCreateXML[Debian](
@@ -2936,6 +2940,7 @@ answer: {
  "speed": "<LIVE>",
  "state": "<LIVE>",
  "step": "<LIVE>",
+ "target": "<LIVE>",
  "total_bytes": "<LIVE>"
 }
 task: {
@@ -2953,6 +2958,7 @@ task: {
  "speed": null,
  "state": "failed",
  "step": "Debian full",
+ "target": "Debian",
  "total_bytes": 4294967296
 }
 host: /usr/bin/qemu-img convert -p -f qcow2 -O qcow2 <TMP>/data/KVM-Studio/VM/Lab/Debian/Debian.qcow2 <TMP>/data/KVM-Studio/VM/Servers/Debian full/Debian full.qcow2
@@ -3087,6 +3093,7 @@ answer: {
  "speed": "<LIVE>",
  "state": "<LIVE>",
  "step": "<LIVE>",
+ "target": "<LIVE>",
  "total_bytes": "<LIVE>"
 }
 task: {
@@ -3104,6 +3111,7 @@ task: {
  "speed": null,
  "state": "failed",
  "step": "Debian linked",
+ "target": "Debian",
  "total_bytes": null
 }
 host: /usr/bin/qemu-img create -q -f qcow2 -b <TMP>/data/KVM-Studio/VM/Lab/Debian/Debian.qcow2 -F qcow2 <TMP>/data/KVM-Studio/VM/Servers/Debian linked/Debian linked.qcow2

@@ -19,6 +19,34 @@ describe("host usage", () => {
     ]);
   });
 
+  it("shows cores, threads, model and network, and nothing it does not know", async () => {
+    const usage = {
+      cpu_percent: 1,
+      memory_used: 1,
+      memory_total: 2,
+      disk_used: 1,
+      disk_total: 2,
+      processor: { model: "Some CPU", cores: 8, threads: 16 },
+      network: [3 * 1024 ** 2, 200],
+    };
+    const show = (body: object) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(() => Promise.resolve(new Response(JSON.stringify(body)))),
+      );
+      return render(<HomeTab onNewVm={() => {}} showUsage />);
+    };
+    const { unmount } = show(usage);
+    expect((await screen.findByText("8C/16T")).title).toBe("8 cœurs, 16 threads");
+    expect(screen.getByText("Some CPU")).toBeTruthy();
+    expect(screen.getByTitle("Réception").textContent).toBe("3 Mo/s");
+    expect(screen.getByTitle("Émission").textContent).toBe("0 Ko/s");
+    unmount();
+    show({ ...usage, processor: { model: "", cores: null, threads: 4 }, network: null });
+    expect(await screen.findByText("4 threads")).toBeTruthy();
+    expect(screen.queryByTitle("Réception")).toBeNull();
+  });
+
   it("shows the three meters, and nothing to who does not manage the host", async () => {
     const gib = 1024 ** 3;
     const fetch = vi.fn(() =>
@@ -30,6 +58,8 @@ describe("host usage", () => {
             memory_total: 16 * gib,
             disk_used: 97 * gib,
             disk_total: 100 * gib,
+            processor: { model: "", cores: null, threads: null },
+            network: null,
           }),
         ),
       ),

@@ -10,7 +10,9 @@ import { copiesFrom, type PveActions, type RemoteVm, webAddress } from "./pveCon
 const CONTAINER_POWER = ["start", "shutdown", "reboot", "poweroff"] as const;
 
 /** A template never starts, there as here. */
-export function remoteAllows({ vm }: RemoteVm, action: PowerAction): boolean {
+export function remoteAllows({ server, vm }: RemoteVm, action: PowerAction): boolean {
+  // ESXi only suspends to disk.
+  if (action === "pause" && isEsxiId(server.id)) return false;
   // Saved to disk by the server: starting it brings it back where it was.
   if (vm.state === "suspended") return action === "start";
   if (vm.container && !CONTAINER_POWER.some((a) => a === action)) return false;

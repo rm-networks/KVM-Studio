@@ -153,6 +153,7 @@ export function ActivityDialog({ onClose }: { onClose: () => void }) {
                   ) : (
                     <span className="field-error">
                       {t(`errors.${entry.error}`, { defaultValue: entry.error })}
+                      {entry.message && <span className="activity-message">{entry.message}</span>}
                     </span>
                   )}
                 </td>

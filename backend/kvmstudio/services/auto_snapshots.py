@@ -101,7 +101,7 @@ class AutoSnapshots:
                     continue
                 self._check(uuid, now)
             except BackendError as exc:
-                self._refuse(record, exc.code)
+                self._refuse(record, exc)
                 continue
             self._refused.pop(uuid, None)
             self._start(record, schedule, now)
@@ -116,14 +116,16 @@ class AutoSnapshots:
         if limits.free < limits.memory + MARGIN:
             raise ApiException(409, "snapshot.no_space", f"{limits.free} bytes free")
 
-    def _refuse(self, record: VmRecord, code: str) -> None:
+    def _refuse(self, record: VmRecord, error: BackendError) -> None:
         uuid = record.summary.uuid
-        if self._refused.get(uuid) != code:
-            self._refused[uuid] = code
-            self._tell(record, "snapshot.auto", "", code)
+        if self._refused.get(uuid) != error.code:
+            self._refused[uuid] = error.code
+            self._tell(record, "snapshot.auto", "", error)
 
-    def _tell(self, record: VmRecord, kind: str, detail: str, error: str | None) -> None:
-        entry = activity.Entry(time.time(), kind, "auto", record.summary.name, detail, error)
+    def _tell(self, record: VmRecord, kind: str, detail: str, error: BackendError | None) -> None:
+        entry = activity.Entry(time.time(), kind, "auto", record.summary.name, detail)
+        if error is not None:
+            entry.error, entry.message = error.code, error.detail
         self.log.add(entry)
 
     def _start(self, record: VmRecord, schedule: Schedule, now: float) -> None:
@@ -131,19 +133,19 @@ class AutoSnapshots:
 
         def work(task: Task) -> dict[str, Any]:
             task.result = {"vm": uuid}
-            error = None
+            error: BackendError | None = None
             try:
                 self.backend.snapshots.take(uuid, name, "", task)
                 self._forget_old(record, schedule)
             except BackendError as exc:
-                error = exc.code
+                error = exc
                 raise
             finally:
                 self._tell(record, "snapshot.auto", name, error)
                 self.changed(uuid)
             return {"vm": uuid, "name": name}
 
-        self.tasks.start("snapshot", work)
+        self.tasks.start("snapshot", work, record.summary.name)
 
     def _forget_old(self, record: VmRecord, schedule: Schedule) -> None:
         uuid = record.summary.uuid

@@ -3,7 +3,10 @@ import { type ReactNode, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError } from "../api/client";
+import { ErrorReason } from "./ErrorReason";
+import { useErrorText } from "./errorText";
 import { type NoticeAction, NotifierContext } from "./notifier";
+import "./ErrorMessage.css";
 import "./Notifications.css";
 
 interface Notice {
@@ -18,6 +21,7 @@ let nextId = 1;
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
+  const errorText = useErrorText();
   const [notices, setNotices] = useState<Notice[]>([]);
 
   const dismiss = useCallback(
@@ -68,13 +72,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
             </div>
             {n.error && (
               <>
-                <p>{t(`errors.${n.error.code}`, { defaultValue: t("errors.http.error") })}</p>
-                {n.error.detail && (
-                  <details>
-                    <summary>{t("errors.details")}</summary>
-                    <pre>{n.error.detail}</pre>
-                  </details>
-                )}
+                <p>{errorText(n.error.code)}</p>
+                <ErrorReason error={n.error} />
               </>
             )}
             {n.text && <p>{n.text}</p>}

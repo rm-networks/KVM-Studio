@@ -9,7 +9,7 @@ from pathlib import Path
 
 from ...config import Config
 from ...i18n import t
-from ..common.cpu_meter import CpuMeter
+from ..common.meters import CpuMeter, NetworkMeter
 from ..errors import Unsupported
 from ..types import (
     DEFAULTS,
@@ -74,6 +74,8 @@ class Platform:
     def __init__(self, system: System) -> None:
         self._system = system
         self._cpu = CpuMeter(system.cpu_times)
+        self._network = NetworkMeter(system.traffic)
+        self._processor = system.processor()
 
     def host_addresses(self) -> list[str]:
         return [str(i.ip) for _name, i in self._system.addresses() if not i.is_link_local]
@@ -87,6 +89,8 @@ class Platform:
             memory_total=total,
             disk_used=disk.used,
             disk_total=disk.total,
+            processor=self._processor,
+            network=self._network.rates(),
         )
 
     def listening_ports(self) -> dict[str, list[int]]:

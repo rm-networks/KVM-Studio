@@ -29,6 +29,7 @@ class PveUsage(BaseModel):
     version: str
     cpu_model: str
     cpus: int
+    cpu_cores: int | None
     cpu_percent: float
     memory_used: int
     memory_total: int

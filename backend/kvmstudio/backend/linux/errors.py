@@ -9,13 +9,13 @@ from typing import Any, ParamSpec, TypeVar
 import libvirt
 
 from .. import errors as e
+from ..common.causes import known_cause
 
 P = ParamSpec("P")
 T = TypeVar("T")
 
 _KINDS: dict[int, tuple[type[e.BackendError], str]] = {
     libvirt.VIR_ERR_NO_CONNECT: (e.Unavailable, "libvirt.unreachable"),
-    libvirt.VIR_ERR_SYSTEM_ERROR: (e.Unavailable, "libvirt.unreachable"),
     libvirt.VIR_ERR_AUTH_FAILED: (e.Denied, "libvirt.auth_failed"),
     libvirt.VIR_ERR_AUTH_CANCELLED: (e.Denied, "libvirt.auth_failed"),
     libvirt.VIR_ERR_AUTH_UNAVAILABLE: (e.Denied, "libvirt.auth_failed"),
@@ -30,11 +30,25 @@ _KINDS: dict[int, tuple[type[e.BackendError], str]] = {
     libvirt.VIR_ERR_OPERATION_TIMEOUT: (e.Conflict, "libvirt.busy"),
 }
 
+# Codes that cover many causes, told apart by the message.
+_VAGUE = {
+    libvirt.VIR_ERR_INTERNAL_ERROR,
+    libvirt.VIR_ERR_SYSTEM_ERROR,
+    libvirt.VIR_ERR_OPERATION_FAILED,
+    libvirt.VIR_ERR_OPERATION_INVALID,
+}
+
 
 def kind_of(exc: libvirt.libvirtError) -> tuple[type[e.BackendError], str]:
     code = exc.get_error_code()
     if code is None:
         return e.Failed, "libvirt.error"
+    # Any system call that fails has this code: a missing disk as well as a
+    # service that does not answer. Only the second comes from the connection.
+    if code == libvirt.VIR_ERR_SYSTEM_ERROR and exc.get_error_domain() == libvirt.VIR_FROM_RPC:
+        return e.Unavailable, "libvirt.unreachable"
+    if code in _VAGUE and (cause := known_cause(exc.get_error_message() or "")):
+        return e.Conflict, cause
     return _KINDS.get(code, (e.Failed, "libvirt.error"))
 
 

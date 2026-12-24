@@ -208,7 +208,10 @@ function MainWindow() {
       (list) => {
         if (gone) return;
         for (const task of list) {
-          const label = t(`activity.task.${task.kind}`, { defaultValue: task.kind });
+          const name = t(`activity.task.${task.kind}`, { defaultValue: task.kind });
+          const label = task.target
+            ? t("activity.withDetail", { name, detail: task.target })
+            : name;
           track(task, label, t("activity.taskDone", { label }), refresh);
         }
       },

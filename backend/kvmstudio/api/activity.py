@@ -19,6 +19,7 @@ class ActivityEntry(BaseModel):
     target: str
     detail: str
     error: str | None
+    message: str
 
 
 @router.get("/activity")

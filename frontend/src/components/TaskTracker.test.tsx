@@ -16,6 +16,7 @@ const running: TaskInfo = {
   result: { vm: "u1" },
   error_code: null,
   error_detail: null,
+  target: "",
   source: "",
   destination: "",
   phase: "",

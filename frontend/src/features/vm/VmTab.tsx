@@ -1,4 +1,4 @@
-import { Copy, Cpu, Link2, MemoryStick, Monitor, Play, Settings2, Terminal } from "lucide-react";
+import { Copy, Link2, Monitor, Play, Settings2, Terminal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -6,6 +6,8 @@ import { api, type VmSummary } from "../../api/client";
 import { SerialConsole } from "../console/SerialConsole";
 import { VmConsole } from "../console/VmConsole";
 import { vmAllows } from "./power";
+import { DeviceRow, Resources } from "./Resources";
+import { useLocalDisks } from "./vmResources";
 import { useVmActions } from "./vmActionsContext";
 import "./VmTab.css";
 
@@ -79,8 +81,10 @@ export function VmTab({ vm, onSettings }: { vm: VmSummary | undefined; onSetting
   const { t } = useTranslation();
   const actions = useVmActions();
   const clones = useLinkedClones(vm?.uuid, vm?.state);
+  const live = vm !== undefined && LIVE_STATES.has(vm.state);
+  const disks = useLocalDisks(live ? undefined : vm?.uuid);
   if (!vm) return <div className="vm-tab-note">{t("errors.libvirt.no_domain")}</div>;
-  if (LIVE_STATES.has(vm.state)) return <LiveVm uuid={vm.uuid} />;
+  if (live) return <LiveVm uuid={vm.uuid} />;
 
   return (
     <div className="vm-summary">
@@ -109,38 +113,11 @@ export function VmTab({ vm, onSettings }: { vm: VmSummary | undefined; onSetting
       <h2 className="vm-summary-heading">{t("summary.devices")}</h2>
       <table className="vm-summary-devices">
         <tbody>
-          <tr>
-            <td>
-              <span className="vm-summary-device">
-                <MemoryStick aria-hidden />
-                {t("summary.memory")}
-              </span>
-            </td>
-            <td>
-              {vm.memory_mib >= 1024 && vm.memory_mib % 1024 === 0
-                ? t("units.gib", { value: vm.memory_mib / 1024 })
-                : t("units.mib", { value: vm.memory_mib })}
-            </td>
-          </tr>
-          <tr>
-            <td>
-              <span className="vm-summary-device">
-                <Cpu aria-hidden />
-                {t("summary.processors")}
-              </span>
-            </td>
-            <td>{vm.vcpus}</td>
-          </tr>
+          <Resources vm={vm} disks={disks} />
           {clones.length > 0 && (
-            <tr>
-              <td>
-                <span className="vm-summary-device">
-                  <Link2 aria-hidden />
-                  {t("clone.linkedClones")}
-                </span>
-              </td>
-              <td>{clones.join(", ")}</td>
-            </tr>
+            <DeviceRow icon={Link2} label={t("clone.linkedClones")}>
+              {clones.join(", ")}
+            </DeviceRow>
           )}
         </tbody>
       </table>

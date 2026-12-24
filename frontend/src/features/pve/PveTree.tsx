@@ -7,6 +7,7 @@ import { DRAG_TYPE, REMOTE_TYPE } from "../library/drag";
 import { StateDot } from "../library/StateDot";
 import { onRowKey } from "../library/treeKeys";
 import { RowMenu } from "../library/RowMenu";
+import { useResourcesLine } from "../vm/vmResources";
 import { SilentNote } from "./SilentNote";
 import { copiesFrom, findRemote, remoteTab, serverTab, usePve } from "./pveContext";
 import { remoteMenu, serverMenu } from "./pveMenu";
@@ -24,6 +25,7 @@ interface Props {
 export function PveTree({ localVms, active, query, runningOnly }: Props) {
   const { t } = useTranslation();
   const pve = usePve();
+  const resources = useResourcesLine();
   const [dropOn, setDropOn] = useState<string | null>(null);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   if (!pve || pve.servers.length === 0) return null;
@@ -131,7 +133,7 @@ export function PveTree({ localVms, active, query, runningOnly }: Props) {
                             e.dataTransfer.effectAllowed = "copy";
                           }}
                           style={{ paddingLeft: 38 }}
-                          title={`${vm.name}, ${vm.container ? t("pve.container") : "VM"} ${vm.vmid}, ${vm.node} (${t(vm.template ? "template.label" : `state.${vm.state}`)})`}
+                          title={`${vm.name}, ${vm.container ? t("pve.container") : "VM"} ${vm.vmid}, ${vm.node} (${t(vm.template ? "template.label" : `state.${vm.state}`)})${resources(vm)}`}
                           onClick={show}
                           onKeyDown={(e) => onRowKey(e, show)}
                         >

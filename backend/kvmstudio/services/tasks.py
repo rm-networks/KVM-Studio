@@ -38,6 +38,8 @@ class Task:
     result: dict[str, Any] = field(default_factory=dict)
     error_code: str | None = None
     error_detail: str | None = None
+    # What it acts on, as a person names it: a VM, a folder.
+    target: str = ""
     cancel: threading.Event = field(default_factory=threading.Event)
     # A copy between two places, both named for the person following it.
     source: str = ""
@@ -112,8 +114,8 @@ class TaskRegistry:
         self._tasks: dict[str, Task] = {}
         self._lock = threading.Lock()
 
-    def start(self, kind: str, work: Work) -> Task:
-        task = Task(id=str(uuidlib.uuid4()), kind=kind)
+    def start(self, kind: str, work: Work, target: str = "") -> Task:
+        task = Task(id=str(uuidlib.uuid4()), kind=kind, target=target)
         with self._lock:
             finished = [t for t in self._tasks.values() if t.state != "running"]
             for old in finished[:-KEEP_FINISHED]:
@@ -121,6 +123,8 @@ class TaskRegistry:
             self._tasks[task.id] = task
 
         entry = activity.defer()
+        if entry is not None and not target:
+            task.target = entry.target
 
         def run() -> None:
             try:
@@ -139,6 +143,7 @@ class TaskRegistry:
             task._marks.clear()  # no speed once it is over
             if entry is not None and self._log is not None:
                 entry.error = "task.cancelled" if task.state == "cancelled" else task.error_code
+                entry.message = task.error_detail or ""
                 self._log.add(entry)
 
         threading.Thread(target=run, name=f"task-{kind}", daemon=True).start()

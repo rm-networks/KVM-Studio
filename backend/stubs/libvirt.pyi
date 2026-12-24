@@ -36,7 +36,10 @@ VIR_CONNECT_LIST_NODE_DEVICES_CAP_PCI_DEV: int
 VIR_CONNECT_GET_ALL_DOMAINS_STATS_ACTIVE: int
 VIR_DOMAIN_STATS_BALLOON: int
 VIR_CONNECT_LIST_DOMAINS_PERSISTENT: int
+VIR_ERR_INTERNAL_ERROR: int
+VIR_ERR_OPERATION_FAILED: int
 VIR_ERR_OPERATION_INVALID: int
+VIR_FROM_RPC: int
 VIR_ERR_AGENT_UNRESPONSIVE: int
 VIR_ERR_ARGUMENT_UNSUPPORTED: int
 VIR_ERR_OPERATION_TIMEOUT: int
@@ -77,6 +80,7 @@ VIR_DOMAIN_NONE: int
 class libvirtError(Exception):
     def __init__(self, defmsg: str) -> None: ...
     def get_error_code(self) -> int | None: ...
+    def get_error_domain(self) -> int | None: ...
     def get_error_message(self) -> str | None: ...
 
 VIR_STREAM_NONBLOCK: int

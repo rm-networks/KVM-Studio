@@ -156,7 +156,12 @@
     "disk": "Disk",
     "percent": "{{value}}%",
     "usedOf": "{{used}} of {{total}} GiB",
-    "connect": "Connect to a Server"
+    "connect": "Connect to a Server",
+    "network": "Network",
+    "cores": "{{cores}}C/{{threads}}T",
+    "coresTitle": "{{cores}} cores, {{threads}} threads",
+    "received": "Received",
+    "sent": "Sent"
   },
   "status": {
     "connected": "Connected to {{uri}}",
@@ -207,7 +212,7 @@
       "unreachable": "The {{app}} internal server is not responding."
     },
     "http": {
-      "error": "Unexpected server error."
+      "error": "Something unexpected happened in {{app}}. Nothing says whether the operation was done: check before trying again."
     },
     "details": "Original message",
     "retry": "Retry",
@@ -231,7 +236,12 @@
       "disk_not_absolute": "Give the full path of the disk, starting with /.",
       "no_secure_boot": "Secure Boot is not available on this system.",
       "no_suspend": "Suspending a VM is not available on this system.",
-      "nvram_failed": "The UEFI variables of the VM could not be written."
+      "nvram_failed": "The UEFI variables of the VM could not be written.",
+      "file_missing": "A disk or a CD image of this virtual machine is not there any more. Put it back, or remove it in the settings.",
+      "file_denied": "Virtual machines may not read one of the files of this one. Move it to the folder of the virtual machines, or change its permissions.",
+      "file_in_use": "A disk of this virtual machine is in use by another one, or by another program.",
+      "file_format": "A disk of this virtual machine is damaged, or is not in the format its settings say.",
+      "no_firmware": "No UEFI firmware of this computer fits these settings. Turn Secure Boot off, or install the UEFI firmware package (edk2 or OVMF)."
     },
     "request": {
       "invalid": "Invalid request."
@@ -270,7 +280,10 @@
       "no_dhcp": "This network has no DHCP.",
       "no_reservations": "DHCP on this system keeps no address.",
       "needs_npcap": "A bridged network needs Npcap, a free driver that {{app}} does not include. Install it from npcap.com, keep the default options, then open this window again.",
-      "card_closed": "The network card cannot be opened. If Npcap was installed for administrators only, install it again without that option."
+      "card_closed": "The network card cannot be opened. If Npcap was installed for administrators only, install it again without that option.",
+      "not_active": "The network of this virtual machine is stopped. Start it in Edit > Virtual Network Editor.",
+      "no_bridge": "The network bridge of this virtual machine does not exist on this computer. Choose another network in its settings.",
+      "vms_still_running": "Some virtual machines of this network are still running: they did not shut down."
     },
     "library": {
       "no_location": "No virtual machine location is configured.",
@@ -286,7 +299,11 @@
       "already_inside": "The disks are already in the {{app}} folder.",
       "nothing_to_tidy": "The files are already in a folder of their own.",
       "gone": "This folder no longer exists on disk.",
-      "open_failed": "The file manager could not be opened."
+      "open_failed": "The file manager could not be opened.",
+      "has_snapshots": "The virtual machine has snapshots: delete them first.",
+      "into_itself": "A folder cannot go inside itself.",
+      "no_root": "Choose the folder of the virtual machines in Preferences first.",
+      "too_deep": "There are too many folders inside one another."
     },
     "prefs": {
       "location_relative": "Enter a full path (starting with /).",
@@ -364,7 +381,8 @@
       "power_off_first": "Shut the virtual machine down to take a snapshot.",
       "no_space": "Not enough free space for a snapshot.",
       "raw_disk": "Only qcow2 disks keep snapshots.",
-      "not_found": "This snapshot no longer exists."
+      "not_found": "This snapshot no longer exists.",
+      "bad_description": "The description is too long."
     },
     "kvm": {
       "no_cpu_support": "The processor shows no hardware virtualization. Enable Intel VT-x or AMD-V in the firmware (BIOS/UEFI).",
@@ -424,7 +442,7 @@
       "no_disk": "The virtual machine has no disk to export."
     },
     "pve": {
-      "unreachable": "The server does not answer.",
+      "unreachable": "The server does not answer. Check that it is on, its address and the network.",
       "bad_answer": "The server gave an unexpected answer: is it the right kind of server?",
       "bad_host": "Invalid server name or address.",
       "bad_username": "Invalid user name.",
@@ -472,7 +490,12 @@
       "damaged": "A disk was damaged on the way: the copy was removed."
     },
     "options": {
-      "no_folder": "The folder of this virtual machine is missing."
+      "no_folder": "The folder of this virtual machine is missing.",
+      "boot_devices_changed": "The devices of the virtual machine changed in the meantime. Open its settings again.",
+      "must_be_off": "Power the virtual machine off to change this.",
+      "no_os": "The definition of this virtual machine is not complete: it cannot be changed here.",
+      "unknown_profile": "Unknown guest system.",
+      "confirm": "This change may stop the installed system from starting: it has to be confirmed."
     },
     "qemu": {
       "missing": "QEMU is missing: install {{app}} again."
@@ -570,6 +593,16 @@
       "in_use": "This computer uses this device.",
       "not_given": "This device is not in this virtual machine any more.",
       "unsupported": "PCI devices cannot be given on this system."
+    },
+    "host": {
+      "no_space": "There is no space left on the disk of this computer. Free some, then try again.",
+      "no_memory": "This computer does not have enough free memory. Shut down another virtual machine, or give this one less memory."
+    },
+    "iso": {
+      "no_access_fix": "Give yourself the right to read this file in the Explorer: {{app}} cannot do it here."
+    },
+    "storage": {
+      "failed": "A disk of the virtual machine could not be copied."
     }
   },
   "about": {
@@ -683,7 +716,10 @@
     "devices": "Devices",
     "memory": "Memory",
     "processors": "Processors",
-    "settings": "Edit virtual machine settings"
+    "settings": "Edit virtual machine settings",
+    "disk": "Disk ({{name}})",
+    "sizeUnknown": "Size not known",
+    "resources": "{{vcpus}} vCPU, {{memory}} of memory"
   },
   "units": {
     "gib": "{{value}} GiB",
@@ -1928,7 +1964,7 @@
         "clone": "Virtual machine cloned",
         "template": "Template",
         "move": "Virtual machine moved",
-        "export": "Export to OVA",
+        "export": "Virtual machine exported",
         "copy": "Virtual machine copied",
         "hardware": "Settings changed",
         "stop_all": "All virtual machines",
@@ -1988,7 +2024,7 @@
     },
     "task": {
       "clone": "Clone",
-      "export": "Export to OVA",
+      "export": "Export",
       "snapshot": "Snapshot",
       "pve_clone": "Clone on the server",
       "pve_download": "Copy to this computer",

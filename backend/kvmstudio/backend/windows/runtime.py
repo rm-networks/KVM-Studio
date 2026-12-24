@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from ..common import qemu_img
+from ..common.causes import failure
 from ..errors import BackendError, Conflict, Failed
 from ..events import EventSink, VmEvent, VmEventKind
 from ..types import DomainState, PowerAction
@@ -217,7 +218,7 @@ class Runtime:
         except QmpClosed as exc:
             raise Conflict("libvirt.invalid_state", "The virtual machine has stopped") from exc
         except QmpError as exc:
-            raise Failed("libvirt.error", str(exc)) from exc
+            raise failure(str(exc)) from exc
 
     # Power
 

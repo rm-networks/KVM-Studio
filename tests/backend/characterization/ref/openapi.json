@@ -159,6 +159,10 @@
       "title": "Kind",
       "type": "string"
      },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
      "target": {
       "title": "Target",
       "type": "string"
@@ -178,7 +182,8 @@
      "who",
      "target",
      "detail",
-     "error"
+     "error",
+     "message"
     ],
     "title": "ActivityEntry",
     "type": "object"
@@ -2495,6 +2500,43 @@
     "title": "HostInfo",
     "type": "object"
    },
+   "HostProcessor": {
+    "properties": {
+     "cores": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cores"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "threads": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Threads"
+     }
+    },
+    "required": [
+     "model",
+     "cores",
+     "threads"
+    ],
+    "title": "HostProcessor",
+    "type": "object"
+   },
    "HostUsage": {
     "properties": {
      "cpu_percent": {
@@ -2516,6 +2558,30 @@
      "memory_used": {
       "title": "Memory Used",
       "type": "integer"
+     },
+     "network": {
+      "anyOf": [
+       {
+        "maxItems": 2,
+        "minItems": 2,
+        "prefixItems": [
+         {
+          "type": "integer"
+         },
+         {
+          "type": "integer"
+         }
+        ],
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Network"
+     },
+     "processor": {
+      "$ref": "#/components/schemas/HostProcessor"
      }
     },
     "required": [
@@ -2523,7 +2589,9 @@
      "memory_used",
      "memory_total",
      "disk_used",
-     "disk_total"
+     "disk_total",
+     "processor",
+     "network"
     ],
     "title": "HostUsage",
     "type": "object"
@@ -6602,6 +6670,17 @@
    },
    "PveUsage": {
     "properties": {
+     "cpu_cores": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cpu Cores"
+     },
      "cpu_model": {
       "title": "Cpu Model",
       "type": "string"
@@ -6650,6 +6729,7 @@
      "version",
      "cpu_model",
      "cpus",
+     "cpu_cores",
      "cpu_percent",
      "memory_used",
      "memory_total",
@@ -7618,6 +7698,11 @@
      },
      "step": {
       "title": "Step",
+      "type": "string"
+     },
+     "target": {
+      "default": "",
+      "title": "Target",
       "type": "string"
      },
      "total_bytes": {

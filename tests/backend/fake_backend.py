@@ -66,6 +66,7 @@ from kvmstudio.backend.types import (
     PciDevice,
     PciGroup,
     PowerAction,
+    Processor,
     Reservation,
     ScanChoice,
     ScanOutcome,
@@ -865,7 +866,9 @@ class FakeNetworks:
 
 class FakePlatform:
     def usage(self, folder: Path) -> HostUsage:
-        return HostUsage(12.5, 4 * GIB, 16 * GIB, 100 * GIB, 400 * GIB)
+        return HostUsage(
+            12.5, 4 * GIB, 16 * GIB, 100 * GIB, 400 * GIB, Processor("Fake CPU", 8, 16), (1000, 500)
+        )
 
     def host_addresses(self) -> list[str]:
         return ["192.0.2.10"]

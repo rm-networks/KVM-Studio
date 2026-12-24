@@ -10,7 +10,7 @@ from uuid import uuid4
 
 import pytest
 
-from kvmstudio.backend import Conflict, Failed
+from kvmstudio.backend import BackendError, Conflict
 from kvmstudio.backend.common import qemu_img
 from kvmstudio.backend.events import VmEvent
 from kvmstudio.backend.windows.command import Engine
@@ -163,8 +163,10 @@ def test_a_reset_is_not_a_reboot_of_the_guest(lab: Lab) -> None:
 def test_a_failed_start_tells_why_and_leaves_nothing(lab: Lab) -> None:
     disk = Disk("vda", "virtio", str(lab.folder / "absent.qcow2"), "qcow2")
     vm = lab.add(disks=[disk], nics=cards(1))
-    with pytest.raises(Failed) as failure:
+    with pytest.raises(BackendError) as failure:
         lab.runtime.power(vm.uuid, "start")
+    # Windows says it in its own words.
+    assert failure.value.code in ("vm.file_missing", "libvirt.error")
     assert "absent.qcow2" in failure.value.detail
     assert lab.runtime.state(vm.uuid) == "shutoff"
     assert lab.wires.plugged == []
@@ -181,12 +183,12 @@ def test_a_stopped_network_keeps_the_vm_off(lab: Lab) -> None:
 def test_uefi_variables_are_made_once(lab: Lab) -> None:
     nvram = lab.folder / "web_VARS.fd"
     vm = lab.add(nvram=str(nvram))
-    with pytest.raises(Failed):  # no firmware in this lab: QEMU refuses, after they are made
+    with pytest.raises(BackendError):  # no firmware in this lab: QEMU refuses, after they are made
         lab.runtime.power(vm.uuid, "start")
     info = qemu_img.image_info(nvram, "qcow2")
     assert info is not None
     assert info["virtual-size"] == 540672
     before = nvram.stat().st_mtime_ns
-    with pytest.raises(Failed):
+    with pytest.raises(BackendError):
         lab.runtime.power(vm.uuid, "start")
     assert nvram.stat().st_mtime_ns == before

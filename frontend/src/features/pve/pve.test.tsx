@@ -142,6 +142,9 @@ describe("an ESXi server", () => {
 
   it("gives its VMs without the tools Proxmox VE takes", () => {
     expect(copiesFrom(esxi)).toBe(true);
+    const on = vm({ state: "running" });
+    expect(remoteAllows({ server: esxi, vm: on }, "pause")).toBe(false);
+    expect(remoteAllows({ server, vm: on }, "pause")).toBe(true);
     expect(copiesFrom({ ...esxi, connected: false })).toBe(false);
     expect(webAddress(esxi, 3)).toBe("https://pve.lan:443/ui/#/host/vms/3");
   });

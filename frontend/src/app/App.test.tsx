@@ -44,6 +44,7 @@ function apiResponse(path: string): unknown {
   if (path === "/api/info") return info;
   if (path === "/api/library") return library;
   if (path === "/api/pve/servers" || path === "/api/usb" || path.endsWith("/cdroms")) return [];
+  if (path === "/api/host/usage") return { processor: {}, network: null };
   if (path.endsWith("/linked-clones")) return { names: [] };
   return vms;
 }

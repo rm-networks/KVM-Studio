@@ -75,6 +75,7 @@ def usage(client: EsxiClient) -> NodeUse:
         version=text(summary, "config/product/version"),
         cpu_model=text(hardware, "cpuModel"),
         cpus=number(hardware, "numCpuThreads"),
+        cpu_cores=number(hardware, "numCpuCores") or None,
         cpu_percent=min(100.0, 100 * number(now, "overallCpuUsage") / capacity) if capacity else 0,
         memory_used=number(now, "overallMemoryUsage") * MIB,
         memory_total=number(hardware, "memorySize"),
