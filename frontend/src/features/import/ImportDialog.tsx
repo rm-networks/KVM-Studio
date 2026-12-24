@@ -17,6 +17,7 @@ import { MemoryField } from "../../components/MemoryField";
 import { useTasks } from "../../components/taskContext";
 import { baseName } from "../../platform/paths";
 import { formatSize } from "../../i18n/units";
+import { NetworkOptions } from "../../components/NetworkOptions";
 import { freeName } from "./freeName";
 import { isValidName } from "../library/names";
 import "./ImportDialog.css";
@@ -240,9 +241,7 @@ export function ImportDialog({ path, library, initialFolder, taken, onImported, 
                       setPlugs((all) => all.map((p, at) => (at === i ? e.target.value : p)))
                     }
                   >
-                    {networks.map((n) => (
-                      <option key={n.name}>{n.name}</option>
-                    ))}
+                    <NetworkOptions networks={networks} />
                     <option value="">{t("import.noCard")}</option>
                   </select>
                   {nic.network && (

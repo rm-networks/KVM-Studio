@@ -17,6 +17,7 @@ import { MemoryField } from "../../components/MemoryField";
 import { Wizard } from "../../components/Wizard";
 import { useNotifier } from "../../components/notifier";
 import { inFolder } from "../../platform/paths";
+import { NetworkOptions } from "../../components/NetworkOptions";
 import { BrowseButton } from "../files/BrowseButton";
 import { IsoPicker } from "../iso-picker/IsoPicker";
 import { isValidName } from "../library/names";
@@ -516,11 +517,7 @@ export function NewVmWizard({
                             )
                           }
                         >
-                          {networks.map((n) => (
-                            <option key={n.name} value={n.name}>
-                              {n.name}
-                            </option>
-                          ))}
+                          <NetworkOptions networks={networks} />
                         </select>
                         <select
                           value={nic.model}

@@ -102,7 +102,7 @@ describe("VmSettings", () => {
     );
     fireEvent.change(await screen.findByDisplayValue("2048"), { target: { value: "4096" } });
     fireEvent.click(screen.getByText("Carte réseau 1"));
-    fireEvent.change(screen.getByDisplayValue("kvmnet8"), { target: { value: "LAN-1" } });
+    fireEvent.change(screen.getByDisplayValue("kvmnet8 (NAT)"), { target: { value: "LAN-1" } });
     fireEvent.click(screen.getByLabelText("Connectée (câble branché)"));
     fireEvent.click(screen.getByRole("button", { name: "Appliquer" }));
 

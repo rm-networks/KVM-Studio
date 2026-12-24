@@ -221,6 +221,9 @@
     "http": {
       "error": "Une erreur inattendue s'est produite dans {{app}}. Rien n'indique si l'opération a été faite : vérifiez avant de réessayer."
     },
+    "copyDetails": "Copier les détails",
+    "copied": "Copié",
+    "times": "{{n}} fois",
     "details": "Message d'origine",
     "retry": "Réessayer",
     "sessionTitle": "Session expirée",

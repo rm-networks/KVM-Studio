@@ -221,6 +221,9 @@
     "http": {
       "error": "Something unexpected happened in {{app}}. Nothing says whether the operation was done: check before trying again."
     },
+    "copyDetails": "Copy Details",
+    "copied": "Copied",
+    "times": "{{n}} times",
     "details": "Original message",
     "retry": "Retry",
     "sessionTitle": "Session expired",

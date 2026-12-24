@@ -5,6 +5,7 @@ import { ApiError, api, isEsxiId, type LibraryInfo, type Network } from "../../a
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { useTasks } from "../../components/taskContext";
+import { NetworkOptions } from "../../components/NetworkOptions";
 import { isValidName } from "../library/names";
 import type { RemoteVm } from "./pveContext";
 import { type UnknownKey, unknownKey } from "./sshKey";
@@ -137,9 +138,7 @@ export function DownloadDialog({ remote, initialFolder = "", library, taken, onC
             )}
             <label htmlFor="pve-network">{t("pve.network")}</label>
             <select id="pve-network" value={plug} onChange={(e) => setNetwork(e.target.value)}>
-              {networks.map((n) => (
-                <option key={n.name}>{n.name}</option>
-              ))}
+              <NetworkOptions networks={networks} />
               <option value="">{t("pve.noNetwork")}</option>
             </select>
           </div>

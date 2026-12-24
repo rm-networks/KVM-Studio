@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, type AppInfo, type LibraryInfo, type VmSummary } from "../api/client";
 import { type ServerEvent, subscribeEvents } from "../api/events";
 import { setViewers } from "../features/console/viewers";
+import { setAppVersion } from "../components/errorDetails";
 import { setFeatures } from "../platform/features";
 import { setRole } from "../platform/viewer";
 
@@ -61,6 +62,7 @@ export function useAppData(): AppData {
       .then(([nextInfo, nextVms, nextLibrary]) => {
         if (cancelled) return;
         setFeatures(nextInfo.features);
+        setAppVersion(nextInfo.version);
         setRole(nextInfo.role);
         setInfo(nextInfo);
         setVms(nextVms);

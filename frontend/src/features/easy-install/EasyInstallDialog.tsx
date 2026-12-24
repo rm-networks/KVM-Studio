@@ -12,6 +12,7 @@ import {
 import { Dialog } from "../../components/Dialog";
 import { useNotifier } from "../../components/notifier";
 import { baseName } from "../../platform/paths";
+import { NetworkOptions } from "../../components/NetworkOptions";
 import { IsoPicker } from "../iso-picker/IsoPicker";
 import { isValidName } from "../library/names";
 import { defaultNics, uniqueName } from "../wizard/defaults";
@@ -317,11 +318,7 @@ export function EasyInstallDialog({ library, vms, initialFolder = "", onCreated,
                 onChange={(e) => setNetwork(e.target.value)}
               >
                 <option value="">{t("easy.noNetwork")}</option>
-                {networks.map((n) => (
-                  <option key={n.name} value={n.name}>
-                    {n.name}
-                  </option>
-                ))}
+                <NetworkOptions networks={networks} />
               </select>
               {!windows && (
                 <label className="easy-wide check">

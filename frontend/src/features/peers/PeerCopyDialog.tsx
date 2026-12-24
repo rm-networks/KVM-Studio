@@ -13,6 +13,7 @@ import {
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { useTasks } from "../../components/taskContext";
+import { NetworkOptions } from "../../components/NetworkOptions";
 import { isValidName } from "../library/names";
 import { useWarnings } from "../pve/useWarnings";
 
@@ -176,9 +177,7 @@ export function PeerCopyDialog({
         )}
         <label htmlFor="peer-network">{t("pve.network")}</label>
         <select id="peer-network" value={plug} onChange={(e) => setNetwork(e.target.value)}>
-          {networks.map((n) => (
-            <option key={n.name}>{n.name}</option>
-          ))}
+          <NetworkOptions networks={networks} />
           <option value="">{t("pve.noNetwork")}</option>
         </select>
       </div>

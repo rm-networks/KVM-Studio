@@ -34,6 +34,11 @@
   font-weight: 600;
 }
 
+.notice-count {
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+}
+
 .notice p {
   margin: var(--space-1) 0 0;
 }

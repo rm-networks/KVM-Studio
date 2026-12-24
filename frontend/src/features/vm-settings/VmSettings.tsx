@@ -31,6 +31,7 @@ import { nominalHost } from "../../components/memorySizes";
 import { useNotifier } from "../../components/notifier";
 import { features } from "../../platform/features";
 import { baseName } from "../../platform/paths";
+import { NetworkOptions } from "../../components/NetworkOptions";
 import { IsoPicker } from "../iso-picker/IsoPicker";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { OptionsTab } from "./OptionsTab";
@@ -555,11 +556,7 @@ export function VmSettings({ vm, owner = true, onClose }: Props) {
                     }
                   >
                     {nicOf(nic).network === null && <option value="">-</option>}
-                    {networks.map((n) => (
-                      <option key={n.name} value={n.name}>
-                        {n.name}
-                      </option>
-                    ))}
+                    <NetworkOptions networks={networks} />
                   </select>
                 </label>
                 <label className="settings-inline">

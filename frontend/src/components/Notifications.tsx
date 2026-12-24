@@ -3,7 +3,9 @@ import { type ReactNode, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError } from "../api/client";
+import { hostClipboard } from "../platform/hostClipboard";
 import { ErrorReason } from "./ErrorReason";
+import { errorDetails } from "./errorDetails";
 import { useErrorText } from "./errorText";
 import { type NoticeAction, NotifierContext } from "./notifier";
 import "./ErrorMessage.css";
@@ -13,11 +15,33 @@ interface Notice {
   id: number;
   title: string;
   error?: ApiError;
+  /** How many times in a row the same error came. */
+  count?: number;
   text?: string;
   action?: NoticeAction;
 }
 
 let nextId = 1;
+
+function sameError(a: Notice, b: Omit<Notice, "id">): boolean {
+  return (
+    a.title === b.title && a.error?.code === b.error?.code && a.error?.detail === b.error?.detail
+  );
+}
+
+function CopyDetails({ details }: { details: string }) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      className="button"
+      onClick={() => void hostClipboard.write(details).then(() => setCopied(true))}
+    >
+      {t(copied ? "errors.copied" : "errors.copyDetails")}
+    </button>
+  );
+}
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
@@ -32,7 +56,12 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const push = useCallback(
     (notice: Omit<Notice, "id">) => {
       const id = nextId++;
-      setNotices((list) => [...list.slice(-3), { ...notice, id }]);
+      setNotices((list) => {
+        const same = list.find((n) => n.error && sameError(n, notice));
+        return same
+          ? list.map((n) => (n === same ? { ...n, count: (n.count ?? 1) + 1 } : n))
+          : [...list.slice(-3), { ...notice, id }];
+      });
       // Errors and questions stay until closed.
       if (!notice.error && !notice.action) setTimeout(() => dismiss(id), 6000);
       return id;
@@ -61,6 +90,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           <div key={n.id} className={n.error ? "notice notice-error" : "notice"} role="status">
             <div className="notice-head">
               <strong>{n.title}</strong>
+              {n.count && <span className="notice-count">{t("errors.times", { n: n.count })}</span>}
               <button
                 type="button"
                 className="notice-close"
@@ -74,6 +104,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
               <>
                 <p>{errorText(n.error.code)}</p>
                 <ErrorReason error={n.error} />
+                <div className="notice-actions">
+                  <CopyDetails details={errorDetails(n.title, errorText(n.error.code), n.error)} />
+                </div>
               </>
             )}
             {n.text && <p>{n.text}</p>}

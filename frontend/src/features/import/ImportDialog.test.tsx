@@ -35,7 +35,10 @@ const answers: Record<string, unknown> = {
     tpm: false,
   },
   "/api/profiles": [{ id: "linux" }, { id: "other" }],
-  "/api/networks": [{ name: "kvmnet1" }, { name: "kvmnet8" }],
+  "/api/networks": [
+    { name: "kvmnet1", kind: "host_only" },
+    { name: "kvmnet8", kind: "nat" },
+  ],
   "/api/import": { id: "t1", kind: "import", state: "running", progress: 0, result: {} },
 };
 
@@ -76,7 +79,7 @@ describe("ImportDialog", () => {
     expect(await screen.findByDisplayValue("Serveur ete-2")).toBeTruthy();
     expect(screen.getByText(/VM Network/)).toBeTruthy();
     expect(screen.getByText(/sound/)).toBeTruthy();
-    const cards = screen.getAllByDisplayValue("kvmnet8");
+    const cards = screen.getAllByDisplayValue("kvmnet8 (NAT)");
     expect(cards).toHaveLength(2);
     fireEvent.change(cards[1] as HTMLElement, { target: { value: "" } });
     fireEvent.click(document.querySelector(".button-primary") as HTMLElement);
