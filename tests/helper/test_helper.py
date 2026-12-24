@@ -6,6 +6,7 @@ checks that each /proc/self/fd/N designates the expected file at that moment.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import socket
@@ -359,7 +360,9 @@ def test_a_slow_request_is_dropped(running: list[Peer], config: HelperConfig) ->
             except OSError:
                 break
             time.sleep(0.5)
-        assert client.recv(1) == b""
+        # A byte sent just before the close makes it a reset.
+        with contextlib.suppress(ConnectionResetError):
+            assert client.recv(1) == b""
     assert time.monotonic() - started < server.READ_TIMEOUT + 1.5
 
 
