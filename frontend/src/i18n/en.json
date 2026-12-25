@@ -456,6 +456,7 @@
       "exists": "A file with this name already exists in the folder.",
       "iso_library": "This folder is an ISO library, which is read only.",
       "unwritable": "This folder cannot be written.",
+      "no_space": "There is no space left in the folder chosen.",
       "failed": "The export failed; nothing was left behind.",
       "no_disk": "The virtual machine has no disk to export."
     },

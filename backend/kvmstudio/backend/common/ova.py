@@ -84,6 +84,10 @@ def check_free(dest: Path, fmt: ExportFormat, sources: list[Source]) -> None:
             raise Conflict("export.exists", f"{path} already exists")
 
 
+# With less than this left, a file that could not be written is one the disk had no room for.
+FULL = 4 * 1024**2
+
+
 def write(
     task: Task,
     name: str,
@@ -109,6 +113,9 @@ def write(
         for path, wanted in zip(made, targets(dest, fmt, len(sources)), strict=True):
             _place(path, wanted)
     except (OSError, qemu_img.QemuImgError) as exc:
+        # Seen before the unfinished files go; qemu-img does not always say it.
+        if shutil.disk_usage(dest.parent).free < FULL:
+            raise Conflict("export.no_space", f"{dest.parent}: {exc}") from exc
         raise Failed("export.failed", str(exc)) from exc
     finally:
         with contextlib.suppress(OSError):

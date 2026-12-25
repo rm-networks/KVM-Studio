@@ -17,6 +17,7 @@ import pytest
 from kvmstudio import app, private_files
 from kvmstudio.backend import BackendError
 from kvmstudio.backend.common import disk_files, ova
+from kvmstudio.backend.common.qemu_img import QemuImgError
 from kvmstudio.backend.errors import Failed
 from kvmstudio.backend.types import DiskRef
 from kvmstudio.config import (
@@ -285,3 +286,49 @@ def test_a_move_that_fails_is_undone_whole(
         move(given.backend, given.config, *args)
     assert given.state() == before
     assert sorted(p.name for p in given.root.iterdir()) == ["Labs", "Prod"]
+
+
+def ended(work: Any) -> Task:
+    task = TaskRegistry().start("copy", work)
+    deadline = time.monotonic() + 5
+    while task.state == "running" and time.monotonic() < deadline:
+        time.sleep(0.01)
+    return task
+
+
+def test_what_stopped_a_task_is_named() -> None:
+    def full(_task: Task) -> dict[str, Any]:
+        raise QemuImgError("qemu-img: error while writing: No space left on device")
+
+    assert ended(full).error_code == "host.no_space"
+
+
+def test_a_full_disk_is_named_by_an_export(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(*_args: Any) -> Path:
+        raise QemuImgError("qemu-img: error while writing at byte 5: Invalid argument")
+
+    monkeypatch.setattr(ova, "_archive", broken)
+    folder = tmp_path / "there"
+    folder.mkdir()
+    usage = shutil.disk_usage(tmp_path)
+    for free, code in ((usage.free, "export.failed"), (1000, "export.no_space")):
+        monkeypatch.setattr(
+            shutil, "disk_usage", lambda _path, free=free: usage._replace(free=free)
+        )
+        with pytest.raises(BackendError) as told:
+            ova.write(Task("t", "export"), "web", [], lambda *_: b"", folder / "web.ova")
+        assert told.value.code == code
+        assert list(folder.iterdir()) == []
+
+
+def test_the_note_of_a_backup_that_was_cut_goes_with_the_next(tmp_path: Path) -> None:
+    given = Backups(tmp_path)
+    given.note(1_700_000_001)
+    given.note(1_700_000_002)
+    (given.folder / "web" / "web-20260101-000001.ova").unlink()
+    (given.folder / "web" / "mine.json").write_text("{}")
+    backups._forget_cut(given.folder / "web", "another")
+    assert len(list(given.folder.glob("web/*.json"))) == 3
+    backups._forget_cut(given.folder / "web", given.uuid)
+    left = sorted(p.name for p in given.folder.glob("web/*"))
+    assert left == ["mine.json", "web-20260101-000002.json", "web-20260101-000002.ova"]

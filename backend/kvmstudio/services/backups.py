@@ -127,6 +127,19 @@ def backups(folder: str, uuid: str) -> list[Backup]:
     return sorted(found, key=lambda b: -b.created)
 
 
+def _forget_cut(folder: Path, uuid: str) -> None:
+    """Removes the notes of the backups that were cut before their end."""
+    for note in folder.glob("*.json"):
+        file = note.with_suffix(".ova")
+        with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
+            if (
+                _NAME.match(file.name)
+                and not file.exists()
+                and json.loads(note.read_text(encoding="utf-8"))["uuid"] == uuid
+            ):
+                note.unlink()
+
+
 def one(backend: Backend, uuid: str, file: str) -> Path:
     """The file of a backup of this VM; nothing else is ever read or removed."""
     settings = settings_of(backend.vms.record(uuid).metadata)
@@ -212,6 +225,7 @@ def prepare(
     def job(task: Task) -> dict[str, Any]:
         task.source, task.destination = name, str(folder)
         folder.mkdir(exist_ok=True)
+        _forget_cut(folder, uuid)
         try:
             write(task)
         except BaseException:

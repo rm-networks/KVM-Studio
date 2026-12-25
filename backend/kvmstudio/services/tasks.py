@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from ..backend import BackendError
+from ..backend.common.causes import known_cause
+from ..backend.errors import from_native
 from ..errors import ApiException
 from . import activity
 from .patience import RESUMABLE
@@ -167,11 +169,14 @@ class TaskRegistry:
                 state = "done"
             except Cancelled:
                 state = "cancelled"
-            except BackendError as exc:
-                task.error_code, task.error_detail = exc.code, exc.detail
-                left = task.goes_on(exc)
-            except Exception as exc:  # reported to the client as is
-                task.error_code, task.error_detail = "task.failed", str(exc)
+            except Exception as exc:
+                known = from_native(exc)
+                if known is not None:
+                    task.error_code, task.error_detail = known.code, known.detail
+                    left = task.goes_on(known)
+                else:  # reported to the client as is
+                    task.error_code = known_cause(str(exc)) or "task.failed"
+                    task.error_detail = str(exc)
             try:
                 if left:
                     task.leftovers.leave()

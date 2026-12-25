@@ -456,6 +456,7 @@
       "exists": "Un fichier de ce nom existe déjà dans le dossier.",
       "iso_library": "Ce dossier est une bibliothèque ISO, en lecture seule.",
       "unwritable": "Impossible d'écrire dans ce dossier.",
+      "no_space": "Il n'y a plus de place dans le dossier choisi.",
       "failed": "L'export a échoué ; rien n'a été laissé derrière.",
       "no_disk": "La machine virtuelle n'a pas de disque à exporter."
     },
