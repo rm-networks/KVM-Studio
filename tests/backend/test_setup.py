@@ -74,15 +74,18 @@ def test_session_uri_needs_no_group() -> None:
 
 def test_join_libvirt_group(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[tuple[str, dict[str, Any]]] = []
-    monkeypatch.setattr(setup, "libvirt_group_state", lambda uri: "not_member")
+    group = ["not_member"]
+    monkeypatch.setattr(setup, "libvirt_group_state", lambda uri: group[0])
 
     def fake_call(op: str, params: dict[str, Any]) -> dict[str, Any]:
         calls.append((op, params))
+        group[0] = "relogin"
         return {}
 
     monkeypatch.setattr(helper_client, "call", fake_call)
     r = client.post("/api/setup/libvirt-group", headers=AUTH)
-    assert r.json() == {"libvirt_group": "relogin"}
+    # Its sockets were opened to the account: no need to log in again.
+    assert r.json() == {"libvirt_group": "member"}
     # Nothing identifying the user is sent: the helper asks the kernel.
     assert calls == [("join_libvirt", {})]
 

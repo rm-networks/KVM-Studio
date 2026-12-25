@@ -1,10 +1,16 @@
-"""join_libvirt: the account comes from the kernel, never from the request."""
+"""join_libvirt: the account comes from the kernel, never from the request.
+
+What is started and opened is fixed too: the libvirt of this system.
+"""
 
 from __future__ import annotations
 
 import grp
 import json
+import os
 import pwd
+import socket
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +18,7 @@ import pytest
 
 from kvmstudio_helper import server
 from kvmstudio_helper.config import HelperConfig
+from kvmstudio_helper.errors import HelperError
 from kvmstudio_helper.ops import join_libvirt
 from kvmstudio_helper.polkit import Peer
 
@@ -45,9 +52,37 @@ def accounts(monkeypatch: pytest.MonkeyPatch) -> dict[int, pwd.struct_passwd]:
     return users
 
 
+@pytest.fixture(autouse=True)
+def system(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Path]:
+    """A system with the single service, and its socket open to the group alone."""
+    monkeypatch.setattr(join_libvirt, "UNITS", tmp_path)
+    monkeypatch.setattr(join_libvirt, "SOCKETS", tmp_path)
+    (tmp_path / "libvirtd.socket").touch()
+    with socket.socket(socket.AF_UNIX) as sock:
+        sock.bind(str(tmp_path / "libvirt-sock"))
+        os.chmod(tmp_path / "libvirt-sock", 0o660)
+        yield tmp_path
+
+
+ACTIVE = ["systemctl", "is-active", "--quiet", "--", "libvirtd.socket", "libvirtd.service"]
+ENABLED = ["systemctl", "is-enabled", *ACTIVE[2:]]
+MODULAR = [
+    f"virt{name}.socket" for name in ("qemud", "networkd", "storaged", "nodedevd", "secretd")
+]
+
+
+def opened(system: Path, uid: int, name: str = "libvirt-sock") -> list[str]:
+    return ["setfacl", "-m", f"u:{uid}:rw", "--", str(system / name)]
+
+
 def call(
-    request: object, peer: Peer = ALICE, *, allow: bool = True
+    request: object,
+    peer: Peer = ALICE,
+    *,
+    allow: bool = True,
+    failing: tuple[str, ...] = (),
 ) -> tuple[dict[str, Any], list[list[str]], list[str]]:
+    """failing: the questions systemctl answers no to."""
     ran: list[list[str]] = []
     asked: list[str] = []
 
@@ -56,28 +91,61 @@ def call(
         asked.append(action)
         return allow
 
+    def runner(argv: list[str], fds: tuple[int, ...]) -> None:
+        ran.append(argv)
+        if argv[1] in failing:
+            raise HelperError("failed", "no")
+
     raw = request if isinstance(request, bytes) else json.dumps(request).encode()
     config = HelperConfig(Path("/nonexistent.sock"), None, (), Path("/nonexistent/state.json"))
-    answer = server.handle(
-        raw, peer, config, authorizer=authorizer, runner=lambda argv, fds: ran.append(argv)
-    )
+    answer = server.handle(raw, peer, config, authorizer=authorizer, runner=runner)
     return answer, ran, asked
 
 
 JOIN = {"op": "join_libvirt", "params": {}}
 
 
-def test_adds_the_calling_account(accounts: object) -> None:
+def test_adds_the_calling_account(accounts: object, system: Path) -> None:
     answer, ran, asked = call(JOIN)
     assert answer == {"ok": True, "result": {"user": "alice", "already": False}}
-    assert ran == [["usermod", "-a", "-G", "libvirt", "--", "alice"]]
+    assert ran == [
+        ACTIVE,
+        ["usermod", "-a", "-G", "libvirt", "--", "alice"],
+        opened(system, 1000),
+    ]
     assert asked == ["org.kvmstudio.helper.join-libvirt"]
 
 
-def test_already_member_changes_nothing(accounts: object) -> None:
+def test_a_member_is_let_in_before_the_next_login(accounts: object, system: Path) -> None:
     answer, ran, _ = call(JOIN, Peer(1, 1001, 1001))
     assert answer["result"] == {"user": "bob", "already": True}
+    assert ran == [ACTIVE, opened(system, 1001)]
+
+
+def test_a_stopped_service_is_started(accounts: object, system: Path) -> None:
+    _, ran, _ = call(JOIN, failing=("is-active",))
+    assert ran[:3] == [ACTIVE, ENABLED, ["systemctl", "start", "--", "libvirtd.socket"]]
+
+
+def test_a_service_never_enabled_is_enabled(accounts: object, system: Path) -> None:
+    for unit in MODULAR:
+        (system / unit).touch()
+    _, ran, _ = call(JOIN, failing=("is-active", "is-enabled"))
+    assert ran[4] == ["systemctl", "enable", "--now", "--", *MODULAR]
+
+
+def test_nothing_is_done_without_libvirt(accounts: object, system: Path) -> None:
+    (system / "libvirtd.socket").unlink()
+    answer, ran, _ = call(JOIN)
+    assert answer["error"] == "failed"
     assert ran == []
+
+
+def test_only_sockets_kept_to_the_group_are_opened(accounts: object, system: Path) -> None:
+    os.chmod(system / "libvirt-sock", 0o666)  # noqa: S103 (polkit decides there)
+    (system / "virtqemud-sock").symlink_to(system / "libvirt-sock")
+    _, ran, _ = call(JOIN, Peer(1, 1001, 1001))
+    assert ran == [ACTIVE]
 
 
 def test_refused_authorization_runs_nothing(accounts: object) -> None:

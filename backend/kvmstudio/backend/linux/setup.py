@@ -106,14 +106,24 @@ class Setup:
 
     def account_access(self) -> GroupState:
         """Whether this account may use the hypervisor (the libvirt group)."""
-        return libvirt_group_state(self._conn.uri)
+        state = libvirt_group_state(self._conn.uri)
+        # Added since this session was opened, but its sockets may be open to it already.
+        return "member" if state == "relogin" and self._reachable() else state
+
+    def _reachable(self) -> bool:
+        try:
+            self._conn.host_info()
+        except libvirt.libvirtError:
+            return False
+        return True
 
     def grant_account_access(self) -> GroupState:
-        """Ask for this account to be granted access (password asked by polkit)."""
-        if libvirt_group_state(self._conn.uri) in ("member", "not_needed"):
+        """Start libvirt if needed and give this account access (password asked by polkit)."""
+        state = self.account_access()
+        if state == "not_needed" or (state == "member" and self._reachable()):
             return "member"
         helper_client.call("join_libvirt", {})
-        return "relogin"
+        return self.account_access()
 
     def default_networks(self) -> list[DefaultNetwork]:
         """kvmnet1 and kvmnet8: present, or the subnet they would get."""

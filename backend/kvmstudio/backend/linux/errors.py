@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import functools
 from collections.abc import Callable
 from typing import Any, ParamSpec, TypeVar
@@ -46,7 +47,8 @@ def kind_of(exc: libvirt.libvirtError) -> tuple[type[e.BackendError], str]:
     # Any system call that fails has this code: a missing disk as well as a
     # service that does not answer. Only the second comes from the connection.
     if code == libvirt.VIR_ERR_SYSTEM_ERROR and exc.get_error_domain() == libvirt.VIR_FROM_RPC:
-        return e.Unavailable, "libvirt.unreachable"
+        denied = exc.get_int1() == errno.EACCES  # what the system call said
+        return e.Unavailable, "libvirt.no_access" if denied else "libvirt.unreachable"
     if code in _VAGUE and (cause := known_cause(exc.get_error_message() or "")):
         return e.Conflict, cause
     return _KINDS.get(code, (e.Failed, "libvirt.error"))

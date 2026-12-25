@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import errno
 import json
 import re
 from pathlib import Path
@@ -48,9 +49,17 @@ def test_every_error_has_a_text() -> None:
 
 
 class _LibvirtError(libvirt.libvirtError):
-    def __init__(self, code: int, domain: int, message: str) -> None:
+    def __init__(self, code: int, domain: int, message: str, number: int = 0) -> None:
         super().__init__(message)
-        self.err: Any = (code, domain, message, 2, "", "", "", 0, 0)
+        self.err: Any = (code, domain, message, 2, "", "", "", number, 0)
+
+
+def test_an_account_without_access_is_told_apart_from_a_stopped_service() -> None:
+    # The number, not the message: the system writes that in its own language.
+    refused = _LibvirtError(38, 7, "Failed to connect socket to '/run/x': refus", errno.EACCES)
+    stopped = _LibvirtError(38, 7, "Failed to connect socket to '/run/x': absent", errno.ENOENT)
+    assert translate(refused).code == "libvirt.no_access"
+    assert translate(stopped).code == "libvirt.unreachable"
 
 
 @pytest.mark.parametrize(

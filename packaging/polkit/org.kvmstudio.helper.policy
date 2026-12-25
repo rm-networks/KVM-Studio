@@ -80,10 +80,10 @@
   </action>
 
   <action id="org.kvmstudio.helper.join-libvirt">
-    <description>Add your account to the libvirt group</description>
-    <description xml:lang="fr">Ajouter votre compte au groupe libvirt</description>
-    <message>Authentication is required to add your account to the libvirt group.</message>
-    <message xml:lang="fr">Une authentification est nécessaire pour ajouter votre compte au groupe libvirt.</message>
+    <description>Give your account access to libvirt</description>
+    <description xml:lang="fr">Donner à votre compte l'accès à libvirt</description>
+    <message>Authentication is required to start libvirt and give your account access to it.</message>
+    <message xml:lang="fr">Une authentification est nécessaire pour démarrer libvirt et y donner accès à votre compte.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
