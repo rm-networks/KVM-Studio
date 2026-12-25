@@ -22,7 +22,7 @@ test("the memory slider steps through the usual sizes", async ({ page }) => {
 
   // The field takes a size between two stops, and the handle follows.
   await exact.fill("5000");
-  await expect(slider).toHaveAttribute("aria-valuetext", "5000 MiB");
+  await expect(slider).toHaveAttribute("aria-valuetext", "5000 MB");
 
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
