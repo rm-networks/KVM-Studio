@@ -1,4 +1,4 @@
-# Tests of 1.2.6
+# Tests of 1.2.7
 
 What was tested, how, and what was not. Two kinds of tests are told apart:
 
@@ -12,14 +12,30 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | System | Version |
 | --- | --- |
 | This computer | Fedora 45, QEMU 11.1.3, libvirt 12.6 |
-| Proxmox VE | 9.3.1, one node |
+| Proxmox VE | 9.3.1, one node, and a cluster of two nodes in VMs |
 | ESXi | 9.0.0, one host |
 | Windows 10 | with Npcap 1.90, and as a guest |
 | Windows 11 | 25H2, as a computer with KVM Studio |
 | Ubuntu 26.04.1 | new server installation, as a computer with KVM Studio |
 | Windows Server 2025 | the machine of the CI |
-| Guests | Debian 13 with Plasma, Ubuntu Server 26.04.1, Windows 11 24H2 and Windows Server 2025 (evaluation) |
+| Guests | Debian 13.7, Debian 13 with Plasma, Fedora Server 44, Ubuntu Server 26.04.1, Windows 11 24H2 and Windows Server 2025 (evaluation) |
 | Two computers with KVM Studio | Debian 13, system libvirt with AppArmor, as VMs of the Proxmox VE server |
+
+## Real tests of 1.2.7
+
+| Test | Result |
+| --- | --- |
+| Easy Install, Fedora Server 44, UEFI | nothing asked; login over SSH with the chosen account, language, keyboard and time zone right, guest agent there, CDs taken out, answers deleted |
+| Easy Install, Debian 13.7, UEFI, with the Internet | the same |
+| Easy Install, Debian 13.7, BIOS, on a network without the Internet, then without a network card | both finish without a question. Five faults found on the way (mirror, keyboard, SSH server, a source that waited for a CD, a keyboard the installer does not know): fixed, then installed again |
+| Backup of a VM with UEFI, Secure Boot and TPM, running then off, the VM removed, then restored. Debian 13 with QEMU 10.0 and Ubuntu 26.04.1, system libvirt with AppArmor | UEFI variables and state of the TPM identical (SHA-256), same address of the card, the VM starts |
+| The same backup read by Proxmox VE (`qm importovf`) and by ESXi | both read it and pass over what is ours. Read only, not created there |
+| Move of a running VM between two nodes, both ways, disk on a local storage | 61 s and 40 s, the VM never stopped |
+| The same, cancelled halfway | the VM stays where it was and runs; the next move works. The server keeps an unused disk on the target node |
+| KVM Studio killed during a clone, and during a backup of a VM, off then running | the earlier backup is there and readable; what was half made is removed at the next start |
+| Backup to a disk that fills up | refused with the reason, nothing left behind |
+| Folder of the state of KVM Studio on a full disk, during a clone | the clone ends well |
+| libvirt restarted, then stopped for 12 s, during a clone, and a VM running | the task ends, the VM still runs, the list comes back by itself |
 
 ## Real tests of 1.2.6
 
@@ -134,18 +150,21 @@ hardware. No graphics card was given to a VM.
 
 ## Not tested for real
 
+- In 1.2.7: a Windows with BitLocker restored from a backup: only that the state of its TPM
+  comes back identical. A backup restored on a computer with another UEFI firmware. The move
+  between nodes of a VM on a shared storage. Easy Install with a DVD image of Debian, and
+  with other versions than those above. A real power cut: the process was killed instead.
 - In 1.2.6: the repair on Kubuntu itself, only on the Ubuntu server it shares its packages
   with; the padlock during a migration, an import or a backup of Proxmox VE.
 - In 1.2.5, Shift+F10 in the real setup of Windows 11, and a network card without a link
   during that setup, which could not be reproduced.
-
 - A graphics card given to a VM, and a real USB device other than storage.
 - The title bar and the display through OpenGL on Windows, on a real screen with a real
   graphics card: only that the settings are passed on.
 - Npcap over a real network card.
 - A copy from this computer to Proxmox VE: the disk of the test server was full.
 - Copy and paste out of Sway or another Wayland session than Plasma.
-- Clusters of Proxmox VE with several nodes, and versions older than 9.
+- Clusters of Proxmox VE with more than two nodes, and versions older than 9.
 - ESXi 7 and 8, and a host under the free licence.
 - KWallet: only GNOME Keyring was.
 - Copies of very large disks (more than a few gigabytes), and a server restarted during
@@ -164,6 +183,7 @@ hardware. No graphics card was given to a VM.
 | Reconnection, silent servers | better | |
 | Page of a server | better | no graph over time |
 | Proxmox VE administration | better | groups, realms and tokens; making containers |
+| Live migration between nodes | new | inside one cluster |
 | ESXi administration | better | what its licence refuses |
 | Copies between all systems | better | the VM must be off |
 | Progress, speed, cancel, digests, room, cleanup | new | |
@@ -181,12 +201,12 @@ hardware. No graphics card was given to a VM.
 | Shared folders | better | Linux computers only; one folder in a Windows guest |
 | Notices that stay closed | there | |
 | Files in and out of guests | better | folders are sent, not fetched |
-| Easy Install | new | Windows and Ubuntu Server only |
+| Easy Install | better | Windows, Ubuntu Server, Debian and Fedora Server only |
 | Diagnosis of the network | new | |
 | HTTPS sharing apart from web mode | there | |
 | Other KVM Studio | better | |
 | Sessions listed and ended | new | |
-| Accounts and roles for sharing | new | no right for each VM |
+| Accounts and roles for sharing | better | one role for all the VMs of an account |
 | Certificates, login limits, request origin checks | there | |
 | Passwords in the keyring | new | |
 | Activity log | new | |

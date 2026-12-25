@@ -250,7 +250,7 @@ The library folders are real folders on disk: what the user sees in the tree mat
 - **F-23** OS detection from the ISO name (internal profiles), manual choice as a fallback.
 - **F-24** OS profiles: Windows 11 (UEFI + Secure Boot + TPM 2.0), Windows Server, Linux, firewall/BSD (pfSense, OPNsense, FortiGate VM, Stormshield EVA…: 3 NICs + serial console by default), nested hypervisor (host-passthrough CPU).
 - **F-25** Windows: a second CD drive with the virtio-win ISO when it is configured.
-- **F-26** Easy Install (1.2.4, owner only), apart from the New VM assistant: File > Easy Install asks for an installation image, an account and its password, a region and, for Windows, the edition and an optional product key. The answers go on a small separate CD, without touching the image; the CD is deleted at the end, since it holds the password. The system installs without intervention, guest tools included when the virtio-win image is set. For Windows 11, Windows Server and Ubuntu Server; Windows 10 images are accepted. Not covered: Fedora, RHEL, Debian.
+- **F-26** Easy Install (1.2.4, owner only), apart from the New VM assistant: File > Easy Install asks for an installation image, an account and its password, a region and, for Windows, the edition and an optional product key. The answers go on a small separate CD, without touching the image; the CD is deleted at the end, since it holds the password. The system installs without intervention, guest tools included when the virtio-win image is set. For Windows 11, Windows Server, Ubuntu Server and, since 1.2.7, Debian and Fedora Server; Windows 10 images are accepted. Not covered: RHEL, live images.
 
 ### 6.4 Storage and ISO libraries
 
@@ -351,6 +351,7 @@ The library folders are real folders on disk: what the user sees in the tree mat
 - **F-104** Shared console: several people on the same VM see the same screen and share keyboard and mouse; "N people connected" indicator. From two people on, the guest resolution is not changed (Autofit Guest greyed out, resize requests dropped by the server); each one sees the picture scaled to the window. With one person left, Autofit Guest applies again.
 - **F-105** Login security: self-signed HTTPS (TLS 1.2 or later, AEAD suites), hashed password, temporary lockout after 5 attempts counted before the check, sessions expired after inactivity.
 - **F-128** Read-only accounts (1.2.2): every change is refused by the server, consoles are shown without passing keys, mouse or clipboard on.
+- **F-129** Accounts kept to some VMs (1.2.7): the owner ticks them in Preferences > Interface. The others are neither listed nor reachable, and the account cannot create, clone or delete a VM.
 - **F-106** Port opened and closed automatically in the firewall (firewalld or ufw) when LAN sharing is turned on or off.
 
 ### 6.12 Servers and other computers (1.1.7, extended in 1.1.9)
@@ -369,7 +370,7 @@ Owner only, like everything that concerns other computers.
 - **F-119** Copies of VMs from and to ESXi (1.2.0), over HTTPS, each disk compared with its checksum; also between ESXi and Proxmox VE.
 - **F-120** Care of snapshots (1.2.0): free names and descriptions, tree, sizes, snapshots found in a disk but unknown to the hypervisor, room checked first.
 - **F-121** Labs (1.2.0): the VMs of a library folder start in ranks with a pause between them, and shut down in the opposite order.
-- **F-122** Backups (1.2.0, owner only): whole copies in OVA in a chosen folder, on demand or scheduled (while KVM Studio is closed too since 1.2.4), checked, restored as a new VM. Of a running VM too, on Windows since 1.2.2.
+- **F-122** Backups (1.2.0, owner only): whole copies in OVA in a chosen folder, on demand or scheduled (while KVM Studio is closed too since 1.2.4), checked, restored as a new VM. With the UEFI variables, the state of the TPM and the addresses of the cards since 1.2.7. Of a running VM too, on Windows since 1.2.2.
 - **F-124** Copies taken up after KVM Studio was closed (1.2.4, owner only): copies between machines and files on their way to a VM are offered again on Home and go on from the last piece both sides have, checksum included. A disk on its way to ESXi starts again.
 - **F-125** Folders of servers (1.2.4, owner only): Proxmox VE, ESXi and other KVM Studio filed in folders of the library, by drag and drop or from their menu.
 - **F-123** Copies of VMs between two KVM Studio (1.2.0), both ways, with the rights of the guest account. Each disk goes with its SHA-256 digest, goes on after a cut, and is checked before QEMU opens it.
@@ -378,7 +379,8 @@ Owner only, like everything that concerns other computers.
 - **F-126** Pools, users and permissions of a Proxmox VE server (1.2.0).
 - **F-127** Containers of a Proxmox VE server (1.2.0): power, terminal, snapshots, removal. Not their creation nor their settings.
 - All copies need the VM powered off and leave the source as it is. Snapshots and the TPM state are not copied; the interface says what was left out.
-- The creation of containers, live migration and the other settings stay in the web interface of the server, one click away.
+- **F-130** Move a VM to another node of its Proxmox VE cluster (1.2.7), running or not, with its local disks and the storage of your choice. The server says first what prevents it.
+- The creation of containers and the other settings stay in the web interface of the server, one click away.
 
 ## 7. Prioritization
 

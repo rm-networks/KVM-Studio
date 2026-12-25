@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.2.7 (2026-12-25)
+
+Backups that bring everything back, accounts kept to some VMs, Debian and Fedora that
+install themselves, VMs of Proxmox VE moved while they run, and a hunt for what goes wrong
+when the power, the disk or libvirt fails.
+
+New:
+
+- A backup now holds the UEFI variables, the state of the TPM, the addresses of the network
+  cards and the profile of the VM, and Restore puts them back. When one of them could not be
+  read, the list of backups says so.
+- An account of LAN sharing can be kept to the VMs you choose. It sees and uses those only.
+- Easy Install for Debian and Fedora Server. Debian does without the Internet too.
+- Move to Another Node, in the menu of a VM of a Proxmox VE cluster. A running VM keeps
+  running, and its local disks go with it.
+
+Stability:
+
+- Settings, accounts, schedules and copies are really on the disk before the former file is
+  replaced: a power cut no longer leaves an empty one.
+- A backup cut on the way leaves the earlier ones alone and nothing half written behind.
+- A full disk is named as such, and always ends the task that met it.
+- libvirt restarted or stopped in the middle of a task: the task ends, and the watch over
+  events, schedules and installations goes on afterwards.
+- A VM that is being cloned, backed up or copied can no longer be deleted, moved or put back
+  to a snapshot meanwhile.
+- Moving a folder of the library that fails halfway is undone whole.
+- A backup or snapshot dated in the future, after a wrong clock, no longer stops the
+  schedule. A snapshot that fails is tried again ten minutes later, not at each minute.
+
 ## 1.2.6 (2026-12-25)
 
 libvirt repaired from the application, more of Proxmox VE in the library, and a Windows

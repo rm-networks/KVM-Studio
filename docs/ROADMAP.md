@@ -158,13 +158,16 @@ Studio (F-116).
 Check and repair of libvirt (F-98), upgrade, repair or uninstall in the setup for Windows,
 display names, tags, locks and progress of the tasks of the servers (F-111).
 
+## 1.2.7: done
+
+Backups with the UEFI variables and the TPM (F-122), accounts kept to some VMs (F-129),
+Easy Install for Debian and Fedora (F-26), live migration between the nodes of a Proxmox VE
+cluster (F-130), and what a power cut, a full disk or a stopped libvirt leaves behind.
+
 ## Next
 
-In this order:
-
-1. A signed installer for Windows. Without a certificate, SmartScreen warns.
-2. Easy Install for Debian and Fedora.
+A signed installer for Windows. Without a certificate, SmartScreen warns.
 
 ## Later
 
-Bridged over Wi-Fi (F-74), thumbnails, rights for each VM, other distributions.
+Bridged over Wi-Fi (F-74), thumbnails, vCenter, Easy Install for other distributions.

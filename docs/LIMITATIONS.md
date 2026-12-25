@@ -1,15 +1,18 @@
 # Limitations
 
-What KVM Studio 1.2.6 does not do, or only in part. The differences of the Windows
+What KVM Studio 1.2.7 does not do, or only in part. The differences of the Windows
 version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 
 ## Virtual machines
 
-- A copy, an import or a backup leaves the state of the TPM behind. A Windows with
-  BitLocker asks for its recovery key.
-- A backup leaves the UEFI variables behind. A Windows 11 VM comes back with the
-  Windows 10 profile, because the OVF format has no name for it: choose the system
-  again in the restore window.
+- A copy to a server or to another computer, and an export, leave the state of the TPM
+  behind. A Windows with BitLocker asks for its recovery key. Keep that key in any case.
+- A backup holds the state of the TPM and the UEFI variables since 1.2.7. Older backups do
+  not. The UEFI variables only suit the firmware they come from: restored on a computer
+  with another one, the VM starts with new ones, and KVM Studio says so. A TPM kept with a
+  secret of libvirt is not saved.
+- The state of the TPM in a backup is not encrypted: whoever reads the backup has the disk
+  and its keys. Keep it where only you can read.
 - With KVM Studio closed, scheduled backups and automatic snapshots take an open session
   (or `loginctl enable-linger` on Linux) and an installed package. They start up to fifteen
   minutes late.
@@ -24,9 +27,12 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 - KVM Studio does not hide from a graphics driver that it runs in a VM.
 - When this computer is itself a VM, Windows 11 and Windows Server 2025 can freeze in it:
   see [WINDOWS-GUESTS.md](WINDOWS-GUESTS.md#when-this-computer-is-itself-a-virtual-machine).
-- Easy Install covers Windows 11, Windows 10, Windows Server and Ubuntu Server 22.04 or
-  later, in 64 bits. See [TESTS.md](TESTS.md) for the versions really tried. Other systems
-  are installed by hand.
+- Easy Install covers Windows 11, Windows 10, Windows Server, Ubuntu Server 22.04 or
+  later, Debian (netinst or DVD image) and Fedora Server, in 64 bits. Live images and
+  other systems are installed by hand. See [TESTS.md](TESTS.md) for the versions really
+  tried.
+- Debian installed without the Internet has no guest agent, and only the CD as a source of
+  packages.
 
 ## Between the computer and its VMs
 
@@ -49,7 +55,10 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 
 - ESXi under the free licence refuses every change. vCenter is not supported.
 - Copying a VM from Proxmox VE takes `root@pam` and a Linux computer.
-- No live migration, and no copy of a running VM.
+- A running VM moves between the nodes of one Proxmox VE cluster only. No copy of a running
+  VM to another system.
+- Proxmox VE keeps the unfinished disk of a move that was cancelled on the target node. It
+  shows as an unused volume there, and is removed in its web interface.
 - Containers are not created, copied nor set up. Groups, custom roles, tokens and other
   realms of Proxmox VE stay in its web interface.
 - A copy cut by the end of KVM Studio is taken up from Home, not by itself. A disk on its
@@ -59,7 +68,8 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 
 ## Sharing
 
-- An account uses all the VMs, or looks at all of them. No right for each VM.
+- An account kept to some VMs neither creates, clones nor deletes any, and has one role for
+  all of them.
 - The certificate is self-signed: compare its fingerprint.
 
 ## Packages

@@ -106,6 +106,22 @@
       ],
       "title": "Role",
       "type": "string"
+     },
+     "vms": {
+      "anyOf": [
+       {
+        "items": {
+         "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+         "type": "string"
+        },
+        "maxItems": 1000,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vms"
      }
     },
     "required": [
@@ -256,6 +272,11 @@
        }
       ]
      },
+     "limited": {
+      "default": false,
+      "title": "Limited",
+      "type": "boolean"
+     },
      "mode": {
       "enum": [
        "desktop",
@@ -334,6 +355,13 @@
       "title": "File",
       "type": "string"
      },
+     "missing": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Missing",
+      "type": "array"
+     },
      "scheduled": {
       "title": "Scheduled",
       "type": "boolean"
@@ -347,7 +375,8 @@
      "file",
      "created",
      "size",
-     "scheduled"
+     "scheduled",
+     "missing"
     ],
     "title": "BackupFile",
     "type": "object"
@@ -3053,7 +3082,42 @@
    },
    "ImportNic": {
     "properties": {
+     "mac": {
+      "title": "Mac",
+      "type": "string"
+     },
      "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "network": {
+      "title": "Network",
+      "type": "string"
+     }
+    },
+    "required": [
+     "network",
+     "model",
+     "mac"
+    ],
+    "title": "ImportNic",
+    "type": "object"
+   },
+   "ImportNicChoice": {
+    "properties": {
+     "mac": {
+      "default": "",
+      "pattern": "^([0-9a-f][02468ace](:[0-9a-f]{2}){5})?$",
+      "title": "Mac",
+      "type": "string"
+     },
+     "model": {
+      "enum": [
+       "virtio",
+       "e1000e",
+       "rtl8139",
+       "vmxnet3"
+      ],
       "title": "Model",
       "type": "string"
      },
@@ -3066,12 +3130,30 @@
      "network",
      "model"
     ],
-    "title": "ImportNic",
+    "title": "ImportNicChoice",
     "type": "object"
    },
    "ImportPlan": {
     "description": "What the file describes, for the person to keep or change.",
     "properties": {
+     "disk_bus": {
+      "anyOf": [
+       {
+        "enum": [
+         "virtio",
+         "scsi",
+         "sata",
+         "nvme",
+         "ide"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Disk Bus"
+     },
      "disks": {
       "items": {
        "$ref": "#/components/schemas/ImportDisk"
@@ -3117,6 +3199,10 @@
       "title": "System",
       "type": "string"
      },
+     "tpm": {
+      "title": "Tpm",
+      "type": "boolean"
+     },
      "uefi": {
       "title": "Uefi",
       "type": "boolean"
@@ -3141,6 +3227,8 @@
      "vcpus",
      "uefi",
      "secure_boot",
+     "tpm",
+     "disk_bus",
      "disks",
      "nics",
      "notes",
@@ -3206,7 +3294,7 @@
      "nics": {
       "default": [],
       "items": {
-       "$ref": "#/components/schemas/NicChoice"
+       "$ref": "#/components/schemas/ImportNicChoice"
       },
       "title": "Nics",
       "type": "array"
@@ -3223,6 +3311,11 @@
      "secure_boot": {
       "default": false,
       "title": "Secure Boot",
+      "type": "boolean"
+     },
+     "tpm": {
+      "default": false,
+      "title": "Tpm",
       "type": "boolean"
      },
      "uefi": {
@@ -3951,7 +4044,9 @@
        "windows11",
        "windows10",
        "windows-server",
-       "ubuntu"
+       "ubuntu",
+       "debian",
+       "fedora"
       ],
       "title": "System",
       "type": "string"
@@ -4004,6 +4099,32 @@
      }
     },
     "title": "MemorySettings",
+    "type": "object"
+   },
+   "MigrateRequest": {
+    "properties": {
+     "node": {
+      "maxLength": 64,
+      "title": "Node",
+      "type": "string"
+     },
+     "storage": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Storage"
+     }
+    },
+    "required": [
+     "node"
+    ],
+    "title": "MigrateRequest",
     "type": "object"
    },
    "MoveRequest": {
@@ -6232,6 +6353,35 @@
     "title": "PveMembership",
     "type": "object"
    },
+   "PveMigration": {
+    "properties": {
+     "held_by": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Held By",
+      "type": "array"
+     },
+     "local_size": {
+      "title": "Local Size",
+      "type": "integer"
+     },
+     "targets": {
+      "items": {
+       "$ref": "#/components/schemas/PveTarget"
+      },
+      "title": "Targets",
+      "type": "array"
+     }
+    },
+    "required": [
+     "targets",
+     "local_size",
+     "held_by"
+    ],
+    "title": "PveMigration",
+    "type": "object"
+   },
    "PveNetwork": {
     "properties": {
      "active": {
@@ -7086,6 +7236,35 @@
     "title": "PveTag",
     "type": "object"
    },
+   "PveTarget": {
+    "properties": {
+     "missing": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Missing",
+      "type": "array"
+     },
+     "node": {
+      "title": "Node",
+      "type": "string"
+     },
+     "storages": {
+      "items": {
+       "$ref": "#/components/schemas/PveStorage"
+      },
+      "title": "Storages",
+      "type": "array"
+     }
+    },
+    "required": [
+     "node",
+     "storages",
+     "missing"
+    ],
+    "title": "PveTarget",
+    "type": "object"
+   },
    "PveTask": {
     "properties": {
      "ended": {
@@ -7272,6 +7451,11 @@
      "memory_mib": {
       "title": "Memory Mib",
       "type": "integer"
+     },
+     "movable": {
+      "default": false,
+      "title": "Movable",
+      "type": "boolean"
      },
      "name": {
       "title": "Name",
@@ -7766,11 +7950,26 @@
       ],
       "title": "Role",
       "type": "string"
+     },
+     "vms": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vms"
      }
     },
     "required": [
      "name",
-     "role"
+     "role",
+     "vms"
     ],
     "title": "SharingAccount",
     "type": "object"
@@ -26618,6 +26817,240 @@
      }
     },
     "summary": "Get Hardware",
+    "tags": [
+     "pve"
+    ]
+   }
+  },
+  "/api/pve/servers/{server_id}/vms/{vmid}/migrate": {
+   "post": {
+    "description": "To another node of the cluster, running or not: follow /tasks/{id}.",
+    "operationId": "migrate_vm_api_pve_servers__server_id__vms__vmid__migrate_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "vmid",
+      "required": true,
+      "schema": {
+       "title": "Vmid",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MigrateRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Migrate Vm",
+    "tags": [
+     "pve"
+    ]
+   }
+  },
+  "/api/pve/servers/{server_id}/vms/{vmid}/migration": {
+   "get": {
+    "description": "The nodes a VM can go to, and what stands in the way.",
+    "operationId": "migration_api_pve_servers__server_id__vms__vmid__migration_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "vmid",
+      "required": true,
+      "schema": {
+       "title": "Vmid",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PveMigration"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Migration",
     "tags": [
      "pve"
     ]

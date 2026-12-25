@@ -247,6 +247,11 @@ In their graphical console the server drops keys, mouse, clipboard and resize re
 and closes the connection on a message it does not know; in the serial console it
 drops what is typed.
 
+An account may be kept to some VMs (`vms` in `accounts.json`). The rule is then the other
+way round: only the routes in the allow-list of `auth/roles.py` answer, each with the UUID
+of one of its VMs, and the lists, tasks and events are filtered. A route added later is
+refused until someone puts it there.
+
 - Allowed to the guest: creating, deleting, changing, starting and stopping
   VMs, console, snapshots, clones, picking ISO images from the libraries and
   existing `kvmnet` networks (a card on any other network answers 403).
@@ -326,11 +331,14 @@ updates and resolution changes made by the guest itself are not affected.
 - **Easy install.** `services/install_media.py` reads which system an image holds, and
   in which editions: the label of the volume for Ubuntu, the description inside
   `install.wim` for Windows, on UDF. `services/answers.py` writes the answers
-  (`autounattend.xml`, or `autoinstall` for Ubuntu) and `services/easy_install.py` puts
+  (`autounattend.xml`, `autoinstall` for Ubuntu, a preseed for Debian, a kickstart for
+  Fedora) and `services/easy_install.py` puts
   them on a small CD of their own; the source image is only read. Windows finds the file
   by itself, after a few presses of Enter for its "press any key". Ubuntu only skips its
   question when the kernel is started with `autoinstall`, so the first start uses the
-  kernel of the image directly, without changing the definition of the VM.
+  kernel of the image directly, without changing the definition of the VM. Debian and
+  Fedora start the same way: the preseed is added to a copy of the initrd, the kickstart is
+  on a CD named `OEMDRV`, which the installer looks for.
   The installer powers the VM off when it is done. The CDs are then taken out, the
   answers deleted and the VM started. What says that an installation is under way is
   the CD file itself, `install-<uuid>.iso` in the tools folder: nothing is lost when
@@ -535,6 +543,24 @@ turned off with the last. It only exists for an installed package.
 (`virDomainBackupBegin`), which gives the disks at one instant; on Windows, QEMU is asked
 for the same through QMP. The schedule is in
 the metadata of the VM, so it follows it. Restoring is an ordinary import.
+
+The descriptor has a section of our own, marked as not required so that other software
+passes over it: profile, TPM, addresses of the cards. The UEFI variables and the state of
+the TPM are two more files of the archive. On Linux only root reads the originals, so
+libvirt reads and writes them, through a storage pool that lasts for the operation
+(`backend/linux/hidden_files.py`). They are written to a VM that never ran, never over
+those of another.
+
+## When something fails
+
+- Files of settings go through `private_files.py`: written beside, flushed to the disk, then
+  put in place. Disks and archives are flushed before they take their name, and before a
+  source is removed or a piece is marked as received.
+- The loops that watch events, schedules, memory and installations log an error and go on.
+- A task always ends in a state, with the cause by its name when it is known: full disk,
+  hypervisor away.
+- `services/tasks.py` knows which VMs a task reads. Deleting, moving or putting one of them
+  back answers 409 `vm.busy`; scheduled work passes over it until the next time.
 
 ## Passwords of servers
 

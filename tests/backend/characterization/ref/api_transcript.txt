@@ -2964,7 +2964,7 @@ answer: {
 task: {
  "destination": "",
  "done_bytes": 4294967296,
- "error_code": "task.failed",
+ "error_code": "libvirt.error",
  "error_detail": "no loader path specified and firmware auto selection disabled",
  "id": "92276658-1e27-41c0-8a6a-63ec24ede6a4",
  "kind": "clone",
@@ -3117,7 +3117,7 @@ answer: {
 task: {
  "destination": "",
  "done_bytes": null,
- "error_code": "task.failed",
+ "error_code": "libvirt.error",
  "error_detail": "no loader path specified and firmware auto selection disabled",
  "id": "923a7369-94e3-4f91-9a61-dbe22e44158b",
  "kind": "clone",

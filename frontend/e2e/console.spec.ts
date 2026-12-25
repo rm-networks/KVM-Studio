@@ -77,8 +77,10 @@ async function openConsole(page: Page): Promise<string[]> {
   await page.goto("/#token=e2e");
   await page.getByRole("menuitem", { name: "Tabs" }).waitFor();
   const labs = page.getByRole("treeitem", { name: "Labs" });
-  if ((await labs.count()) > 0) await labs.getByText("Labs").dblclick();
-  await page.getByRole("treeitem", { name: "test" }).click();
+  const vm = page.getByRole("treeitem", { name: "test" });
+  await labs.or(vm).first().waitFor(); // the library is loaded
+  if ((await vm.count()) === 0) await labs.getByText("Labs").dblclick();
+  await vm.click();
   await page.locator(".console-screen canvas").click();
   return keys;
 }

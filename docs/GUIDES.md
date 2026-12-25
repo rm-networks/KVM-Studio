@@ -32,7 +32,7 @@ A Windows 11 VM needs a TPM, which the Linux version provides. See
 
 ## A system that installs itself
 
-File > Easy Install, for Windows 11, Windows Server and Ubuntu Server. The usual
+File > Easy Install, for Windows 11, Windows Server, Ubuntu Server, Debian and Fedora Server. The usual
 assistant is still there for everything else.
 
 1. Choose the installation image. KVM Studio says what it found; for Windows, choose the
@@ -191,7 +191,9 @@ automatic snapshots are also made while KVM Studio is closed, as long as your se
 open. On Linux, to have them made even after you log out:
 `sudo loginctl enable-linger $USER`.
 
-A backup holds neither the state of the TPM nor the UEFI variables.
+A backup also holds the UEFI variables and the state of the TPM, where Windows keeps the
+key of BitLocker: keep it in a folder that only you can read. Restore offers the former
+addresses of the network cards; if the first VM is still there, take new ones.
 
 ## A lab that starts in order
 

@@ -62,8 +62,10 @@ server does not answer, its last known VMs stay in the library, greyed out.
   server. A linked clone stays on the storage of its template.
 - **Containers** are listed with a cube: power, terminal, snapshots, removal.
   They are created and set up in the web interface of the server.
-- Clusters: each node is chosen at the top of the server's tab. Live migration
-  between nodes stays in the web interface.
+- Clusters: each node is chosen at the top of the server's tab. Manage > Move to Another
+  Node takes a VM to another one. A running VM keeps running; its local disks are copied,
+  to the storage you choose. The server is asked first what prevents it, such as a CD or a
+  device of the node.
 
 ## ESXi
 

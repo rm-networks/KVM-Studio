@@ -17,8 +17,8 @@ On both, VMs keep running when KVM Studio closes.
 - VM library with folders, tabs, and a New Virtual Machine assistant with
   profiles (Windows 11, Windows 10, Windows Server, Linux, firewall with three
   network cards and a serial console, nested hypervisor).
-- Easy Install: Windows 11, Windows Server and Ubuntu Server install themselves, without
-  questions.
+- Easy Install: Windows 11, Windows Server, Ubuntu Server, Debian and Fedora Server install
+  themselves, without questions.
 - ISO picker over read-only ISO libraries.
 - Console with full screen, copy and paste of text, and a guest display that
   follows the window; serial console for firewalls and appliances. Several
@@ -107,7 +107,8 @@ virtual networks.
   icon in the notification area.
 - **Sharing on the local network** (in both modes): other computers reach the
   VMs over HTTPS with accounts you make, each with its password. They manage
-  virtual machines, or only look at them, and never reach the host.
+  virtual machines, all of them or those you choose, or only look at them, and never reach
+  the host.
 
 The mode is chosen in Edit > Preferences > Interface.
 

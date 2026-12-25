@@ -20,6 +20,8 @@ config.write_text(
     '[ui]\nlanguage = "en"\n',
     encoding="utf-8",
 )
+for name in ("CONFIG", "STATE", "DATA", "CACHE"):  # never those of whoever runs the tests
+    os.environ[f"XDG_{name}_HOME"] = str(root / name.lower())
 os.environ["KVMSTUDIO_CONFIG"] = str(config)
 os.environ["KVMSTUDIO_TOKEN"] = "e2e"
 uvicorn.run("kvmstudio.app:create_app_from_env", factory=True, host="127.0.0.1", port=port)
