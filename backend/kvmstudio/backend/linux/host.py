@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import libvirt
 from lxml import etree
 
@@ -68,4 +70,8 @@ class Host:
         """KVM on this host; None for a connection that does not use it (test driver)."""
         if not self._conn.uri.startswith("qemu"):
             return None
-        return host_kvm.kvm_state()
+        state = host_kvm.kvm_state()
+        if state.problem == "dev_kvm_denied" and self._conn.uri.startswith("qemu:///system"):
+            # QEMU runs under an account of its own there: ours needs no access.
+            return replace(state, problem=None)
+        return state

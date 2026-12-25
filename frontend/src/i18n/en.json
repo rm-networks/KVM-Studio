@@ -2047,7 +2047,21 @@
       "imgdel": "Delete a file",
       "aptupdate": "Update the package list",
       "startall": "Start all VMs",
-      "stopall": "Stop all VMs"
+      "stopall": "Stop all VMs",
+      "PowerOnVM": "Start a VM",
+      "PowerOffVM": "Stop a VM",
+      "ShutdownGuest": "Shut down a VM",
+      "ResetVM": "Reset a VM",
+      "SuspendVM": "Suspend a VM",
+      "CreateVM": "Create a VM",
+      "Destroy": "Delete a VM",
+      "ReconfigVM": "Change a VM",
+      "CreateSnapshot": "Take a snapshot",
+      "RevertToSnapshot": "Return to a snapshot",
+      "RevertToCurrentSnapshot": "Return to a snapshot",
+      "RemoveSnapshot": "Delete a snapshot",
+      "RemoveAllSnapshots": "Delete all snapshots",
+      "Rename": "Rename"
     }
   },
   "guestFiles": {

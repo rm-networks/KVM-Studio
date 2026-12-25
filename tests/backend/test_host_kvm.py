@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
 from kvmstudio.backend.linux import check
+from kvmstudio.backend.linux.host import Host
 from kvmstudio.backend.linux.host_kvm import kvm_state
+from kvmstudio.backend.types import KvmState
 
 
 def host(
@@ -65,3 +69,14 @@ def test_nested_off_is_told_by_the_check(tmp_path: Path) -> None:
     results = check._check_kvm(root)
     assert [r.level for r in results] == ["ok", "warn"]
     assert "kvm_amd nested=1" in results[1].message
+
+
+@pytest.mark.parametrize(
+    ("uri", "problem"), [("qemu:///system", None), ("qemu:///session", "dev_kvm_denied")]
+)
+def test_only_qemu_of_the_session_needs_dev_kvm(uri: str, problem: str | None) -> None:
+    denied = KvmState("intel", "kvm_intel", "dev_kvm_denied", True, "6.17.1")
+    with patch("kvmstudio.backend.linux.host.host_kvm.kvm_state", return_value=denied):
+        state = Host(SimpleNamespace(uri=uri)).kvm()  # type: ignore[arg-type]
+    assert state is not None
+    assert state.problem == problem
