@@ -129,6 +129,7 @@ def run(config: Config, config_path: Path | None = None, page: str | None = None
 
     token = new_token()
     backend = BackendProcess(config_path or default_config_path(), "desktop", token)
+    backend.outlives_package = page == "uninstall"
     try:
         port = backend.start()
     except BackendError as exc:

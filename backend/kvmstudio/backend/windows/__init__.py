@@ -90,6 +90,12 @@ class Uninstall:
     def package_present(self) -> bool:
         return True
 
+    def removal_failed(self) -> bool:
+        return False
+
+    def package_command(self) -> str:
+        return ""
+
     def remove_package(self) -> None:
         raise Unsupported("uninstall.from_settings", "Remove KVM Studio in the Settings of Windows")
 

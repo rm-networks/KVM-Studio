@@ -4,6 +4,7 @@ Description=@APP_NAME@ privileged helper socket
 [Socket]
 ListenStream=/run/kvmstudio-helper.sock
 SocketMode=0666
+RemoveOnStop=yes
 
 [Install]
 WantedBy=sockets.target

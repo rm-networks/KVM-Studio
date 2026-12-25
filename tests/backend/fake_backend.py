@@ -1143,6 +1143,12 @@ class FakeUninstall:
     def package_present(self) -> bool:
         return False
 
+    def removal_failed(self) -> bool:
+        return False
+
+    def package_command(self) -> str:
+        return ""
+
     def remove_package(self) -> None:
         raise Unsupported("uninstall.not_packaged", "Not installed from the package")
 

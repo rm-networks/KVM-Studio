@@ -735,6 +735,8 @@ class UninstallPlan:
     iso_libraries: list[str] = field(default_factory=list)
     iso_acl_entries: int = 0
     settings: list[str] = field(default_factory=list)
+    # The hypervisor does not answer: virtual machines and networks are not known, and stay.
+    unreachable: bool = False
 
     @property
     def plan_id(self) -> str:

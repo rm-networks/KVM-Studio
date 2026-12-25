@@ -82,6 +82,8 @@ export function UninstallWizard() {
     settings: "pending",
     package: "pending",
   });
+  // What to type by hand once the package manager gave up.
+  const [command, setCommand] = useState("");
   const [report, setReport] = useState<UninstallReport | null>(null);
 
   useEffect(() => {
@@ -116,7 +118,12 @@ export function UninstallWizard() {
     while (Date.now() < until) {
       await new Promise((r) => setTimeout(r, POLL_MS));
       try {
-        if (!(await api.packageState()).present) return true;
+        const state = await api.packageState();
+        if (!state.present) return true;
+        if (state.failed) {
+          setCommand(state.command);
+          return false;
+        }
       } catch {
         // The server may stop answering while its files go away: keep trying.
       }
@@ -231,6 +238,12 @@ export function UninstallWizard() {
         <>
           <p>{t("uninstall.welcome.intro")}</p>
           <p>{t("uninstall.welcome.choices")}</p>
+          {plan?.unreachable && (
+            <p className="note note-warn">
+              <TriangleAlert aria-hidden />
+              {t("uninstall.unreachable")}
+            </p>
+          )}
         </>
       )}
 
@@ -462,7 +475,13 @@ export function UninstallWizard() {
           {report && report.kept_networks.length > 0 && (
             <p>{t("uninstall.keptNetworks", { names: report.kept_networks.join(", ") })}</p>
           )}
-          {error === null && <p>{t("uninstall.finished")}</p>}
+          {tasks.package === "failed" && command && (
+            <>
+              <p>{t("uninstall.packageFailed")}</p>
+              <pre className="code-box">{command}</pre>
+            </>
+          )}
+          {error === null && tasks.package !== "failed" && <p>{t("uninstall.finished")}</p>}
         </>
       )}
     </Wizard>

@@ -67,6 +67,8 @@ def _run(
                 out(t("uninstall.power_off", names=", ".join(plan.running)))
                 return 1
             delete_vms = _yes(ask, t("uninstall.ask_vms_again"))
+    elif plan.unreachable:
+        out(t("uninstall.unreachable"))
     else:
         out(t("uninstall.no_vms"))
 
@@ -129,7 +131,7 @@ def _run(
         try:
             helper_client.call("remove_package", {})
         except BackendError as exc:
-            out(t("uninstall.package_failed", error=exc))
+            out(t("uninstall.package_failed", error=exc, command=uninstall.package_command()))
             return 1
         out(t("uninstall.package_removing"))
     out(t("uninstall.done"))

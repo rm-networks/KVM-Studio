@@ -68,7 +68,7 @@
   "uninstall.not_deleted": "Impossible de supprimer {path}",
   "uninstall.deleted_networks": "Réseaux supprimés : {names}",
   "uninstall.kept_networks": "Réseaux conservés : {names}",
-  "uninstall.package_failed": "Le paquet n'a pas pu être retiré ({error}). Lancez : sudo dnf remove kvm-studio",
+  "uninstall.package_failed": "Le paquet n'a pas pu être retiré ({error}). Lancez : {command}",
   "uninstall.package_removing": "Retrait du paquet (suivi avec : journalctl -u kvm-studio-removal).",
   "uninstall.done": "Terminé.",
   "uninstall.iso_rights": "Droits d'accès donnés aux machines virtuelles sur vos bibliothèques ISO :",
@@ -111,5 +111,6 @@
   "check.hypervisor": "Hyperviseur de Windows",
   "check.hypervisor_on": "actif : les VM tournent à pleine vitesse",
   "check.hypervisor_off": "inactif : les VM sont très lentes. Activez « Plateforme de l'hyperviseur Windows » dans les fonctionnalités de Windows, puis redémarrez",
-  "cli.uninstall_from_settings": "{app} se désinstalle dans les Paramètres de Windows, rubrique Applications."
+  "cli.uninstall_from_settings": "{app} se désinstalle dans les Paramètres de Windows, rubrique Applications.",
+  "uninstall.unreachable": "libvirt ne répond pas : les machines virtuelles et les réseaux restent tels quels."
 }

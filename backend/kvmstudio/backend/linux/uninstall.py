@@ -6,6 +6,7 @@ package itself after all this.
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 from ...config import Config
@@ -20,6 +21,8 @@ from .errors import facet
 
 # Where the package installs the application.
 PACKAGE_ROOT = Path("/opt/kvm-studio")
+# The unit the helper removes the package in (ops/remove_package.py).
+REMOVAL_UNIT = "kvm-studio-removal"
 
 
 def _backend(conn: LibvirtConnection) -> Backend:
@@ -69,6 +72,27 @@ def package_present() -> bool:
     return (PACKAGE_ROOT / "lib" / "kvmstudio" / "__init__.py").exists()
 
 
+def package_command() -> str:
+    """What to type in a terminal when the assistant cannot remove the package."""
+    if Path("/var/lib/dpkg/info/kvm-studio.list").exists():
+        return "sudo apt purge kvm-studio"
+    if any(Path("/var/lib/pacman/local").glob("kvm-studio-[0-9]*")):
+        return "sudo pacman -R kvm-studio"
+    return "sudo dnf remove kvm-studio"
+
+
+def removal_failed() -> bool:
+    """The removal started by the helper ended, and the package is still there."""
+    argv = ["systemctl", "show", "--property=ActiveState", "--value", f"{REMOVAL_UNIT}.service"]
+    try:
+        answer = subprocess.run(  # noqa: S603
+            argv, capture_output=True, text=True, timeout=10, check=False
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return answer.stdout.strip() == "failed"
+
+
 @facet
 class Uninstall:
     def __init__(self, conn: LibvirtConnection) -> None:
@@ -90,6 +114,14 @@ class Uninstall:
     def package_present(self) -> bool:
         """False once the package removal took the application files away."""
         return package_present()
+
+    def removal_failed(self) -> bool:
+        """The package manager gave up: its journal says why."""
+        return removal_failed()
+
+    def package_command(self) -> str:
+        """The same removal, by hand in a terminal."""
+        return package_command()
 
     def remove_package(self) -> None:
         """Remove the package itself (asks for the password)."""

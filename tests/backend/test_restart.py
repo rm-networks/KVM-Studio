@@ -6,6 +6,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,7 +15,7 @@ from kvmstudio import i18n
 from kvmstudio.app import create_app
 from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.config import Config, load_config
-from kvmstudio.shell import tray
+from kvmstudio.shell import backend_process, tray
 from kvmstudio.shell.backend_process import BackendError, BackendProcess
 from kvmstudio.shell.restart import RESTART_EXIT, restart_argv
 from kvmstudio.shell.web import switch_to_desktop
@@ -150,3 +151,27 @@ def test_a_signal_is_never_lost_whenever_it_comes() -> None:
         "    signal.setitimer(signal.ITIMER_REAL, 1e-6 + i * 1e-7); stop.wait()\n"
     )
     subprocess.run([sys.executable, "-c", code], check=True, timeout=30)  # noqa: S603
+
+
+def test_a_window_does_not_outlive_the_program(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    program = tmp_path / "program.py"
+    program.touch()
+    clock = [100.0]
+    monkeypatch.setattr(backend_process, "PROGRAM", program)
+    monkeypatch.setattr("kvmstudio.shell.backend_process.time.monotonic", lambda: clock[0])
+    process = backend_process.BackendProcess(tmp_path / "config.toml", "desktop", "t")
+    monkeypatch.setattr(process, "_proc", SimpleNamespace(poll=lambda: None))
+    assert process.alive()
+    program.unlink()
+    assert process.alive()  # an upgrade, perhaps
+    program.touch()
+    clock[0] += 60
+    assert process.alive()
+    program.unlink()
+    assert process.alive()
+    clock[0] += backend_process.GONE_AFTER_S + 1
+    assert not process.alive()
+    process.outlives_package = True
+    assert process.alive()

@@ -204,33 +204,44 @@ def test_missing_group(accounts: object, monkeypatch: pytest.MonkeyPatch) -> Non
 # remove_package: same shape, no parameters, fixed package name
 
 
+APT = [
+    "--setenv=DEBIAN_FRONTEND=noninteractive",
+    "--",
+    "apt-get",
+    "-o",
+    "DPkg::Lock::Timeout=600",
+    "purge",
+    "-y",
+    "kvm-studio",
+]
+
+
 @pytest.mark.parametrize(
-    ("tools", "expected"),
+    ("record", "expected"),
     [
-        ({"dnf"}, ["--", "dnf", "remove", "-y", "kvm-studio"]),
-        ({"pacman"}, ["--", "pacman", "-R", "--noconfirm", "kvm-studio"]),
-        (
-            {"apt-get"},
-            [
-                "--setenv=DEBIAN_FRONTEND=noninteractive",
-                "--",
-                "apt-get",
-                "remove",
-                "-y",
-                "kvm-studio",
-            ],
-        ),
+        ("", ["--", "dnf", "remove", "-y", "kvm-studio"]),
+        ("local/kvm-studio-1.2.8-1/desc", ["--", "pacman", "-R", "--noconfirm", "kvm-studio"]),
+        ("dpkg.list", APT),
     ],
 )
 def test_remove_package_runs_outside_the_helper(
-    monkeypatch: pytest.MonkeyPatch, tools: set[str], expected: list[str]
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, record: str, expected: list[str]
 ) -> None:
+    """Every package manager is there: the one that installed the package removes it."""
     from kvmstudio_helper.ops import remove_package
 
-    monkeypatch.setattr(remove_package, "which", lambda name: name if name in tools else None)
+    monkeypatch.setattr(remove_package, "which", lambda name: name)
+    monkeypatch.setattr(remove_package, "DPKG_RECORD", tmp_path / "dpkg.list")
+    monkeypatch.setattr(remove_package, "PACMAN_RECORDS", tmp_path / "local")
+    if record:
+        (tmp_path / record).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / record).touch()
     answer, ran, asked = call({"op": "remove_package", "params": {}})
     assert answer == {"ok": True, "result": {"unit": "kvm-studio-removal"}}
-    assert ran == [["systemd-run", "--unit=kvm-studio-removal", "--collect", "--quiet", *expected]]
+    assert ran == [
+        ["systemctl", "reset-failed", "kvm-studio-removal.service"],
+        ["systemd-run", "--unit=kvm-studio-removal", "--quiet", *expected],
+    ]
     assert asked == ["org.kvmstudio.helper.remove-package"]
 
 

@@ -11,7 +11,7 @@ priority: optional
 maintainer: rm-networks
 vendor: KVM Studio
 homepage: https://github.com/rm-networks/kvm-studio
-license: GPL-3.0-or-later
+license: MIT
 description: |
   Virtual machine manager for Linux, built on libvirt and QEMU/KVM.
   Runs in a native window or as a web interface.

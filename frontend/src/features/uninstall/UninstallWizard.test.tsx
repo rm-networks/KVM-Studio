@@ -28,6 +28,7 @@ const plan: UninstallPlan = {
   iso_libraries: [],
   iso_acl_entries: 0,
   settings: ["/home/alice/.config/kvm-studio/config.toml"],
+  unreachable: false,
   packaged: false,
 };
 
@@ -130,6 +131,38 @@ describe("UninstallWizard", () => {
     expect((screen.getByRole("button", { name: "Suivant >" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
+  });
+
+  it("goes on without libvirt, and gives the command when the package stays", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((path: string, init?: RequestInit) => {
+        const answer =
+          path === "/api/uninstall/plan"
+            ? { ...plan, vms: [], networks: [], kept_vms: [], packaged: true, unreachable: true }
+            : init?.method === "POST"
+              ? { failed_files: [], kept_networks: [] }
+              : {
+                  packaged: true,
+                  present: true,
+                  failed: true,
+                  command: "sudo apt purge kvm-studio",
+                };
+        return Promise.resolve(new Response(JSON.stringify(answer)));
+      }),
+    );
+    render(
+      <NotificationProvider>
+        <UninstallWizard />
+      </NotificationProvider>,
+    );
+    expect(await screen.findByText(/libvirt ne répond pas/)).toBeTruthy();
+    for (let i = 0; i < 5; i++) click("Suivant >");
+    click("Désinstaller");
+    expect(
+      await screen.findByText("sudo apt purge kvm-studio", {}, { timeout: 4000 }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Désinstallation terminée.")).toBeNull();
   });
 
   it("leaves the application itself and access rights to Windows", async () => {

@@ -32,6 +32,8 @@ class UninstallPlan(BaseModel):
     iso_libraries: list[str]
     iso_acl_entries: int
     settings: list[str]
+    # The hypervisor does not answer: virtual machines and networks stay.
+    unreachable: bool
     # False when running from the sources: no package to remove.
     packaged: bool
 
@@ -57,6 +59,10 @@ class UninstallReport(BaseModel):
 class PackageState(BaseModel):
     packaged: bool
     present: bool
+    # The package manager gave up.
+    failed: bool = False
+    # The same removal by hand in a terminal.
+    command: str = ""
 
 
 def _model(ctx: Context, p: model.UninstallPlan) -> UninstallPlan:
@@ -88,6 +94,7 @@ def _model(ctx: Context, p: model.UninstallPlan) -> UninstallPlan:
         iso_libraries=p.iso_libraries,
         iso_acl_entries=p.iso_acl_entries,
         settings=p.settings,
+        unreachable=p.unreachable,
         packaged=ctx.backend.uninstall.installed_from_package(),
     )
 
@@ -131,4 +138,6 @@ def package_state(ctx: Context) -> PackageState:
     return PackageState(
         packaged=ctx.backend.uninstall.installed_from_package(),
         present=ctx.backend.uninstall.package_present(),
+        failed=ctx.backend.uninstall.removal_failed(),
+        command=ctx.backend.uninstall.package_command(),
     )

@@ -5949,6 +5949,16 @@ export interface components {
       packaged: boolean;
       /** Present */
       present: boolean;
+      /**
+       * Failed
+       * @default false
+       */
+      failed: boolean;
+      /**
+       * Command
+       * @default
+       */
+      command: string;
     };
     /** Passthrough */
     Passthrough: {
@@ -7264,6 +7274,8 @@ export interface components {
       iso_acl_entries: number;
       /** Settings */
       settings: string[];
+      /** Unreachable */
+      unreachable: boolean;
       /** Packaged */
       packaged: boolean;
     };

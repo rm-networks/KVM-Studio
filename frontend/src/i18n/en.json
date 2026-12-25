@@ -647,7 +647,7 @@
     "title": "About {{app}}",
     "version": "Version {{version}}",
     "description": "Virtual machine manager for Linux, built on QEMU/KVM and libvirt.",
-    "license": "Released under the GPL-3.0 license.",
+    "license": "Released under the MIT license.",
     "notice": "{{app}} is a community project inspired by the interface and features of VMware Workstation. It is not affiliated with VMware or Broadcom and does not reuse any of their code or graphical elements.",
     "close": "Close"
   },
@@ -1320,7 +1320,7 @@
     },
     "welcome": {
       "intro": "This assistant sets {{app}} up: it checks the machine, chooses where virtual machines go and creates the basic virtual networks.",
-      "license": "{{app}} is free software released under the GPL-3.0 license, without any warranty.",
+      "license": "{{app}} is free software released under the MIT license, without any warranty.",
       "language": "Language"
     },
     "check": {
@@ -1454,7 +1454,9 @@
       "intro_other": "{{app}} gave virtual machines {{count}} access rights on your ISO libraries, listed below. Rights that were there before are never touched.",
       "keep": "Keep these access rights",
       "delete": "Take back the access rights {{app}} added"
-    }
+    },
+    "unreachable": "libvirt does not answer: virtual machines and networks cannot be listed, and stay as they are. {{app}} itself can be removed.",
+    "packageFailed": "The package manager could not remove {{app}}. In a terminal, this command does it and says what is in the way:"
   },
   "loading": {
     "brand": "{{app}}"

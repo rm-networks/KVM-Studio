@@ -18,7 +18,7 @@ from ...errors import ApiException
 from ...paths import LIBRARY_DIRNAME, in_iso_library, in_library, library_root, resolve
 from ...services import library
 from ...services.deletion import plan_files, used_elsewhere
-from ..errors import BackendError
+from ..errors import BackendError, Denied, Unavailable
 from ..protocol import Backend
 from ..types import (
     KeptFile,
@@ -43,8 +43,26 @@ def plan(
     iso_rights: tuple[list[str], int] = ([], 0),
 ) -> UninstallPlan:
     """What would go. iso_rights: the ISO libraries whose rights were changed, and how many."""
-    root = library_root(config)
-    result = UninstallPlan(str(root) if root else None)
+    result = UninstallPlan(str(root) if (root := library_root(config)) else None)
+    result.iso_libraries, result.iso_acl_entries = iso_rights
+    result.settings = _settings_files(settings_dir or config_dir())
+    try:
+        _virtual_machines(backend, config, root, result)
+    except (Unavailable, Denied):
+        # Without the hypervisor, KVM Studio can still be removed, with nothing else.
+        return UninstallPlan(
+            result.library_root,
+            iso_libraries=result.iso_libraries,
+            iso_acl_entries=result.iso_acl_entries,
+            settings=result.settings,
+            unreachable=True,
+        )
+    return result
+
+
+def _virtual_machines(
+    backend: Backend, config: Config, root: Path | None, result: UninstallPlan
+) -> None:
     domains = backend.vms.files()
     places = library.placements(domains, config)
     managed = {r.uuid for r, p in zip(domains, places, strict=True) if p.managed}
@@ -91,9 +109,6 @@ def plan(
                 [u for u in users if u in deleted_names],
             )
         )
-    result.iso_libraries, result.iso_acl_entries = iso_rights
-    result.settings = _settings_files(settings_dir or config_dir())
-    return result
 
 
 def execute(

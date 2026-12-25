@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ipaddress
+import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -192,6 +193,34 @@ def test_changed_plan_is_refused(
         uninstall.execute(conn, lib_config, choices, plan.plan_id, settings)
     assert exc.value.code == "uninstall.plan_changed"
     assert lab["disk"].exists()
+
+
+def test_without_libvirt_only_the_application_goes(
+    lib_config: Config, settings: Path, library: Path, tmp_path: Path
+) -> None:
+    """An account libvirt refuses, or a stopped service, does not keep anyone from leaving."""
+    disk = touch(library / "Lab" / "web.qcow2")
+    away = LibvirtConnection(f"qemu+unix:///system?socket={tmp_path}/nobody")
+    plan = uninstall.plan(away, lib_config, settings)
+    assert plan.unreachable
+    assert (plan.vms, plan.extra_files, plan.networks) == ([], [], [])
+    assert plan.settings
+    everything = uninstall.Choices(delete_vms=True, delete_networks=True, delete_settings=True)
+    report = uninstall.execute(away, lib_config, everything, plan.plan_id, settings)
+    assert report.deleted_settings
+    assert (report.deleted_vms, report.failed_files) == ([], [])
+    assert disk.exists()
+
+
+@pytest.mark.parametrize(
+    ("said", "failed"), [("failed", True), ("active", False), ("inactive", False)]
+)
+def test_a_removal_that_gave_up_is_seen(
+    monkeypatch: pytest.MonkeyPatch, said: str, failed: bool
+) -> None:
+    done = subprocess.CompletedProcess([], 0, stdout=f"{said}\n")
+    monkeypatch.setattr(uninstall.subprocess, "run", lambda *_a, **_k: done)
+    assert uninstall.removal_failed() is failed
 
 
 def test_symlinked_settings_folder_is_not_followed(

@@ -647,7 +647,7 @@
     "title": "À propos de {{app}}",
     "version": "Version {{version}}",
     "description": "Gestionnaire de machines virtuelles pour Linux, basé sur QEMU/KVM et libvirt.",
-    "license": "Distribué sous licence GPL-3.0.",
+    "license": "Distribué sous licence MIT.",
     "notice": "{{app}} est un projet communautaire inspiré de l'interface et des fonctionnalités de VMware Workstation. Il n'est affilié ni à VMware ni à Broadcom et ne reprend aucun de leurs codes ou éléments graphiques.",
     "close": "Fermer"
   },
@@ -1320,7 +1320,7 @@
     },
     "welcome": {
       "intro": "Cet assistant prépare {{app}} : il vérifie la machine, choisit où ranger les machines virtuelles et crée les réseaux virtuels de base.",
-      "license": "{{app}} est un logiciel libre distribué sous licence GPL-3.0, sans aucune garantie.",
+      "license": "{{app}} est un logiciel libre distribué sous licence MIT, sans aucune garantie.",
       "language": "Langue"
     },
     "check": {
@@ -1454,7 +1454,9 @@
       "intro_other": "{{app}} a donné aux machines virtuelles {{count}} droits d'accès sur vos bibliothèques ISO, listées ci-dessous. Les droits qui existaient avant ne sont jamais touchés.",
       "keep": "Conserver ces droits d'accès",
       "delete": "Retirer les droits d'accès ajoutés par {{app}}"
-    }
+    },
+    "unreachable": "libvirt ne répond pas : les machines virtuelles et les réseaux ne peuvent pas être listés et restent tels quels. {{app}} peut quand même être retiré.",
+    "packageFailed": "Le gestionnaire de paquets n'a pas pu retirer {{app}}. Dans un terminal, cette commande le fait et dit ce qui bloque :"
   },
   "loading": {
     "brand": "{{app}}"

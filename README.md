@@ -139,11 +139,11 @@ password-protected accounts when LAN sharing is on. See [SECURITY.md](SECURITY.m
 
 See [docs/ROADMAP.md](docs/ROADMAP.md).
 
-Project board: https://trello.com/b/RODxOueV/kvm-studio
-
 ## License
 
-GPL-3.0, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). Versions up to 1.2.7 were released under the GPL-3.0.
+The installer for Windows also carries QEMU, Python, Qt and PyQt6, each under its own
+licence (GPL and LGPL for some): they are listed in its `NOTICES.txt`.
 
 ## Notice
 

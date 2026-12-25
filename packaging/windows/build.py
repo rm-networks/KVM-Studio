@@ -37,8 +37,8 @@ QEMU_SHA512 = (
     "fa86dafa21394cd4dcfcb9b3f796515c43daa3dd1bef8983917bcc0466a6d2c8"
 )
 
-NOTICES = """{app} is free software under the GNU General Public License, version 3 or
-later: see LICENSE.txt. This installer also carries, unchanged:
+NOTICES = """{app} itself is free software under the MIT license: see LICENSE.txt. This
+installer also carries, unchanged and each under its own license:
 
 - QEMU {qemu}, under the GNU General Public License, version 2, and the
   libraries it loads, under their own licenses: see qemu\\COPYING,

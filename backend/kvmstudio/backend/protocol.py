@@ -578,6 +578,12 @@ class UninstallFacet(Protocol):
     def package_present(self) -> bool:
         """False once the package removal took the application files away."""
 
+    def removal_failed(self) -> bool:
+        """The package manager gave up: its journal says why."""
+
+    def package_command(self) -> str:
+        """The same removal, by hand in a terminal."""
+
     def remove_package(self) -> None:
         """Remove the package itself (asks for the password)."""
 

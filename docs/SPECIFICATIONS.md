@@ -48,7 +48,7 @@ libvirt is the only source of truth, and KVM Studio only leaves on the computer 
 | Non destructive | ISO folders are read-only: no copy, no move, no rename. |
 | Security | Window mode: internal server only reachable by the window (loopback + token). Web mode: 127.0.0.1 by default, with a token; LAN sharing = self-signed HTTPS + password-protected guest account, with rights limited to the VMs (section 6.11). |
 | Distribution | MVP: Fedora. V1: Fedora, Debian, Ubuntu. Other distributions later. |
-| License | GPL-3.0, consistent with libvirt and virt-manager. |
+| License | MIT since 1.2.8 (GPL-3.0 before). What the installer for Windows carries keeps its own licences. |
 
 ## 3. Technical architecture
 
@@ -442,7 +442,7 @@ Advised order in the MVP: foundation → UTF-8 copy and paste prototype → list
 - Text copy and paste only, through qemu-vdagent; guest tools from a small CD started by the user, and Easy Install (answer files).
 - NAT and Host-only networks (kvmnet1, kvmnet8); Bridged on wired cards since 1.1.9, on Windows since 1.2.2.
 - No Docker; interfaces hidden in NetworkManager.
-- GPL-3.0 license; code and commits in English, English interface with French.
+- MIT license; code and commits in English, English interface with French.
 - V1 target Ubuntu: 26.04 LTS.
 - Installation from .rpm / .deb packages + first-run assistant (no Flatpak or Snap, incompatible with the helper and system libvirt).
 

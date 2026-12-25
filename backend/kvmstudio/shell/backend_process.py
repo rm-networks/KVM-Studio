@@ -32,6 +32,9 @@ NO_WINDOW: int = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # Long: an antivirus reads every file of the program the first time. A process
 # that ends is noticed at once.
 START_TIMEOUT = 120.0
+# Missing for that long, the program was removed.
+PROGRAM = Path(__file__).resolve()
+GONE_AFTER_S = 10.0
 TOKEN_ENV = "KVMSTUDIO_TOKEN"  # noqa: S105 (a variable name, not a secret)
 
 
@@ -74,6 +77,9 @@ class BackendProcess:
         self._relay: threading.Thread | None = None
         self._last_code: int | None = None
         self.port = 0
+        # The uninstall assistant stays to say how it went.
+        self.outlives_package = False
+        self._missing_since: float | None = None
 
     def start(self, timeout: float = START_TIMEOUT) -> int:
         env = {**os.environ, TOKEN_ENV: self._token, "PYTHONUTF8": "1"}
@@ -110,7 +116,20 @@ class BackendProcess:
         raise BackendError(t("cli.backend_failed"))
 
     def alive(self) -> bool:
-        return self._proc is not None and self._proc.poll() is None
+        if self._proc is None or self._proc.poll() is not None:
+            return False
+        return self.outlives_package or not self._removed()
+
+    def _removed(self) -> bool:
+        """KVM Studio was uninstalled: a window left open would only show errors."""
+        if PROGRAM.exists():
+            self._missing_since = None
+            return False
+        now = time.monotonic()
+        if self._missing_since is None:
+            self._missing_since = now
+        # An upgrade takes the files away for a moment.
+        return now - self._missing_since > GONE_AFTER_S
 
     @property
     def returncode(self) -> int | None:
