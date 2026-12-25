@@ -524,6 +524,13 @@ def plan_folder_deletion(backend: Backend, config: Config, folder: str) -> Folde
     return plan
 
 
+def vms_in(backend: Backend, config: Config, folder: str) -> set[str]:
+    """The UUIDs of the VMs of a folder and of those inside it."""
+    folder, domains = check_folder(folder), _snapshot(backend)
+    places = placements(domains, config)
+    return {r.uuid for r, p in zip(domains, places, strict=True) if _in_subtree(p.folder, folder)}
+
+
 def delete_folder(backend: Backend, config: Config, folder: str) -> list[str]:
     """Delete every VM and file of the folder; return the paths that could not go."""
     root = _require_root(config)

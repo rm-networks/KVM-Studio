@@ -6,7 +6,7 @@ import threading
 import time
 import uuid as uuidlib
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -121,6 +121,15 @@ class Task:
 Work = Callable[[Task], dict[str, Any]]
 
 
+def _clash(kind: str, other: str) -> bool:
+    """Two copies of a VM go together; nothing goes with a snapshot, nor a backup with another."""
+    return "snapshot" in (kind, other) or kind == other == "backup"
+
+
+def _busy(task: Task) -> ApiException:
+    return ApiException(409, "vm.busy", f"{task.target or task.vm}: {task.kind}")
+
+
 class TaskRegistry:
     def __init__(
         self,
@@ -146,6 +155,9 @@ class TaskRegistry:
         """asked: a copy that can go on once cut; cut: the one it takes up."""
         task = Task(id=str(uuidlib.uuid4()), kind=kind, target=target, vm=vm)
         with self._lock:
+            for other in self._tasks.values():
+                if vm and other.vm == vm and other.state == "running" and _clash(kind, other.kind):
+                    raise _busy(other)
             finished = [t for t in self._tasks.values() if t.state != "running"]
             for old in finished[:-KEEP_FINISHED]:
                 del self._tasks[old.id]
@@ -197,6 +209,12 @@ class TaskRegistry:
         if vm:
             self._on_busy()
         return task
+
+    def check_free(self, vms: Collection[str]) -> None:
+        """Before a VM is deleted, moved or put back: nothing may be reading its files."""
+        for task in self.running():
+            if task.vm in vms:
+                raise _busy(task)
 
     def busy(self) -> dict[str, str]:
         """The VMs a task works on, with the kind of that task."""

@@ -104,11 +104,12 @@ def start(
             raise ApiException(409, "copy.not_found", "This copy was another one")
     try:
         job = build(cut)
+        task = registry.start(kind, job, target, asked=asked, cut=cut, vm=vm)
     except BaseException:
         if cut is not None:
             cut.leave()
         raise
-    return task_info(registry.start(kind, job, target, asked=asked, cut=cut, vm=vm))
+    return task_info(task)
 
 
 def _same(before: Asked, now: Asked) -> bool:

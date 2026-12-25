@@ -159,6 +159,11 @@ async def deletion_plan(ctx: Context, uuid: str) -> DeletionPlan:
     )
 
 
+def _tasks(request: Request) -> TaskRegistry:
+    tasks: TaskRegistry = request.app.state.tasks
+    return tasks
+
+
 def _library_changed(request: Request) -> None:
     hub: EventHub = request.app.state.events
     hub.broadcast({"type": "library.changed"})
@@ -168,6 +173,8 @@ def _library_changed(request: Request) -> None:
 async def delete(
     ctx: Context, request: Request, uuid: str, files: Annotated[bool, Query()] = False
 ) -> DeletionResult:
+    _tasks(request).check_free([uuid])
+
     def run() -> tuple[deletion.DeletionPlan, deletion.DeletionReport]:
         place = library.placement_of(ctx.backend, ctx.config, uuid)
         result = deletion.delete_vm(ctx.backend, uuid, ctx.config, delete_files=files)
@@ -190,6 +197,7 @@ async def delete(
 
 @router.post("/{uuid}/move", status_code=204)
 async def move(ctx: Context, request: Request, uuid: str, body: MoveRequest) -> Response:
+    _tasks(request).check_free([uuid])
     await run_in_threadpool(library.move_vm, ctx.backend, ctx.config, uuid, body.folder)
     _library_changed(request)
     return Response(status_code=204)
@@ -208,6 +216,7 @@ async def tidy_plan(ctx: Context, uuid: str) -> TidyPlan:
 
 @router.post("/{uuid}/tidy")
 async def tidy(ctx: Context, request: Request, uuid: str) -> TidyPlan:
+    _tasks(request).check_free([uuid])
     plan = await run_in_threadpool(library.tidy_vm_files, ctx.backend, ctx.config, uuid)
     _library_changed(request)
     return TidyPlan(vm_dir=plan.vm_dir, moves=plan.moves)
@@ -217,6 +226,7 @@ async def tidy(ctx: Context, request: Request, uuid: str) -> TidyPlan:
 async def import_files(
     ctx: Context, request: Request, uuid: str, body: MoveRequest
 ) -> ImportResult:
+    _tasks(request).check_free([uuid])
     result = await run_in_threadpool(
         library.import_vm_files, ctx.backend, ctx.config, uuid, body.folder
     )

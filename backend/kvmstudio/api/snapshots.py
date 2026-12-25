@@ -78,6 +78,11 @@ async def limits(ctx: Context, uuid: str) -> SnapshotLimits:
     return SnapshotLimits.model_validate(found, from_attributes=True)
 
 
+def _registry(request: Request) -> TaskRegistry:
+    registry: TaskRegistry = request.app.state.tasks
+    return registry
+
+
 @router.post("/{uuid}/snapshots", status_code=202)
 async def take(ctx: Context, request: Request, uuid: str, body: SnapshotCreate) -> TaskInfo:
     """Checks the request, then snapshots in the background: follow /tasks/{id}."""
@@ -86,7 +91,6 @@ async def take(ctx: Context, request: Request, uuid: str, body: SnapshotCreate) 
         ctx.backend.snapshots.check_new, uuid, body.name, body.description, body.memory
     )
     hub: EventHub = request.app.state.events
-    registry: TaskRegistry = request.app.state.tasks
 
     def work(task: Task) -> dict[str, Any]:
         # Known while it runs: the interface tells which VM is busy.
@@ -96,17 +100,19 @@ async def take(ctx: Context, request: Request, uuid: str, body: SnapshotCreate) 
         finally:
             hub.broadcast({"type": "snapshots.changed", "uuid": uuid})
 
-    return task_info(registry.start("snapshot", work, vm=uuid))
+    return task_info(_registry(request).start("snapshot", work, vm=uuid))
 
 
 @router.post("/{uuid}/snapshots/{name}/revert", status_code=204)
-async def revert(ctx: Context, uuid: str, name: str) -> Response:
+async def revert(ctx: Context, request: Request, uuid: str, name: str) -> Response:
+    _registry(request).check_free([uuid])
     await run_in_threadpool(ctx.backend.snapshots.revert, uuid, name)
     return Response(status_code=204)
 
 
 @router.delete("/{uuid}/snapshots/{name}", status_code=204)
-async def delete(ctx: Context, uuid: str, name: str) -> Response:
+async def delete(ctx: Context, request: Request, uuid: str, name: str) -> Response:
+    _registry(request).check_free([uuid])
     await run_in_threadpool(ctx.backend.snapshots.delete, uuid, name)
     return Response(status_code=204)
 
@@ -141,7 +147,8 @@ async def lost(ctx: Context, uuid: str) -> list[LostSnapshot]:
 
 
 @router.delete("/{uuid}/lost-snapshots", status_code=204)
-async def delete_lost(ctx: Context, uuid: str, name: str) -> Response:
+async def delete_lost(ctx: Context, request: Request, uuid: str, name: str) -> Response:
+    _registry(request).check_free([uuid])
     await run_in_threadpool(ctx.backend.snapshots.delete_lost, uuid, name)
     return Response(status_code=204)
 

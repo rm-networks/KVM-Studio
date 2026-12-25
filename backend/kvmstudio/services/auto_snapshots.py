@@ -100,7 +100,7 @@ class AutoSnapshots:
             if is_template(record.metadata):
                 continue
             uuid = record.summary.uuid
-            if 0 <= now - self.tried.get(uuid, 0) < RETRY_S:
+            if uuid in self.tasks.busy() or 0 <= now - self.tried.get(uuid, 0) < RETRY_S:
                 continue
             try:
                 if not _due(self.backend.snapshots.all(uuid), schedule, now):

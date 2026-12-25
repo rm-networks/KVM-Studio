@@ -233,6 +233,7 @@
     "retry": "Retry",
     "sessionTitle": "Session expired",
     "vm": {
+      "busy": "Something is being done with this virtual machine: wait for its end, or cancel it.",
       "bad_bus": "This bus cannot take a new disk.",
       "too_many_disks": "No free slot on this bus.",
       "not_shut_off": "Power the virtual machine off first.",

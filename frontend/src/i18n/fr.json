@@ -233,6 +233,7 @@
     "retry": "Réessayer",
     "sessionTitle": "Session expirée",
     "vm": {
+      "busy": "Une opération est en cours sur cette machine virtuelle : attendez sa fin, ou annulez-la.",
       "bad_bus": "Ce bus ne peut pas recevoir de nouveau disque.",
       "too_many_disks": "Plus d'emplacement libre sur ce bus.",
       "not_shut_off": "Éteignez d'abord la machine virtuelle.",

@@ -286,6 +286,8 @@ class ScheduledBackups:
             return None
         for record in self.backend.vms.records():
             settings, uuid = settings_of(record.metadata), record.summary.uuid
+            if uuid in self.tasks.busy():
+                continue  # in a minute, then
             if settings.every is None or 0 <= now - self.tried.get(uuid, 0) < 3600:
                 continue
             # One made while the clock was ahead does not hold back the next ones.

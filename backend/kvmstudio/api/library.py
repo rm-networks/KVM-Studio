@@ -11,6 +11,7 @@ from ..context import Context
 from ..events import EventHub
 from ..paths import library_root
 from ..services import folder_order, library
+from ..services.tasks import TaskRegistry
 from .vms import KeptFile
 
 router = APIRouter(prefix="/library", tags=["library"])
@@ -80,6 +81,13 @@ def _changed(request: Request) -> None:
     hub.broadcast({"type": "library.changed"})
 
 
+async def _free(ctx: Context, request: Request, folder: str) -> None:
+    """Before the files of a folder change: no task may be reading them."""
+    tasks: TaskRegistry = request.app.state.tasks
+    if tasks.busy():
+        tasks.check_free(await run_in_threadpool(library.vms_in, ctx.backend, ctx.config, folder))
+
+
 @router.get("")
 async def info(ctx: Context, request: Request) -> LibraryInfo:
     def run() -> LibraryInfo:
@@ -125,6 +133,7 @@ async def open_folder(ctx: Context, body: FolderRef) -> Response:
 
 @router.post("/folders/move")
 async def move(ctx: Context, request: Request, body: FolderMove) -> FolderRef:
+    await _free(ctx, request, body.path)
     path = await run_in_threadpool(
         library.move_folder, ctx.backend, ctx.config, body.path, body.parent, body.before
     )
@@ -143,6 +152,7 @@ async def set_order(ctx: Context, request: Request, body: FolderOrder) -> Respon
 
 @router.post("/folders/rename")
 async def rename(ctx: Context, request: Request, body: FolderRename) -> FolderRef:
+    await _free(ctx, request, body.path)
     path = await run_in_threadpool(
         library.rename_folder, ctx.backend, ctx.config, body.path, body.name
     )
@@ -174,6 +184,7 @@ async def deletion_plan(ctx: Context, path: Annotated[str, Query()]) -> FolderDe
 async def delete(
     ctx: Context, request: Request, path: Annotated[str, Query()]
 ) -> FolderDeletionResult:
+    await _free(ctx, request, path)
     failed = await run_in_threadpool(library.delete_folder, ctx.backend, ctx.config, path)
     _changed(request)
     return FolderDeletionResult(failed=failed)
