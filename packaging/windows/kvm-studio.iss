@@ -34,6 +34,11 @@ CloseApplications=no
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 
+[Messages]
+; Asked once, by the uninstaller itself.
+en.ConfirmUninstall=The virtual machines and the settings are kept. To delete them, use "Erase the data of %1" in the Start menu first.%n%nRemove %1?
+fr.ConfirmUninstall=Les machines virtuelles et les réglages sont conservés. Pour les supprimer, utilisez d'abord « Effacer les données de %1 » dans le menu Démarrer.%n%nRetirer %1 ?
+
 [CustomMessages]
 en.Hypervisor=Turn on the hypervisor of Windows (without it, virtual machines are very slow)
 fr.Hypervisor=Activer l'hyperviseur de Windows (sans lui, les machines virtuelles sont très lentes)
@@ -45,8 +50,6 @@ en.StillRunning=%1 or a virtual machine is running. Shut the virtual machines do
 fr.StillRunning=%1 ou une machine virtuelle est en cours d'exécution. Éteignez les machines virtuelles et fermez %1, puis réessayez.
 en.EraseData=Erase the data of %1
 fr.EraseData=Effacer les données de %1
-en.Kept=The virtual machines and the settings are kept. To delete them, use "Erase the data of %1" in the Start menu first.%n%nRemove %1?
-fr.Kept=Les machines virtuelles et les réglages sont conservés. Pour les supprimer, utilisez d'abord « Effacer les données de %1 » dans le menu Démarrer.%n%nRetirer %1 ?
 en.Already=%1 is already installed
 fr.Already=%1 est déjà installé
 en.AlreadyWhat=Version %1 is on this computer, this setup is version %2. What do you want to do?
@@ -221,7 +224,5 @@ function InitializeUninstall: Boolean;
 begin
   Result := not StillRunning;
   if not Result then
-    SuppressibleMsgBox(FmtMessage(CustomMessage('StillRunning'), ['{#AppName}']), mbError, MB_OK, IDOK)
-  else
-    Result := SuppressibleMsgBox(FmtMessage(CustomMessage('Kept'), ['{#AppName}']), mbConfirmation, MB_YESNO, IDYES) = IDYES;
+    SuppressibleMsgBox(FmtMessage(CustomMessage('StillRunning'), ['{#AppName}']), mbError, MB_OK, IDOK);
 end;
