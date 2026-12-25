@@ -30,13 +30,14 @@ from ..backend.errors import from_native
 from ..backend.types import VmRecord
 from ..config import Config
 from ..paths import library_root
+from ..plugin_api import Problem
 from . import journal, net_check
 from .bluescreen import blue_screens
 from .guest_files import GuestFiles
 
 Status = Literal["ok", "info", "warn", "fail"]
-Part = Literal["host", "storage", "networks", "vms", "app"]
-PARTS: tuple[Part, ...] = ("host", "storage", "networks", "vms", "app")
+Part = Literal["host", "storage", "networks", "vms", "plugins", "app"]
+PARTS: tuple[Part, ...] = ("host", "storage", "networks", "vms", "plugins", "app")
 _ORDER = {"fail": 0, "warn": 1, "info": 2, "ok": 3}
 
 GIB = 1024**3
@@ -58,15 +59,23 @@ class Finding:
 
 # How the agent of a VM is reached: given by the API, which knows it.
 Agent = Callable[[str], GuestFiles]
+# What the plugins have to say, with the name of each.
+Extra = Callable[[], list[tuple[str, Problem]]]
 
 
-def diagnose(backend: Backend, config: Config, agent: Agent, *, deep: bool) -> list[Finding]:
+def diagnose(
+    backend: Backend, config: Config, agent: Agent, extra: Extra = list, *, deep: bool
+) -> list[Finding]:
     """deep: also read every disk of the VMs that are off, which takes a while."""
     work: dict[Part, Callable[[], list[Finding]]] = {
         "host": lambda: _host(backend),
         "storage": lambda: _storage(backend, config),
         "networks": lambda: _networks(backend),
         "vms": lambda: _vms(backend, agent, deep=deep),
+        "plugins": lambda: [
+            Finding("plugins", p.status, "plugin.said", name, "|".join((p.text, p.hint)))
+            for name, p in extra()
+        ],
         "app": lambda: _app(),
     }
     pool = ThreadPoolExecutor(max_workers=len(work), thread_name_prefix="diagnostics")
@@ -298,7 +307,9 @@ def report(backend: Backend, found: list[Finding], known: dict[str, str]) -> str
         names = [s.name for s in backend.vms.summaries()]
     except BackendError:
         names = []
-    lines = ["KVM Studio diagnostics", "", *(f"{name}: {value}" for name, value in known.items())]
+    # Apart: a VM may be named after a system, or a processor.
+    head = ["KVM Studio diagnostics", "", *(f"{name}: {value}" for name, value in known.items())]
+    lines = []
     for part in PARTS:
         rows = [f for f in found if f.part == part]
         lines += ["", f"[{part}]"]
@@ -306,4 +317,4 @@ def report(backend: Backend, found: list[Finding], known: dict[str, str]) -> str
             " ".join(s for s in (f"{f.status:<4}", f.code, f.about, f.detail) if s) for f in rows
         ]
     lines += ["", "[log]", *(journal.last_lines() or ["(empty)"])]
-    return anonymous("\n".join(lines) + "\n", names)
+    return anonymous("\n".join(head), []) + "\n" + anonymous("\n".join(lines) + "\n", names)

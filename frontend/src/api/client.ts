@@ -131,6 +131,14 @@ export type PveSnapshot = components["schemas"]["PveSnapshot"];
 export type Diagnostics = components["schemas"]["Diagnostics"];
 export type DiagnosticFinding = components["schemas"]["DiagnosticFinding"];
 export type UpdateState = components["schemas"]["UpdateState"];
+export type Script = components["schemas"]["Script"];
+export type ScriptContent = components["schemas"]["ScriptContent"];
+export type ScriptVm = components["schemas"]["ScriptVm"];
+export type ScriptVms = components["schemas"]["ScriptVms"];
+export type ScriptRun = components["schemas"]["ScriptRun"];
+export type PluginInfo = components["schemas"]["PluginInfo"];
+export type PluginList = components["schemas"]["PluginList"];
+export type PluginConnect = components["schemas"]["PluginConnect"];
 export type PackageState = components["schemas"]["PackageState"];
 type ApiErrorBody = components["schemas"]["ApiError"];
 
@@ -160,14 +168,16 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const headers: Record<string, string> = {};
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const raw = body instanceof Blob;
+  if (raw) headers["Content-Type"] = "application/octet-stream";
+  else if (body !== undefined) headers["Content-Type"] = "application/json";
 
   let response: Response;
   try {
     response = await fetch(path, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: raw ? body : body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (err) {
     throw new ApiError(0, "network.unreachable", String(err));
@@ -223,10 +233,15 @@ const taskPath = (id: string) => {
 const peerPath = (peer: string) => `/api/peers/${encodeURIComponent(peer)}`;
 /** An ESXi server, by its id: it answers with the same shapes at another address. */
 export const isEsxiId = (server: string) => server.startsWith("esxi-");
+/** The server of a plugin: "plug-<plugin>-<number>". */
+const PLUGIN_ID = /^plug-([a-z0-9_]+)-[0-9a-f]+$/;
+export const isPluginId = (server: string) => PLUGIN_ID.test(server);
+export const pluginOf = (server: string) => PLUGIN_ID.exec(server)?.[1] ?? "";
+const PLUGINS = "/api/plugins/servers";
 const PVE = "/api/pve/servers";
 const ESXI = "/api/esxi/servers";
 const pvePath = (server: string) =>
-  `${isEsxiId(server) ? ESXI : PVE}/${encodeURIComponent(server)}`;
+  `${isPluginId(server) ? PLUGINS : isEsxiId(server) ? ESXI : PVE}/${encodeURIComponent(server)}`;
 /** Where the console and the shell of a server are opened with the key it gave. */
 export const pveSocketPath = (server: string, key: string) =>
   `${pvePath(server)}/console?key=${encodeURIComponent(key)}`;
@@ -466,9 +481,18 @@ export const api = {
   fileServers: (servers: string[], folder: string) =>
     request<Record<string, string>>("PUT", "/api/server-folders", { servers, folder }),
   pveServers: async () =>
-    (await Promise.all([PVE, ESXI].map((at) => request<PveServer[]>("GET", at)))).flat(),
+    (await Promise.all([PVE, ESXI, PLUGINS].map((at) => request<PveServer[]>("GET", at)))).flat(),
   pveConnect: (body: PveConnect) => request<PveServer>("POST", PVE, body),
   esxiConnect: (body: EsxiConnect) => request<PveServer>("POST", ESXI, body),
+  pluginConnect: (body: PluginConnect) => request<PveServer>("POST", PLUGINS, body),
+  plugins: () => request<PluginList>("GET", "/api/plugins"),
+  addPlugin: (archive: Blob) => request<PluginInfo>("POST", "/api/plugins", archive),
+  allowPlugin: (id: string, digest: string) =>
+    request<PluginInfo>("POST", `/api/plugins/${id}/allow`, { digest }),
+  refusePlugin: (id: string) => request<undefined>("POST", `/api/plugins/${id}/refuse`),
+  removePlugin: (id: string) => request<undefined>("DELETE", `/api/plugins/${id}`),
+  pluginAction: (id: string, action: number, uuid: string) =>
+    request<TaskInfo>("POST", `/api/plugins/${id}/actions/${action}`, { uuid }),
   esxiNetworks: (server: string) => request<EsxiNetwork[]>("GET", `${pvePath(server)}/networks`),
   esxiCreateNetwork: (server: string, body: EsxiNetworkCreate) =>
     request<undefined>("POST", `${pvePath(server)}/networks`, body),
@@ -714,6 +738,14 @@ export const api = {
   diagnostics: () => request<Diagnostics>("GET", "/api/diagnostics"),
   /** The same, once the disks of the VMs that are off were read. */
   checkDisks: () => request<TaskInfo>("POST", "/api/diagnostics/disks"),
+  scripts: () => request<Script[]>("GET", "/api/scripts"),
+  scriptVms: () => request<ScriptVms>("GET", "/api/scripts/vms"),
+  addScript: (script: ScriptContent) => request<Script>("POST", "/api/scripts", script),
+  changeScript: (id: string, script: ScriptContent) =>
+    request<Script>("PUT", `/api/scripts/${id}`, script),
+  deleteScript: (id: string) => request<undefined>("DELETE", `/api/scripts/${id}`),
+  runScript: (id: string, run: ScriptRun) =>
+    request<TaskInfo>("POST", `/api/scripts/${id}/run`, run),
   uninstallPlan: () => request<UninstallPlan>("GET", "/api/uninstall/plan"),
   uninstall: (body: UninstallRequest) => request<UninstallReport>("POST", "/api/uninstall", body),
   removePackage: () => request<PackageState>("POST", "/api/uninstall/package"),

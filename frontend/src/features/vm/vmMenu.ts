@@ -9,6 +9,7 @@ import { useConsole } from "../console/consoleRegistry";
 import { hotkeyKeys, hotkeyLabel, useHotkeys } from "../console/hotkeys";
 import { formatSize } from "../../i18n/units";
 import { useLibraryActions } from "../library/libraryActionsContext";
+import { usePlugins } from "../plugins/pluginStore";
 import { powerActions, vmAllows } from "./power";
 import { useVmActions } from "./vmActionsContext";
 
@@ -31,6 +32,8 @@ export interface VmCommands {
   /** Copies between this computer and another KVM Studio. */
   toPeer?: (vm: VmSummary) => void;
   fromPeer?: (vm: VmSummary) => void;
+  /** What the plugins add: the owner's. */
+  pluginAction?: (vm: VmSummary, plugin: string, action: number, name: string) => void;
 }
 
 export const VmCommandsContext = createContext<VmCommands | null>(null);
@@ -51,6 +54,7 @@ export function useVmMenu(
   const commands = useContext(VmCommandsContext);
   const vmConsole = useConsole(vm?.uuid);
   const hotkeys = useHotkeys();
+  const plugins = usePlugins();
   // A VM of another KVM Studio: nothing that involves the files of this computer.
   const here = vm === null || !isPeerId(vm.uuid);
   const m = (key: string) => t(`menu.${key}`);
@@ -104,6 +108,16 @@ export function useVmMenu(
   });
   if (removable.length && usbEntries.length) removable.push(sep);
   removable.push(...usbEntries);
+
+  const offered: MenuEntry[] = plugins.flatMap((plugin) =>
+    plugin.vm_actions.map((name, number) =>
+      item(
+        name,
+        undefined,
+        on((v) => commands?.pluginAction?.(v, plugin.id, number, name)),
+      ),
+    ),
+  );
 
   const manage: MenuEntry[] = [
     item(m("clone"), undefined, whole(actions.clone)),
@@ -199,6 +213,9 @@ export function useVmMenu(
     sub(m("manage"), vm ? manage : undefined),
     ...(commands?.files && here
       ? [item(m("files"), undefined, vm?.state === "running" ? on(commands.files) : undefined)]
+      : []),
+    ...(offered.length && here && commands?.pluginAction
+      ? [sub(m("plugins"), vm ? offered : undefined)]
       : []),
     item(
       m("guestTools"),

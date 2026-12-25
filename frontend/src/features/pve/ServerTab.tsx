@@ -5,6 +5,7 @@ import {
   type ApiError,
   api,
   isEsxiId,
+  isPluginId,
   pveSocketPath,
   type PveLogRow,
   type PveServer,
@@ -16,6 +17,7 @@ import { useNotifier } from "../../components/notifier";
 import { socketUrl } from "../console/socketUrl";
 import { TerminalView } from "../console/SerialConsole";
 import { AccessPanel } from "./AccessPanel";
+import { PluginServerTab } from "../plugins/PluginServerTab";
 import { shownName } from "./address";
 import { EsxiNetworks } from "./EsxiNetworks";
 import { ImagesPanel } from "./ImagesPanel";
@@ -260,7 +262,7 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
   const [shell, setShell] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [confirming, setConfirming] = useState<"reboot" | "shutdown" | null>(null);
-  const id = server?.connected ? server.id : null;
+  const id = server?.connected && !isPluginId(server.id) ? server.id : null;
 
   useEffect(() => {
     if (!id) return;
@@ -290,6 +292,7 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
       </div>
     );
   }
+  if (isPluginId(server.id)) return <PluginServerTab server={server} />;
   const node = nodes.includes(chosen) ? chosen : (nodes[0] ?? "");
   const shown = { server, node };
   const esxi = isEsxiId(server.id);

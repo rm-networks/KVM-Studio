@@ -46,12 +46,14 @@ from .api import (
     options,
     passthrough,
     peers,
+    plugins,
     preferences,
     pve,
     pve_access,
     pve_hardware,
     pve_node,
     scan,
+    scripts,
     server_folders,
     session,
     setup,
@@ -99,7 +101,9 @@ from .services import auto_snapshots, memory_watch, scheduled, unfinished, vm_vi
 from .services import easy_install as installs
 from .services.activity import Activity, Entry
 from .services.handover import Handovers
+from .services.plugins import Plugins
 from .services.scheduled import Scheduler
+from .services.scripts import Scripts
 from .services.tasks import TaskRegistry
 from .services.updates import Updates
 
@@ -167,6 +171,8 @@ def _routes() -> list[BaseRoute]:
     private.include_router(uninstall.router)
     private.include_router(updates.router)
     private.include_router(diagnostics.router)
+    private.include_router(scripts.router)
+    private.include_router(plugins.router)
     private.include_router(usb.router)
     private.include_router(passthrough.router)
 
@@ -274,7 +280,11 @@ def create_app(
         ]
         starting = [
             asyncio.create_task(run_in_threadpool(attempt, work))
-            for work in (clean_up, functools.partial(scheduled.arrange, backend))
+            for work in (
+                clean_up,
+                functools.partial(scheduled.arrange, backend),
+                app.state.plugins.load_allowed,
+            )
         ]
         yield
         await asyncio.gather(*starting)
@@ -299,6 +309,8 @@ def create_app(
         app.state.activity, lambda: hub.broadcast({"type": "library.changed"})
     )
     app.state.updates = Updates()
+    app.state.scripts = Scripts()
+    app.state.plugins = Plugins()
     app.state.pve_servers = Servers()
     app.state.esxi_servers = EsxiServers()
     app.state.pve_tickets = ConsoleTickets()

@@ -11,6 +11,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from .backend import BackendError
 from .context import get_context
 from .services import activity
+from .services.plugins import PREFIX
 
 MAX_ERROR_BODY = 64 * 1024
 
@@ -21,15 +22,19 @@ def _target(conn: HTTPConnection, named: dict[str, str]) -> str:
         if uuid := named.get("uuid"):
             return get_context(conn).backend.vms.record(uuid).summary.name
         if server := named.get("server") or named.get("server2"):
-            esxi = server.startswith("esxi-")
-            servers = conn.app.state.esxi_servers if esxi else conn.app.state.pve_servers
+            if server.startswith(PREFIX):
+                servers = conn.app.state.plugins.servers_of(server)
+            elif server.startswith("esxi-"):
+                servers = conn.app.state.esxi_servers
+            else:
+                servers = conn.app.state.pve_servers
             host = str(servers.server(server).host)
             return f"{host}, VM {named['vmid']}" if "vmid" in named else host
         if peer := named.get("peer"):
             return next((str(p.host) for p in conn.app.state.peers.all() if p.id == peer), "")
     except BackendError:
         return ""
-    return named.get("target", "")
+    return named.get("name", "") if "/plugins/" in conn.url.path else ""
 
 
 class ActivityLog:

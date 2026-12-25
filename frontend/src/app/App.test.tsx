@@ -44,7 +44,8 @@ const library = { root: null, folders: [] };
 function apiResponse(path: string): unknown {
   if (path === "/api/info") return info;
   if (path === "/api/library") return library;
-  if (/^\/api\/(pve|esxi|peers|usb)(\/servers)?$/.test(path) || path.endsWith("/cdroms")) return [];
+  if (path === "/api/plugins") return { folder: "/plugins", plugins: [] };
+  if (/^\/api\/(pve|esxi|peers|usb|plugins)(\/servers)?$/.test(path) || path.endsWith("/cdroms")) return [];
   if (path === "/api/host/usage") return { processor: {}, network: null };
   if (path.endsWith("/linked-clones")) return { names: [] };
   return vms;

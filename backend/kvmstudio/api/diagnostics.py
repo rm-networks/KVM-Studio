@@ -38,9 +38,11 @@ class BlueScreen(BaseModel):
     dump: str
 
 
-def _run(ctx: Context, *, deep: bool) -> Diagnostics:
+def _run(ctx: Context, request: Request, *, deep: bool) -> Diagnostics:
     agent = functools.partial(guest_agent, ctx)
-    found = diagnostics.diagnose(ctx.backend, ctx.config, agent, deep=deep)
+    found = diagnostics.diagnose(
+        ctx.backend, ctx.config, agent, request.app.state.plugins.problems, deep=deep
+    )
     known = diagnostics.facts(ctx.backend, ctx.config, ctx.mode)
     return Diagnostics(
         findings=[DiagnosticFinding.model_validate(f, from_attributes=True) for f in found],
@@ -49,9 +51,9 @@ def _run(ctx: Context, *, deep: bool) -> Diagnostics:
 
 
 @router.get("/diagnostics")
-def diagnose(ctx: Context) -> Diagnostics:
+def diagnose(ctx: Context, request: Request) -> Diagnostics:
     """Looks at this computer, its storage, its networks and its VMs; changes nothing."""
-    return _run(ctx, deep=False)
+    return _run(ctx, request, deep=False)
 
 
 @router.post("/diagnostics/disks", status_code=202)
@@ -59,7 +61,7 @@ def check_disks(ctx: Context, request: Request) -> TaskInfo:
     """The same, and every disk of the VMs that are off read to its end."""
 
     def work(_task: Task) -> dict[str, object]:
-        return _run(ctx, deep=True).model_dump()
+        return _run(ctx, request, deep=True).model_dump()
 
     return task_info(request.app.state.tasks.start("diagnostics", work))
 

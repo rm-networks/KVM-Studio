@@ -70,7 +70,13 @@
     "requestFeature": "Request a Feature…",
     "diagnostics": "Diagnostics…",
     "checkUpdate": "Check for Updates…",
-    "updateTo": "Update to {{version}}…"
+    "updateTo": "Update to {{version}}…",
+    "tools": "Tools",
+    "tool": {
+      "scripts": "Scripts…",
+      "plugins": "Plugins…"
+    },
+    "plugins": "Plugins"
   },
   "toolbar": {
     "start": "Start",
@@ -387,7 +393,11 @@
       "bad_name": "This name has characters that the system of the virtual machine refuses.",
       "too_many_files": "This folder has too many files (5000 at most): make an archive of it.",
       "no_folders": "The agent of this machine may not start commands: only files can be sent, not folders.",
-      "damaged": "The file arrived different from the original: the copy was cancelled and the old file is intact."
+      "damaged": "The file arrived different from the original: the copy was cancelled and the old file is intact.",
+      "login_needed": "ESXi asks for an account of the guest system to run a script in it.",
+      "login_failed": "The guest system refused this user name or password.",
+      "login_denied": "This account of the guest system has no right to do this.",
+      "no_tools": "The guest tools do not answer in this virtual machine. Start it, and install open-vm-tools in its system."
     },
     "clone": {
       "unreadable_disk": "A disk of the source cannot be read by your account.",
@@ -673,7 +683,23 @@
       "failed": "The package manager could not update {{app}}. Run the update of the system to see what is in the way.",
       "damaged": "What was downloaded is not what the project published: it was deleted. Try again later."
     },
-    "diagnostics": "Diagnostics"
+    "diagnostics": "Diagnostics",
+    "script": {
+      "not_found": "This script does not exist any more.",
+      "damaged": "The file of this script is damaged and cannot be read.",
+      "too_many": "The library holds {{detail}} scripts already.",
+      "too_large": "This file is too large for a script: 256 KB at most.",
+      "bad_arguments": "These arguments cannot be passed: a quote is not closed, or an argument for Windows holds a quote (or a percent sign, for a command file).",
+      "other_system": "This virtual machine cannot run this kind of script: use a shell script for Linux, PowerShell or a command file for Windows.",
+      "too_long": "The script was stopped: it was still running at the end of its time ({{detail}})."
+    },
+    "plugin": {
+      "not_found": "This plugin is not there, or is not on.",
+      "unusable": "This plugin cannot be used: {{detail}}",
+      "changed": "The files of this plugin changed meanwhile: look at it again before turning it on.",
+      "failed": "The plugin answered: {{detail}}",
+      "no_action": "This plugin cannot do that with a virtual machine."
+    }
   },
   "about": {
     "title": "About {{app}}",
@@ -2296,7 +2322,12 @@
         "check": "Backup checked",
         "settings": "Backup settings",
         "delete": "Backup deleted"
-      }
+      },
+      "update": "Update",
+      "script": "Script run",
+      "script_edit": "Library of scripts changed",
+      "plugin": "Action of a plugin",
+      "plugin_edit": "Plugins changed"
     },
     "task": {
       "clone": "Clone",
@@ -2316,7 +2347,11 @@
       "peer_download": "Copy from another computer",
       "peer_upload": "Copy to another computer",
       "handover": "Copy between computers",
-      "pve_migrate": "Move to another node"
+      "pve_migrate": "Move to another node",
+      "script": "Script",
+      "update": "Update",
+      "diagnostics": "Check of the disks",
+      "plugin": "Action of a plugin"
     },
     "taskDone": "{{label}}: done",
     "auto": "{{app}}"
@@ -2580,7 +2615,8 @@
       "storage": "Storage",
       "networks": "Networks",
       "vms": "Virtual machines",
-      "app": "{{app}}"
+      "app": "{{app}}",
+      "plugins": "Plugins"
     },
     "lookup": {
       "title": "A Windows stops on a blue screen",
@@ -2686,5 +2722,88 @@
       "0xc0000001": "Windows cannot start: damaged system files or an incomplete update. Use Startup Repair from the Windows ISO.",
       "0xc000021a": "A part of Windows needed to open a session failed, often after an incomplete update. Use Startup Repair from the Windows ISO, or go back to a snapshot."
     }
+  },
+  "scripts": {
+    "title": "Scripts",
+    "empty": "No script yet.",
+    "new": "New",
+    "import": "From a File…",
+    "example": "From an example…",
+    "examples": {
+      "summaryLinux": "Summary (Linux)",
+      "updatesLinux": "Install updates (Linux)",
+      "summaryWindows": "Summary (Windows)",
+      "servicesWindows": "Stopped services (Windows)"
+    },
+    "name": "Name",
+    "language": "Language",
+    "languages": {
+      "sh": "Shell (sh)",
+      "bash": "Bash",
+      "python": "Python 3 (Linux)",
+      "powershell": "PowerShell",
+      "cmd": "Command file (cmd)"
+    },
+    "timeout": "Time limit (min)",
+    "description": "Description",
+    "body": "Script",
+    "save": "Save",
+    "run": "Run…",
+    "saveAndRun": "Save and Run…",
+    "delete": "Delete Script",
+    "deleteText": "Delete the script \"{{name}}\"? The virtual machines it ran in are not changed.",
+    "unsaved": "Unsaved Changes",
+    "unsavedText": "The changes made to this script were not saved.",
+    "discard": "Discard Changes",
+    "runTitle": "Run {{name}}",
+    "where": "Virtual machines",
+    "off": "(not running)",
+    "silent": "No answer from: {{servers}}.",
+    "tooMany": "{{count}} virtual machines at most at once.",
+    "arguments": "Arguments",
+    "account": "ESXi asks for an account of the guest system. It is used for this run only and is not kept.",
+    "user": "User name in the guest",
+    "password": "Password in the guest",
+    "rights": "The script runs as the administrator of each guest (as the account given, on ESXi), through its guest agent. Nothing goes over the network of the guest.",
+    "runIn_one": "Run in {{count}} Virtual Machine",
+    "runIn_other": "Run in {{count}} Virtual Machines",
+    "stop": "Stop",
+    "again": "Run Again…",
+    "saveOutput": "Save the Output…",
+    "cut": "Only the end of the output was kept.",
+    "state": {
+      "running": "running…",
+      "done": "finished, exit code {{code}}",
+      "failed": "failed",
+      "cancelled": "stopped"
+    }
+  },
+  "plugins": {
+    "title": "Plugins",
+    "intro": "A plugin adds a kind of server, checks for the diagnostics, or actions on virtual machines.",
+    "folder": "Folder: {{folder}}",
+    "empty": "No plugin yet.",
+    "write": "Write a Plugin",
+    "add": "Add from a ZIP File…",
+    "by": "by {{author}}",
+    "on": "On",
+    "allow": "Turn on {{name}}",
+    "allowIt": "Turn On",
+    "warning": "A plugin is a program that runs with all your rights: it can read your files, your servers and your virtual machines. {{app}} does not check what it does. Turn it on only if you trust who wrote it.",
+    "remove": "Remove",
+    "removeText": "Remove the plugin \"{{name}}\" and its files? The servers it knew are not shown any more.",
+    "status": {
+      "changed": "Its files changed since it was turned on: it is off until you turn it on again.",
+      "failed": "It could not start: {{error}}",
+      "unusable": "It cannot be used: {{error}}"
+    },
+    "addressExample": "host.example",
+    "hint": "The connection is made by the plugin. The password is only given to it, and is not kept.",
+    "certificateHint": "Compare it with the one the server shows on its own screen.",
+    "state": "State",
+    "processors": "Processors",
+    "memory": "Memory",
+    "noVm": "No virtual machine on this server.",
+    "noScreen": "Its screen is not shown here: this server comes from a plugin."
   }
 }

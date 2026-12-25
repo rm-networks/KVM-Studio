@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import {
   ApiError,
   api,
+  isPluginId,
   type LibraryInfo,
   type PeerInfo,
   type PvePower,
@@ -14,6 +15,7 @@ import {
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { useNotifier } from "../../components/notifier";
 import { GuestFilesDialog } from "../files/GuestFilesDialog";
+import { readPlugins, usePlugins } from "../plugins/pluginStore";
 import { shownName } from "./address";
 import { useAway } from "./away";
 import { CloneDialog } from "./CloneDialog";
@@ -84,6 +86,12 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
       .catch(() => undefined);
   }, [enabled]);
   useEffect(readServers, [readServers]);
+  // The servers of a plugin come and go with it.
+  const plugins = usePlugins();
+  useEffect(() => {
+    if (enabled) readPlugins().catch(() => undefined);
+  }, [enabled]);
+  useEffect(readServers, [plugins.length, readServers]);
 
   const readVms = useCallback(
     (server: PveServer) =>
@@ -252,7 +260,10 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
       <UploadDialog
         source={source}
         servers={servers.filter(
-          (s) => s.connected && !("remote" in source && source.remote.server.id === s.id),
+          (s) =>
+            s.connected &&
+            !isPluginId(s.id) &&
+            !("remote" in source && source.remote.server.id === s.id),
         )}
         initial={server}
         onDone={refresh}

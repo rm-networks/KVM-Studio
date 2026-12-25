@@ -23,7 +23,12 @@ def folders() -> dict[str, str]:
 @router.put("")
 def file_in(request: Request, body: Filing) -> dict[str, str]:
     state = request.app.state
-    kinds = (state.pve_servers, state.esxi_servers, state.peers)
+    kinds = (
+        state.pve_servers,
+        state.esxi_servers,
+        state.peers,
+        *state.plugins.server_types().values(),
+    )
     known = {server.id for kind in kinds for server in kind.all()}
     server_folders.file_in(body.servers, body.folder, known)
     return server_folders.load()

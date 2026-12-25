@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 
 import {
   isEsxiId,
+  isPluginId,
   type PvePower,
   type PveServer,
   type PveVm,
@@ -80,7 +81,9 @@ export function findRemote(pve: PveActions | null, tab: string): RemoteVm | null
 
 /** Whether the disks of its VMs can be read: from Proxmox VE, it takes tools this system may lack. */
 export const copiesFrom = (server: PveServer) =>
-  server.connected && (isEsxiId(server.id) || features().remote_disk_copy);
+  server.connected &&
+  !isPluginId(server.id) &&
+  (isEsxiId(server.id) || features().remote_disk_copy);
 
 /** The address of the web interface of a server. */
 export function webAddress(server: PveServer, vmid?: number): string {

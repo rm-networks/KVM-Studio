@@ -95,6 +95,14 @@ def test_the_report_names_no_one(monkeypatch: pytest.MonkeyPatch) -> None:
     assert text == "<host> <user> ~/KVM vm-2 vm-1 <address> <address> <mac> 127.0.0.1 website"
 
 
+def test_the_system_keeps_its_name(config: Config) -> None:
+    """Seen with a VM named Fedora, on Fedora."""
+    known = {"System": "Fedora Linux 45"}
+    text = diagnostics.report(FakeBackend(), [], known)
+    assert "System: Fedora Linux 45\n" in text
+    assert text.index("System:") < text.index("[host]") < text.index("[log]")
+
+
 def test_the_log_is_private_and_holds_no_password(tmp_path: Path) -> None:
     path = tmp_path / "state" / "kvm-studio.log"
     handler = journal.keep(path)

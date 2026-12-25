@@ -33,7 +33,7 @@ _SECRET = re.compile(
 )
 
 _VM = r"^/api/vms/(?P<uuid>[^/]+)"
-_SERVER = r"^/api/(?:pve|esxi)/servers/(?P<server>[^/]+)"
+_SERVER = r"^/api/(?:pve|esxi|plugins)/servers/(?P<server>[^/]+)"
 _REMOTE = _SERVER + r"/vms/(?P<vmid>[^/]+)"
 _CHANGES = "POST PUT PATCH DELETE"
 
@@ -86,7 +86,13 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
         ("POST", r"^/api/isos/access/fix|^/api/setup/libvirt-group", "privileged"),
         ("POST", r"^/api/uninstall(?:/package)?", "uninstall"),
         ("POST", r"^/api/updates/install", "update"),
-        ("POST", r"^/api/(?:pve|esxi)/servers|^/api/peers", "server.connect"),
+        ("POST", r"^/api/scripts/[^/]+/run", "script"),
+        ("POST", r"^/api/plugins/(?P<name>[^/]+)/actions/[^/]+", "plugin"),
+        ("POST", r"^/api/plugins/(?P<name>[^/]+)/(?:allow|refuse)", "plugin_edit"),
+        ("POST", r"^/api/plugins", "plugin_edit"),
+        ("DELETE", r"^/api/plugins/(?P<name>[^/]+)", "plugin_edit"),
+        ("POST PUT DELETE", r"^/api/scripts(?:/[^/]+)?", "script_edit"),
+        ("POST", r"^/api/(?:pve|esxi|plugins)/servers|^/api/peers", "server.connect"),
         ("POST", _SERVER + r"/disconnect", "server.disconnect"),
         ("POST", r"^/api/peers/(?P<peer>[^/]+)/disconnect", "server.disconnect"),
         ("POST", r"^/api/peers/(?P<peer>[^/]+)/(?:download|upload)", "vm.copy"),

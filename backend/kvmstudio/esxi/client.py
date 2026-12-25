@@ -54,6 +54,14 @@ _CODES = {
 Ref = tuple[str, str]
 
 
+class Fault(ApiException):
+    """What the server refused, with the name it gives to the reason."""
+
+    def __init__(self, status: int, code: str, detail: str, name: str) -> None:
+        super().__init__(status, code, detail)
+        self.name = name
+
+
 def el(name: str, *content: Any, kind: str | None = None) -> ET.Element:
     """<name xsi:type="kind">content</name>; what is None is left out."""
     node = ET.Element(name, {"xsi:type": kind} if kind else {})
@@ -186,7 +194,7 @@ class EsxiClient:
             detail = fault.find("detail/*")
             name = kind_of(detail) or detail.tag.removesuffix("Fault") if detail is not None else ""
             status, code = _CODES.get(name, (409, "pve.refused"))
-            raise ApiException(status, code, text(fault, "faultstring").strip() or name)
+            raise Fault(status, code, text(fault, "faultstring").strip() or name, name)
         found = answer.find("Body/*")
         if found is None:
             raise ApiException(502, "pve.bad_answer", "empty answer")
@@ -299,6 +307,12 @@ class EsxiClient:
             "Content-Type": "application/octet-stream",
         }
         with self._answer("PUT", file_path(datastore, path), body(), length) as response:
+            response.read(MAX_ANSWER)
+
+    def send(self, where: str, data: bytes) -> None:
+        """A small file, to an address the server gave."""
+        length = {"Content-Length": str(len(data)), "Content-Type": "application/octet-stream"}
+        with self._answer("PUT", where, iter([data]), length) as response:
             response.read(MAX_ANSWER)
 
     def fetch(self, where: str, start: int = 0) -> Iterator[bytes]:

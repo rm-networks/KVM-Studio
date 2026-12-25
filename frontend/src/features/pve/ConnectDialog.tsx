@@ -2,16 +2,25 @@ import { ShieldAlert } from "lucide-react";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ApiError, api, isEsxiId, type PeerInfo, type PveServer } from "../../api/client";
+import {
+  ApiError,
+  api,
+  isEsxiId,
+  isPluginId,
+  pluginOf,
+  type PeerInfo,
+  type PveServer,
+} from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { useNotifier } from "../../components/notifier";
+import { usePlugins } from "../plugins/pluginStore";
 import { DEFAULT_PORT, ESXI_PORT, MAX_NAME, PEER_PORT, splitAddress } from "./address";
 
-type Kind = "pve" | "esxi" | "peer";
-const PORTS: Record<Kind, number> = { pve: DEFAULT_PORT, esxi: ESXI_PORT, peer: PEER_PORT };
+type Kind = "pve" | "esxi" | "peer" | "plugin";
+const PORTS = { pve: DEFAULT_PORT, esxi: ESXI_PORT, peer: PEER_PORT };
 const USERS = { pve: "root@pam", esxi: "root", peer: "guest" };
-const TEXTS = { pve: "pve", esxi: "esxi", peer: "peers" } as const;
+const TEXTS = { pve: "pve", esxi: "esxi", peer: "peers", plugin: "plugins" } as const;
 
 interface Props {
   /** A server already known: only its password is asked. */
@@ -31,9 +40,20 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
   const form = useId();
   const known = server ?? peer;
   const [kind, setKind] = useState<Kind>(
-    peer ? "peer" : server && isEsxiId(server.id) ? "esxi" : "pve",
+    peer
+      ? "peer"
+      : server && isPluginId(server.id)
+        ? "plugin"
+        : server && isEsxiId(server.id)
+          ? "esxi"
+          : "pve",
   );
-  const port = PORTS[kind];
+  const types = usePlugins().filter((p) => p.server_type);
+  const [chosen, setChosen] = useState(server ? pluginOf(server.id) : "");
+  const type = types.find((p) => p.id === chosen)?.server_type ?? null;
+  const port = kind === "plugin" ? (type?.port ?? 443) : PORTS[kind];
+  // A plugin may sign in without one: with a key of the account.
+  const noPassword = kind === "plugin" && type?.password === false;
   const [address, setAddress] = useState(
     known ? (known.port === port ? known.host : `${known.host}:${known.port}`) : "",
   );
@@ -81,11 +101,15 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
     };
     (kind === "peer"
       ? api.connectPeer({ ...to, user: username }).then(checked(onPeer))
-      : kind === "esxi"
-        ? api.esxiConnect({ ...to, username, otp: null }).then(checked(onConnected))
-        : api
-            .pveConnect({ ...to, username, otp: askOtp && otp ? otp : null })
+      : kind === "plugin"
+        ? api
+            .pluginConnect({ ...to, plugin: chosen, username, otp: null })
             .then(checked(onConnected))
+        : kind === "esxi"
+          ? api.esxiConnect({ ...to, username, otp: null }).then(checked(onConnected))
+          : api
+              .pveConnect({ ...to, username, otp: askOtp && otp ? otp : null })
+              .then(checked(onConnected))
     ).catch((err: unknown) => {
       setBusy(false);
       setUnknown(null);
@@ -111,7 +135,11 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
     } else connect();
   };
   const ready =
-    address.trim() && username.trim() && (password || saved) && (!askOtp || otp) && !busy;
+    address.trim() &&
+    username.trim() &&
+    (password || saved || noPassword) &&
+    (!askOtp || otp) &&
+    !busy;
 
   return (
     <Dialog
@@ -148,7 +176,11 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
             </div>
             <p className="mono">{unknown.fingerprint}</p>
             <p className="muted">
-              {t(kind === "pve" ? "pve.certificateHint" : "esxi.certificateHint")}
+              {t(
+                kind === "pve"
+                  ? "pve.certificateHint"
+                  : `${kind === "plugin" ? "plugins" : "esxi"}.certificateHint`,
+              )}
             </p>
           </>
         ) : (
@@ -169,6 +201,24 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
                     }}
                   />
                   {t(`${TEXTS[id]}.kind`)}
+                </label>
+              ))}
+            {!known &&
+              types.map((plugin) => (
+                <label key={plugin.id} className="check">
+                  <input
+                    type="radio"
+                    name={`${form}-kind`}
+                    checked={kind === "plugin" && chosen === plugin.id}
+                    onChange={() => {
+                      setKind("plugin");
+                      setChosen(plugin.id);
+                      setUsername(plugin.server_type?.username ?? "");
+                      setAccepted(undefined);
+                      setError(null);
+                    }}
+                  />
+                  {plugin.server_type?.name}
                 </label>
               ))}
             <p>{t(`${TEXTS[kind]}.intro`)}</p>
@@ -201,23 +251,27 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
                 disabled={server !== undefined}
                 onChange={(e) => setUsername(e.target.value)}
               />
-              <label htmlFor={`${form}-password`}>
-                {t(
-                  kind === "peer"
-                    ? "peers.password"
-                    : kind === "pve" && username.includes("!")
-                      ? "pve.secret"
-                      : "pve.password",
-                )}
-              </label>
-              <input
-                id={`${form}-password`}
-                type="password"
-                value={password}
-                placeholder={saved ? t("keyring.kept") : ""}
-                autoComplete="off"
-                onChange={(e) => setPassword(e.target.value)}
-              />
+              {!noPassword && (
+                <>
+                  <label htmlFor={`${form}-password`}>
+                    {t(
+                      kind === "peer"
+                        ? "peers.password"
+                        : kind === "pve" && username.includes("!")
+                          ? "pve.secret"
+                          : "pve.password",
+                    )}
+                  </label>
+                  <input
+                    id={`${form}-password`}
+                    type="password"
+                    value={password}
+                    placeholder={saved ? t("keyring.kept") : ""}
+                    autoComplete="off"
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </>
+              )}
               {askOtp && (
                 <>
                   <label htmlFor={`${form}-otp`}>{t("pve.otp")}</label>
@@ -233,7 +287,7 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
                 </>
               )}
             </div>
-            {keyring && (
+            {keyring && !noPassword && (
               <label className="check">
                 <input
                   type="checkbox"

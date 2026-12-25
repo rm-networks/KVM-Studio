@@ -2,7 +2,7 @@ import { Camera, Copy, Download, Play, Server, Settings2, Tag } from "lucide-rea
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, isEsxiId, pveSocketPath } from "../../api/client";
+import { api, isEsxiId, isPluginId, pveSocketPath } from "../../api/client";
 import { useNotifier } from "../../components/notifier";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { DeviceRow, Resources } from "../vm/Resources";
@@ -104,8 +104,9 @@ function ContainerTerminal({ remote }: { remote: RemoteVm }) {
 export function PveVmTab({ remote }: { remote: RemoteVm | null }) {
   const { t } = useTranslation();
   const pve = usePve();
-  const live = remote?.vm.state === "running" || remote?.vm.state === "paused";
-  const disks = useRemoteDisks(remote?.server.id ?? "", live ? undefined : remote?.vm);
+  const plain = remote !== null && isPluginId(remote.server.id);
+  const live = !plain && (remote?.vm.state === "running" || remote?.vm.state === "paused");
+  const disks = useRemoteDisks(remote?.server.id ?? "", live || plain ? undefined : remote?.vm);
   if (!remote || !pve) return <div className="vm-tab-note">{t("pve.gone")}</div>;
   const { server, vm } = remote;
   if (vm.container && live) return <ContainerTerminal remote={remote} />;
@@ -134,13 +135,14 @@ export function PveVmTab({ remote }: { remote: RemoteVm | null }) {
           {t("summary.start")}
         </button>
       )}
-      {!vm.container && (
+      {plain && <p className="muted">{t("plugins.noScreen")}</p>}
+      {!vm.container && !plain && (
         <button type="button" className="vm-summary-action" onClick={() => pve.settings(remote)}>
           <Settings2 />
           {t("summary.settings")}
         </button>
       )}
-      {!vm.template && (
+      {!vm.template && !plain && (
         <button type="button" className="vm-summary-action" onClick={() => pve.snapshots(remote)}>
           <Camera />
           {t("menu.snapshotManager")}
@@ -156,7 +158,9 @@ export function PveVmTab({ remote }: { remote: RemoteVm | null }) {
       <table className="vm-summary-devices">
         <tbody>
           <DeviceRow icon={Server} label={t("pve.server")}>
-            {t("pve.where", { host: shownName(server), node: vm.node, vmid: vm.vmid })}
+            {plain
+              ? shownName(server)
+              : t("pve.where", { host: shownName(server), node: vm.node, vmid: vm.vmid })}
           </DeviceRow>
           {vm.tags.length > 0 && (
             <DeviceRow icon={Tag} label={t("pve.tags")}>

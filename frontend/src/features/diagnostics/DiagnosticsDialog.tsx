@@ -14,7 +14,7 @@ import "../network-editor/NetworkEditor.css";
 import "./DiagnosticsDialog.css";
 
 const ICONS = { ok: CircleCheck, info: Info, warn: TriangleAlert, fail: CircleX };
-const PARTS = ["host", "storage", "networks", "vms", "app"] as const;
+const PARTS = ["host", "storage", "networks", "vms", "plugins", "app"] as const;
 const POLL_MS = 500;
 
 function useFindingText() {
@@ -30,6 +30,10 @@ function useFindingText() {
           : t(`firstRun.check.${name}.hint`, { detail });
       const text = t(`firstRun.check.${name}.${status}`, { detail });
       return { text, hint: status === "ok" ? "" : hint };
+    }
+    if (code === "plugin.said") {
+      const [text = "", hint = ""] = detail.split("|");
+      return { text: `${about}: ${text}`, hint };
     }
     const base = kind === "net" ? "networks.check" : "diagnostics";
     const key = kind === "net" ? name : code;

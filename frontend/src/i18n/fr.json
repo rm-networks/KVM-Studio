@@ -70,7 +70,13 @@
     "requestFeature": "Demander une évolution…",
     "diagnostics": "Diagnostics…",
     "checkUpdate": "Rechercher des mises à jour…",
-    "updateTo": "Mettre à jour vers {{version}}…"
+    "updateTo": "Mettre à jour vers {{version}}…",
+    "tools": "Outils",
+    "tool": {
+      "scripts": "Scripts…",
+      "plugins": "Plugins…"
+    },
+    "plugins": "Plugins"
   },
   "toolbar": {
     "start": "Démarrer",
@@ -387,7 +393,11 @@
       "bad_name": "Ce nom contient des caractères que le système de la machine virtuelle refuse.",
       "too_many_files": "Ce dossier contient trop de fichiers (5000 au plus) : faites-en une archive.",
       "no_folders": "L'agent de cette machine n'a pas le droit de lancer de commandes : seuls des fichiers peuvent être envoyés, pas des dossiers.",
-      "damaged": "Le fichier est arrivé différent de l'original : la copie a été annulée, l'ancien fichier est intact."
+      "damaged": "Le fichier est arrivé différent de l'original : la copie a été annulée, l'ancien fichier est intact.",
+      "login_needed": "ESXi demande un compte du système invité pour y exécuter un script.",
+      "login_failed": "Le système invité a refusé ce nom d'utilisateur ou ce mot de passe.",
+      "login_denied": "Ce compte du système invité n'a pas le droit de faire cela.",
+      "no_tools": "Les outils invités ne répondent pas dans cette machine virtuelle. Démarrez-la, et installez open-vm-tools dans son système."
     },
     "clone": {
       "unreadable_disk": "Un disque de la source n'est pas lisible par votre compte.",
@@ -673,7 +683,23 @@
       "failed": "Le gestionnaire de paquets n'a pas pu mettre {{app}} à jour. Lancez la mise à jour du système pour voir ce qui bloque.",
       "damaged": "Le fichier téléchargé n'est pas celui que le projet a publié : il a été supprimé. Réessayez plus tard."
     },
-    "diagnostics": "Diagnostics"
+    "diagnostics": "Diagnostics",
+    "script": {
+      "not_found": "Ce script n'existe plus.",
+      "damaged": "Le fichier de ce script est endommagé et ne peut pas être lu.",
+      "too_many": "La bibliothèque contient déjà {{detail}} scripts.",
+      "too_large": "Ce fichier est trop gros pour un script : 256 Ko au plus.",
+      "bad_arguments": "Ces arguments ne peuvent pas être transmis : un guillemet n'est pas fermé, ou un argument pour Windows en contient un (ou un signe pour cent, pour un fichier de commandes).",
+      "other_system": "Cette machine virtuelle ne peut pas exécuter ce type de script : utilisez un script shell pour Linux, PowerShell ou un fichier de commandes pour Windows.",
+      "too_long": "Le script a été arrêté : il tournait encore à la fin de son temps ({{detail}})."
+    },
+    "plugin": {
+      "not_found": "Ce plugin n'est pas là, ou n'est pas activé.",
+      "unusable": "Ce plugin ne peut pas être utilisé : {{detail}}",
+      "changed": "Les fichiers de ce plugin ont changé entre-temps : regardez-le à nouveau avant de l'activer.",
+      "failed": "Le plugin a répondu : {{detail}}",
+      "no_action": "Ce plugin ne sait pas faire cela avec une machine virtuelle."
+    }
   },
   "about": {
     "title": "À propos de {{app}}",
@@ -2296,7 +2322,12 @@
         "check": "Sauvegarde vérifiée",
         "settings": "Réglages des sauvegardes",
         "delete": "Sauvegarde supprimée"
-      }
+      },
+      "update": "Mise à jour",
+      "script": "Script exécuté",
+      "script_edit": "Bibliothèque de scripts modifiée",
+      "plugin": "Action d'un plugin",
+      "plugin_edit": "Plugins modifiés"
     },
     "task": {
       "clone": "Clone",
@@ -2316,7 +2347,11 @@
       "peer_download": "Copie depuis un autre ordinateur",
       "peer_upload": "Copie vers un autre ordinateur",
       "handover": "Copie entre ordinateurs",
-      "pve_migrate": "Déplacement vers un autre nœud"
+      "pve_migrate": "Déplacement vers un autre nœud",
+      "script": "Script",
+      "update": "Mise à jour",
+      "diagnostics": "Vérification des disques",
+      "plugin": "Action d'un plugin"
     },
     "taskDone": "{{label}} : terminé",
     "auto": "{{app}}"
@@ -2580,7 +2615,8 @@
       "storage": "Stockage",
       "networks": "Réseaux",
       "vms": "Machines virtuelles",
-      "app": "{{app}}"
+      "app": "{{app}}",
+      "plugins": "Plugins"
     },
     "lookup": {
       "title": "Un Windows s'arrête sur un écran bleu",
@@ -2686,5 +2722,88 @@
       "0xc0000001": "Windows ne peut pas démarrer : fichiers système endommagés ou mise à jour incomplète. Utilisez la réparation du démarrage depuis l'ISO de Windows.",
       "0xc000021a": "Une partie de Windows nécessaire à l'ouverture de session a échoué, souvent après une mise à jour incomplète. Utilisez la réparation du démarrage depuis l'ISO de Windows, ou revenez à un instantané."
     }
+  },
+  "scripts": {
+    "title": "Scripts",
+    "empty": "Aucun script.",
+    "new": "Nouveau",
+    "import": "Depuis un fichier…",
+    "example": "Depuis un exemple…",
+    "examples": {
+      "summaryLinux": "Résumé (Linux)",
+      "updatesLinux": "Installer les mises à jour (Linux)",
+      "summaryWindows": "Résumé (Windows)",
+      "servicesWindows": "Services arrêtés (Windows)"
+    },
+    "name": "Nom",
+    "language": "Langage",
+    "languages": {
+      "sh": "Shell (sh)",
+      "bash": "Bash",
+      "python": "Python 3 (Linux)",
+      "powershell": "PowerShell",
+      "cmd": "Fichier de commandes (cmd)"
+    },
+    "timeout": "Durée limite (min)",
+    "description": "Description",
+    "body": "Script",
+    "save": "Enregistrer",
+    "run": "Exécuter…",
+    "saveAndRun": "Enregistrer et exécuter…",
+    "delete": "Supprimer le script",
+    "deleteText": "Supprimer le script « {{name}} » ? Les machines virtuelles où il a tourné ne changent pas.",
+    "unsaved": "Modifications non enregistrées",
+    "unsavedText": "Les modifications de ce script n'ont pas été enregistrées.",
+    "discard": "Abandonner les modifications",
+    "runTitle": "Exécuter {{name}}",
+    "where": "Machines virtuelles",
+    "off": "(éteinte)",
+    "silent": "Pas de réponse de : {{servers}}.",
+    "tooMany": "{{count}} machines virtuelles au plus à la fois.",
+    "arguments": "Arguments",
+    "account": "ESXi demande un compte du système invité. Il sert pour cette exécution seulement et n'est pas conservé.",
+    "user": "Nom d'utilisateur dans l'invité",
+    "password": "Mot de passe dans l'invité",
+    "rights": "Le script tourne en administrateur de chaque invité (avec le compte donné, sur ESXi), par son agent invité. Rien ne passe par le réseau de l'invité.",
+    "runIn_one": "Exécuter dans {{count}} machine virtuelle",
+    "runIn_other": "Exécuter dans {{count}} machines virtuelles",
+    "stop": "Arrêter",
+    "again": "Exécuter à nouveau…",
+    "saveOutput": "Enregistrer la sortie…",
+    "cut": "Seule la fin de la sortie a été conservée.",
+    "state": {
+      "running": "en cours…",
+      "done": "terminé, code de sortie {{code}}",
+      "failed": "échec",
+      "cancelled": "arrêté"
+    }
+  },
+  "plugins": {
+    "title": "Plugins",
+    "intro": "Un plugin ajoute un type de serveur, des vérifications pour les diagnostics, ou des actions sur les machines virtuelles.",
+    "folder": "Dossier : {{folder}}",
+    "empty": "Aucun plugin.",
+    "write": "Écrire un plugin",
+    "add": "Ajouter depuis un fichier ZIP…",
+    "by": "par {{author}}",
+    "on": "Activé",
+    "allow": "Activer {{name}}",
+    "allowIt": "Activer",
+    "warning": "Un plugin est un programme qui tourne avec tous vos droits : il peut lire vos fichiers, vos serveurs et vos machines virtuelles. {{app}} ne vérifie pas ce qu'il fait. Ne l'activez que si vous faites confiance à son auteur.",
+    "remove": "Retirer",
+    "removeText": "Retirer le plugin « {{name}} » et ses fichiers ? Les serveurs qu'il connaissait ne s'affichent plus.",
+    "status": {
+      "changed": "Ses fichiers ont changé depuis son activation : il reste arrêté jusqu'à ce que vous l'activiez à nouveau.",
+      "failed": "Il n'a pas pu démarrer : {{error}}",
+      "unusable": "Il ne peut pas être utilisé : {{error}}"
+    },
+    "addressExample": "hote.example",
+    "hint": "La connexion est faite par le plugin. Le mot de passe n'est donné qu'à lui, et n'est pas conservé.",
+    "certificateHint": "Comparez-la avec celle que le serveur affiche sur son propre écran.",
+    "state": "État",
+    "processors": "Processeurs",
+    "memory": "Mémoire",
+    "noVm": "Aucune machine virtuelle sur ce serveur.",
+    "noScreen": "Son écran ne s'affiche pas ici : ce serveur vient d'un plugin."
   }
 }

@@ -77,6 +77,10 @@ class Connections(ABC, Generic[C]):
     def _username(self, name: str) -> str:
         """The full name of a user, or an ApiException."""
 
+    def _certificate(self, host: str, port: int, certificate: str | None) -> str | None:
+        """None when the server is trusted, else the certificate it shows."""
+        return api.check_certificate(host, port, certificate)
+
     def path(self) -> Path:
         return config_dir() / self.FILE
 
@@ -130,7 +134,7 @@ class Connections(ABC, Generic[C]):
         host, username = check_host(host), self._username(username)
         known = self.known(host, port, username)
         certificate = known.certificate if known else None
-        shown = api.check_certificate(host, port, certificate)
+        shown = self._certificate(host, port, certificate)
         if shown is not None:
             print_ = api.fingerprint(shown)
             if accepted != print_:

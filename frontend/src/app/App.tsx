@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ApiError, api, isPeerId, isPeerTab, type UsbDevice, type VmSummary } from "../api/client";
+import {
+  ApiError,
+  api,
+  isPeerId,
+  isPeerTab,
+  isPluginId,
+  type UsbDevice,
+  type VmSummary,
+} from "../api/client";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { NotificationProvider } from "../components/Notifications";
 import { useTasks } from "../components/taskContext";
@@ -25,6 +33,8 @@ import { GuestToolsDialog } from "../features/guest-tools/GuestToolsDialog";
 import { VmSettings } from "../features/vm-settings/VmSettings";
 import { PathPicker } from "../features/files/PathPicker";
 import { GuestFilesDialog } from "../features/files/GuestFilesDialog";
+import { ToolWindows } from "./ToolWindows";
+import type { Tool } from "./tools";
 import { DiagnosticsDialog } from "../features/diagnostics/DiagnosticsDialog";
 import { UpdateDialog } from "../features/updates/UpdateDialog";
 import { useUpdate } from "../features/updates/useUpdate";
@@ -118,6 +128,7 @@ function MainWindow() {
   const [firstRunOpen, setFirstRunOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+  const [tool, setTool] = useState<Tool | null>(null);
   const [updateOpen, setUpdateOpen] = useState(false);
   const [mediaTarget, setMediaTarget] = useState<{ vm: VmSummary; target: string } | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -460,7 +471,7 @@ function MainWindow() {
   };
   // A LAN guest keeps the default list: Preferences belong to the owner.
   const hotkeys = (!guest && info?.ui.hotkeys) || DEFAULT_HOTKEYS;
-  const canCopy = pve?.servers.some((s) => s.connected) ?? false;
+  const canCopy = pve?.servers.some((s) => s.connected && !isPluginId(s.id)) ?? false;
   const vmCommands: VmCommands = {
     openTab: (vm) => openVm(vm.uuid, vm.name),
     settings: (vm) => setSettingsFor(vm.uuid),
@@ -474,6 +485,15 @@ function MainWindow() {
     files: guest ? undefined : (vm) => setFilesFor(vm.uuid),
     toPeer: peers?.peers.some((p) => p.connected) ? (vm) => peers.upload(vm) : undefined,
     fromPeer: peers ? peers.download : undefined,
+    pluginAction: guest
+      ? undefined
+      : (vm, plugin, action, name) => {
+          const title = `${name}: ${vm.name}`;
+          api.pluginAction(plugin, action, vm.uuid).then(
+            (task) => track(task, title, (result) => (result.message as string) || title),
+            (err: unknown) => notifyError(title, err),
+          );
+        },
     toServer: canCopy ? (vm) => pve?.copyTo({ local: vm }) : undefined,
   };
 
@@ -511,6 +531,7 @@ function MainWindow() {
                     onFirstRun={guest ? undefined : () => setFirstRunOpen(true)}
                     onSystemCheck={guest ? undefined : () => setCheckOpen(true)}
                     onDiagnostics={guest ? undefined : () => setDiagnosticsOpen(true)}
+                    onTool={guest ? undefined : setTool}
                     onUpdate={guest ? undefined : () => setUpdateOpen(true)}
                     newVersion={update?.newer ? update.latest : undefined}
                     version={info?.version}
@@ -651,6 +672,7 @@ function MainWindow() {
                   {diagnosticsOpen && (
                     <DiagnosticsDialog onClose={() => setDiagnosticsOpen(false)} />
                   )}
+                  <ToolWindows tool={tool} onClose={() => setTool(null)} />
                   {updateOpen && (
                     <UpdateDialog
                       known={update}

@@ -1,0 +1,5 @@
+name = "KVM host over SSH"
+version = "1.0"
+description = "The virtual machines of another Linux computer that runs libvirt, reached with your SSH key. Nothing to install there."
+author = "rm-networks"
+api = 1

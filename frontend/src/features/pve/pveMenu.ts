@@ -1,16 +1,28 @@
 import type { TFunction } from "i18next";
 
-import { isEsxiId, type PowerAction, type PveServer } from "../../api/client";
+import { isEsxiId, isPluginId, type PowerAction, type PveServer } from "../../api/client";
 import { type MenuEntry, item, sep, sub } from "../../components/menuModel";
 import { openLink } from "../../platform/links";
+import { serverDoes } from "../plugins/pluginStore";
 import { powerActions, powerAllowed } from "../vm/power";
 import { copiesFrom, type PveActions, type RemoteVm, webAddress } from "./pveContext";
 
 /** A container has no pause, and stops as a whole. */
 const CONTAINER_POWER = ["start", "shutdown", "reboot", "poweroff"] as const;
 
+const PLUGIN_POWER = [
+  "start",
+  "resume",
+  "pause",
+  "shutdown",
+  "reboot",
+  "poweroff",
+  "reset",
+] as const;
+
 /** A template never starts, there as here. */
 export function remoteAllows({ server, vm }: RemoteVm, action: PowerAction): boolean {
+  if (!serverDoes(server.id, action)) return false;
   // ESXi only suspends to disk.
   if (action === "pause" && isEsxiId(server.id)) return false;
   // Saved to disk by the server: starting it brings it back where it was.
@@ -24,6 +36,21 @@ export function remoteMenu(remote: RemoteVm, pve: PveActions, t: TFunction): Men
   const { server, vm } = remote;
   const off = vm.state === "shutoff";
   const esxi = isEsxiId(server.id);
+  if (isPluginId(server.id))
+    return [
+      item(t("menu.openTab"), undefined, () => pve.openTab(remote)),
+      sep,
+      sub(
+        t("menu.power"),
+        PLUGIN_POWER.filter((action) => serverDoes(server.id, action)).map((action) =>
+          item(
+            t(`power.${action}`),
+            undefined,
+            remoteAllows(remote, action) ? () => pve.power(remote, action) : undefined,
+          ),
+        ),
+      ),
+    ];
   if (vm.container)
     return [
       item(t("menu.openTab"), undefined, () => pve.openTab(remote)),
@@ -108,12 +135,16 @@ export function serverMenu(server: PveServer, pve: PveActions, t: TFunction): Me
     ...(server.connected
       ? [
           item(t("menu.openTab"), undefined, () => pve.openServer(server)),
-          item(t("menu.newVm"), undefined, () => pve.create(server)),
+          ...(isPluginId(server.id)
+            ? []
+            : [item(t("menu.newVm"), undefined, () => pve.create(server))]),
           sep,
           item(t("pve.disconnect"), undefined, () => pve.disconnect(server)),
         ]
       : [item(t("pve.connectAgain"), undefined, () => pve.connect(server))]),
-    item(t("pve.openWeb"), undefined, () => openLink(webAddress(server))),
+    ...(isPluginId(server.id)
+      ? []
+      : [item(t("pve.openWeb"), undefined, () => openLink(webAddress(server)))]),
     sep,
     item(t("menu.rename"), undefined, () => pve.rename(server)),
     item(t("pve.forget"), undefined, () => pve.forget(server)),

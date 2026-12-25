@@ -11,6 +11,7 @@ import { setAutofit, useAutofit } from "../features/console/consoleRegistry";
 import { useViewers } from "../features/console/viewers";
 import { useVmMenu } from "../features/vm/vmMenu";
 import type { Layout } from "./App";
+import { TOOLS, type Tool } from "./tools";
 import "./MenuBar.css";
 
 interface Props {
@@ -25,6 +26,8 @@ interface Props {
   onFirstRun?: () => void;
   onSystemCheck?: () => void;
   onDiagnostics?: () => void;
+  /** The windows of the Tools menu: the owner's. */
+  onTool?: (tool: Tool) => void;
   /** Help > Check for Updates, and the newer version when there is one. */
   onUpdate?: () => void;
   newVersion?: string;
@@ -76,6 +79,7 @@ export function MenuBar({
   onFirstRun,
   onSystemCheck,
   onDiagnostics,
+  onTool,
   onUpdate,
   newVersion,
   version,
@@ -191,6 +195,10 @@ export function MenuBar({
         item(m("nextTab"), ["Ctrl", "Tab"], onNextTab),
         item(m("previousTab"), ["Ctrl", "Shift", "Tab"], onPreviousTab),
       ],
+    ],
+    [
+      "tools",
+      onTool ? TOOLS.map((tool) => item(m(`tool.${tool}`), undefined, () => onTool(tool))) : [],
     ],
     [
       "help",

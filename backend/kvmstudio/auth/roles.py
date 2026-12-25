@@ -46,6 +46,10 @@ GUEST_FORBIDDEN: list[tuple[frozenset[str] | None, re.Pattern[str]]] = [
     (None, re.compile(r"^/api/uninstall(/.*)?$")),
     (None, re.compile(r"^/api/updates(/.*)?$")),
     (None, re.compile(r"^/api/diagnostics(/.*)?$")),
+    # A plugin has every right of the account.
+    (None, re.compile(r"^/api/plugins(/.*)?$")),
+    # A script is the administrator of the guest it runs in.
+    (None, re.compile(r"^/api/scripts(/.*)?$")),
     # Runs a command in the guest, as the system.
     (None, re.compile(r"^/api/vms/[^/]+/blue-screens$")),
     (None, re.compile(r"^/api/restart$")),
