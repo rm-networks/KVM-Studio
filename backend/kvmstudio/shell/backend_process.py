@@ -189,6 +189,7 @@ def _serve(config_path: Path, mode: Literal["desktop", "web"], port: int) -> int
     from ..backend.select import open_backend
     from ..config import ConfigError, load_config
     from ..frontend import find_frontend_dir
+    from ..services import journal
     from ..services.scheduled import take_over
     from .server import BackgroundServer, PortInUseError, bind_loopback
     from .sharing import SharingError, close_leftover_port, start_sharing, stop_sharing
@@ -203,6 +204,7 @@ def _serve(config_path: Path, mode: Literal["desktop", "web"], port: int) -> int
         print(exc, file=sys.stderr)
         return 2
     set_language(config.ui.language)
+    journal.keep()
     try:
         sock = bind_loopback(port)
     except PortInUseError as exc:

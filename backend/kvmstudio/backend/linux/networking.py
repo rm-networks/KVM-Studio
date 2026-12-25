@@ -6,8 +6,9 @@ from __future__ import annotations
 import contextlib
 import ipaddress
 import shutil
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import libvirt
 
@@ -23,11 +24,15 @@ from ..types import (
     NetworkSpec,
     Reservation,
     UpdatePlan,
+    UpdateWay,
 )
-from . import helper_client, timer, usage
+from . import helper_client, timer, updates, usage
 from . import networks as net
 from .connection import LibvirtConnection
 from .errors import facet
+
+if TYPE_CHECKING:
+    from ...services.tasks import Task
 
 
 @facet
@@ -158,6 +163,20 @@ class Platform:
         from .check import run_checks
 
         return run_checks(config, config_path)
+
+    def update_way(self) -> UpdateWay:
+        return updates.way()
+
+    def update_command(self) -> str:
+        return updates.command()
+
+    def update_progress(self) -> Literal["", "running", "failed"]:
+        return updates.progress()
+
+    def update_to(self, version: str) -> Callable[[Task], dict[str, Any]]:
+        """The repository only holds the latest version."""
+        del version
+        return updates.update
 
     def uninstall_in_terminal(self, config: Config) -> int:
         """`kvm-studio --uninstall`: the uninstall assistant's questions, in a terminal."""

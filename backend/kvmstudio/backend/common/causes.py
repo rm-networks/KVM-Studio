@@ -15,6 +15,18 @@ _CAUSES = [
     for pattern, code in (
         (r"No space left on device", "host.no_space"),
         (r"Cannot allocate memory", "host.no_memory"),
+        (r"Read-only file system", "host.read_only"),
+        (
+            r"(?:[Cc]ould not|[Cc]annot|[Ff]ailed to) (?:open|read|write|access).*"
+            r"Input/output error",
+            "host.disk_error",
+        ),
+        (r"Could not open backing file|Cannot access backing file", "vm.parent_missing"),
+        (r"Image is corrupt", "vm.disk_damaged"),
+        (r"[Uu]nsupported machine type|does not support machine type", "vm.machine_type"),
+        (r"guest CPU doesn't match specification", "vm.cpu_missing"),
+        (r"Failed to find an available port|Address already in use", "host.port_in_use"),
+        (r"VFIO PCI device assignment is not supported", "vm.no_iommu"),
         (r"(?:Cannot access storage file|Could not open) .*No such file", "vm.file_missing"),
         (r"(?:Cannot access storage file|Could not open) .*Permission denied", "vm.file_denied"),
         (r"Is another process using the image", "vm.file_in_use"),

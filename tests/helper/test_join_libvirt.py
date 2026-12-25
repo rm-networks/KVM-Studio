@@ -261,3 +261,77 @@ def test_remove_package_refused_runs_nothing(monkeypatch: pytest.MonkeyPatch) ->
     answer, ran, _ = call({"op": "remove_package", "params": {}}, allow=False)
     assert answer["error"] == "not_authorized"
     assert ran == []
+
+
+# upgrade_package: no parameters, and only from the repository that was added
+
+
+@pytest.fixture
+def repository(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    from kvmstudio_helper.ops import upgrade_package
+
+    monkeypatch.setattr(upgrade_package, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(upgrade_package, "DPKG_RECORD", tmp_path / "dpkg.list")
+    monkeypatch.setattr(upgrade_package, "APT_SOURCE", tmp_path / "apt.sources")
+    monkeypatch.setattr(upgrade_package, "DNF_SOURCE", tmp_path / "dnf.repo")
+    return tmp_path
+
+
+UPGRADE = {"op": "upgrade_package", "params": {}}
+
+
+def test_upgrade_package_with_apt_reads_its_repository_only(repository: Path) -> None:
+    (repository / "dpkg.list").touch()
+    (repository / "apt.sources").touch()
+    answer, ran, asked = call(UPGRADE)
+    assert answer == {"ok": True, "result": {"unit": "kvm-studio-upgrade"}}
+    assert asked == ["org.kvmstudio.helper.upgrade-package"]
+    assert ran[0] == ["systemctl", "reset-failed", "kvm-studio-upgrade.service"]
+    command = ran[1]
+    assert command[:3] == ["systemd-run", "--unit=kvm-studio-upgrade", "--quiet"]
+    lists = next(a for a in command if a.startswith("--property=ExecStartPre="))
+    assert f"Dir::Etc::sourcelist={repository / 'apt.sources'}" in lists
+    assert "Dir::Etc::sourceparts=-" in lists
+    assert command[-4:] == ["install", "--only-upgrade", "-y", "kvm-studio"]
+
+
+def test_upgrade_package_with_dnf(repository: Path) -> None:
+    (repository / "dnf.repo").touch()
+    _answer, ran, _asked = call(UPGRADE)
+    assert ran[1][3:] == [
+        "--",
+        "dnf",
+        "upgrade",
+        "-y",
+        "--refresh",
+        "--repo=kvm-studio",
+        "kvm-studio",
+    ]
+
+
+def test_upgrade_package_without_the_repository_runs_nothing(repository: Path) -> None:
+    (repository / "dpkg.list").touch()
+    answer, ran, _asked = call(UPGRADE)
+    assert (answer["error"], ran) == ("no_repository", [])
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"package": "systemd"},
+        {"version": "1.0"},
+        {"repository": "https://evil.example"},
+        {"options": "--allow-unauthenticated"},
+    ],
+)
+def test_upgrade_package_takes_no_parameter(repository: Path, params: dict[str, object]) -> None:
+    (repository / "dnf.repo").touch()
+    answer, ran, asked = call({"op": "upgrade_package", "params": params})
+    assert answer["error"] == "invalid_params"
+    assert (ran, asked) == ([], [])
+
+
+def test_upgrade_package_refused_runs_nothing(repository: Path) -> None:
+    (repository / "dnf.repo").touch()
+    answer, ran, _ = call(UPGRADE, allow=False)
+    assert (answer["error"], ran) == ("not_authorized", [])

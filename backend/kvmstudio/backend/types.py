@@ -662,6 +662,7 @@ class DisplayState:
 
 
 # The kind of system a guest runs, for its tools CD.
+UpdateWay = Literal["repository", "setup", "page"]
 GuestFamily = Literal["windows", "linux", "bsd", "other"]
 
 

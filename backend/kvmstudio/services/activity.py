@@ -85,6 +85,7 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
         ("DELETE", r"^/api/sharing/sessions/[^/]+", "sharing.close"),
         ("POST", r"^/api/isos/access/fix|^/api/setup/libvirt-group", "privileged"),
         ("POST", r"^/api/uninstall(?:/package)?", "uninstall"),
+        ("POST", r"^/api/updates/install", "update"),
         ("POST", r"^/api/(?:pve|esxi)/servers|^/api/peers", "server.connect"),
         ("POST", _SERVER + r"/disconnect", "server.disconnect"),
         ("POST", r"^/api/peers/(?P<peer>[^/]+)/disconnect", "server.disconnect"),
@@ -126,7 +127,7 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
 QUIET = re.compile(
     r"^/api/(auth/(link|redeem)|restart|copies/unfinished/[^/]+|tasks/[^/]+/cancel"
     r"|library/(order|folders.*)|server-folders"
-    r"|labs/places|networks/([^/]+/plan|diagnosis)|(scan|import)/plan|vms/[^/]+/(notes|guest-tools.*)"
+    r"|updates/check|diagnostics/disks|labs/places|networks/([^/]+/plan|diagnosis)|(scan|import)/plan|vms/[^/]+/(notes|guest-tools.*)"
     r"|(pve|esxi)/servers/[^/]+/vms/[^/]+/console"
     # The pieces of a copy, told once by its beginning or its end.
     r"|handover/(in|[^/]+/[^/]+|(in|out)/[^/]+/(disks/[^/]+|firmware)))$"
@@ -219,6 +220,11 @@ class Activity:
 
     def _older(self) -> Path:
         return self.path.with_suffix(".1.jsonl")
+
+
+def masked(text: str) -> str:
+    """Without the passwords and tokens a message may repeat."""
+    return _SECRET.sub(r"\1\2***", text)
 
 
 def _plain(text: str, most: int = MAX_TARGET) -> str:

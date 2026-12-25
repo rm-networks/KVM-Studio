@@ -121,6 +121,11 @@ class Hotkey(_Section):
         return keys
 
 
+class UpdateSettings(_Section):
+    # Ask the page of the project, once a day, whether a newer version exists.
+    check: bool = True
+
+
 class Config(_Section):
     interface: InterfaceSettings = Field(default_factory=InterfaceSettings)
     web: WebSettings = Field(default_factory=WebSettings)
@@ -131,6 +136,7 @@ class Config(_Section):
     workspace: WorkspaceSettings = Field(default_factory=WorkspaceSettings)
     ui: UiSettings = Field(default_factory=UiSettings)
     memory: MemorySettings = Field(default_factory=MemorySettings)
+    updates: UpdateSettings = Field(default_factory=UpdateSettings)
     # Send Key list; None keeps the combinations the interface ships with.
     hotkeys: list[Hotkey] | None = Field(default=None, max_length=50)
 

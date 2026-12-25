@@ -128,6 +128,9 @@ export type PveNicChange = components["schemas"]["PveNicChange"];
 export type PveOptionsChange = components["schemas"]["PveOptionsChange"];
 export type PveDiskCreate = components["schemas"]["PveDiskCreate"];
 export type PveSnapshot = components["schemas"]["PveSnapshot"];
+export type Diagnostics = components["schemas"]["Diagnostics"];
+export type DiagnosticFinding = components["schemas"]["DiagnosticFinding"];
+export type UpdateState = components["schemas"]["UpdateState"];
 export type PackageState = components["schemas"]["PackageState"];
 type ApiErrorBody = components["schemas"]["ApiError"];
 
@@ -705,6 +708,12 @@ export const api = {
   joinLibvirtGroup: () =>
     request<{ libvirt_group: GroupState }>("POST", "/api/setup/libvirt-group"),
   createDefaultNetworks: () => request<string[]>("POST", "/api/setup/networks"),
+  updateState: () => request<UpdateState>("GET", "/api/updates"),
+  checkUpdate: () => request<UpdateState>("POST", "/api/updates/check"),
+  installUpdate: () => request<TaskInfo>("POST", "/api/updates/install"),
+  diagnostics: () => request<Diagnostics>("GET", "/api/diagnostics"),
+  /** The same, once the disks of the VMs that are off were read. */
+  checkDisks: () => request<TaskInfo>("POST", "/api/diagnostics/disks"),
   uninstallPlan: () => request<UninstallPlan>("GET", "/api/uninstall/plan"),
   uninstall: (body: UninstallRequest) => request<UninstallReport>("POST", "/api/uninstall", body),
   removePackage: () => request<PackageState>("POST", "/api/uninstall/package"),

@@ -49,8 +49,10 @@ def kind_of(exc: libvirt.libvirtError) -> tuple[type[e.BackendError], str]:
     if code == libvirt.VIR_ERR_SYSTEM_ERROR and exc.get_error_domain() == libvirt.VIR_FROM_RPC:
         denied = exc.get_int1() == errno.EACCES  # what the system call said
         return e.Unavailable, "libvirt.no_access" if denied else "libvirt.unreachable"
-    if code in _VAGUE and (cause := known_cause(exc.get_error_message() or "")):
-        return e.Conflict, cause
+    if code in _VAGUE or code not in _KINDS:
+        cause = known_cause(exc.get_error_message() or "")
+        if cause:
+            return e.Conflict, cause
     return _KINDS.get(code, (e.Failed, "libvirt.error"))
 
 

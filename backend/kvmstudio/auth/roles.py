@@ -44,6 +44,10 @@ GUEST_FORBIDDEN: list[tuple[frozenset[str] | None, re.Pattern[str]]] = [
     # The host itself: first run, uninstall, restart, closing actions.
     (None, re.compile(r"^/api/setup(/.*)?$")),
     (None, re.compile(r"^/api/uninstall(/.*)?$")),
+    (None, re.compile(r"^/api/updates(/.*)?$")),
+    (None, re.compile(r"^/api/diagnostics(/.*)?$")),
+    # Runs a command in the guest, as the system.
+    (None, re.compile(r"^/api/vms/[^/]+/blue-screens$")),
     (None, re.compile(r"^/api/restart$")),
     (None, re.compile(r"^/api/session(/.*)?$")),
     # Importing copies disks from outside the KVM-Studio root (F-103), and so

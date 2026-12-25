@@ -80,6 +80,7 @@ from kvmstudio.backend.types import (
     UninstallPlan,
     UninstallReport,
     UpdatePlan,
+    UpdateWay,
     UsbDevice,
     VmFiles,
     VmRecord,
@@ -160,6 +161,7 @@ class State:
         self._ids = itertools.count(1)
         self.reachable = True
         self.works_when_closed = False
+        self.update_way: UpdateWay = "page"
         self.cards: list[HostCard] = []
         self.leases: dict[str, dict[str, str]] = {}
         self.network = HostNetwork([], None)
@@ -937,6 +939,18 @@ class FakePlatform:
 
     def open_lan_port(self, port: int) -> str | None:
         return None
+
+    def update_way(self) -> UpdateWay:
+        return self._state.update_way
+
+    def update_command(self) -> str:
+        return ""
+
+    def update_progress(self) -> Literal["", "running", "failed"]:
+        return ""
+
+    def update_to(self, version: str) -> Callable[[Task], dict[str, Any]]:
+        return lambda _task: {"version": version}
 
     def environment_checks(self, config: Config, config_path: Path) -> list[EnvironmentCheck]:
         return [EnvironmentCheck("ok", "fake", "no hypervisor to check")]

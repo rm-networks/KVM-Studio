@@ -91,6 +91,18 @@
     </defaults>
   </action>
 
+  <action id="org.kvmstudio.helper.upgrade-package">
+    <description>Update @APP_NAME@</description>
+    <description xml:lang="fr">Mettre à jour @APP_NAME@</description>
+    <message>Authentication is required to update @APP_NAME@.</message>
+    <message xml:lang="fr">Une authentification est nécessaire pour mettre à jour @APP_NAME@.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
+
   <action id="org.kvmstudio.helper.remove-package">
     <description>Uninstall @APP_NAME@</description>
     <description xml:lang="fr">Désinstaller @APP_NAME@</description>

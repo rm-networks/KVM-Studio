@@ -184,6 +184,7 @@ How it works:
 | `list_port_forwards` | none | the rules kept by the helper; changes nothing; root and members of the `libvirt` group only (groups read from the kernel, `SO_PEERGROUPS`) |
 | `lan_port` | `org.kvmstudio.helper.lan-port` | opens the HTTPS port of LAN sharing in firewalld (`kvm-studio` service, runtime only) or ufw, and writes down what it opened; administrator password on every call |
 | `close_lan_port` | `org.kvmstudio.helper.lan-port-close` | closes what `lan_port` wrote down and nothing else; no parameter; no password in the active session, refused elsewhere |
+| `upgrade_package` | `org.kvmstudio.helper.upgrade-package` | upgrades the `kvm-studio` package in a transient systemd unit, only from the repository the administrator added (`/etc/apt/sources.list.d/kvm-studio.sources` or `/etc/yum.repos.d/kvm-studio.repo`); no parameter, administrator password on every call |
 | `remove_package` | `org.kvmstudio.helper.remove-package` | removes the `kvm-studio` package in a transient systemd unit; no parameter, administrator password on every call |
 
 Every ACL bit the helper adds is written to its state with the inode it was
@@ -623,7 +624,7 @@ kvm-studio/
 │   ├── paths.py             # resolution, confinement, race-free opening
 │   ├── polkit.py            # caller identity, pkcheck
 │   ├── state.py, acl.py     # declared libraries, record of the ACL entries added
-│   └── ops/                 # iso_acl, iso_library, join_libvirt, clone_state, port_forward, remove_package (then firewall_port)
+│   └── ops/                 # iso_acl, iso_library, join_libvirt, clone_state, port_forward, remove_package, upgrade_package (then firewall_port)
 ├── frontend/src/
 │   ├── app/                 # menus, toolbar, library, tabs, status bar
 │   ├── features/            # one folder per screen or dialog

@@ -28,6 +28,7 @@ from .api import (
     clone,
     copies,
     create,
+    diagnostics,
     display,
     easy_install,
     esxi,
@@ -57,6 +58,7 @@ from .api import (
     snapshots,
     system,
     uninstall,
+    updates,
     usb,
     vms,
 )
@@ -67,6 +69,7 @@ from .auth.roles import HostCheck, require_access
 from .auth.roles import Sharing as LanSharing
 from .auth.token import LinkCodes
 from .backend import Backend, BackendError
+from .backend.common import os_errors
 from .backend.errors import native_types
 from .backend.events import VmEvent
 from .backend.select import as_backend, open_backend
@@ -79,6 +82,7 @@ from .errors import (
     ApiException,
     api_exception_handler,
     backend_error_handler,
+    internal_error_handler,
     validation_error_handler,
 )
 from .esxi.client import EsxiServers
@@ -97,8 +101,11 @@ from .services.activity import Activity, Entry
 from .services.handover import Handovers
 from .services.scheduled import Scheduler
 from .services.tasks import TaskRegistry
+from .services.updates import Updates
 
 log = logging.getLogger(__name__)
+# How often it is looked up whether a day went by since the last question.
+UPDATE_LOOK_S = 60.0
 # Only loopback names are accepted, which defeats DNS rebinding.
 _ERROR_RESPONSES: dict[int | str, dict[str, object]] = {
     401: {"model": ApiError},
@@ -158,6 +165,8 @@ def _routes() -> list[BaseRoute]:
     private.include_router(setup.router)
     private.include_router(sharing_api.router)
     private.include_router(uninstall.router)
+    private.include_router(updates.router)
+    private.include_router(diagnostics.router)
     private.include_router(usb.router)
     private.include_router(passthrough.router)
 
@@ -243,6 +252,10 @@ def create_app(
             scheduler.start_due()
         app.state.handovers.purge()
 
+    def look_for_update() -> None:
+        if app.state.context.config.updates.check:
+            app.state.updates.check_if_due()
+
     def clean_up() -> None:
         for path in unfinished.clean_here(backend):
             app.state.activity.add(Entry(time.time(), "cleanup", "auto", str(path)))
@@ -256,6 +269,7 @@ def create_app(
                 (watch_memory, memory_watch.CHECK_INTERVAL),
                 (keep_schedules, auto_snapshots.CHECK_S),
                 (finish_installs, installs.CHECK_S),
+                (look_for_update, UPDATE_LOOK_S),
             )
         ]
         starting = [
@@ -284,6 +298,7 @@ def create_app(
     app.state.tasks = TaskRegistry(
         app.state.activity, lambda: hub.broadcast({"type": "library.changed"})
     )
+    app.state.updates = Updates()
     app.state.pve_servers = Servers()
     app.state.esxi_servers = EsxiServers()
     app.state.pve_tickets = ConsoleTickets()
@@ -315,9 +330,11 @@ def create_app(
     app.add_middleware(LocalUserCheck)
     # Outermost, for every answer, refusals included.
     app.add_middleware(SecurityHeaders, window=mode == "desktop")
+    os_errors.register()
     app.add_exception_handler(BackendError, backend_error_handler)
     for native in native_types():
         app.add_exception_handler(native, backend_error_handler)
+    app.add_exception_handler(Exception, internal_error_handler)
     app.add_exception_handler(ApiException, api_exception_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
 

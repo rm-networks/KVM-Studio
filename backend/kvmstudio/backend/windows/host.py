@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import functools
 import os
 import shutil
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, Literal
 
 from ...config import Config
 from ...i18n import t
@@ -28,13 +30,18 @@ from ..types import (
     PciDevice,
     PciGroup,
     SharedFolder,
+    UpdateWay,
     UsbDevice,
 )
+from . import updates
 from .hardware import drive
 from .networks import Networks
 from .runtime import Runtime
 from .store import Store
 from .system import System
+
+if TYPE_CHECKING:
+    from ...services.tasks import Task
 
 MIB = 1024 * 1024
 
@@ -111,6 +118,18 @@ class Platform:
         return None
 
     def close_lan_port(self) -> None: ...
+
+    def update_way(self) -> UpdateWay:
+        return "setup"
+
+    def update_command(self) -> str:
+        return ""
+
+    def update_progress(self) -> Literal["", "running", "failed"]:
+        return ""
+
+    def update_to(self, version: str) -> Callable[[Task], dict[str, Any]]:
+        return functools.partial(updates.update, version)
 
     def work_when_closed(self, wanted: bool) -> None:
         self._system.work_when_closed(wanted)

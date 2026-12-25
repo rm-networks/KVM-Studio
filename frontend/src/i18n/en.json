@@ -67,7 +67,10 @@
     "easyInstall": "Easy Install…",
     "systemCheck": "Check This Computer…",
     "reportBug": "Report a Bug…",
-    "requestFeature": "Request a Feature…"
+    "requestFeature": "Request a Feature…",
+    "diagnostics": "Diagnostics…",
+    "checkUpdate": "Check for Updates…",
+    "updateTo": "Update to {{version}}…"
   },
   "toolbar": {
     "start": "Start",
@@ -258,7 +261,12 @@
       "copy_paste_unsaved": "The QEMU of this computer is older than 10.1: it cannot save the memory of a virtual machine that has copy and paste. Shut it down first, or turn copy and paste off in Settings > Options > Isolation.",
       "file_in_use": "A disk of this virtual machine is in use by another one, or by another program.",
       "file_format": "A disk of this virtual machine is damaged, or is not in the format its settings say.",
-      "no_firmware": "No UEFI firmware of this computer fits these settings. Turn Secure Boot off, or install the UEFI firmware package (edk2 or OVMF)."
+      "no_firmware": "No UEFI firmware of this computer fits these settings. Turn Secure Boot off, or install the UEFI firmware package (edk2 or OVMF).",
+      "parent_missing": "The disk this one is built on is missing. It is a linked clone or a snapshot: put the original disk back where it was.",
+      "disk_damaged": "A disk of this virtual machine is damaged: QEMU does not write to it any more. Restore a backup, or repair a copy of it with qemu-img check -r all.",
+      "machine_type": "The QEMU of this computer does not know the hardware model of this virtual machine: it was made with a more recent version. Update QEMU, or choose another machine type in virt-manager.",
+      "cpu_missing": "The processor of this computer lacks functions this virtual machine asks for. In Settings > Processors, choose the processor of this computer.",
+      "no_iommu": "This computer does not let a PCI device go to a virtual machine: turn VT-d or AMD-Vi on in its firmware, or take the device out of the virtual machine."
     },
     "request": {
       "invalid": "Invalid request."
@@ -353,7 +361,8 @@
       "not_a_folder": "This is not a folder.",
       "not_declared": "This library is not declared to the helper.",
       "admin_library": "This library is declared by the administrator in /etc/kvm-studio/helper.toml.",
-      "unknown_operation": "The kvmstudio-helper service is older than the application: update the package."
+      "unknown_operation": "The kvmstudio-helper service is older than the application: update the package.",
+      "no_repository": "The repository of {{app}} is not set up on this system."
     },
     "uninstall": {
       "plan_changed": "Something changed since it was shown (a file or a virtual machine). Start the assistant again.",
@@ -619,7 +628,19 @@
     },
     "host": {
       "no_space": "There is no space left on the disk of this computer. Free some, then try again.",
-      "no_memory": "This computer does not have enough free memory. Shut down another virtual machine, or give this one less memory."
+      "no_memory": "This computer does not have enough free memory. Shut down another virtual machine, or give this one less memory.",
+      "denied": "Your account may not read or write this file or folder. Change its permissions, or choose another place.",
+      "read_only": "This disk is read only: nothing can be written to it. A Linux disk turns read only after an error: check it, then restart the computer.",
+      "missing": "This file or folder is not there any more.",
+      "disk_error": "The disk of this computer returned a read or write error. It may be failing: make a backup now, then check it (smartctl -a on Linux, chkdsk on Windows).",
+      "share_lost": "The network share or the removable disk is not there any more. Connect it again, then try again.",
+      "too_many_files": "Too many files are open at once. Close some consoles or copies, then try again.",
+      "port_in_use": "Another program already uses this network port. Choose another port, or close that program.",
+      "file_too_big": "The file system of this folder does not take files this large (4 GB at most on FAT32). Choose a folder on another disk.",
+      "name_too_long": "This name or this path is too long for the file system. Choose a shorter one.",
+      "file_busy": "Another program uses this file. Close it, then try again.",
+      "too_slow": "A program of this computer did not answer in time. The computer may be very busy: try again in a moment.",
+      "failed": "The system of this computer refused the operation."
     },
     "iso": {
       "no_access_fix": "Give yourself the right to read this file in the Explorer: {{app}} cannot do it here."
@@ -641,7 +662,18 @@
       "bad_key": "A product key is five groups of five letters or digits.",
       "needs_network": "Fedora downloads its packages while it installs: choose a network with Internet access."
     },
-    "repair": "Check and repair…"
+    "repair": "Check and repair…",
+    "internal": {
+      "error": "Something unexpected happened in {{app}}. It was written to its log: Help > Diagnostics shows it. Check whether the operation was done before trying again."
+    },
+    "update": {
+      "unreachable": "The page of the project does not answer: the version could not be checked. Check the Internet access of this computer.",
+      "none": "{{app}} is up to date.",
+      "by_hand": "This installation is updated by hand: download the new version from its page.",
+      "failed": "The package manager could not update {{app}}. Run the update of the system to see what is in the way.",
+      "damaged": "What was downloaded is not what the project published: it was deleted. Try again later."
+    },
+    "diagnostics": "Diagnostics"
   },
   "about": {
     "title": "About {{app}}",
@@ -1112,7 +1144,10 @@
     "renderingAuto": "Automatic",
     "renderingSoftware": "Without the graphics card",
     "renderingHint": "Change it if black squares appear when something moves in a console.",
-    "renderingOpengl": "OpenGL"
+    "renderingOpengl": "OpenGL",
+    "updates": "Updates",
+    "updatesCheck": "Look for a new version once a day",
+    "updatesHint": "Reads the version number on the page of the project on GitHub. Nothing about this computer is sent, and nothing is installed by itself."
   },
   "iso": {
     "title": "Choose an ISO Image",
@@ -2506,5 +2541,150 @@
     "destroyed": "being deleted",
     "pve_upload": "being copied",
     "peer_upload": "being copied"
+  },
+  "updates": {
+    "title": "Updates",
+    "current": "This version",
+    "latest": "Latest version",
+    "asking": "Looking…",
+    "none": "{{app}} is up to date.",
+    "install": "Update to {{version}}",
+    "running": "Updating…",
+    "download": "Open the Download Page",
+    "notes": "What Is New",
+    "restart": "Restart {{app}}",
+    "restartHint": "Version {{version}} is installed. It is used once {{app}} starts again: the virtual machines go on meanwhile.",
+    "task": "Update of {{app}}",
+    "taskDone": "{{app}} is updated: restart it",
+    "checked": "Checked on {{date}}.",
+    "terminal": "The same in a terminal:",
+    "way": {
+      "repository": "The package manager of this system installs it. An administrator password is asked for, and the virtual machines go on.",
+      "setup": "The installer is downloaded, compared with its published checksum, then started. The virtual machines go on.",
+      "page": "This installation does not come from the repository of {{app}}: download the package from its page. The installation guide explains how to add the repository."
+    }
+  },
+  "diagnostics": {
+    "title": "Diagnostics",
+    "intro": "Looks at this computer, its networks and the virtual machines, and changes nothing. The report holds neither names nor addresses.",
+    "save": "Save the Report…",
+    "copy": "Copy the Report",
+    "disks": "Check the Disks",
+    "disksHint": "Reads every disk of the virtual machines that are off. It can take several minutes.",
+    "again": "Look Again",
+    "count_zero": "Nothing to fix.",
+    "count_one": "One thing to look at.",
+    "count_other": "{{count}} things to look at.",
+    "part": {
+      "host": "This computer",
+      "storage": "Storage",
+      "networks": "Networks",
+      "vms": "Virtual machines",
+      "app": "{{app}}"
+    },
+    "lookup": {
+      "title": "A Windows stops on a blue screen",
+      "label": "Stop code or name"
+    },
+    "found": {
+      "part": {
+        "too_long": "This part took too long to answer.",
+        "failed": "This part could not be checked: {{detail}}"
+      },
+      "memory": {
+        "ok": "Free memory: {{detail}}",
+        "low": "Little free memory: {{detail}}"
+      },
+      "library": {
+        "unset": "No folder was chosen for the virtual machines.",
+        "missing": "The folder of the virtual machines is not there: {{about}}",
+        "overcommitted": "The disks can still grow by {{about}}, and {{detail}} are free."
+      },
+      "room": {
+        "ok": "{{detail}} free in {{about}}",
+        "low": "Only {{detail}} free in {{about}}",
+        "none": "The disk is full: {{detail}} free in {{about}}"
+      },
+      "iso": {
+        "ok": "ISO library {{about}}: {{detail}}",
+        "missing": "The ISO library {{about}} cannot be read: {{detail}}"
+      },
+      "vm": {
+        "none": "No virtual machine.",
+        "fine": "{{about}} of {{detail}} without a problem",
+        "crashed": "{{about}} stopped by itself: its system crashed.",
+        "no_disk": "{{about}}: a disk is missing, {{detail}}",
+        "no_media": "{{about}}: the image in the CD drive is missing, {{detail}}",
+        "disk_sound": "{{about}}: sound disk, {{detail}}",
+        "disk_damaged": "{{about}}: damaged disk, {{detail}}",
+        "no_agent": "{{about}}: the guest agent does not answer, its blue screens cannot be read.",
+        "blue_screen": "{{about}} stopped on a blue screen on {{date}}: {{code}}"
+      },
+      "app": {
+        "fine": "No error in the log today.",
+        "errors": "{{about}} errors or warnings in the log today."
+      }
+    },
+    "hint": {
+      "part": {
+        "too_long": "A network share or a disk that does not answer is the usual cause."
+      },
+      "memory": {
+        "low": "Shut down a virtual machine, or give less memory to some: this computer slows down when it runs out."
+      },
+      "library": {
+        "unset": "Choose one in Edit > Preferences > Workspace.",
+        "missing": "Connect the disk or the share it is on, or choose another folder in Edit > Preferences.",
+        "overcommitted": "Not a problem in itself: a disk only takes the room its guest fills. Keep an eye on the free space."
+      },
+      "room": {
+        "low": "Virtual machines are paused when the disk is full. Delete old snapshots and backups, or move some machines.",
+        "none": "Virtual machines are paused when they write. Free some space, then resume them."
+      },
+      "iso": {
+        "missing": "Connect the disk or the share it is on, or remove it in Edit > Preferences > ISO Libraries."
+      },
+      "vm": {
+        "crashed": "Start it again, then look at the log of the guest. With Windows, open this window again once it runs: the reason of the blue screen shows here.",
+        "no_disk": "Put the file back, or remove the disk in the settings of the virtual machine.",
+        "no_media": "Eject it in the settings of the virtual machine.",
+        "disk_damaged": "Make a copy of this file before anything else, then restore a backup. qemu-img check -r all repairs some damage, on the copy.",
+        "no_agent": "Install the guest tools: VM > Install Guest Tools."
+      },
+      "app": {
+        "errors": "They are at the end of the report. Join it when you report a bug."
+      }
+    },
+    "stop": {
+      "unknown": "This stop code is not in the list of {{app}}. Search for it on learn.microsoft.com, with the four values the event log gives.",
+      "0x0000000a": "A driver used memory it had no right to. In a virtual machine: update the virtio drivers from the virtio-win ISO, and take away the last driver or antivirus installed.",
+      "0x0000001a": "Windows found its memory in disorder: a faulty driver, or the memory of this computer. Test it with memtest86+ if other virtual machines fail too.",
+      "0x0000001e": "A driver failed. If it comes at the start of the installation, choose the processor of this computer in Settings > Processors.",
+      "0x00000024": "The NTFS file system is damaged, often after a power cut. Start on the Windows ISO, open a command prompt and run chkdsk C: /f.",
+      "0x0000003b": "A driver or a system file failed. Run sfc /scannow, then update the display driver.",
+      "0x00000050": "A driver read memory that does not exist. Take away the last driver installed, in safe mode if needed.",
+      "0x0000005c": "Windows does not know this virtual hardware. Choose the profile of the right Windows version in Settings > Options.",
+      "0x0000005d": "The processor given to this virtual machine lacks a function this version of Windows asks for. In Settings > Processors, choose the processor of this computer.",
+      "0x0000007a": "Windows could not read its own files from the disk: look at the free space and the state of the disk of this computer.",
+      "0x0000007b": "Windows does not find its disk: the driver of the controller is missing. This follows a change of disk bus. Put the disk back on SATA, start, install the virtio drivers, then change the bus.",
+      "0x0000007e": "A driver failed while Windows was starting. Start in safe mode and take away the last driver installed.",
+      "0x0000007f": "The processor met an error Windows cannot recover from: a faulty driver, or nested virtualization. Turn nested virtualization off in the settings to compare.",
+      "0x0000009f": "A driver did not follow a sleep or a wake-up. Turn sleep off inside the guest: suspend the virtual machine from {{app}} instead.",
+      "0x000000a5": "Windows does not accept this virtual firmware. Use a q35 machine with UEFI and an up to date QEMU.",
+      "0x000000c2": "A driver asked for memory in a wrong way. Take away the last driver or antivirus installed.",
+      "0x000000c4": "The driver verifier of Windows found a faulty driver. Turn it off with verifier /reset in safe mode, then update that driver.",
+      "0x000000d1": "A driver, most often that of the network card, used memory it had no right to. Update the virtio drivers, or change the model of the card to e1000e.",
+      "0x000000ef": "A process Windows cannot do without has ended: damaged system files, or a disk that answers too late. Run sfc /scannow and DISM /Online /Cleanup-Image /RestoreHealth.",
+      "0x000000f4": "A process Windows cannot do without has ended, often because the disk did not answer. Look at the disk of this computer and at its free space.",
+      "0x00000101": "A virtual processor did not answer in time: this computer is overloaded, or is itself a virtual machine. Give fewer processors to the virtual machines.",
+      "0x00000109": "Windows found its kernel changed: a driver or a program that modifies it, or faulty memory in this computer.",
+      "0x00000116": "The display driver stopped answering. Change the model of the display in Settings, or update the driver of the graphics card that was given.",
+      "0x00000124": "The processor reported a hardware error. If this computer itself is stable, choose another processor model in Settings > Processors.",
+      "0x00000133": "A driver held the processor for too long: this computer is overloaded, or its disk is slow. Update the virtio drivers.",
+      "0x00000139": "Windows found one of its structures damaged: a faulty or outdated driver. Update the virtio drivers and Windows.",
+      "0x00000154": "The memory store of Windows failed, most often because of the disk. Look at the disk of this computer.",
+      "0xc0000001": "Windows cannot start: damaged system files or an incomplete update. Use Startup Repair from the Windows ISO.",
+      "0xc000021a": "A part of Windows needed to open a session failed, often after an incomplete update. Use Startup Repair from the Windows ISO, or go back to a snapshot."
+    }
   }
 }

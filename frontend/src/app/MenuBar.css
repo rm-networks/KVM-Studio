@@ -90,3 +90,14 @@
   color: var(--text-muted);
   font-size: var(--font-size-small);
 }
+
+/* A newer version exists: a dot on Help, and nothing more. */
+.menubar-mark {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
+}

@@ -1,0 +1,114 @@
+"""Whether a more recent KVM Studio exists (F-132).
+
+One question a day at most to the releases page of the project, without a word
+about this computer, and none at all once Preferences say so. The answer only
+gives a version number: every address is made here.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import re
+import ssl
+import threading
+import time
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+
+from .. import __version__
+from ..config import state_dir
+from ..errors import ApiException
+from ..private_files import write_private
+
+PROJECT = "https://github.com/rm-networks/KVM-Studio"
+LATEST = "https://api.github.com/repos/rm-networks/KVM-Studio/releases/latest"
+CHECK_S = 24 * 3600
+TIMEOUT_S = 10
+MAX_ANSWER = 1024 * 1024
+_TAG = re.compile(r"v?(\d{1,4}\.\d{1,4}\.\d{1,4})")
+_VERSION = re.compile(r'^__version__ = "([^"]+)"', re.MULTILINE)
+
+
+def page_of(version: str) -> str:
+    return f"{PROJECT}/releases/tag/v{version}"
+
+
+def asset_of(version: str, name: str) -> str:
+    return f"{PROJECT}/releases/download/v{version}/{name}"
+
+
+def number(version: str) -> tuple[int, ...]:
+    """1.2.10 comes after 1.2.9; what follows the three numbers does not count."""
+    found = _TAG.match(version)
+    return tuple(int(part) for part in found.group(1).split(".")) if found else ()
+
+
+def fetch(url: str, most: int = MAX_ANSWER) -> bytes:
+    request = urllib.request.Request(url, headers={"User-Agent": "kvm-studio"})  # noqa: S310
+    context = ssl.create_default_context()
+    with urllib.request.urlopen(request, timeout=TIMEOUT_S, context=context) as answer:  # noqa: S310
+        data: bytes = answer.read(most + 1)
+    if len(data) > most:
+        raise ValueError("the answer is too long")
+    return data
+
+
+@dataclass(frozen=True, slots=True)
+class Known:
+    # "" until the project answered once.
+    latest: str = ""
+    checked: float = 0.0
+
+    @property
+    def newer(self) -> bool:
+        return number(self.latest) > number(__version__)
+
+
+def installed_version() -> str:
+    """The version on the disk: another one once a package replaced it under us."""
+    try:
+        text = (Path(__file__).parents[1] / "__init__.py").read_text(encoding="utf-8")
+    except OSError:
+        return __version__
+    found = _VERSION.search(text)
+    return found.group(1) if found else __version__
+
+
+class Updates:
+    def __init__(self, path: Path | None = None) -> None:
+        self._path = path or state_dir() / "update.json"
+        self._lock = threading.Lock()
+        self._asked = 0.0
+
+    def known(self) -> Known:
+        try:
+            data = json.loads(self._path.read_text(encoding="utf-8"))
+            latest = _TAG.fullmatch(str(data["latest"]))
+            return Known(latest.group(1) if latest else "", float(data["checked"]))
+        except (OSError, ValueError, KeyError, TypeError):
+            return Known()
+
+    def check(self) -> Known:
+        """Ask now. A failure is told, and what was known stays."""
+        with self._lock:
+            self._asked = time.time()
+            try:
+                tag = _TAG.fullmatch(str(json.loads(fetch(LATEST))["tag_name"]))
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                raise ApiException(503, "update.unreachable", str(exc)) from exc
+            if tag is None:
+                raise ApiException(502, "update.unreachable", "no version in the answer")
+            known = Known(tag.group(1), time.time())
+            data = json.dumps({"latest": known.latest, "checked": known.checked})
+            with contextlib.suppress(OSError):
+                write_private(self._path, data.encode())
+            return known
+
+    def check_if_due(self) -> None:
+        """Once a day, and not again within the hour after a failure."""
+        now = time.time()
+        if abs(now - self.known().checked) < CHECK_S or now - self._asked < 3600:
+            return
+        self.check()

@@ -98,7 +98,7 @@ async def agent(ctx: Context, uuid: str) -> AgentStatus:
     return AgentStatus(responding=responding)
 
 
-def _files(ctx: AppContext, uuid: str) -> guest_files.AgentFiles:
+def guest_agent(ctx: AppContext, uuid: str) -> guest_files.AgentFiles:
     def ask(command: str, arguments: dict[str, Any]) -> Any:
         try:
             return ctx.backend.guest_tools.ask_agent(uuid, command, arguments)
@@ -113,7 +113,7 @@ def _files(ctx: AppContext, uuid: str) -> guest_files.AgentFiles:
 @router.post("/{uuid}/files/send", status_code=202)
 def send_file(ctx: Context, request: Request, uuid: str, body: SendFile) -> TaskInfo:
     """Copy files and folders of this computer into the guest: follow /tasks/{id}."""
-    files = _files(ctx, uuid)
+    files = guest_agent(ctx, uuid)
     target = ctx.backend.vms.record(uuid).summary.name
     paths = [Path(p).expanduser() for p in body.paths]
 
@@ -128,7 +128,7 @@ def send_file(ctx: Context, request: Request, uuid: str, body: SendFile) -> Task
 @router.post("/{uuid}/files/fetch", status_code=202)
 def fetch_file(ctx: Context, request: Request, uuid: str, body: FetchFile) -> TaskInfo:
     """Copy files of the guest to this computer: follow /tasks/{id}."""
-    files = _files(ctx, uuid)
+    files = guest_agent(ctx, uuid)
     target = ctx.backend.vms.record(uuid).summary.name
     folder = Path(body.folder).expanduser()
 

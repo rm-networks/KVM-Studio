@@ -415,6 +415,34 @@
     "title": "BackupSettings",
     "type": "object"
    },
+   "BlueScreen": {
+    "properties": {
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "dump": {
+      "title": "Dump",
+      "type": "string"
+     },
+     "parameters": {
+      "title": "Parameters",
+      "type": "string"
+     },
+     "time": {
+      "title": "Time",
+      "type": "string"
+     }
+    },
+    "required": [
+     "time",
+     "code",
+     "parameters",
+     "dump"
+    ],
+    "title": "BlueScreen",
+    "type": "object"
+   },
    "BootDevice": {
     "properties": {
      "detail": {
@@ -618,6 +646,9 @@
      },
      "ui": {
       "$ref": "#/components/schemas/UiSettings"
+     },
+     "updates": {
+      "$ref": "#/components/schemas/UpdateSettings"
      },
      "web": {
       "$ref": "#/components/schemas/WebSettings"
@@ -1213,6 +1244,73 @@
      }
     },
     "title": "DiagnosisRequest",
+    "type": "object"
+   },
+   "DiagnosticFinding": {
+    "properties": {
+     "about": {
+      "title": "About",
+      "type": "string"
+     },
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "part": {
+      "enum": [
+       "host",
+       "storage",
+       "networks",
+       "vms",
+       "app"
+      ],
+      "title": "Part",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "ok",
+       "info",
+       "warn",
+       "fail"
+      ],
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part",
+     "status",
+     "code",
+     "about",
+     "detail"
+    ],
+    "title": "DiagnosticFinding",
+    "type": "object"
+   },
+   "Diagnostics": {
+    "properties": {
+     "findings": {
+      "items": {
+       "$ref": "#/components/schemas/DiagnosticFinding"
+      },
+      "title": "Findings",
+      "type": "array"
+     },
+     "report": {
+      "title": "Report",
+      "type": "string"
+     }
+    },
+    "required": [
+     "findings",
+     "report"
+    ],
+    "title": "Diagnostics",
     "type": "object"
    },
    "DiskCreate": {
@@ -5302,6 +5400,16 @@
    },
    "PackageState": {
     "properties": {
+     "command": {
+      "default": "",
+      "title": "Command",
+      "type": "string"
+     },
+     "failed": {
+      "default": false,
+      "title": "Failed",
+      "type": "boolean"
+     },
      "packaged": {
       "title": "Packaged",
       "type": "boolean"
@@ -8747,6 +8855,10 @@
       "title": "Settings",
       "type": "array"
      },
+     "unreachable": {
+      "title": "Unreachable",
+      "type": "boolean"
+     },
      "vms": {
       "items": {
        "$ref": "#/components/schemas/VmDeletion"
@@ -8767,6 +8879,7 @@
      "iso_libraries",
      "iso_acl_entries",
      "settings",
+     "unreachable",
      "packaged"
     ],
     "title": "UninstallPlan",
@@ -8882,6 +8995,86 @@
      "running"
     ],
     "title": "UpdatePlan",
+    "type": "object"
+   },
+   "UpdateSettings": {
+    "additionalProperties": false,
+    "properties": {
+     "check": {
+      "default": true,
+      "title": "Check",
+      "type": "boolean"
+     }
+    },
+    "title": "UpdateSettings",
+    "type": "object"
+   },
+   "UpdateState": {
+    "properties": {
+     "automatic": {
+      "title": "Automatic",
+      "type": "boolean"
+     },
+     "checked": {
+      "title": "Checked",
+      "type": "number"
+     },
+     "command": {
+      "title": "Command",
+      "type": "string"
+     },
+     "current": {
+      "title": "Current",
+      "type": "string"
+     },
+     "failed": {
+      "title": "Failed",
+      "type": "boolean"
+     },
+     "installed": {
+      "title": "Installed",
+      "type": "string"
+     },
+     "latest": {
+      "title": "Latest",
+      "type": "string"
+     },
+     "newer": {
+      "title": "Newer",
+      "type": "boolean"
+     },
+     "page": {
+      "title": "Page",
+      "type": "string"
+     },
+     "running": {
+      "title": "Running",
+      "type": "boolean"
+     },
+     "way": {
+      "enum": [
+       "repository",
+       "setup",
+       "page"
+      ],
+      "title": "Way",
+      "type": "string"
+     }
+    },
+    "required": [
+     "current",
+     "installed",
+     "latest",
+     "newer",
+     "checked",
+     "automatic",
+     "page",
+     "way",
+     "command",
+     "running",
+     "failed"
+    ],
+    "title": "UpdateState",
     "type": "object"
    },
    "UploadRequest": {
@@ -9786,6 +9979,170 @@
     "summary": "Give Up",
     "tags": [
      "copies"
+    ]
+   }
+  },
+  "/api/diagnostics": {
+   "get": {
+    "description": "Looks at this computer, its storage, its networks and its VMs; changes nothing.",
+    "operationId": "diagnose_api_diagnostics_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Diagnostics"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Diagnose",
+    "tags": [
+     "diagnostics"
+    ]
+   }
+  },
+  "/api/diagnostics/disks": {
+   "post": {
+    "description": "The same, and every disk of the VMs that are off read to its end.",
+    "operationId": "check_disks_api_diagnostics_disks_post",
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Check Disks",
+    "tags": [
+     "diagnostics"
     ]
    }
   },
@@ -30462,6 +30819,250 @@
     ]
    }
   },
+  "/api/updates": {
+   "get": {
+    "operationId": "state_api_updates_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UpdateState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "State",
+    "tags": [
+     "updates"
+    ]
+   }
+  },
+  "/api/updates/check": {
+   "post": {
+    "operationId": "check_api_updates_check_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UpdateState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Check",
+    "tags": [
+     "updates"
+    ]
+   }
+  },
+  "/api/updates/install": {
+   "post": {
+    "description": "Update from the repository (password asked by the system) or with the setup.",
+    "operationId": "install_api_updates_install_post",
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Install",
+    "tags": [
+     "updates"
+    ]
+   }
+  },
   "/api/usb": {
    "get": {
     "operationId": "devices_api_usb_get",
@@ -31771,6 +32372,113 @@
     "summary": "Check",
     "tags": [
      "backups"
+    ]
+   }
+  },
+  "/api/vms/{uuid}/blue-screens": {
+   "get": {
+    "description": "What the event log of a Windows guest says of its blue screens.",
+    "operationId": "blue_screens_api_vms__uuid__blue_screens_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "uuid",
+      "required": true,
+      "schema": {
+       "title": "Uuid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/BlueScreen"
+         },
+         "title": "Response Blue Screens Api Vms  Uuid  Blue Screens Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Blue Screens",
+    "tags": [
+     "diagnostics"
     ]
    }
   },

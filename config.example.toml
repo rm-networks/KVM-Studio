@@ -57,6 +57,11 @@ clipboard_notice = true  # bar over the console of a VM without copy and paste
 # (GB, decimals allowed). Leave it out for no warning. Nothing is ever stopped.
 # limit_gb = 16
 
+[updates]
+# Read the number of the latest version on the page of the project, once a day.
+# Nothing is sent about this computer, and nothing is installed by itself.
+check = true
+
 # Send Key combinations (Preferences, Hotkeys). Without any [[hotkeys]] table
 # the default list is used. Modifiers first (Ctrl, Alt, Shift, Win), then one
 # key: a letter, a digit, F1 to F12, Delete, Escape, Tab, Enter, Backspace,

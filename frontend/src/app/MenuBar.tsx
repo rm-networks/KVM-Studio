@@ -24,6 +24,10 @@ interface Props {
   onPreferences?: () => void;
   onFirstRun?: () => void;
   onSystemCheck?: () => void;
+  onDiagnostics?: () => void;
+  /** Help > Check for Updates, and the newer version when there is one. */
+  onUpdate?: () => void;
+  newVersion?: string;
   version?: string;
   /** Guest of LAN sharing: ends the session. */
   onLogout?: () => void;
@@ -71,6 +75,9 @@ export function MenuBar({
   onPreferences,
   onFirstRun,
   onSystemCheck,
+  onDiagnostics,
+  onUpdate,
+  newVersion,
   version,
   onLogout,
   guestLanguage,
@@ -192,6 +199,17 @@ export function MenuBar({
         ...(onActivity ? [item(m("activity"), undefined, onActivity)] : []),
         ...(onFirstRun ? [item(m("firstRun"), undefined, onFirstRun)] : []),
         ...(onSystemCheck ? [item(m("systemCheck"), undefined, onSystemCheck)] : []),
+        ...(onDiagnostics ? [item(m("diagnostics"), undefined, onDiagnostics)] : []),
+        ...(onUpdate
+          ? [
+              sep,
+              item(
+                newVersion ? t("menu.updateTo", { version: newVersion }) : m("checkUpdate"),
+                undefined,
+                onUpdate,
+              ),
+            ]
+          : []),
         sep,
         item(m("reportBug"), undefined, () =>
           openLink(`${NEW_ISSUE_URL}?template=bug_report.yml&version=${version ?? ""}`),
@@ -211,7 +229,16 @@ export function MenuBar({
         .filter(([, entries]) => entries.length > 0)
         .map(([key, entries]) => (
           <Menubar.Menu key={key} value={key}>
-            <Menubar.Trigger className="menubar-trigger">{m(key)}</Menubar.Trigger>
+            <Menubar.Trigger className="menubar-trigger">
+              {m(key)}
+              {key === "help" && newVersion && (
+                <span
+                  className="menubar-mark"
+                  role="img"
+                  aria-label={t("menu.updateTo", { version: newVersion })}
+                />
+              )}
+            </Menubar.Trigger>
             <Menubar.Portal>
               <Menubar.Content className="menu" align="start" sideOffset={0}>
                 <MenuEntries entries={entries} kind="menubar" />

@@ -68,6 +68,7 @@ from .types import (
     UninstallPlan,
     UninstallReport,
     UpdatePlan,
+    UpdateWay,
     UsbDevice,
     VmFiles,
     VmRecord,
@@ -488,6 +489,17 @@ class PlatformFacet(Protocol):
 
     def work_when_closed(self, wanted: bool) -> None:
         """Whether the system starts `kvm-studio --scheduled` from time to time."""
+
+    def update_way(self) -> UpdateWay:
+        """How KVM Studio is updated here: by the system, by its setup, or by hand."""
+
+    def update_command(self) -> str:
+        """The same in a terminal, "" when there is nothing to type."""
+
+    def update_progress(self) -> Literal["", "running", "failed"]: ...
+
+    def update_to(self, version: str) -> Callable[[Task], dict[str, Any]]:
+        """The work of a task that puts this version in."""
 
     def close_lan_port(self) -> None:
         """Take back what open_lan_port opened (asks for no password)."""

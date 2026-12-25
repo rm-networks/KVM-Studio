@@ -3,6 +3,7 @@ import { type ReactNode, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError } from "../api/client";
+import { diagnosticsFor } from "../platform/diagnostics";
 import { hostClipboard } from "../platform/hostClipboard";
 import { ErrorReason } from "./ErrorReason";
 import { errorDetails } from "./errorDetails";
@@ -105,6 +106,15 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
                 <p>{errorText(n.error.code)}</p>
                 <ErrorReason error={n.error} />
                 <div className="notice-actions">
+                  {diagnosticsFor(n.error.code) && (
+                    <button
+                      type="button"
+                      className="button"
+                      onClick={diagnosticsFor(n.error.code) ?? undefined}
+                    >
+                      {t("errors.diagnostics")}
+                    </button>
+                  )}
                   <CopyDetails details={errorDetails(n.title, errorText(n.error.code), n.error)} />
                 </div>
               </>

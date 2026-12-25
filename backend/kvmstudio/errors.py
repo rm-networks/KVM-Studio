@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from fastapi import Request
@@ -22,6 +23,8 @@ from .backend.errors import (
     Unsupported,
     from_native,
 )
+
+log = logging.getLogger(__name__)
 
 
 class ErrorBody(BaseModel):
@@ -87,6 +90,15 @@ async def backend_error_handler(_request: Request, exc: Exception) -> JSONRespon
     if error is None:
         raise exc
     return error_response(status_of(error), error.code, error.detail)
+
+
+async def internal_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    """What nobody expected: written in full to the log, named in the answer."""
+    log.error("%s %s", request.method, request.url.path, exc_info=exc)
+    # A sharing account learns nothing of this computer from it.
+    owner = getattr(request.state, "role", "") == "owner"
+    said = f"{type(exc).__name__}: {exc}" if owner else type(exc).__name__
+    return error_response(500, "internal.error", said)
 
 
 async def api_exception_handler(_request: Request, exc: Exception) -> JSONResponse:

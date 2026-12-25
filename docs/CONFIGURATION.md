@@ -110,6 +110,15 @@ in `/proc`; a VM found nowhere counts for nothing. Every running VM of the
 libvirt connection counts, KVM Studio's or not. The check runs every 15 s
 while KVM Studio is open, in one libvirt call; it never stops or refuses a VM.
 
+## [updates]
+
+| Key | Default | Values |
+| --- | --- | --- |
+| `check` | `true` | Reads the number of the latest version on the GitHub page of the project, once a day. A newer one shows a dot on the Help menu, nothing else. `false`: only when Help > Check for Updates is opened. |
+
+The question carries nothing about this computer, and nothing is installed by
+itself.
+
 ## [[hotkeys]]
 
 The combinations of Send Key (Preferences, Hotkeys), at most 50. Without any

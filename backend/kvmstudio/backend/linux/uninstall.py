@@ -83,14 +83,19 @@ def package_command() -> str:
 
 def removal_failed() -> bool:
     """The removal started by the helper ended, and the package is still there."""
-    argv = ["systemctl", "show", "--property=ActiveState", "--value", f"{REMOVAL_UNIT}.service"]
+    return unit_state(REMOVAL_UNIT) == "failed"
+
+
+def unit_state(unit: str) -> str:
+    """Of a unit the helper started: active, failed, inactive; "" without systemd."""
+    argv = ["systemctl", "show", "--property=ActiveState", "--value", f"{unit}.service"]
     try:
         answer = subprocess.run(  # noqa: S603
             argv, capture_output=True, text=True, timeout=10, check=False
         )
     except (OSError, subprocess.TimeoutExpired):
-        return False
-    return answer.stdout.strip() == "failed"
+        return ""
+    return answer.stdout.strip()
 
 
 @facet

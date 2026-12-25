@@ -11,10 +11,14 @@ from typing import Any
 
 import libvirt
 import pytest
+from fastapi.routing import APIRoute
+from fastapi.testclient import TestClient
 
 from kvmstudio.backend.common.causes import failure
 from kvmstudio.backend.linux.errors import translate
 from kvmstudio.services.activity import Activity, Entry
+
+from .helpers import AUTH
 
 ROOT = Path(__file__).parents[2]
 CODE = re.compile(r"[a-z]+\.[a-z0-9_]+")
@@ -71,6 +75,20 @@ def test_an_account_without_access_is_told_apart_from_a_stopped_service() -> Non
         (38, 24, STORAGE + "Permission denied", "vm.file_denied"),
         (38, 0, "Cannot get interface MTU on 'rien0': No such device", "net.no_bridge"),
         (38, 0, "Something else: Input/output error", "libvirt.error"),
+        (38, 24, "Cannot access storage file '/vm/a.qcow2': Input/output error", "host.disk_error"),
+        (38, 24, "Cannot access backing file '/vm/b.qcow2' of storage file '/vm/o.qcow2' (as"
+                 " uid:1000, gid:1000): No such file or directory", "vm.parent_missing"),
+        (1, 10, 'internal error: process exited while connecting to monitor: qemu: -blockdev {"a"'
+                ":1}: qcow2: Image is corrupt; cannot be opened read/write", "vm.disk_damaged"),
+        (67, 10, "unsupported configuration: Emulator '/usr/bin/qemu-system-x86_64' does not"
+                 " support machine type 'pc-q35-9.9'", "vm.machine_type"),
+        (9, 10, "operation failed: guest CPU doesn't match specification: missing features: fma",
+                "vm.cpu_missing"),
+        (1, 10, "internal error: QEMU unexpectedly closed the monitor (vm='a'): qemu: -vnc"
+                " 127.0.0.1:99: Failed to find an available port: Address already in use",
+                "host.port_in_use"),
+        (67, 10, "unsupported configuration: VFIO PCI device assignment is not supported by the"
+                 " host", "vm.no_iommu"),
         (55, 19, "Requested operation is not valid: network 'a' is not active", "net.not_active"),
         (55, 10, "Requested operation is not valid: domain is not running",
                  "libvirt.invalid_state"),
@@ -88,6 +106,43 @@ def test_an_account_without_access_is_told_apart_from_a_stopped_service() -> Non
 def test_the_cause_libvirt_gives(code: int, domain: int, message: str, expected: str) -> None:
     error = translate(_LibvirtError(code, domain, message))
     assert (error.code, error.detail) == (expected, message)
+
+
+@pytest.mark.parametrize(
+    ("number", "status", "code"),
+    [
+        (errno.ENOSPC, 409, "host.no_space"),
+        (errno.EDQUOT, 409, "host.no_space"),
+        (errno.EACCES, 403, "host.denied"),
+        (errno.EROFS, 403, "host.read_only"),
+        (errno.EIO, 500, "host.disk_error"),
+        (errno.ESTALE, 503, "host.share_lost"),
+        (errno.ENOTDIR, 500, "host.failed"),
+    ],
+)
+def test_the_system_tells_why(client: TestClient, number: int, status: int, code: str) -> None:
+    """ "[Errno 28]" never reaches a person alone."""
+
+    def fails() -> None:
+        raise OSError(number, "said by the system", "/vm/a.qcow2")
+
+    client.app.router.routes.insert(0, APIRoute("/api/fails", fails))  # type: ignore[attr-defined]
+    answer = client.get("/api/fails", headers=AUTH)
+    assert (answer.status_code, answer.json()["error"]["code"]) == (status, code)
+    assert "/vm/a.qcow2" in answer.json()["error"]["detail"]
+
+
+def test_what_nobody_expected_is_logged(
+    client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    def fails() -> None:
+        raise ZeroDivisionError("a bug")
+
+    client.app.router.routes.insert(0, APIRoute("/api/fails", fails))  # type: ignore[attr-defined]
+    quiet = TestClient(client.app, base_url="http://127.0.0.1", raise_server_exceptions=False)
+    answer = quiet.get("/api/fails", headers=AUTH)
+    assert (answer.status_code, answer.json()["error"]["code"]) == (500, "internal.error")
+    assert "a bug" in caplog.text
 
 
 def test_a_failure_nobody_knows_keeps_its_message() -> None:

@@ -643,6 +643,19 @@ export function PreferencesDialog({ onClose, onSaved, onScan }: Props) {
             </Group>
           )}
 
+          {config && section === "workspace" && (
+            <Group title={t("prefs.updates")}>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={config.updates.check}
+                  onChange={(e) => update("updates", { check: e.target.checked })}
+                />
+                {t("prefs.updatesCheck")}
+              </label>
+              <p className="prefs-muted">{t("prefs.updatesHint")}</p>
+            </Group>
+          )}
           {config && section === "advanced" && (
             <Group title={t("prefs.libvirt")}>
               <label className="prefs-field">

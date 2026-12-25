@@ -58,6 +58,7 @@ def registry() -> dict[str, Operation]:
         lan_port,
         port_forward,
         remove_package,
+        upgrade_package,
     )
 
     return {
@@ -84,5 +85,6 @@ def registry() -> dict[str, Operation]:
         "list_port_forwards": Operation(
             None, port_forward.prepare_list, keys_only(), port_forward.may_list
         ),
+        "upgrade_package": Operation(upgrade_package.ACTION, upgrade_package.prepare, keys_only()),
         "remove_package": Operation(remove_package.ACTION, remove_package.prepare, keys_only()),
     }

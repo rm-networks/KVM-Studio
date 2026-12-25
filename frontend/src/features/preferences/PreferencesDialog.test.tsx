@@ -30,6 +30,7 @@ const config: Config = {
   },
   hotkeys: null,
   memory: { limit_gb: null },
+  updates: { check: true },
 };
 
 function mockApi(restart = false) {

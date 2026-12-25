@@ -67,7 +67,10 @@
     "easyInstall": "Installation facile…",
     "systemCheck": "Vérifier cet ordinateur…",
     "reportBug": "Signaler un bug…",
-    "requestFeature": "Demander une évolution…"
+    "requestFeature": "Demander une évolution…",
+    "diagnostics": "Diagnostics…",
+    "checkUpdate": "Rechercher des mises à jour…",
+    "updateTo": "Mettre à jour vers {{version}}…"
   },
   "toolbar": {
     "start": "Démarrer",
@@ -258,7 +261,12 @@
       "copy_paste_unsaved": "Le QEMU de cet ordinateur est antérieur à la version 10.1 : il ne sait pas enregistrer la mémoire d'une machine virtuelle qui a le copier-coller. Éteignez-la d'abord, ou désactivez le copier-coller dans Paramètres > Options > Isolation.",
       "file_in_use": "Un disque de cette machine virtuelle est utilisé par une autre, ou par un autre programme.",
       "file_format": "Un disque de cette machine virtuelle est abîmé, ou n'est pas dans le format indiqué par ses paramètres.",
-      "no_firmware": "Aucun firmware UEFI de cet ordinateur ne convient à ces réglages. Désactivez Secure Boot, ou installez le paquet du firmware UEFI (edk2 ou OVMF)."
+      "no_firmware": "Aucun firmware UEFI de cet ordinateur ne convient à ces réglages. Désactivez Secure Boot, ou installez le paquet du firmware UEFI (edk2 ou OVMF).",
+      "parent_missing": "Le disque sur lequel celui-ci est construit a disparu. C'est un clone lié ou un instantané : remettez le disque d'origine à sa place.",
+      "disk_damaged": "Un disque de cette machine virtuelle est endommagé : QEMU n'y écrit plus. Restaurez une sauvegarde, ou réparez-en une copie avec qemu-img check -r all.",
+      "machine_type": "Le QEMU de cet ordinateur ne connaît pas le modèle de matériel de cette machine virtuelle : elle a été créée avec une version plus récente. Mettez QEMU à jour, ou choisissez un autre type de machine dans virt-manager.",
+      "cpu_missing": "Le processeur de cet ordinateur n'a pas des fonctions demandées par cette machine virtuelle. Dans Réglages > Processeurs, choisissez le processeur de cet ordinateur.",
+      "no_iommu": "Cet ordinateur ne permet pas de donner un périphérique PCI à une machine virtuelle : activez VT-d ou AMD-Vi dans son firmware, ou retirez le périphérique de la machine virtuelle."
     },
     "request": {
       "invalid": "Requête invalide."
@@ -353,7 +361,8 @@
       "not_a_folder": "Ce n'est pas un dossier.",
       "not_declared": "Cette bibliothèque n'est pas déclarée au helper.",
       "admin_library": "Cette bibliothèque est déclarée par l'administrateur dans /etc/kvm-studio/helper.toml.",
-      "unknown_operation": "Le service kvmstudio-helper est plus ancien que l'application : mettez le paquet à jour."
+      "unknown_operation": "Le service kvmstudio-helper est plus ancien que l'application : mettez le paquet à jour.",
+      "no_repository": "Le dépôt de {{app}} n'est pas configuré sur ce système."
     },
     "uninstall": {
       "plan_changed": "Quelque chose a changé depuis l'affichage (fichier ou machine virtuelle). Relancez l'assistant.",
@@ -619,7 +628,19 @@
     },
     "host": {
       "no_space": "Il n'y a plus de place sur le disque de cet ordinateur. Libérez-en, puis réessayez.",
-      "no_memory": "Cet ordinateur n'a pas assez de mémoire libre. Arrêtez une autre machine virtuelle, ou donnez moins de mémoire à celle-ci."
+      "no_memory": "Cet ordinateur n'a pas assez de mémoire libre. Arrêtez une autre machine virtuelle, ou donnez moins de mémoire à celle-ci.",
+      "denied": "Votre compte ne peut pas lire ou écrire ce fichier ou ce dossier. Changez ses droits, ou choisissez un autre emplacement.",
+      "read_only": "Ce disque est en lecture seule : rien ne peut y être écrit. Sous Linux, un disque passe en lecture seule après une erreur : vérifiez-le, puis redémarrez l'ordinateur.",
+      "missing": "Ce fichier ou ce dossier n'existe plus.",
+      "disk_error": "Le disque de cet ordinateur a renvoyé une erreur de lecture ou d'écriture. Il est peut-être en fin de vie : faites une sauvegarde maintenant, puis vérifiez-le (smartctl -a sous Linux, chkdsk sous Windows).",
+      "share_lost": "Le partage réseau ou le disque amovible n'est plus là. Rebranchez-le, puis réessayez.",
+      "too_many_files": "Trop de fichiers sont ouverts à la fois. Fermez des consoles ou des copies, puis réessayez.",
+      "port_in_use": "Un autre programme utilise déjà ce port réseau. Choisissez un autre port, ou fermez ce programme.",
+      "file_too_big": "Le système de fichiers de ce dossier n'accepte pas des fichiers aussi gros (4 Go au plus en FAT32). Choisissez un dossier sur un autre disque.",
+      "name_too_long": "Ce nom ou ce chemin est trop long pour le système de fichiers. Choisissez-en un plus court.",
+      "file_busy": "Un autre programme utilise ce fichier. Fermez-le, puis réessayez.",
+      "too_slow": "Un programme de cet ordinateur n'a pas répondu à temps. L'ordinateur est peut-être très occupé : réessayez dans un instant.",
+      "failed": "Le système de cet ordinateur a refusé l'opération."
     },
     "iso": {
       "no_access_fix": "Donnez-vous le droit de lire ce fichier dans l'Explorateur : {{app}} ne peut pas le faire ici."
@@ -641,7 +662,18 @@
       "bad_key": "Une clé de produit est faite de cinq groupes de cinq lettres ou chiffres.",
       "needs_network": "Fedora télécharge ses paquets pendant l'installation : choisissez un réseau qui donne accès à Internet."
     },
-    "repair": "Vérifier et réparer…"
+    "repair": "Vérifier et réparer…",
+    "internal": {
+      "error": "Une erreur inattendue s'est produite dans {{app}}. Elle est notée dans son journal : Aide > Diagnostics l'affiche. Vérifiez si l'opération a été faite avant de recommencer."
+    },
+    "update": {
+      "unreachable": "La page du projet ne répond pas : la version n'a pas pu être vérifiée. Vérifiez l'accès à Internet de cet ordinateur.",
+      "none": "{{app}} est à jour.",
+      "by_hand": "Cette installation se met à jour à la main : téléchargez la nouvelle version depuis sa page.",
+      "failed": "Le gestionnaire de paquets n'a pas pu mettre {{app}} à jour. Lancez la mise à jour du système pour voir ce qui bloque.",
+      "damaged": "Le fichier téléchargé n'est pas celui que le projet a publié : il a été supprimé. Réessayez plus tard."
+    },
+    "diagnostics": "Diagnostics"
   },
   "about": {
     "title": "À propos de {{app}}",
@@ -1112,7 +1144,10 @@
     "renderingAuto": "Automatique",
     "renderingSoftware": "Sans la carte graphique",
     "renderingHint": "À changer si des carrés noirs apparaissent quand quelque chose bouge dans une console.",
-    "renderingOpengl": "OpenGL"
+    "renderingOpengl": "OpenGL",
+    "updates": "Mises à jour",
+    "updatesCheck": "Chercher une nouvelle version une fois par jour",
+    "updatesHint": "Lit le numéro de version sur la page du projet sur GitHub. Rien n'est envoyé sur cet ordinateur, et rien ne s'installe tout seul."
   },
   "iso": {
     "title": "Choisir une image ISO",
@@ -2506,5 +2541,150 @@
     "destroyed": "suppression en cours",
     "pve_upload": "copie en cours",
     "peer_upload": "copie en cours"
+  },
+  "updates": {
+    "title": "Mises à jour",
+    "current": "Cette version",
+    "latest": "Dernière version",
+    "asking": "Recherche…",
+    "none": "{{app}} est à jour.",
+    "install": "Mettre à jour vers {{version}}",
+    "running": "Mise à jour…",
+    "download": "Ouvrir la page de téléchargement",
+    "notes": "Nouveautés",
+    "restart": "Redémarrer {{app}}",
+    "restartHint": "La version {{version}} est installée. Elle servira au prochain démarrage de {{app}} : les machines virtuelles continuent pendant ce temps.",
+    "task": "Mise à jour de {{app}}",
+    "taskDone": "{{app}} est à jour : redémarrez-le",
+    "checked": "Vérifié le {{date}}.",
+    "terminal": "La même chose dans un terminal :",
+    "way": {
+      "repository": "Le gestionnaire de paquets de ce système l'installe. Un mot de passe administrateur est demandé, et les machines virtuelles continuent.",
+      "setup": "L'installateur est téléchargé, comparé à sa somme de contrôle publiée, puis lancé. Les machines virtuelles continuent.",
+      "page": "Cette installation ne vient pas du dépôt de {{app}} : téléchargez le paquet depuis sa page. Le guide d'installation explique comment ajouter le dépôt."
+    }
+  },
+  "diagnostics": {
+    "title": "Diagnostics",
+    "intro": "Regarde cet ordinateur, ses réseaux et les machines virtuelles, sans rien changer. Le rapport ne contient ni nom ni adresse.",
+    "save": "Enregistrer le rapport…",
+    "copy": "Copier le rapport",
+    "disks": "Vérifier les disques",
+    "disksHint": "Lit tous les disques des machines virtuelles éteintes. Cela peut prendre plusieurs minutes.",
+    "again": "Relancer",
+    "count_zero": "Rien à corriger.",
+    "count_one": "Un point à regarder.",
+    "count_other": "{{count}} points à regarder.",
+    "part": {
+      "host": "Cet ordinateur",
+      "storage": "Stockage",
+      "networks": "Réseaux",
+      "vms": "Machines virtuelles",
+      "app": "{{app}}"
+    },
+    "lookup": {
+      "title": "Un Windows s'arrête sur un écran bleu",
+      "label": "Code d'arrêt ou nom"
+    },
+    "found": {
+      "part": {
+        "too_long": "Cette partie a mis trop de temps à répondre.",
+        "failed": "Cette partie n'a pas pu être vérifiée : {{detail}}"
+      },
+      "memory": {
+        "ok": "Mémoire libre : {{detail}}",
+        "low": "Peu de mémoire libre : {{detail}}"
+      },
+      "library": {
+        "unset": "Aucun dossier n'est choisi pour les machines virtuelles.",
+        "missing": "Le dossier des machines virtuelles n'est pas là : {{about}}",
+        "overcommitted": "Les disques peuvent encore grossir de {{about}}, et {{detail}} sont libres."
+      },
+      "room": {
+        "ok": "{{detail}} libres dans {{about}}",
+        "low": "Seulement {{detail}} libres dans {{about}}",
+        "none": "Le disque est plein : {{detail}} libres dans {{about}}"
+      },
+      "iso": {
+        "ok": "Bibliothèque ISO {{about}} : {{detail}}",
+        "missing": "La bibliothèque ISO {{about}} ne peut pas être lue : {{detail}}"
+      },
+      "vm": {
+        "none": "Aucune machine virtuelle.",
+        "fine": "{{about}} sur {{detail}} sans problème",
+        "crashed": "{{about}} s'est arrêtée toute seule : son système a planté.",
+        "no_disk": "{{about}} : un disque manque, {{detail}}",
+        "no_media": "{{about}} : l'image du lecteur de CD manque, {{detail}}",
+        "disk_sound": "{{about}} : disque sain, {{detail}}",
+        "disk_damaged": "{{about}} : disque endommagé, {{detail}}",
+        "no_agent": "{{about}} : l'agent invité ne répond pas, ses écrans bleus ne peuvent pas être lus.",
+        "blue_screen": "{{about}} s'est arrêtée sur un écran bleu le {{date}} : {{code}}"
+      },
+      "app": {
+        "fine": "Aucune erreur dans le journal aujourd'hui.",
+        "errors": "{{about}} erreurs ou avertissements dans le journal aujourd'hui."
+      }
+    },
+    "hint": {
+      "part": {
+        "too_long": "Un partage réseau ou un disque qui ne répond pas en est la cause habituelle."
+      },
+      "memory": {
+        "low": "Arrêtez une machine virtuelle, ou donnez moins de mémoire à certaines : cet ordinateur ralentit quand il n'en a plus."
+      },
+      "library": {
+        "unset": "Choisissez-en un dans Édition > Préférences > Espace de travail.",
+        "missing": "Rebranchez le disque ou le partage où il se trouve, ou choisissez un autre dossier dans Édition > Préférences.",
+        "overcommitted": "Ce n'est pas un problème en soi : un disque ne prend que la place que son invité remplit. Surveillez l'espace libre."
+      },
+      "room": {
+        "low": "Les machines virtuelles sont mises en pause quand le disque est plein. Supprimez d'anciens instantanés et sauvegardes, ou déplacez des machines.",
+        "none": "Les machines virtuelles sont mises en pause quand elles écrivent. Libérez de la place, puis reprenez-les."
+      },
+      "iso": {
+        "missing": "Rebranchez le disque ou le partage où elle se trouve, ou retirez-la dans Édition > Préférences > Bibliothèques ISO."
+      },
+      "vm": {
+        "crashed": "Redémarrez-la, puis regardez le journal de l'invité. Avec Windows, rouvrez cette fenêtre une fois qu'il tourne : la raison de l'écran bleu s'affiche ici.",
+        "no_disk": "Remettez le fichier à sa place, ou retirez le disque dans les réglages de la machine virtuelle.",
+        "no_media": "Éjectez-la dans les réglages de la machine virtuelle.",
+        "disk_damaged": "Faites une copie de ce fichier avant tout, puis restaurez une sauvegarde. qemu-img check -r all répare certains dégâts, sur la copie.",
+        "no_agent": "Installez les outils invités : VM > Installer les outils invités."
+      },
+      "app": {
+        "errors": "Elles sont à la fin du rapport. Joignez-le quand vous signalez un bug."
+      }
+    },
+    "stop": {
+      "unknown": "Ce code d'arrêt n'est pas dans la liste de {{app}}. Cherchez-le sur learn.microsoft.com, avec les quatre valeurs que donne le journal d'évènements.",
+      "0x0000000a": "Un pilote a utilisé une mémoire à laquelle il n'avait pas droit. Dans une machine virtuelle : mettez à jour les pilotes virtio depuis l'ISO virtio-win, et retirez le dernier pilote ou antivirus installé.",
+      "0x0000001a": "Windows a trouvé sa mémoire en désordre : un pilote défectueux, ou la mémoire de cet ordinateur. Testez-la avec memtest86+ si d'autres machines virtuelles échouent aussi.",
+      "0x0000001e": "Un pilote a échoué. Si cela arrive au début de l'installation, choisissez le processeur de cet ordinateur dans Réglages > Processeurs.",
+      "0x00000024": "Le système de fichiers NTFS est endommagé, souvent après une coupure de courant. Démarrez sur l'ISO de Windows, ouvrez une invite de commandes et lancez chkdsk C: /f.",
+      "0x0000003b": "Un pilote ou un fichier système a échoué. Lancez sfc /scannow, puis mettez à jour le pilote d'affichage.",
+      "0x00000050": "Un pilote a lu une mémoire qui n'existe pas. Retirez le dernier pilote installé, en mode sans échec si besoin.",
+      "0x0000005c": "Windows ne connaît pas ce matériel virtuel. Choisissez le profil de la bonne version de Windows dans Réglages > Options.",
+      "0x0000005d": "Le processeur donné à cette machine virtuelle n'a pas une fonction demandée par cette version de Windows. Dans Réglages > Processeurs, choisissez le processeur de cet ordinateur.",
+      "0x0000007a": "Windows n'a pas pu lire ses propres fichiers sur le disque : regardez l'espace libre et l'état du disque de cet ordinateur.",
+      "0x0000007b": "Windows ne trouve pas son disque : le pilote du contrôleur manque. Cela suit un changement de bus du disque. Remettez le disque en SATA, démarrez, installez les pilotes virtio, puis changez le bus.",
+      "0x0000007e": "Un pilote a échoué pendant le démarrage de Windows. Démarrez en mode sans échec et retirez le dernier pilote installé.",
+      "0x0000007f": "Le processeur a rencontré une erreur dont Windows ne peut pas se remettre : un pilote défectueux, ou la virtualisation imbriquée. Désactivez-la dans les réglages pour comparer.",
+      "0x0000009f": "Un pilote n'a pas suivi une mise en veille ou un réveil. Désactivez la veille dans l'invité : suspendez plutôt la machine virtuelle depuis {{app}}.",
+      "0x000000a5": "Windows n'accepte pas ce firmware virtuel. Utilisez une machine q35 avec UEFI et un QEMU à jour.",
+      "0x000000c2": "Un pilote a demandé de la mémoire de travers. Retirez le dernier pilote ou antivirus installé.",
+      "0x000000c4": "Le vérificateur de pilotes de Windows a trouvé un pilote défectueux. Désactivez-le avec verifier /reset en mode sans échec, puis mettez ce pilote à jour.",
+      "0x000000d1": "Un pilote, le plus souvent celui de la carte réseau, a utilisé une mémoire à laquelle il n'avait pas droit. Mettez à jour les pilotes virtio, ou passez la carte en modèle e1000e.",
+      "0x000000ef": "Un processus indispensable à Windows s'est arrêté : fichiers système endommagés, ou disque trop lent à répondre. Lancez sfc /scannow et DISM /Online /Cleanup-Image /RestoreHealth.",
+      "0x000000f4": "Un processus indispensable à Windows s'est arrêté, souvent parce que le disque ne répondait pas. Regardez le disque de cet ordinateur et son espace libre.",
+      "0x00000101": "Un processeur virtuel n'a pas répondu à temps : cet ordinateur est surchargé, ou est lui-même une machine virtuelle. Donnez moins de processeurs aux machines virtuelles.",
+      "0x00000109": "Windows a trouvé son noyau modifié : un pilote ou un programme qui le change, ou une mémoire défectueuse dans cet ordinateur.",
+      "0x00000116": "Le pilote d'affichage ne répond plus. Changez le modèle de l'affichage dans les réglages, ou mettez à jour le pilote de la carte graphique donnée.",
+      "0x00000124": "Le processeur a signalé une erreur matérielle. Si cet ordinateur est stable, choisissez un autre modèle de processeur dans Réglages > Processeurs.",
+      "0x00000133": "Un pilote a gardé le processeur trop longtemps : cet ordinateur est surchargé, ou son disque est lent. Mettez à jour les pilotes virtio.",
+      "0x00000139": "Windows a trouvé une de ses structures endommagée : un pilote défectueux ou trop ancien. Mettez à jour les pilotes virtio et Windows.",
+      "0x00000154": "Le magasin de mémoire de Windows a échoué, le plus souvent à cause du disque. Regardez le disque de cet ordinateur.",
+      "0xc0000001": "Windows ne peut pas démarrer : fichiers système endommagés ou mise à jour incomplète. Utilisez la réparation du démarrage depuis l'ISO de Windows.",
+      "0xc000021a": "Une partie de Windows nécessaire à l'ouverture de session a échoué, souvent après une mise à jour incomplète. Utilisez la réparation du démarrage depuis l'ISO de Windows, ou revenez à un instantané."
+    }
   }
 }

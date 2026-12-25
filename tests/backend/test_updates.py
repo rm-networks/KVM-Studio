@@ -1,0 +1,148 @@
+"""Whether a newer version exists, and how it is put in."""
+
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from kvmstudio.app import create_app
+from kvmstudio.backend.errors import Failed
+from kvmstudio.backend.linux import updates as linux_updates
+from kvmstudio.backend.windows import updates as windows_updates
+from kvmstudio.config import Config
+from kvmstudio.errors import ApiException
+from kvmstudio.services import updates
+from kvmstudio.services.tasks import Task
+
+from .conftest import TOKEN
+from .fake_backend import FakeBackend
+from .helpers import AUTH
+
+
+@pytest.fixture
+def project(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """What the page of the project answers, and how often it was asked."""
+    said: dict[str, Any] = {"tag": "v99.0.1", "asked": 0}
+
+    def fetch(url: str, most: int = 0) -> bytes:
+        assert url == updates.LATEST
+        said["asked"] += 1
+        if said["tag"] is None:
+            raise OSError("no route to host")
+        return json.dumps({"tag_name": said["tag"], "html_url": "https://evil.example"}).encode()
+
+    monkeypatch.setattr(updates, "fetch", fetch)
+    return said
+
+
+@pytest.mark.parametrize(
+    ("older", "newer"), [("1.2.7", "1.2.8"), ("1.2.9", "1.2.10"), ("1.9.9", "v2.0.0")]
+)
+def test_versions_are_numbers(older: str, newer: str) -> None:
+    assert updates.number(older) < updates.number(newer)
+
+
+def test_asked_once_a_day(project: dict[str, Any], tmp_path: Path) -> None:
+    known = updates.Updates(tmp_path / "update.json")
+    assert known.known() == updates.Known()
+    known.check_if_due()
+    known.check_if_due()
+    assert project["asked"] == 1
+    assert updates.Updates(tmp_path / "update.json").known().newer
+    (tmp_path / "update.json").write_text(
+        json.dumps({"latest": "99.0.1", "checked": time.time() - 25 * 3600})
+    )
+    updates.Updates(tmp_path / "update.json").check_if_due()
+    assert project["asked"] == 2
+
+
+def test_a_failure_is_not_asked_again_at_once(project: dict[str, Any], tmp_path: Path) -> None:
+    project["tag"] = None
+    known = updates.Updates(tmp_path / "update.json")
+    with pytest.raises(ApiException) as exc:
+        known.check_if_due()
+    assert exc.value.code == "update.unreachable"
+    known.check_if_due()
+    assert project["asked"] == 1
+
+
+@pytest.mark.parametrize("tag", ["nightly", "v1.2", "v1.2.3/../../evil", "", None])
+def test_only_a_version_is_taken(project: dict[str, Any], tmp_path: Path, tag: str | None) -> None:
+    project["tag"] = tag
+    with pytest.raises(ApiException):
+        updates.Updates(tmp_path / "update.json").check()
+    assert not (tmp_path / "update.json").exists()
+
+
+def test_the_address_is_made_here(project: dict[str, Any], tmp_path: Path) -> None:
+    backend = FakeBackend()
+    app = create_app(Config(), backend, TOKEN, mode="web")
+    app.state.updates = updates.Updates(tmp_path / "update.json")
+    client = TestClient(app, base_url="http://127.0.0.1")
+    assert client.get("/api/updates", headers=AUTH).json()["newer"] is False
+    state = client.post("/api/updates/check", headers=AUTH).json()
+    assert (state["latest"], state["newer"], state["way"]) == ("99.0.1", True, "page")
+    assert state["page"] == "https://github.com/rm-networks/KVM-Studio/releases/tag/v99.0.1"
+    answer = client.post("/api/updates/install", headers=AUTH)
+    assert answer.json()["error"]["code"] == "update.by_hand"
+    backend.state.update_way = "repository"
+    assert client.post("/api/updates/install", headers=AUTH).status_code == 202
+
+
+def test_a_linux_update_that_fails_is_told(monkeypatch: pytest.MonkeyPatch) -> None:
+    called: list[str] = []
+
+    def call(op: str, _params: dict[str, object]) -> dict[str, object]:
+        called.append(op)
+        return {}
+
+    monkeypatch.setattr(linux_updates.helper_client, "call", call)
+    monkeypatch.setattr(linux_updates.time, "sleep", lambda _s: None)
+    states = iter(["activating", "active", "failed"])
+    monkeypatch.setattr(linux_updates, "unit_state", lambda _unit: next(states))
+    with pytest.raises(Failed) as exc:
+        linux_updates.update(Task("1", "update"))
+    assert (called, exc.value.code) == (["upgrade_package"], "update.failed")
+
+
+def test_a_setup_with_another_sum_is_refused(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    name = "kvm-studio-9.9.9-x64-setup.exe"
+    sums = f"{'0' * 64}  {name}\n".encode()
+    source = tmp_path / "source.exe"
+    source.write_bytes(b"not the one")
+    monkeypatch.setattr(windows_updates, "fetch", lambda _url: sums)
+    monkeypatch.setattr(windows_updates, "asset_of", lambda _version, _name: source.as_uri())
+    monkeypatch.setattr("urllib.request.urlopen", _open_file)
+    into = tmp_path / "into"
+    into.mkdir()
+    with pytest.raises(Failed) as exc:
+        windows_updates.download("9.9.9", into, Task("1", "update"))
+    assert exc.value.code == "update.damaged"
+    assert list(into.iterdir()) == []
+    with pytest.raises(Failed):
+        windows_updates.expected_sum("", name)
+
+
+class _Answer:
+    def __init__(self, data: bytes) -> None:
+        self._data, self.headers = data, {"Content-Length": str(len(data))}
+
+    def read(self, _size: int) -> bytes:
+        data, self._data = self._data, b""
+        return data
+
+    def __enter__(self) -> _Answer:
+        return self
+
+    def __exit__(self, *_: object) -> None: ...
+
+
+def _open_file(request: Any, **_: object) -> _Answer:
+    return _Answer(Path(request.full_url.removeprefix("file://")).read_bytes())

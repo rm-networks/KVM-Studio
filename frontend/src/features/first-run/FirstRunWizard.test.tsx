@@ -31,6 +31,7 @@ const config: Config = {
   },
   hotkeys: null,
   memory: { limit_gb: null },
+  updates: { check: true },
 };
 
 const status: SetupStatus = {

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 import uuid as uuidlib
@@ -17,6 +18,8 @@ from ..errors import ApiException
 from . import activity
 from .patience import RESUMABLE
 from .unfinished import Asked, Leftovers
+
+log = logging.getLogger(__name__)
 
 # What a copy is doing. "" when the operation has a single one.
 Phase = Literal["", "checking", "converting", "sending", "receiving", "creating", "copying"]
@@ -187,6 +190,7 @@ class TaskRegistry:
                     task.error_code, task.error_detail = known.code, known.detail
                     left = task.goes_on(known)
                 else:  # reported to the client as is
+                    log.error("task %s", kind, exc_info=exc)
                     task.error_code = known_cause(str(exc)) or "task.failed"
                     task.error_detail = str(exc)
             try:

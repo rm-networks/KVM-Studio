@@ -25,6 +25,10 @@ import { GuestToolsDialog } from "../features/guest-tools/GuestToolsDialog";
 import { VmSettings } from "../features/vm-settings/VmSettings";
 import { PathPicker } from "../features/files/PathPicker";
 import { GuestFilesDialog } from "../features/files/GuestFilesDialog";
+import { DiagnosticsDialog } from "../features/diagnostics/DiagnosticsDialog";
+import { UpdateDialog } from "../features/updates/UpdateDialog";
+import { useUpdate } from "../features/updates/useUpdate";
+import { setDiagnosticsOpener } from "../platform/diagnostics";
 import { ScanDialog } from "../features/scan/ScanDialog";
 import { EasyInstallDialog } from "../features/easy-install/EasyInstallDialog";
 import { features } from "../platform/features";
@@ -113,6 +117,8 @@ function MainWindow() {
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [firstRunOpen, setFirstRunOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+  const [updateOpen, setUpdateOpen] = useState(false);
   const [mediaTarget, setMediaTarget] = useState<{ vm: VmSummary; target: string } | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [easyInstallOpen, setEasyInstallOpen] = useState(false);
@@ -178,6 +184,13 @@ function MainWindow() {
 
   // A guest of LAN sharing manages VMs, not the host (F-102).
   const guest = info !== null && info.role !== "owner";
+
+  const owner = info !== null && !guest;
+  const { update, setUpdate } = useUpdate(owner);
+  useEffect(() => {
+    setDiagnosticsOpener(owner ? () => setDiagnosticsOpen(true) : null);
+    return () => setDiagnosticsOpener(null);
+  }, [owner]);
 
   // Preferences, Memory: the server says once when the running VMs go past the limit.
   useEffect(() => {
@@ -497,6 +510,9 @@ function MainWindow() {
                     onPreferences={guest ? undefined : () => setPreferencesOpen(true)}
                     onFirstRun={guest ? undefined : () => setFirstRunOpen(true)}
                     onSystemCheck={guest ? undefined : () => setCheckOpen(true)}
+                    onDiagnostics={guest ? undefined : () => setDiagnosticsOpen(true)}
+                    onUpdate={guest ? undefined : () => setUpdateOpen(true)}
+                    newVersion={update?.newer ? update.latest : undefined}
                     version={info?.version}
                     onLogout={guest ? logout : undefined}
                     guestLanguage={
@@ -630,6 +646,16 @@ function MainWindow() {
                       libvirtLost={libvirtLost}
                       vmConsole={activeTab !== HOME_TAB ? vmConsole : null}
                       onActivity={guest ? undefined : () => setActivityOpen(true)}
+                    />
+                  )}
+                  {diagnosticsOpen && (
+                    <DiagnosticsDialog onClose={() => setDiagnosticsOpen(false)} />
+                  )}
+                  {updateOpen && (
+                    <UpdateDialog
+                      known={update}
+                      onState={setUpdate}
+                      onClose={() => setUpdateOpen(false)}
                     />
                   )}
                   {activityOpen && <ActivityDialog onClose={() => setActivityOpen(false)} />}
