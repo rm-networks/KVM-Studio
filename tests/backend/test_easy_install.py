@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import struct
 import subprocess
@@ -181,15 +182,31 @@ def test_debian_is_asked_nothing() -> None:
     assert asked["passwd/user-password-crypted"].startswith("password $6$")
     assert asked["debian-installer/exit/poweroff"] == "boolean true"
     assert "XKBVARIANT=intl" in asked["preseed/late_command"]
-    assert asked["tasksel/first"] == "multiselect standard, ssh-server"
+    assert asked["pkgsel/include"] == "string openssh-server"
     # A network that leads nowhere is taken for none: no question then.
     assert "Do not configure" in asked["netcfg/dhcp_options"]
     assert "wget" in asked["partman/early_command"]
+    assert "'openssh-server qemu-guest-agent'" in asked["partman/early_command"]
     alone = answers.debian(given(region="fr-CH"), network=False)
     assert "d-i netcfg/enable boolean false\n" in alone
     assert "d-i apt-setup/use_mirror boolean false\n" in alone
     assert "xkb-keymap select ch(fr)\n" in alone
     assert "wget" not in alone
+
+
+# The keyboards the installer of Debian 13 offers: it takes "us" for any other name.
+DEBIAN_KEYMAPS = """us al ara es(ast) bd by in(ben) be dz ba br gb bg bg(phonetic) mm ca ca(multix)
+es(cat) cn hr cz dk nl us(dvorak) bt epo ee et fi fr(latin9) ge de gr hu is ie it jp kz la latam
+lv lt mk no pl pt ro ru rs sk si es se ch(fr) ch tr ua vn"""
+
+
+@pytest.mark.parametrize("region", answers.REGIONS)
+def test_debian_knows_the_keyboard_of_each_region(region: str) -> None:
+    text = answers.debian(given(region=region), network=False)
+    found = re.search(r"xkb-keymap select (\S+)\n", text)
+    assert found is not None
+    assert found[1] in DEBIAN_KEYMAPS.split()
+    assert found[1].split("(")[0] == answers.REGIONS[region].layout
 
 
 def test_the_kickstart_of_fedora() -> None:

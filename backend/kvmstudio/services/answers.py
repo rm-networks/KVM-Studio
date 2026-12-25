@@ -158,16 +158,20 @@ def ubuntu(answers: Answers) -> dict[str, str]:
 _DEBIAN_ONLINE = (
     "if wget -q -T 20 -O /dev/null http://deb.debian.org/debian/dists/stable/Release; then "
     "debconf-set netcfg/dhcp_options 'Retry network autoconfiguration'; "
-    "debconf-set pkgsel/include qemu-guest-agent; fi"
+    "debconf-set pkgsel/include '{packages}'; fi"
 )
 
 
 def debian(answers: Answers, *, network: bool) -> str:
     """The preseed."""
     region = REGIONS[answers.region]
-    # Of the variants, the installer knows this one only: another is set in the system it made.
-    keymap = "ch(fr)" if (region.layout, region.variant) == ("ch", "fr") else region.layout
-    variant = f"sed -i 's/^XKBVARIANT=.*/XKBVARIANT={region.variant}/' /target/etc/default/keyboard"
+    # The installer has a list of its own, and takes "us" without a word for one that is not in it.
+    keymap = {("ch", "fr"): "ch(fr)", ("fr", ""): "fr(latin9)"}.get(
+        (region.layout, region.variant), region.layout
+    )
+    late = f"sed -i 's/^XKBVARIANT=.*/XKBVARIANT={region.variant}/' /target/etc/default/keyboard"
+    ssh = ["openssh-server"] if answers.ssh else []
+    online = _DEBIAN_ONLINE.format(packages=" ".join([*ssh, "qemu-guest-agent"]))
     asked = {
         "debian-installer/locale": ("string", _locale(answers)),
         "keyboard-configuration/xkb-keymap": ("select", keymap),
@@ -202,16 +206,17 @@ def debian(answers: Answers, *, network: bool) -> str:
         "mirror/http/directory": ("string", "/debian"),
         "mirror/http/proxy": ("string", ""),
         "popularity-contest/participate": ("boolean", "false"),
-        "partman/early_command": ("string", _DEBIAN_ONLINE if network else ""),
-        "pkgsel/include": ("string", ""),
-        "tasksel/first": ("multiselect", "standard" + ", ssh-server" * answers.ssh),
+        "partman/early_command": ("string", online if network else ""),
+        # Its CD holds this one, but not the task it belongs to.
+        "pkgsel/include": ("string", " ".join(ssh)),
+        "tasksel/first": ("multiselect", "standard"),
         "grub-installer/only_debian": ("boolean", "true"),
         "grub-installer/bootdev": ("string", "default"),
         # Also where a firmware without its variables looks.
         "grub-installer/force-efi-extra-removable": ("boolean", "true"),
         "finish-install/reboot_in_progress": ("note", ""),
         "debian-installer/exit/poweroff": ("boolean", "true"),
-        "preseed/late_command": ("string", variant if region.variant else ""),
+        "preseed/late_command": ("string", late),
     }
     owners = {"tasksel/first": "tasksel", "popularity-contest/participate": "popularity-contest"}
     return "".join(
