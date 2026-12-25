@@ -1179,6 +1179,8 @@ class FakeBackend:
         snapshots=True,
         linked_clones=True,
         remote_disk_copy=True,
+        vlans=True,
+        routed_network=True,
     )
 
     def __init__(self) -> None:

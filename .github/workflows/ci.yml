@@ -107,6 +107,11 @@ jobs:
         working-directory: frontend
         run: npm run e2e
 
+      # The page as it was, which the message of a test that waited too long does not tell.
+      - name: Pages of the failed tests
+        if: failure()
+        run: cat frontend/test-results/*/error-context.md
+
   package:
     needs: [backend, backend-debian, frontend, e2e]
     runs-on: ubuntu-latest
