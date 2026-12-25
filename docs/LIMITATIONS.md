@@ -49,7 +49,20 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 
 - No bridged network over Wi-Fi. On Windows, bridged networks need Npcap.
 - A VM and its computer do not reach each other through a bridged network.
-- The diagram shows the networks, it does not change them.
+- VLANs need Linux and libvirt 11.0 or later (Ubuntu 26.04 and Fedora have it, Debian 13 has
+  not). On a network with VLANs, a card can only send with its own address: no nested
+  hypervisor with bridged VMs, no CARP. They are not available on bridged networks.
+- Routed networks need Linux, and a route on the router of the local network.
+
+## Labs, scripts and plugins
+
+- A lab file describes one disk for each VM, and holds no system: the installation images are
+  yours. Not every lab of the library was built from end to end: [TESTS.md](TESTS.md) says
+  which ones were.
+- Scripts run through the guest agent (VMware Tools on ESXi). They do not run in the VMs of
+  another KVM Studio, nor in containers.
+- A plugin has all the rights of your account: only allow those you trust. The servers it
+  adds have no console, and power actions only.
 
 ## Servers
 
@@ -77,6 +90,10 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 - The installer for Windows is not signed: that takes a certificate. The attestation of
   the build can be checked instead, see [WINDOWS.md](WINDOWS.md#installing).
 - The repositories hold the latest release only.
+- The Flatpak has no root helper: no port forwarding, no repair of libvirt, no hiding of the
+  interfaces from the network applet, no rights given on ISO folders, no update from Help,
+  no password kept in the keyring, and nothing on a schedule while it is closed. It has its own settings, apart from
+  those of another package.
 - Going back to a former version: remove the package, install the older one. The VMs
   are not touched. If the older version refuses `config.toml`, remove the setting it
   names.

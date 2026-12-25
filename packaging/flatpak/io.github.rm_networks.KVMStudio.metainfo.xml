@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.rm_networks.KVMStudio</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <name>KVM Studio</name>
+  <summary>Virtual machines, network labs and hypervisors in one window</summary>
+  <developer id="io.github.rm_networks">
+    <name>rm-networks</name>
+  </developer>
+  <description>
+    <p>
+      Create and run QEMU/KVM virtual machines, draw the networks that join them,
+      and manage Proxmox VE and ESXi servers from the same window.
+    </p>
+    <p>
+      libvirt and QEMU must be installed on the computer: this package holds the
+      application, not the hypervisor.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.rm_networks.KVMStudio.desktop</launchable>
+  <url type="homepage">https://github.com/rm-networks/KVM-Studio</url>
+  <url type="bugtracker">https://github.com/rm-networks/KVM-Studio/issues</url>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/rm-networks/KVM-Studio/main/docs/screenshots/library.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.2.8" date="2026-12-26"/>
+  </releases>
+</component>

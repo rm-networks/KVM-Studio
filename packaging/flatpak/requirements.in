@@ -1,0 +1,13 @@
+# Python packages of the Flatpak that its runtime does not have,
+# besides those of vendor-requirements.txt.
+# packaging/flatpak/python_sources.py writes python-packages.json from this list.
+fastapi>=0.115,<1
+uvicorn>=0.35,<1
+pydantic>=2.7,<3
+websockets>=12
+lxml>=5
+tomli-w>=1
+argon2-cffi>=21
+bottle
+QtPy
+typing_extensions

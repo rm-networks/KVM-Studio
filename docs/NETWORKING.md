@@ -13,12 +13,13 @@ network of the machine, including those created with virt-manager.
 | Host-only | network without `<forward>` | between VMs, and with the host when the host card is connected |
 | Host-only without host card | no address on the bridge | isolated lab segment (LAN-1, DMZ...) |
 | NAT | `<forward mode='nat'/>` | outside access through the host address |
+| Routed | `<forward mode='route'/>` | outside, with the addresses of the VMs: the router of the local network needs a route back to them |
 | Bridged | `<forward mode='bridge'>` on a wired card of the computer | the local network itself, like a computer plugged into it |
 
 The libvirt DHCP service needs an address on the bridge: ticking DHCP implies
 the host virtual card. A NAT network always has this address.
 
-Networks of another type (bridge, route, open...) are shown, started, stopped,
+Networks of another type (bridge, open...) are shown, started, stopped,
 renamed and deleted here, but their settings are changed in virt-manager.
 
 ## Names
@@ -73,11 +74,43 @@ On Windows, the same button needs Npcap: see
   request. They are the `<host mac=... ip=.../>` of libvirt: those set with `virsh
   net-update` show too.
 
-## Diagram
+## VLANs
 
-Diagram draws the networks, the VMs plugged into them, this computer and its
-physical cards. Dashed lines show a stopped network or an unplugged card. It is a
-view: changes are made in the editor and in the settings of the VMs.
+With libvirt 11.0 or later, a NAT, host-only or routed network can carry 802.1Q VLANs:
+tick **VLANs** in its settings, then give each card its own in the designer or in the
+settings of the VM.
+
+- `10`: the VM is in VLAN 10 and knows nothing of it.
+- `10, 20`: the card carries both, tagged. That is the card of a router or a firewall, which
+  makes one interface for each inside its system.
+- Nothing: the card talks to the cards without a VLAN, and to this computer.
+
+This computer has no VLAN: its address, its DHCP server and its NAT serve the cards without
+one. Inside a VLAN, a VM of yours gives the addresses and the way out. The lab
+[Router between VLANs](../labs/README.md) shows it.
+
+libvirt then keeps the table of the addresses of the bridge itself. A card that sends with
+other addresses than its own is cut off on such a network: a nested hypervisor with its own
+bridged VMs, or a CARP address with a virtual MAC. Leave VLANs off for them.
+
+## Network Lab Designer
+
+Tools > Network Lab Designer draws the networks and the VMs of a folder, or all of them.
+
+- Drag a type of network onto the drawing to create it. Drag from the dot of a VM to a
+  network to give it a card there.
+- Click a box or a cable: its settings are on the right. A dashed cable is unplugged.
+- Under the drawing, what does not hold together: subnets that overlap, two machines with
+  the same address, a reservation outside the subnet, a VLAN with a single card, a network
+  that is off, a VM without a card.
+- Start the Lab and Shut the Lab Down take the VMs of the folder in their
+  [start order](GUIDES.md#a-lab-that-starts-in-order), and start the networks first.
+- Export writes the networks, the description of the VMs, the VLANs, the reservations and
+  the start order to one file, without the disks. Import reads it, says what is there
+  already, asks for the installation images, and builds the rest. If something fails, what
+  was made is removed.
+
+The places of the boxes are kept on this computer only.
 
 ## Changes
 

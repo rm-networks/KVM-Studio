@@ -1,58 +1,102 @@
 # KVM Studio
 
-KVM Studio is a virtual machine manager for Linux and Windows desktops, built on
-QEMU. It brings a VM library, tabs, assistants and a virtual network
-editor to administrators who build labs on their own computer: network and
-security labs, multi-NIC firewalls, Windows Server, Linux, nested hypervisors.
+One window for the virtual machines of your computer and for those of your servers.
 
-On Linux, KVM Studio drives libvirt and keeps no database of its own. The VMs
-and networks it creates are standard libvirt objects: they open in virt-manager
-and `virsh`. On Windows, it runs QEMU directly with the hypervisor of Windows.
-On both, VMs keep running when KVM Studio closes.
+KVM Studio is two tools in one:
+
+- **An advanced virtualization workstation**, on Linux and Windows. Virtual machines with
+  several network cards, VLANs, routed and isolated networks, TPM and Secure Boot, snapshots,
+  templates, clones, passthrough of devices, backups on a schedule.
+- **A dashboard for hypervisors**. Proxmox VE and ESXi servers sit in the same library as your
+  own virtual machines: open their consoles, change their settings, take snapshots, move
+  virtual machines from one to the other by drag and drop.
+
+It is made for people who build and run infrastructure: administrators, network and security
+engineers, teachers, students, anyone with a lab at home. If you only need to try a system once
+in a while, a simpler tool will do.
 
 ![Library](docs/screenshots/library.png)
 
+## What you can do with it
+
+**Build a whole network, not just a machine.** Draw it in the Network Lab Designer: drop
+networks, pull cables to the virtual machines, give VLANs and reserved addresses. The designer
+says what does not hold together, starts the lab in order, and saves it as one file.
+
+![Network Lab Designer](docs/screenshots/designer.png)
+
+**Import a ready-made lab.** Active Directory, company network with a firewall, Kubernetes
+cluster, SOC, router between VLANs: the [lab library](labs/README.md) describes them, you give the
+installation images, KVM Studio builds them. Yours can join the list.
+
+**Run your servers from the same place.** Proxmox VE and ESXi, with clusters, storage, tasks,
+migration between nodes, and copies in every direction with checksums.
+
+**Act on many machines at once.** The script manager runs shell, Python, PowerShell or batch
+scripts in local and remote guests, and shows what each one answers.
+
+**Know why it fails.** Errors say what to do. Help > Diagnostics looks at the computer, the
+networks and the guests, explains the blue screens of Windows, and writes a report without
+names or addresses.
+
+**Add what is missing.** Another hypervisor, a check, an action on a machine: a
+[plugin](docs/PLUGINS.md) is a folder with a few lines of Python.
+
+## How it compares
+
+| | KVM Studio | Simple desktop tools | Web interface of a hypervisor |
+| --- | --- | --- | --- |
+| Virtual machines of this computer | yes | yes | no |
+| Proxmox VE and ESXi servers side by side | yes | no | its own only |
+| Networks drawn, VLANs, DHCP reservations, port forwarding | yes | little or none | partly |
+| Whole labs in one file | yes | no | no |
+| Copies between computer and servers | yes | no | no |
+| Needs a dedicated machine | no | no | yes |
+
+KVM Studio keeps no database of its own. On Linux it drives libvirt: the virtual machines and
+networks it makes are standard ones, and still open in virt-manager and `virsh`. On Windows it
+runs QEMU with the hypervisor of Windows. On both, they keep running when KVM Studio closes.
+
 ## Features
 
-- VM library with folders, tabs, and a New Virtual Machine assistant with
-  profiles (Windows 11, Windows 10, Windows Server, Linux, firewall with three
-  network cards and a serial console, nested hypervisor).
+**Virtual machines**
+
+- Library with folders and tabs; assistant with profiles for Windows 11, Windows 10, Windows
+  Server, Linux, firewalls with several network cards, and nested hypervisors.
 - Easy Install: Windows 11, Windows Server, Ubuntu Server, Debian and Fedora Server install
-  themselves, without questions.
-- ISO picker over read-only ISO libraries.
-- Console with full screen, copy and paste of text, and a guest display that
-  follows the window; serial console for firewalls and appliances. Several
-  people can share the console of a VM. In a guest with GNOME on Wayland,
-  copies do not reach the host.
-- Virtual network editor: NAT, host-only and bridged networks, DHCP, NAT port
-  forwarding, and a diagnosis in plain words. The host network applet stays free of KVM Studio's interfaces.
-- Import of OVA and OVF files, and of VMDK, VDI, VHD, VHDX, QCOW2 and raw disks.
-- Backups: whole copies on another disk, on demand or scheduled, while the VM runs, KVM Studio
-  open or not.
-- Labs: a folder of VMs that start in order.
-- Snapshots (with or without the memory, by hand or automatic), clones, disks added, removed and
-  expanded.
-- On Linux: folders of the computer shared with a VM, and its USB and PCI devices given
-  to one.
-- Templates that only serve to make full or linked clones, and export of a VM
-  to OVA, OVF or disk images.
-- Proxmox VE and ESXi servers in the library: consoles, settings, new VMs,
-  snapshots, networks and disc images.
-- The KVM Studio of a colleague, shared on the local network, in the same
-  library.
-- VMs copied between this computer, Proxmox VE, ESXi and another KVM Studio, by drag
-  and drop, with their checksums.
-- Files and folders copied between the computer and a running VM.
-- Processors, memory and disk of the host on the Home tab.
-- Guest tools CD for Windows and Linux, started by the user in the guest.
-- Interface in English and French.
+  themselves.
+- Graphic and serial consoles, shared between several people; copy and paste, screen that
+  follows the window, files copied in and out.
+- Snapshots by hand or on a schedule, linked clones, templates, disks added and grown, backups
+  of running machines.
+- Folders of the computer, USB and PCI devices given to a virtual machine (Linux).
+- Import of OVA, OVF, VMDK, VDI, VHD, VHDX, QCOW2 and raw; export to OVA, OVF or images.
+
+**Networks**
+
+- NAT, host-only, isolated, routed and bridged; 802.1Q VLANs and trunks; DHCP with
+  reservations; port forwarding; a diagnosis in plain words.
+- Labs drawn, checked, started and stopped together, exported and imported.
+
+**Servers and people**
+
+- Proxmox VE and ESXi: consoles, settings, new virtual machines, snapshots, networks, images.
+- The KVM Studio of a colleague, over HTTPS, in the same library.
+- Accounts for other people, kept to the machines you choose, or to looking only.
+
+**The application**
+
+- Native window or web interface, in English and French, with short tutorials.
+- An activity log, diagnostics, updates announced in Help.
+
+What does not work, or not everywhere, is written down: [Limitations](docs/LIMITATIONS.md) and
+[KVM Studio on Windows](docs/WINDOWS.md).
 
 | | |
 |---|---|
-| ![Console of a VM](docs/screenshots/console.png) | ![VM settings](docs/screenshots/vm-settings.png) |
-| ![A Proxmox VE server](docs/screenshots/server.png) | ![Copy from another computer](docs/screenshots/copy.png) |
-| ![Virtual network editor](docs/screenshots/network-editor.png) | ![New Virtual Machine assistant](docs/screenshots/new-vm-wizard.png) |
-| ![Preferences, Interface](docs/screenshots/preferences.png) | ![About](docs/screenshots/about.png) |
+| ![A Proxmox VE server](docs/screenshots/server.png) | ![Console of a VM](docs/screenshots/console.png) |
+| ![Scripts](docs/screenshots/scripts.png) | ![Diagnostics](docs/screenshots/diagnostics.png) |
+| ![Copy from another computer](docs/screenshots/copy.png) | ![VM settings](docs/screenshots/vm-settings.png) |
 
 ## Installation
 
@@ -86,6 +130,9 @@ Arch Linux:
 ```bash
 sudo pacman -U ./kvm-studio-*.pkg.tar.zst
 ```
+
+Other distributions: a Flatpak drives the libvirt of the computer, with fewer functions than
+the packages above ([docs/INSTALL.md](docs/INSTALL.md#flatpak)).
 
 Windows: run `kvm-studio-<version>-x64-setup.exe`. A few features do not exist
 there (TPM and Secure Boot, USB devices, snapshots of the memory):
@@ -125,10 +172,12 @@ password-protected accounts when LAN sharing is on. See [SECURITY.md](SECURITY.m
 - [Installation](docs/INSTALL.md)
 - [Configuration](docs/CONFIGURATION.md)
 - [Interface](docs/INTERFACE.md)
-- [Virtual networks](docs/NETWORKING.md)
+- [Virtual networks and labs](docs/NETWORKING.md)
+- [Lab library](labs/README.md): import a lab, share yours
 - [Servers and other computers](docs/SERVERS.md)
 - [KVM Studio on Windows](docs/WINDOWS.md)
 - [Windows guests](docs/WINDOWS-GUESTS.md)
+- [Plugins](docs/PLUGINS.md)
 - [Limitations](docs/LIMITATIONS.md)
 - [Tests](docs/TESTS.md)
 - [Architecture](docs/ARCHITECTURE.md)

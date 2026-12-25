@@ -28,6 +28,7 @@ from lxml import etree
 from ..types import IsoAccess as AccessReport
 from .connection import LibvirtConnection
 from .domain_xml import disks_of
+from .sandbox import NO_ID, NOBODY, in_flatpak
 
 ACL_XATTR = "system.posix_acl_access"
 ACL_USER_OBJ, ACL_USER, ACL_GROUP_OBJ, ACL_GROUP, ACL_MASK, ACL_OTHER = 1, 2, 4, 8, 16, 32
@@ -85,6 +86,12 @@ def allowed(path: Path, who: Identity, want: int) -> bool:
     if who.uid == 0:
         return True
     acl = _acl_entries(path)
+    if in_flatpak():
+        # Another account is not told from QEMU there: it is given the benefit of the doubt.
+        if st.st_uid == NOBODY:
+            return True
+        if any(t == ACL_USER and i == NO_ID and p & want == want for t, p, i in acl or ()):
+            return True
     if acl is None:
         if st.st_uid == who.uid:
             bits = (st.st_mode >> 6) & 7

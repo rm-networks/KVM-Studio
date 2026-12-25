@@ -17,6 +17,7 @@ from . import networks as net
 from .connection import LibvirtConnection
 from .errors import facet
 from .host_kvm import kvm_state
+from .sandbox import host_group, in_flatpak
 
 LIBVIRT_GROUP = "libvirt"
 
@@ -28,7 +29,8 @@ def host_checks(conn: LibvirtConnection, root: Path = Path("/")) -> list[Check]:
         checks.append(Check("kvm", "ok", state.module or "kvm"))
     else:
         checks.append(Check("kvm", "fail", state.problem or ""))
-    checks.append(Check("nested", "ok" if state.nested else "warn", state.module or ""))
+    if state.module is None or state.nested is not None:  # else it cannot be read from here
+        checks.append(Check("nested", "ok" if state.nested else "warn", state.module or ""))
 
     try:
         info = conn.host_info()
@@ -42,6 +44,11 @@ def libvirt_group_state(uri: str) -> GroupState:
     """Membership of the current account: in this session, or only after a new login."""
     if uri.rstrip("/").endswith("/session"):
         return "not_needed"
+    if in_flatpak():
+        members = host_group(LIBVIRT_GROUP)
+        if members is None:
+            return "no_group"
+        return "member" if pwd.getpwuid(os.getuid()).pw_name in members else "not_member"
     try:
         group = grp.getgrnam(LIBVIRT_GROUP)
     except KeyError:

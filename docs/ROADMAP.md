@@ -164,6 +164,12 @@ Backups with the UEFI variables and the TPM (F-122), accounts kept to some VMs (
 Easy Install for Debian and Fedora (F-26), live migration between the nodes of a Proxmox VE
 cluster (F-130), and what a power cut, a full disk or a stopped libvirt leaves behind.
 
+## 1.2.8: done
+
+Network Lab Designer with VLANs and routed networks (F-135), lab library (F-136), script
+manager (F-133), plugins (F-134), diagnostics and errors that say what to do (F-131), updates
+(F-132), tutorials (F-137), a Flatpak, and the MIT licence.
+
 ## Next
 
 A signed installer for Windows. Without a certificate, SmartScreen warns.

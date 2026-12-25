@@ -31,7 +31,8 @@ window.
 
 ## Main window
 
-- Menus: File, Edit, View, VM, Tabs, Help.
+- Menus: File, Edit, View, VM, Tabs, Tools, Help. Tools holds the Network Lab Designer, the
+  Lab Library, Scripts and Plugins.
 - Toolbar under the menus. Send Key lists the combinations of Preferences >
   Hotkeys; the full screen bar has the same list.
 - On Windows, a console that has the keyboard also gets F10, Shift+F10, Alt+F4 and
@@ -74,6 +75,11 @@ Home.
 
 Help > Activity (owner only) shows the operations under way and the log of what was
 done. Closing its window stops nothing.
+
+Help > Tutorials lists short tutorials. Each is a line at the top of the window it is about:
+it outlines what it talks about and goes on when the step is done. A window shows its own the
+first time it is opened, unless Preferences > Interface says otherwise. Help > Diagnostics
+and Check for Updates are owner only, and an available version is named in the menu, nowhere else.
 
 The menu entries are detailed in section 5 of the
 [specifications](SPECIFICATIONS.md).

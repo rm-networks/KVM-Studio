@@ -46,6 +46,9 @@ def kvm_state(root: Path = Path("/"), kernel: str | None = None) -> KvmState:
 
     dev = root / "dev" / "kvm"
     problem: Problem | None = None
+    if module is None and vendor and dev.exists():
+        # Built in the kernel, or /sys/module is not shown (Flatpak).
+        module = "kvm_intel" if vendor == "intel" else "kvm_amd"
     if not dev.exists():
         if module is None and not (root / "lib" / "modules" / kernel).is_dir():
             problem = "reboot_needed"

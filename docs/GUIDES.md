@@ -201,6 +201,43 @@ Put the VMs of the lab in a folder of the library. Right-click it, Start Order: 
 domain controller first, a pause, then the servers, then the clients. Start the
 Machines follows that order, Shut Down the Machines follows it backwards.
 
+## A lab drawn, imported or shared
+
+- **Draw it**: Tools > Network Lab Designer. See
+  [Virtual networks](NETWORKING.md#network-lab-designer).
+- **Import one**: Tools > Lab Library lists the labs of the project. Choose one, read what it
+  holds, give an installation image for each kind of system, then Import. The systems that
+  Easy Install knows can install themselves with the account you type. The description of the
+  lab says what to do next, often a script to run.
+- **Share yours**: Export in the designer, then [labs/README.md](../labs/README.md).
+
+A lab comes with its scripts, and only you run them. Read them first, as anything that comes
+from others.
+
+## The same script in several machines
+
+Tools > Scripts keeps your scripts. Choose one, Run, then tick the machines: those of
+this computer, of a Proxmox VE server, of an ESXi server. Each answers in its own line, with
+its exit code.
+
+- Languages: sh, bash, Python, PowerShell and cmd. Machines whose system cannot run the
+  language are not offered.
+- The guest agent must run in the machine; on ESXi, VMware Tools and an account of the guest,
+  asked each time and not kept.
+- It runs with all rights in the guest, as root or SYSTEM.
+- Arguments are given to the script as they are typed. Do not write a password in a script:
+  give it as an argument.
+
+## Finding what is wrong
+
+Help > Diagnostics looks at the computer, libvirt, the networks, the disks and the machines,
+problems first, each with what to do. It changes nothing.
+
+- **Check the Disks** reads the disks of the machines that are off.
+- A Windows that crashed: the cause of its latest blue screens is read from the guest when
+  its agent runs. Without it, type the code on the blue screen.
+- **Save the Report** writes a file to join to a question. Names and addresses are left out.
+
 ## Troubleshooting
 
 | What you see | What to do |

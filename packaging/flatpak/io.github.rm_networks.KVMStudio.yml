@@ -1,0 +1,148 @@
+# The Flatpak of KVM Studio: the window and its tools. libvirt, QEMU and the
+# virtual machines stay those of the computer. How to build it: packaging/flatpak/README.md
+id: io.github.rm_networks.KVMStudio
+runtime: org.kde.Platform
+runtime-version: '6.11'
+sdk: org.kde.Sdk
+base: com.riverbankcomputing.PyQt.BaseApp
+base-version: '6.11'
+command: kvm-studio
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # Only looked at: whether this computer can run virtual machines.
+  - --device=kvm
+  # The console, the servers of other computers.
+  - --share=network
+  # libvirt of the computer.
+  - --filesystem=/run/libvirt
+  # Disks and installation images, wherever they are kept.
+  - --filesystem=host
+  - --filesystem=/var/lib/libvirt
+  # Whether the account is in the group of libvirt.
+  - --filesystem=host-etc:ro
+  - --env=QTWEBENGINEPROCESS_PATH=/app/bin/QtWebEngineProcess
+cleanup-commands:
+  - /app/cleanup-BaseApp.sh
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /share/man
+  - /share/doc
+  - '*.a'
+  - '*.la'
+
+modules:
+  - name: libtirpc
+    config-opts:
+      - --disable-gssapi
+      - --disable-static
+    sources:
+      - type: archive
+        url: https://downloads.sourceforge.net/libtirpc/libtirpc-1.3.8.tar.bz2
+        sha256: 8839959bfcc7a0f4c609d8e4f53f1c67ae33de23775ec35beb39ff15adf11920
+
+  # Only its library: the service is the one of the computer.
+  - name: libvirt
+    buildsystem: meson
+    config-opts:
+      - -Dauto_features=disabled
+      - -Ddriver_remote=enabled
+      - -Ddriver_libvirtd=disabled
+      - -Ddocs=disabled
+      - -Dtests=disabled
+      - -Drunstatedir=/run
+      - -Dlocalstatedir=/var
+    post-install:
+      # What libvirt-python is made from; libvirt only writes it with its documentation.
+      - mkdir -p docs && python3 ../scripts/apibuild.py ../docs docs
+      - install -Dm644 docs/libvirt*-api.xml -t /app/share/libvirt/api
+    cleanup:
+      - /bin
+      - /sbin
+      - /libexec
+      - /share/libvirt
+      - /share/systemtap
+    sources:
+      - type: archive
+        url: https://download.libvirt.org/libvirt-12.10.0.tar.xz
+        sha256: 1971a88810afa93f9b82699e6c4a948664edef5aa91b19f1ffacb98b7093c588
+
+  - name: libvirt-python
+    buildsystem: simple
+    build-commands:
+      - pip3 install --no-index --no-deps --no-build-isolation --prefix=/app .
+    sources:
+      - type: archive
+        url: https://files.pythonhosted.org/packages/84/05/ece401779b78e1661555914c1dd153e2791912eb3a29c9f38cf2c3e7712f/libvirt_python-12.10.0.tar.gz
+        sha256: a9ba640a820cc13ec76c6136375e15db624dbf9980acb45a823f05a7a9fb15f3
+
+  # qemu-img alone.
+  - name: qemu-img
+    builddir: true
+    config-opts:
+      - --without-default-features
+      - --disable-system
+      - --disable-user
+      - --enable-tools
+      - --enable-zstd
+    make-args:
+      - qemu-img
+    no-make-install: true
+    post-install:
+      - install -Dm755 qemu-img -t /app/bin
+    sources:
+      - type: archive
+        url: https://download.qemu.org/qemu-11.2.0.tar.xz
+        sha256: baae6eac4a6dbeffaff194e23f0fe7f72514480071bb2d0f0e9b70c3b4aaded5
+
+  # Writes the discs of the guest tools and of the automatic installations.
+  - name: xorriso
+    sources:
+      - type: archive
+        url: https://ftp.gnu.org/gnu/xorriso/xorriso-1.5.8.pl02.tar.gz
+        sha256: b1455ecafbf0692ddafe1d71002a96f2ce2d77f4deae602678261ce033f97bc8
+
+  # Copies from a Proxmox VE server.
+  - name: openssh
+    config-opts:
+      - --disable-strip
+      - --sysconfdir=/app/etc/ssh
+    make-args:
+      - ssh
+      - ssh-keygen
+    no-make-install: true
+    post-install:
+      - install -Dm755 ssh ssh-keygen -t /app/bin
+    sources:
+      - type: archive
+        url: https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-10.6p2.tar.gz
+        sha256: 9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b
+
+  - python-packages.json
+
+  - name: kvm-studio
+    buildsystem: simple
+    build-commands:
+      - install -d /app/lib/kvm-studio
+      - cp -r backend/kvmstudio /app/lib/kvm-studio/
+      - cp -r frontend/dist /app/lib/kvm-studio/kvmstudio/static
+      - install -Dm755 packaging/flatpak/kvm-studio /app/bin/kvm-studio
+      - install -Dm644 frontend/public/logo.png /app/share/icons/hicolor/256x256/apps/$FLATPAK_ID.png
+      - install -Dm644 packaging/flatpak/$FLATPAK_ID.metainfo.xml -t /app/share/metainfo
+      - sed -e 's/@APP_NAME@/KVM Studio/' -e "s/^Icon=.*/Icon=$FLATPAK_ID/"
+        -e "s/^StartupWMClass=.*/StartupWMClass=$FLATPAK_ID/" packaging/desktop/kvm-studio.desktop
+        > $FLATPAK_ID.desktop
+      - install -Dm644 $FLATPAK_ID.desktop -t /app/share/applications
+      - install -Dm644 LICENSE -t /app/share/licenses/$FLATPAK_ID
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - .git
+          - .venv
+          - build
+          - dist
+          - frontend/node_modules

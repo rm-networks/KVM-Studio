@@ -27,7 +27,8 @@ SMOKE_ENV = "KVMSTUDIO_SMOKE_SECONDS"
 
 # Must match packaging/desktop/kvm-studio.desktop: on Wayland the compositor
 # takes the window icon from the desktop entry with this id.
-DESKTOP_ID = "kvm-studio"
+# In a Flatpak, that entry has the name of the application.
+DESKTOP_ID = os.environ.get("FLATPAK_ID", "kvm-studio")
 
 
 def _has_module(name: str) -> bool:

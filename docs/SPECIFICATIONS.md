@@ -308,7 +308,7 @@ The library folders are real folders on disk: what the user sees in the tree mat
 - **F-76** Quick lab segments (LAN-1, LAN-2, DMZ…) = Host-only without a host adapter.
 - **F-77** Clean computer: every network created by KVM Studio has a bridge named `kvmnetN`, whatever its displayed name (for example Host-Only-3); VM cards `ks-*`; they and the `vnet*` cards libvirt names itself are declared unmanaged in NetworkManager → invisible in the network applet (`virbr*` and the other interfaces are left alone). `kvm-studio --check` reports a missing `/etc/NetworkManager/conf.d/90-kvm-studio.conf` and prints the sudo command installing it.
 - **F-78** Network diagnosis (1.2.4, owner only): cards, gateway, DNS, DHCP, state and addresses of the virtual networks, overlap between networks, forwarding blocked by another program, ping and port of a chosen address. Results in plain words with a hint; nothing is changed.
-- **F-79** Network diagram (1.2.0): which VMs and cards on which network. It shows, it does not edit.
+- **F-79** Network diagram (1.2.0): which VMs and cards on which network. Replaced by the designer (F-135).
 
 ### 6.9 Snapshots, clones, import
 
@@ -380,17 +380,24 @@ Owner only, like everything that concerns other computers.
 - **F-127** Containers of a Proxmox VE server (1.2.0): power, terminal, snapshots, removal. Not their creation nor their settings.
 - All copies need the VM powered off and leave the source as it is. Snapshots and the TPM state are not copied; the interface says what was left out.
 - **F-130** Move a VM to another node of its Proxmox VE cluster (1.2.7), running or not, with its local disks and the storage of your choice. The server says first what prevents it.
+- **F-131** Diagnostics (1.2.8, owner only): Help > Diagnostics looks at the computer, libvirt, the networks, the disks and the VMs, explains the blue screens of Windows guests, and writes a report without names or addresses. Errors name the cause and what to do (disk full, file locked, no memory).
+- **F-132** Updates (1.2.8, owner only): once a day, the number of the latest release is read on GitHub, with nothing sent about the computer. Help names it; Update installs it from the repository of the system through the helper, or with the setup on Windows once its digest is checked. Can be turned off.
+- **F-133** Script manager (1.2.8, owner only): sh, bash, Python, PowerShell and cmd scripts, run in the VMs of this computer, of Proxmox VE and of ESXi, several at once, with their output and exit code. Never in the host.
+- **F-134** Plugins (1.2.8, owner only): a folder with Python code that adds a kind of server, checks or actions on VMs. Off until allowed, and off again when its files change. See [PLUGINS.md](PLUGINS.md).
+- **F-135** Network Lab Designer (1.2.8, owner only): networks and VMs drawn, joined with the mouse, checked, started and stopped; 802.1Q VLANs, routed networks.
+- **F-136** Lab library (1.2.8, owner only): a lab as one JSON file, exported, imported, or read from the project. Everything in it is checked as an input. Nothing of it runs by itself.
+- **F-137** Tutorials (1.2.8): shown once in the window they are about, again from Help, off in the preferences.
 - The creation of containers and the other settings stay in the web interface of the server, one click away.
 
 ## 7. Prioritization
 
-The MVP is Romain's personal tool on Fedora: installed from the .rpm, it builds an OPNsense lab with 3 NICs (NAT + 2 Host-only) from an ISO stored in a subfolder, with copy and paste, in window mode.
+The MVP is the author's own tool on Fedora: installed from the .rpm, it builds an OPNsense lab with 3 NICs (NAT + 2 Host-only) from an ISO stored in a subfolder, with copy and paste, in window mode.
 
 | Phase | Audience | Features | Exit criterion |
 | --- | --- | --- | --- |
-| Phase 0: foundation | Romain | Backend + frontend, TOML configuration, libvirt connection, pywebview window, GitHub Actions CI, tests on `test:///default` | The KVM Studio window lists the host domains |
-| MVP | Romain, Fedora | F-01, F-02, F-03, F-04, F-10, F-12, F-20, F-22, F-24, F-30, F-31, F-33, F-34, F-35, F-40, F-41, F-52, F-53, F-60, F-61, F-62, F-64, F-70, F-71, F-72, F-73 (without port forwarding), F-76, F-77, F-90, F-93, F-94 (window + local web), F-95 (.rpm + first run) | OPNsense 3 NIC lab + Windows 11 installed, guest tools in one click, copy and paste OK, clean network applet |
-| Before V1 | Romain, Fedora | F-36, F-84, English as the source language, redesign of the interface, vnet* hidden from NetworkManager | Acceptance feedback of 0.1.0 handled |
+| Phase 0: foundation | The author | Backend + frontend, TOML configuration, libvirt connection, pywebview window, GitHub Actions CI, tests on `test:///default` | The KVM Studio window lists the host domains |
+| MVP | The author, Fedora | F-01, F-02, F-03, F-04, F-10, F-12, F-20, F-22, F-24, F-30, F-31, F-33, F-34, F-35, F-40, F-41, F-52, F-53, F-60, F-61, F-62, F-64, F-70, F-71, F-72, F-73 (without port forwarding), F-76, F-77, F-90, F-93, F-94 (window + local web), F-95 (.rpm + first run) | OPNsense 3 NIC lab + Windows 11 installed, guest tools in one click, copy and paste OK, clean network applet |
+| Before V1 | The author, Fedora | F-36, F-84, English as the source language, redesign of the interface, vnet* hidden from NetworkManager | Acceptance feedback of 0.1.0 handled |
 | V1 | Friends, Fedora + Debian/Ubuntu | F-05, F-11, F-13, F-21, F-23, F-25, F-42 to F-45, F-50, F-51, F-54, F-55, F-63, F-73 (port forwarding), F-80 to F-82, F-91, F-92, F-95 (.deb), F-100 to F-106 (LAN sharing + guest account) | A friend installs the .deb or the .rpm and builds their lab alone; working together on the LAN |
 | V2 | Public | F-26 (Easy Install), F-44 (host mount), F-46, F-56, F-66, F-67, F-74 (Bridged over Wi-Fi), F-78 | A former Workstation user moves their VMs over for good |
 | Later | Public | Other distributions, shareable lab templates | - |
@@ -444,7 +451,7 @@ Advised order in the MVP: foundation → UTF-8 copy and paste prototype → list
 - No Docker; interfaces hidden in NetworkManager.
 - MIT license; code and commits in English, English interface with French.
 - V1 target Ubuntu: 26.04 LTS.
-- Installation from .rpm / .deb packages + first-run assistant (no Flatpak or Snap, incompatible with the helper and system libvirt).
+- Installation from .rpm / .deb packages + first-run assistant ; since 1.2.8 a Flatpak without the helper, for other distributions.
 
 **Open decisions.**
 

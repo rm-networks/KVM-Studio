@@ -552,6 +552,37 @@ libvirt reads and writes them, through a storage pool that lasts for the operati
 (`backend/linux/hidden_files.py`). They are written to a VM that never ran, never over
 those of another.
 
+## Labs
+
+A lab is a folder of the library, its networks and the start order of its machines.
+`services/lab_map.py` gathers them for the designer, `lab_check.py` says what does not hold
+together, both from what libvirt answers at that moment. The places of the boxes are the only
+thing kept (`lab-layout.json`, with the state of KVM Studio).
+
+`lab_file.py` defines the JSON file of a lab. It is read as an input from a stranger: each
+field has a type and a limit, networks and machines are written as the same requests as those
+of the interface and go through the same checks, no path is read from it, and the images are
+chosen by the person in their ISO libraries. `lab_import.py` creates the networks, then the
+machines, and removes what it made when one step fails. The scripts of the lab are only added
+to the library of scripts.
+
+`lab_catalogue.py` reads `labs/index.json` and one lab at a time from the repository of the
+project on GitHub, over HTTPS, when the window is opened, and nothing before.
+
+## Scripts
+
+`services/scripts.py` keeps the scripts and runs them through the channel each platform has:
+the QEMU guest agent (this computer, and Proxmox VE through its API) or VMware Tools (ESXi).
+The script is written to a new private folder of the guest, started from it with its output in
+a file, read piece by piece while it runs, then the folder is removed. Arguments are a list,
+never pasted in a command line. Stopping it ends the processes it started.
+
+## Plugins
+
+See [PLUGINS.md](PLUGINS.md). `services/plugins.py` loads the code of a plugin the owner
+allowed, whose files have the digest they had then. A plugin receives a small object of its
+own; the routes that reach it check their inputs first.
+
 ## When something fails
 
 - Files of settings go through `private_files.py`: written beside, flushed to the disk, then
@@ -632,7 +663,8 @@ kvm-studio/
 │   ├── api/                 # typed client generated from the OpenAPI
 │   └── i18n/
 ├── frontend/e2e/            # interface tests (Playwright, test:///default)
-├── packaging/               # nfpm, scripts, systemd, polkit, NetworkManager, firewalld, .desktop
+├── labs/                    # lab library, read by the application from GitHub
+├── packaging/               # nfpm, scripts, systemd, polkit, NetworkManager, firewalld, .desktop, flatpak
 └── tests/                   # backend (characterization, contract), helper
 ```
 

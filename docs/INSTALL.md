@@ -160,6 +160,35 @@ a VM.
 
 `sudo pacman -R kvm-studio` removes the package files; VMs, networks and settings stay.
 
+## Flatpak
+
+For the distributions without a package. libvirt and QEMU stay those of the computer: install
+them first with its package manager, start libvirt, and add your account to the `libvirt`
+group. Then, with the `.flatpak` file of the
+[releases page](https://github.com/rm-networks/KVM-Studio/releases):
+
+```bash
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+```
+
+```bash
+flatpak install --user ./kvm-studio-*.flatpak
+```
+
+A Flatpak cannot bring the root helper: [Limitations](LIMITATIONS.md#packages) lists what is
+missing. Two things are then done by hand:
+
+- when the VMs are in your home folder and it is closed to other accounts, QEMU needs the right
+  to go through it. KVM Studio shows the command, for instance
+  `setfacl -m u:qemu:x ~` (`libvirt-qemu` on Debian and Ubuntu);
+- updates: download the new file and install it the same way.
+
+It reads and writes your files, since disks and images can be anywhere, and talks to the libvirt
+of the computer: the sandbox does not keep it from your data. To remove it:
+`flatpak uninstall --user io.github.rm_networks.KVMStudio`. The VMs and networks stay.
+
+Building it from the sources: [packaging/flatpak/README.md](../packaging/flatpak/README.md).
+
 ## System updates
 
 KVM Studio relies on the kernel (KVM modules), QEMU, libvirt, NetworkManager

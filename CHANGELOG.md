@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.2.8 (2026-12-26)
+
+Whole networks drawn and shared, scripts for many machines at once, plugins, and errors that
+say what to do. KVM Studio is now under the MIT licence.
+
+New:
+
+- Network Lab Designer (Tools): networks and virtual machines drawn, joined with the mouse,
+  checked as you go, started and shut down together. A lab is exported to one file and imported
+  from one.
+- 802.1Q VLANs on the networks of this computer (Linux, libvirt 11.0 or later), and routed
+  networks.
+- Lab Library (Tools): ready-made labs, built here from your own installation images. Anyone can
+  add theirs to the project.
+- Scripts (Tools): sh, bash, Python, PowerShell and cmd scripts run in the virtual machines of
+  this computer, of Proxmox VE and of ESXi, several at once, with their output as it comes.
+- Plugins (Tools): another hypervisor, a check or an action, in a few lines of Python. Off until
+  you allow them.
+- Help > Diagnostics: what is wrong and what to do, the cause of the blue screens of Windows
+  guests, and a report without names or addresses.
+- Help > Check for Updates. A dot on the Help menu tells of a new version; Update installs it.
+- Short tutorials in the windows of the recent features. They can be turned off in Preferences.
+- A Flatpak, for the distributions without a package.
+
+Better:
+
+- Errors name what happened and what to do: "The disk is full" rather than "Error 28".
+
+Fixed:
+
+- Uninstalling on Ubuntu and Debian: it could not start for an account that libvirt refuses,
+  and gave up without a word while automatic updates were running.
+
 ## 1.2.7 (2026-12-25)
 
 Backups that bring everything back, accounts kept to some VMs, Debian and Fedora that
