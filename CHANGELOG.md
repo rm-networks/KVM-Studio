@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.8 (2026-12-26)
+## 1.2.8 (2026-12-25)
 
 Whole networks drawn and shared, scripts for many machines at once, plugins, and errors that
 say what to do. KVM Studio is now under the MIT licence.

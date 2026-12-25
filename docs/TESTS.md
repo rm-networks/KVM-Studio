@@ -25,13 +25,13 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 
 | Test | Result |
 | --- | --- |
-| Removal on Ubuntu 26.04.1, as reported | reproduced: it waited without a word when another program held the package manager, and stopped when libvirt did not answer. Fixed, then removed for real: no file is left |
+| Removal on Ubuntu 26.04.1, as reported | reproduced: it waited without a word when another program held the package manager, and stopped when libvirt did not answer. Fixed, then removed with libvirt stopped and the package manager held by another program for 30 s: it waits, and no file is left but the address of the repository |
 | Update from the application, Ubuntu 26.04.1, a package marked 1.2.6 against the repository of the project | 1.2.7 found, installed in 22 s. It then came back in a window although started in web mode: fixed |
 | Script run in a Windows guest here, in a Linux VM of Proxmox VE and in one of ESXi | output and exit code shown; stopped halfway on each of the three |
 | Blue screen caused on purpose in a Windows guest | found by the diagnostics, with its code and what to do |
 | Example plugin, against another KVM computer over SSH | its VMs listed, started and stopped; a wrong address is explained |
 | Lab "Kubernetes cluster" of the library, three Debian 13.8 that install themselves | about 15 minutes; its scripts make a cluster of three nodes, all ready. After a restart they were not: the swap came back. Fixed, and they are |
-| Lab "VLANs behind one router" of the library | each PC installs itself through its own VLAN, gets its address there, and reaches the other VLAN and the Internet through the router only |
+| Lab "VLANs behind one router" of the library | each PC installs itself through its own VLAN, gets its address there, and reaches the other VLAN and the Internet through the router only. On a busy computer one PC had been left without the guest agent: fixed, and installed again |
 | VLANs of two VMs that run, libvirt 12.6 | VLANs 10 and 20 do not see each other, two cards in 10 do; changed without a restart; a card with 10 and 20 reaches both |
 | Routed network | made, and this computer reached from the VM |
 | Start and Shut Down of a whole lab, export, then import on the same computer | in the order of the lab; the networks already there are used again |
