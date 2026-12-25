@@ -572,7 +572,7 @@ project on GitHub, over HTTPS, when the window is opened, and nothing before.
 ## Scripts
 
 `services/scripts.py` keeps the scripts and runs them through the channel each platform has:
-the QEMU guest agent (this computer, and Proxmox VE through its API) or VMware Tools (ESXi).
+the QEMU guest agent (this computer, and Proxmox VE through its API) or the tools of the guest (ESXi).
 The script is written to a new private folder of the guest, started from it with its output in
 a file, read piece by piece while it runs, then the folder is removed. Arguments are a list,
 never pasted in a command line. Stopping it ends the processes it started.

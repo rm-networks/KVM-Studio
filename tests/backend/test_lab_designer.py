@@ -355,3 +355,19 @@ def test_texts_and_addresses_of_a_file(lab: Lab) -> None:
     assert "twice" in said(body)
     body = small(description="Line one.\nLine two.\tEnd.")
     assert lab.http.post("/api/labs/plan", json=body).status_code == 200
+
+
+def test_vlans_that_this_computer_does_not_have(lab: Lab, monkeypatch: pytest.MonkeyPatch) -> None:
+    file = small()
+    file["networks"][0]["vlans"] = True
+    file["vms"][0]["nics"][0]["vlans"] = [10]
+    network(lab, "plain", "10.77.0.0/24", dhcp=None)
+    chosen = {"lab": file, "networks": {"lan": "plain"}}
+    assert code(lab.http.post("/api/labs/import", json=chosen)) == "net.no_vlans"
+
+    old = replace(lab.backend.host.info(), vlans=False)
+    monkeypatch.setattr(lab.backend.host, "info", lambda: old)
+    assert lab.http.get("/api/info").json()["features"]["vlans"] is False
+    plan = lab.http.post("/api/labs/plan", json=file).json()
+    assert plan["networks"][0]["action"] == "not_here"
+    assert code(lab.http.post("/api/labs/import", json={"lab": file})) == "lab.not_here"

@@ -173,7 +173,7 @@ export function LabDesigner({
     <>
       <Dialog
         open
-        width={1180}
+        width={1400}
         onOpenChange={(now) => !now && onClose()}
         title={t("labs.title")}
         tutorial="designer"

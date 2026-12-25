@@ -605,7 +605,8 @@
       "subnet_taken": "Les adresses de ce réseau sont déjà utilisées ici : {{detail}}. Choisissez plutôt un de vos réseaux.",
       "no_bridged": "Ce labo a besoin d'un réseau ponté, et il n'y en a pas ici. Ajoutez-en un, ou choisissez un autre réseau.",
       "not_shared": "Ce labo n'est plus dans la bibliothèque.",
-      "library_silent": "La bibliothèque ne peut pas être lue pour le moment. Vérifiez la connexion Internet, ou importez un labo depuis un fichier."
+      "library_silent": "La bibliothèque ne peut pas être lue pour le moment. Vérifiez la connexion Internet, ou importez un labo depuis un fichier.",
+      "not_here": "Ce labo a un réseau avec VLAN ou un réseau routé, indisponibles sur cet ordinateur. Les VLAN demandent Linux et libvirt 11.0 ou plus récent."
     },
     "backup": {
       "no_folder": "Choisissez d'abord un dossier de sauvegarde.",
@@ -2910,7 +2911,8 @@
       "subnet": "Adresses déjà utilisées par {{detail}} : choisissez un réseau",
       "bridged": "Votre réseau ponté {{name}}",
       "no_bridged": "Pas de réseau ponté ici : choisissez un réseau",
-      "join": "Relié à {{name}}"
+      "join": "Relié à {{name}}",
+      "not_here": "Indisponible ici (VLAN ou réseau routé) : choisissez un réseau"
     },
     "total": "{{memory}} de mémoire si toutes tournent, et jusqu'à {{disk}} Go de disque.",
     "imageHint": "Un labo ne contient aucun système : donnez à chaque machine son image d'installation, maintenant ou plus tard.",

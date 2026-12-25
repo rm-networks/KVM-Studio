@@ -65,6 +65,10 @@ export function extent(places: Places): { width: number; height: number } {
   };
 }
 
+/** How much a drawing is reduced to fit; below three quarters its texts are too small to read. */
+export const fitting = (width: number, room: number | null): number =>
+  room === null ? 1 : Math.min(1, Math.max(0.75, room / width));
+
 export const middle = (at: Point): Point => ({
   x: at.x + BOX.width / 2,
   y: at.y + BOX.height / 2,

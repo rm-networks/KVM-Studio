@@ -6975,7 +6975,7 @@ export interface components {
        * Action
        * @enum {string}
        */
-      action: "create" | "reuse" | "subnet" | "bridged" | "no_bridged";
+      action: "create" | "reuse" | "subnet" | "bridged" | "no_bridged" | "not_here";
       /** Here */
       here: string;
       /** Detail */

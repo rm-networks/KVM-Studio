@@ -51,14 +51,12 @@ from ..types import (
     default_gateway,
 )
 from ..types import NetworkKind as Kind
-from .connection import LibvirtConnection
+from .connection import VLAN_VERSION, LibvirtConnection
 
 DNSMASQ_NS = "http://libvirt.org/schemas/network/dnsmasq/1.0"
 # Clean shutdown of the VMs of a network about to restart.
 SHUTDOWN_WAIT_S = 60
 DEFAULT_KINDS = ("host_only", "nat", "routed")
-# The first libvirt that puts the cards of a Linux bridge in VLANs.
-VLAN_VERSION = 11_000_000
 
 
 _PARSER = etree.XMLParser(resolve_entities=False, remove_blank_text=True)

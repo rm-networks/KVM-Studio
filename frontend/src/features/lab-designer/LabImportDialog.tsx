@@ -21,6 +21,9 @@ interface Image {
   known: boolean;
 }
 
+/** What cannot be made here: another network has to be chosen. */
+const NOT_AS_PLANNED = ["subnet", "no_bridged", "not_here"];
+
 /** What a lab would make here, and the few things only the person knows. */
 export function LabImportDialog({
   plan,
@@ -99,9 +102,7 @@ export function LabImportDialog({
     .filter(([, image]) => image.known)
     .map(([name]) => name);
   const installs = unattended && alone.length > 0;
-  const blocked = plan.networks.some(
-    (n) => (n.action === "subnet" || n.action === "no_bridged") && !joined[n.name],
-  );
+  const blocked = plan.networks.some((n) => NOT_AS_PLANNED.includes(n.action) && !joined[n.name]);
   const ready = folder.trim() !== "" && !blocked && (!installs || (user !== "" && password !== ""));
 
   const build = async () => {
@@ -170,7 +171,7 @@ export function LabImportDialog({
           <tbody>
             {plan.networks.map((n) => {
               const from = lab.networks.find((x) => x.name === n.name);
-              const wrong = (n.action === "subnet" || n.action === "no_bridged") && !joined[n.name];
+              const wrong = NOT_AS_PLANNED.includes(n.action) && !joined[n.name];
               return (
                 <tr key={n.name}>
                   <td>{n.name}</td>

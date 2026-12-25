@@ -320,7 +320,7 @@ export function NetworkEditor({
                 const d = drafts[n.name] ?? draftFrom(n);
                 const adapter =
                   !addressing || (d ? d.kind !== "host_only" || d.hostAdapter : n.host_ip !== null);
-                const subnet = d ? (joinCidr(d.ip, d.mask) ?? "?") : n.subnet;
+                const subnet = d ? (joinCidr(d.ip, d.mask) ?? (adapter ? "?" : "-")) : n.subnet;
                 return (
                   <tr
                     key={n.name}

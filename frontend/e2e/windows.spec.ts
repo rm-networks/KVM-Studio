@@ -21,10 +21,10 @@ async function expectMoved(page: Page, dialog: Locator, bar: Locator) {
     before = await dialog.boundingBox();
     expect(before).toEqual(last);
   }).toPass();
-  await dragBy(page, bar, -150, -60);
+  await dragBy(page, bar, -150, 40);
   const after = await dialog.boundingBox();
   expect(Math.round((after?.x ?? 0) - (before?.x ?? 0))).toBe(-150);
-  expect(Math.round((after?.y ?? 0) - (before?.y ?? 0))).toBe(-60);
+  expect(Math.round((after?.y ?? 0) - (before?.y ?? 0))).toBe(40);
 }
 
 // Real mouse drags on the title bar of the windows over the main one.

@@ -222,7 +222,7 @@ its exit code.
 
 - Languages: sh, bash, Python, PowerShell and cmd. Machines whose system cannot run the
   language are not offered.
-- The guest agent must run in the machine; on ESXi, VMware Tools and an account of the guest,
+- The guest agent must run in the machine; on ESXi, the tools of the guest and an account of the guest,
   asked each time and not kept.
 - It runs with all rights in the guest, as root or SYSTEM.
 - Arguments are given to the script as they are typed. Do not write a password in a script:

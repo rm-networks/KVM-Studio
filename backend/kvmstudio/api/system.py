@@ -113,7 +113,7 @@ def info(ctx: Context, request: Request) -> AppInfo:
             network_addressing=able.network_addressing,
             bridged_network=able.bridged_network,
             routed_network=able.routed_network,
-            vlans=able.vlans,
+            vlans=able.vlans and (host is None or host.vlans),
             easy_install=able.easy_install,
             dhcp_reservations=able.dhcp_reservations,
             live_backup=able.live_backup,

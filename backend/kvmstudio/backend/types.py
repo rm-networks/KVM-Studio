@@ -113,6 +113,8 @@ class HostInfo:
     driver: str
     libvirt_version: str
     hypervisor_version: str
+    # VLANs came late to libvirt: the backend may know them, not the installed version.
+    vlans: bool = True
 
 
 KvmProblem = Literal[

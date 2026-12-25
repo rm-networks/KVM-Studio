@@ -2,13 +2,24 @@ import {
   type DragEvent,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
+  useEffect,
   useRef,
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { LabMap, LabMapNic, Network } from "../../api/client";
-import { BOX, boxAt, extent, middle, networkBox, type Places, type Point, vmBox } from "./geometry";
+import {
+  BOX,
+  boxAt,
+  extent,
+  fitting,
+  middle,
+  networkBox,
+  type Places,
+  type Point,
+  vmBox,
+} from "./geometry";
 import { type NetworkChoice, PALETTE_TYPE, type Selection, sameSelection } from "./selection";
 
 interface Props {
@@ -35,16 +46,30 @@ export function LabCanvas(props: Props) {
   const { map, places, selected, onSelect, onMove, onConnect, onAdd, onOpen } = props;
   const { t } = useTranslation();
   const svg = useRef<SVGSVGElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState<number | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [over, setOver] = useState<string | null>(null);
 
   const shown: Places = drag?.kind === "move" ? { ...places, [drag.box]: drag.at } : places;
   const size = extent(shown);
+  // From the places before the drag: the drawing must not change size under the pointer.
+  const scale = fitting(extent(places).width, room);
   const networks = new Map(map.networks.map((n) => [n.name, n]));
 
+  useEffect(() => {
+    if (!frame.current || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => entry && setRoom(entry.contentRect.width));
+    observer.observe(frame.current);
+    return () => observer.disconnect();
+  }, []);
+
   const point = (e: { clientX: number; clientY: number }): Point => {
-    const frame = svg.current?.getBoundingClientRect();
-    return { x: e.clientX - (frame?.left ?? 0), y: e.clientY - (frame?.top ?? 0) };
+    const drawing = svg.current?.getBoundingClientRect();
+    return {
+      x: (e.clientX - (drawing?.left ?? 0)) / scale,
+      y: (e.clientY - (drawing?.top ?? 0)) / scale,
+    };
   };
   const within = (at: Point): Point => ({
     x: Math.max(0, Math.round(at.x)),
@@ -233,11 +258,12 @@ export function LabCanvas(props: Props) {
   const pulled = drag?.kind === "cable" ? places[drag.box] : undefined;
 
   return (
-    <div className="list lab-frame" onDragOver={paletteOver} onDrop={paletteDrop}>
+    <div ref={frame} className="list lab-frame" onDragOver={paletteOver} onDrop={paletteDrop}>
       <svg
         ref={svg}
-        width={size.width}
-        height={size.height}
+        width={size.width * scale}
+        height={size.height * scale}
+        viewBox={`0 0 ${size.width} ${size.height}`}
         role="group"
         aria-label={t("labs.title")}
         onPointerDown={(e) => e.target === e.currentTarget && onSelect(null)}

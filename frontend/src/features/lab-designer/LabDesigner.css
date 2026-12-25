@@ -36,6 +36,7 @@
 
 .lab-frame {
   overflow: auto;
+  scrollbar-gutter: stable;
   touch-action: none;
 }
 

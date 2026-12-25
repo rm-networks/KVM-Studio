@@ -37,7 +37,7 @@ from .library import create_folder, remove_empty_dirs
 from .scripts import Scripts
 from .tasks import Task
 
-Action = Literal["create", "reuse", "subnet", "bridged", "no_bridged"]
+Action = Literal["create", "reuse", "subnet", "bridged", "no_bridged", "not_here"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +77,8 @@ def _same(network: LabNetwork, here: NetworkInfo) -> bool:
 
 def plan(backend: Backend, lab: LabFile) -> LabPlan:
     here = backend.networks.all()
+    able = backend.capabilities
+    vlans = able.vlans and backend.host.info().vlans
     bridged = next((n for n in here if n.kind == "bridged"), None)
     taken = {n.name.casefold() for n in here}
     used = [(n.name, ipaddress.IPv4Network(n.subnet, strict=False)) for n in here if n.subnet]
@@ -91,6 +93,9 @@ def plan(backend: Backend, lab: LabFile) -> LabPlan:
         if network.kind == "bridged":
             action: Action = "bridged" if bridged else "no_bridged"
             networks.append(PlannedNetwork(network.name, action, bridged.name if bridged else ""))
+            continue
+        if (network.vlans and not vlans) or (network.kind == "routed" and not able.routed_network):
+            networks.append(PlannedNetwork(network.name, "not_here", ""))
             continue
         twin = next((n for n in here if n.name == network.name and _same(network, n)), None)
         if twin is not None:
@@ -128,7 +133,7 @@ def prepare(
 ) -> Job:
     """Everything that can be refused is refused here, before anything is made."""
     planned = plan(backend, lab)
-    known = {n.name for n in backend.networks.all()}
+    known = {n.name: n for n in backend.networks.all()}
     where: dict[str, str] = {}
     fresh: list[tuple[LabNetwork, str]] = []
     joined = {nic.network for vm in lab.vms for nic in vm.nics}
@@ -137,11 +142,16 @@ def prepare(
         if chosen:
             if chosen not in known:
                 raise NotFound("libvirt.no_network", f"network {chosen} not found")
+            tagged = any(n.vlans for vm in lab.vms for n in vm.nics if n.network == network.name)
+            if tagged and not known[chosen].vlans:
+                raise ApiException(409, "net.no_vlans", f"VLANs are off on {chosen}")
             where[network.name] = chosen
         elif there.action == "subnet":
             raise ApiException(
                 409, "lab.subnet_taken", f"{network.name} ({network.subnet}): {there.detail}"
             )
+        elif there.action == "not_here":
+            raise ApiException(409, "lab.not_here", network.name)
         elif there.action == "no_bridged":
             if network.name in joined:
                 raise ApiException(409, "lab.no_bridged", network.name)

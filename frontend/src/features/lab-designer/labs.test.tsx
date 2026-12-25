@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { api, ApiError, type LabMap, type LabPlan, type Network } from "../../api/client";
 import { NotificationProvider } from "../../components/Notifications";
 import i18n from "../../i18n";
-import { arranged, BOX, boxAt, parseVlans, placed } from "./geometry";
+import { arranged, BOX, boxAt, fitting, parseVlans, placed } from "./geometry";
 import { LabDesigner } from "./LabDesigner";
 import { LabImportDialog } from "./LabImportDialog";
 import { LabLibraryDialog } from "./LabLibraryDialog";
@@ -89,6 +89,13 @@ it("reads VLANs as people write them", () => {
   expect(parseVlans("20, 10;10")).toEqual([10, 20]);
   expect(parseVlans("")).toEqual([]);
   for (const bad of ["a", "0", "4095", "1.5", "-3"]) expect(parseVlans(bad)).toBeNull();
+});
+
+it("reduces a wide drawing to the window, down to three quarters", () => {
+  expect(fitting(1000, null)).toBe(1);
+  expect(fitting(1000, 1400)).toBe(1);
+  expect(fitting(1000, 900)).toBe(0.9);
+  expect(fitting(1000, 300)).toBe(0.75);
 });
 
 it("joins a machine to a network by pulling a cable", async () => {

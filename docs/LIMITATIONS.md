@@ -49,8 +49,8 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 
 - No bridged network over Wi-Fi. On Windows, bridged networks need Npcap.
 - A VM and its computer do not reach each other through a bridged network.
-- VLANs need Linux and libvirt 11.0 or later (Ubuntu 26.04 and Fedora have it, Debian 13 has
-  not). On a network with VLANs, a card can only send with its own address: no nested
+- VLANs need Linux and libvirt 11.0 or later (Debian 13, Ubuntu 26.04 and Fedora have it,
+  Ubuntu 24.04 has not). On a network with VLANs, a card can only send with its own address: no nested
   hypervisor with bridged VMs, no CARP. They are not available on bridged networks.
 - Routed networks need Linux, and a route on the router of the local network.
 
@@ -59,7 +59,7 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 - A lab file describes one disk for each VM, and holds no system: the installation images are
   yours. Not every lab of the library was built from end to end: [TESTS.md](TESTS.md) says
   which ones were.
-- Scripts run through the guest agent (VMware Tools on ESXi). They do not run in the VMs of
+- Scripts run through the guest agent (its own tools on ESXi). They do not run in the VMs of
   another KVM Studio, nor in containers.
 - A plugin has all the rights of your account: only allow those you trust. The servers it
   adds have no console, and power actions only.

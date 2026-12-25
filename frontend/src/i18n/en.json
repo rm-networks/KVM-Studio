@@ -605,7 +605,8 @@
       "subnet_taken": "The addresses of this network are already used here: {{detail}}. Choose one of your networks instead.",
       "no_bridged": "This lab needs a bridged network, and there is none here. Add one, or choose another network.",
       "not_shared": "This lab is no longer in the library.",
-      "library_silent": "The library cannot be read now. Check the Internet connection, or import a lab from a file."
+      "library_silent": "The library cannot be read now. Check the Internet connection, or import a lab from a file.",
+      "not_here": "This lab has a network with VLANs or a routed network, which are not available on this computer. VLANs need Linux and libvirt 11.0 or later."
     },
     "backup": {
       "no_folder": "Choose a backup folder first.",
@@ -2910,7 +2911,8 @@
       "subnet": "Addresses already used by {{detail}}: choose a network",
       "bridged": "Your bridged network {{name}}",
       "no_bridged": "No bridged network here: choose a network",
-      "join": "Joined to {{name}}"
+      "join": "Joined to {{name}}",
+      "not_here": "Not available here (VLANs or routed network): choose a network"
     },
     "total": "{{memory}} of memory if all of them run, and up to {{disk}} GB of disk.",
     "imageHint": "A lab holds no system: give each machine its installation image, now or later.",

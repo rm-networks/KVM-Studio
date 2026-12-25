@@ -14,6 +14,9 @@ from ..types import DomainState, DomainSummary, HostInfo
 
 T = TypeVar("T")
 
+# The first libvirt that puts the cards of a Linux bridge in VLANs.
+VLAN_VERSION = 11_000_000
+
 
 _STATES: dict[int, DomainState] = {
     libvirt.VIR_DOMAIN_NOSTATE: "unknown",
@@ -128,6 +131,7 @@ class LibvirtConnection:
                 driver=conn.getType(),
                 libvirt_version=format_version(conn.getLibVersion()),
                 hypervisor_version=format_version(conn.getVersion()),
+                vlans=conn.getLibVersion() >= VLAN_VERSION,
             )
 
         return self.run(op)

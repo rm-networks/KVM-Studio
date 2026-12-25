@@ -17,12 +17,22 @@ const LAB = {
   ],
 }; // prettier-ignore
 
+const withoutVlans = (lab: typeof LAB) => ({
+  ...lab,
+  networks: lab.networks.map((n) => ({ ...n, vlans: false })),
+  vms: lab.vms.map((vm) => ({ ...vm, nics: vm.nics.map(({ network }) => ({ network })) })),
+});
+
 test.setTimeout(20_000);
 
 test("a lab is imported, then a cable is pulled with the mouse", async ({ page }) => {
   const tutorials = page.waitForResponse("**/api/tutorials");
   await page.goto("/#token=e2e");
   await tutorials;
+  // Older versions of libvirt have no VLANs on their networks: the same lab without them.
+  const info = await page.request.get("/api/info", { headers: { Authorization: "Bearer e2e" } });
+  const { vlans } = ((await info.json()) as { features: { vlans: boolean } }).features;
+  const lab = vlans ? LAB : withoutVlans(LAB);
   await page.getByRole("menuitem", { name: "Tools" }).click();
   await page.getByRole("menuitem", { name: "Network Lab Designer…" }).click();
   const designer = page.getByRole("dialog", { name: "Network Lab Designer" });
@@ -31,7 +41,7 @@ test("a lab is imported, then a cable is pulled with the mouse", async ({ page }
   await designer.locator('input[type="file"]').setInputFiles({
     name: "lab.json",
     mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify(LAB)),
+    buffer: Buffer.from(JSON.stringify(lab)),
   });
   const importing = page.getByRole("dialog", { name: "Import Two sites" });
   await importing.getByRole("button", { name: "Import", exact: true }).click();
@@ -62,16 +72,18 @@ test("a lab is imported, then a cable is pulled with the mouse", async ({ page }
     { x: lan.x + 60, y: lan.y + 20 },
   );
   await expect(designer.getByRole("button", { name: /^pc-20, lan, / })).toBeAttached();
-  await expect(designer.getByText(/a single card is in VLAN 20/)).toBeVisible();
+  if (vlans) await expect(designer.getByText(/a single card is in VLAN 20/)).toBeVisible();
 
   // The tutorial followed: a cable was pulled, but no network was added yet.
   await expect(designer.getByText("Step 1 of 5.")).toBeVisible();
 
-  // The VLAN of the new cable.
-  await designer.getByRole("button", { name: /^pc-20, lan, / }).focus();
-  await designer.getByRole("textbox", { name: "VLAN" }).fill("20");
-  await designer.getByRole("button", { name: "Apply" }).click();
-  await expect(designer.getByText(/a single card is in VLAN/)).toBeHidden();
+  if (vlans) {
+    // The VLAN of the new cable.
+    await designer.getByRole("button", { name: /^pc-20, lan, / }).focus();
+    await designer.getByRole("textbox", { name: "VLAN" }).fill("20");
+    await designer.getByRole("button", { name: "Apply" }).click();
+    await expect(designer.getByText(/a single card is in VLAN/)).toBeHidden();
+  }
 
   // Moved, and still there once the window is opened again.
   const before = await box(/^wan, /);
