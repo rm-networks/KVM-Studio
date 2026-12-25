@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import os
-import ssl
 import sys
 import tempfile
 import urllib.request
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ...services.updates import TIMEOUT_S, asset_of, fetch
+from ...services.updates import TIMEOUT_S, asset_of, fetch, trusted
 from ..errors import Failed, Unavailable
 
 if TYPE_CHECKING:
@@ -38,9 +37,8 @@ def download(version: str, folder: Path, task: Task) -> Path:
         request = urllib.request.Request(  # noqa: S310
             asset_of(version, name), headers={"User-Agent": "kvm-studio"}
         )
-        context = ssl.create_default_context()
         with (
-            urllib.request.urlopen(request, timeout=TIMEOUT_S, context=context) as answer,  # noqa: S310
+            urllib.request.urlopen(request, timeout=TIMEOUT_S, context=trusted()) as answer,  # noqa: S310
             path.open("wb") as out,
         ):
             total = int(answer.headers.get("Content-Length") or 0) or None

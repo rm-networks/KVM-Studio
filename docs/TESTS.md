@@ -27,6 +27,8 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | --- | --- |
 | Removal on Ubuntu 26.04.1, as reported | reproduced: it waited without a word when another program held the package manager, and stopped when libvirt did not answer. Fixed, then removed with libvirt stopped and the package manager held by another program for 30 s: it waits, and no file is left but the address of the repository |
 | Update from the application, Ubuntu 26.04.1, a package marked 1.2.6 against the repository of the project | 1.2.7 found, installed in 22 s. It then came back in a window although started in web mode: fixed |
+| Update from the application, Windows 11, its number changed to 1.2.6 | the certificate of GitHub was refused: a new Windows gets its authorities as it goes. Fixed, then 1.2.7 found, its setup downloaded, checked and started in 8 s. Its windows were not clicked through |
+| Windows 11: lab "Company network with a firewall" imported, started, removed; a lab with VLANs | four VMs and four networks, without a system in them; the second is refused with the reason. A second import did not know its own networks, and the diagnostics of the networks stopped without Npcap: both fixed |
 | Script run in a Windows guest here, in a Linux VM of Proxmox VE and in one of ESXi | output and exit code shown; stopped halfway on each of the three |
 | Blue screen caused on purpose in a Windows guest | found by the diagnostics, with its code and what to do |
 | Example plugin, against another KVM computer over SSH | its VMs listed, started and stopped; a wrong address is explained |
@@ -35,7 +37,7 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | VLANs of two VMs that run, libvirt 12.6 | VLANs 10 and 20 do not see each other, two cards in 10 do; changed without a restart; a card with 10 and 20 reaches both |
 | Routed network | made, and this computer reached from the VM |
 | Start and Shut Down of a whole lab, export, then import on the same computer | in the order of the lab; the networks already there are used again |
-| Flatpak, on Fedora 45 | sees the VMs of the computer, imports a small lab, starts, takes a snapshot, powers off and deletes. The guest tools CD was not tried from it |
+| Flatpak, on Fedora 45 and Ubuntu 26.04.1 | on Ubuntu, a VM with UEFI made, started and deleted. On Fedora, sees the VMs of the computer, imports a small lab, starts, takes a snapshot, powers off and deletes. The guest tools CD was not tried from it |
 
 ## Real tests of 1.2.7
 
@@ -171,9 +173,9 @@ hardware. No graphics card was given to a VM.
 ## Not tested for real
 
 - In 1.2.8: the labs "Active Directory", "Security operations centre" and "Company network
-  with a firewall" were imported, not built with their systems. The Flatpak on another
-  distribution than Fedora. VLANs on another libvirt than 12.6. The designer and the
-  scripts with a Windows computer: only in the automatic tests.
+  with a firewall" were imported, not built with their systems. VLANs on another
+  libvirt than 12.6. The drawing of the designer and the scripts on a Windows computer: only
+  in the automatic tests.
 - In 1.2.7: a Windows with BitLocker restored from a backup: only that the state of its TPM
   comes back identical. A backup restored on a computer with another UEFI firmware. The move
   between nodes of a VM on a shared storage. Easy Install with a DVD image of Debian, and

@@ -23,6 +23,8 @@ dependencies = [
     "tomli-w>=1",
     # Guest password of LAN sharing; packaged by Fedora and Debian (python3-argon2).
     "argon2-cffi>=21",
+    # Windows itself verifies the certificates of web sites.
+    "truststore>=0.10; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]

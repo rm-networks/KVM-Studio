@@ -11,6 +11,7 @@ import contextlib
 import json
 import re
 import ssl
+import sys
 import threading
 import time
 import urllib.request
@@ -45,10 +46,20 @@ def number(version: str) -> tuple[int, ...]:
     return tuple(int(part) for part in found.group(1).split(".")) if found else ()
 
 
+def trusted() -> ssl.SSLContext:
+    """What this computer trusts. Windows gets most authorities the first time it meets
+    them, which only itself can do: Python would refuse GitHub on a new computer."""
+    if sys.platform == "win32":
+        import truststore
+
+        context: ssl.SSLContext = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        return context
+    return ssl.create_default_context()
+
+
 def fetch(url: str, most: int = MAX_ANSWER) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": "kvm-studio"})  # noqa: S310
-    context = ssl.create_default_context()
-    with urllib.request.urlopen(request, timeout=TIMEOUT_S, context=context) as answer:  # noqa: S310
+    with urllib.request.urlopen(request, timeout=TIMEOUT_S, context=trusted()) as answer:  # noqa: S310
         data: bytes = answer.read(most + 1)
     if len(data) > most:
         raise ValueError("the answer is too long")
