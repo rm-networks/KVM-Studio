@@ -172,12 +172,14 @@ class TaskRegistry:
                 left = task.goes_on(exc)
             except Exception as exc:  # reported to the client as is
                 task.error_code, task.error_detail = "task.failed", str(exc)
-            if left:
-                task.leftovers.leave()
-            else:
-                task.leftovers.close()
-            # Told last: who reads it may take the copy up at once.
-            task.state = state
+            try:
+                if left:
+                    task.leftovers.leave()
+                else:
+                    task.leftovers.close()
+            finally:
+                # Told last: who reads it may take the copy up at once.
+                task.state = state
             task._marks.clear()  # no speed once it is over
             if vm:
                 self._on_busy()

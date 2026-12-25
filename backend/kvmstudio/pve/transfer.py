@@ -17,6 +17,7 @@ from ..backend.errors import BackendError
 from ..backend.profiles import DiskBus
 from ..config import Config
 from ..errors import ApiException
+from ..private_files import sync_file
 from ..services import unfinished
 from ..services.copies import (
     NO_FIRMWARE,
@@ -399,6 +400,7 @@ def to_server(
                     disk.write(task, image, "qcow2", converted)
                     # It goes through this storage, often the system disk of the server.
                     check_room(client, node, staging, image.stat().st_size)
+                    sync_file(image)
                     left.mark(written=i + 1)
                 volume = send(image, uploaded)
                 form[place] = f"{storage}:0,import-from={volume}"

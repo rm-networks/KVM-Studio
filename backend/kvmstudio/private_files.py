@@ -26,7 +26,7 @@ def write_private(path: Path, data: bytes) -> None:
     disk before it takes the name.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_name(path.name + ".tmp")
+    partial = path.with_suffix(".tmp")
     with _lock:
         try:
             fd = os.open(partial, _FLAGS | _BINARY, 0o600)

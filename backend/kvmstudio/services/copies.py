@@ -23,6 +23,7 @@ from ..backend.types import NewVm, NicChoice
 from ..config import Config
 from ..errors import ApiException
 from ..paths import library_root
+from ..private_files import sync_file
 from .library import check_folder
 from .tasks import Task
 from .templates import is_template
@@ -227,6 +228,7 @@ def to_computer(
                 if i >= task.leftovers.done["disks"]:
                     tell(0)
                     disk.write(task, dest, "qcow2", tell)
+                    sync_file(dest)  # a power cut must not leave less than what is noted
                     task.leftovers.mark(disks=i + 1)
                 done += disk.size
             task.enter("creating")

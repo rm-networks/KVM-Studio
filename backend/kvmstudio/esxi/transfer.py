@@ -28,6 +28,7 @@ from ..backend import Backend
 from ..backend.types import ForeignDisk
 from ..config import Config
 from ..errors import ApiException
+from ..private_files import sync_file
 from ..pve.vms import RemoteVm
 from ..services import unfinished
 from ..services.copies import (
@@ -387,6 +388,7 @@ def to_server(
                     disk.write(task, image, "vmdk", lambda p, tell=tell: tell(0.3 * p))  # type: ignore[misc]
                     # What is sent, then the disk the server makes of it.
                     _room(client, storage, 2 * image.stat().st_size)
+                    sync_file(image)
                     left.mark(written=i + 1)
                 if not left.done.get("sent"):
                     sent_disk = _send(

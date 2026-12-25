@@ -18,6 +18,7 @@ from ..backend.profiles import DiskBus
 from ..backend.types import ForeignDisk
 from ..config import Config
 from ..errors import ApiException
+from ..private_files import sync_file
 from ..services.copies import (
     NO_FIRMWARE,
     NO_TPM,
@@ -296,6 +297,7 @@ def to_peer(
                     continue
                 if number not in left.done["written"]:
                     disk.write(task, path, "qcow2", lambda p, tell=tell: tell(0.3 * p))  # type: ignore[misc]
+                    sync_file(path)
                     left.mark(written=[*left.done["written"], number])
                 digests.append(
                     _send(client, task, base, number, path, held[number],

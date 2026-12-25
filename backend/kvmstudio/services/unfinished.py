@@ -124,7 +124,7 @@ class Leftovers:
         """Notes how far the copy is; what it speaks of must be on the disk already."""
         with self._guard:
             self.done.update(done)
-            self._write()
+            self._write(flushed=False)
 
     def start_over(self) -> None:
         """What was copied is no longer worth anything."""
@@ -143,9 +143,7 @@ class Leftovers:
     def leave(self) -> None:
         """The copy stops here, to be taken up later."""
         with self._guard:
-            if self._file is not None:
-                self._file.close()
-                self._file = None
+            self._shut()
 
     def close(self) -> None:
         """The operation is over: only what could not be removed there is kept."""
@@ -155,12 +153,20 @@ class Leftovers:
                 return
             if self.sent:
                 self._write()
-            self._file.close()
-            self._file = None
+            self._shut()
             if not self.sent:
-                self.path.unlink(missing_ok=True)
+                with contextlib.suppress(OSError):
+                    self.path.unlink()
 
-    def _write(self) -> None:
+    def _shut(self) -> None:
+        file, self._file = self._file, None
+        if file is not None:
+            # On a full disk, closing tries again to write what could not be.
+            with contextlib.suppress(OSError):
+                file.close()
+
+    def _write(self, *, flushed: bool = True) -> None:
+        """flushed: a power cut must not lose it; how far a copy is may be a little late."""
         # Not being able to write this file must not stop the operation.
         with contextlib.suppress(OSError):
             if self._file is None:
@@ -173,6 +179,8 @@ class Leftovers:
             self._file.write(self.as_json())
             self._file.flush()
             self._file.truncate()
+            if flushed:
+                os.fsync(self._file.fileno())
 
     def as_json(self) -> str:
         return json.dumps(

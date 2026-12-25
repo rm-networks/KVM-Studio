@@ -8,19 +8,31 @@ import json
 import os
 import shutil
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from kvmstudio import app, private_files
+from kvmstudio.backend import BackendError
 from kvmstudio.backend.common import disk_files, ova
-from kvmstudio.config import Config, ConfigError, WebSettings, load_config, save_config
+from kvmstudio.backend.errors import Failed
+from kvmstudio.backend.types import DiskRef
+from kvmstudio.config import (
+    Config,
+    ConfigError,
+    StorageSettings,
+    WebSettings,
+    load_config,
+    save_config,
+)
 from kvmstudio.errors import ApiException
 from kvmstudio.events import EventHub
 from kvmstudio.private_files import write_private
-from kvmstudio.services import backups
-from kvmstudio.services.tasks import Task
+from kvmstudio.services import backups, library
+from kvmstudio.services.activity import Activity
+from kvmstudio.services.tasks import Task, TaskRegistry
 
 from .fake_backend import FakeBackend
 
@@ -166,9 +178,6 @@ def test_a_backup_has_its_note_before_its_name(
 
 
 def test_a_clock_that_was_ahead_does_not_stop_the_backups(tmp_path: Path) -> None:
-    from kvmstudio.services.activity import Activity
-    from kvmstudio.services.tasks import TaskRegistry
-
     given, now = Backups(tmp_path), 1_800_000_000.0
     log = Activity(tmp_path / "log")
     due = backups.ScheduledBackups(given.backend, lambda: given.config, TaskRegistry(log), log)
@@ -215,3 +224,64 @@ def test_the_work_done_on_the_side_goes_on_after_any_error() -> None:
 
 def test_nothing_is_flushed_on_a_folder_that_is_gone(tmp_path: Path) -> None:
     private_files.sync_folder(tmp_path / "gone")
+
+
+def test_a_full_disk_does_not_leave_a_task_running(tmp_path: Path) -> None:
+    registry, full = TaskRegistry(), Path("/dev/full")
+    if not full.exists():
+        pytest.skip("no /dev/full here")
+
+    def work(task: Task) -> dict[str, Any]:
+        task.leftovers._file = full.open("w", encoding="utf-8")
+        task.leftovers.add_folder(tmp_path / "vm")
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    task = registry.start("copy", work, vm="an-id")
+    deadline = time.monotonic() + 5
+    while task.state == "running" and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert (task.state, registry.busy()) == ("failed", {})
+
+
+class Library:
+    """A VM in its own folder, with a disk that rests on another one beside it."""
+
+    def __init__(self, tmp_path: Path) -> None:
+        self.backend = FakeBackend()
+        self.config = Config(storage=StorageSettings(vm_default_location=tmp_path))
+        self.root = tmp_path / "KVM-Studio" / "VM"
+        self.disk = self.root / "Labs" / "web" / "web.qcow2"
+        self.disk.parent.mkdir(parents=True)
+        (self.root / "Prod").mkdir()
+        self.disk.write_bytes(b"x")
+        disk = DiskRef("disk", "file", str(self.disk), "vda", False, (), "qcow2")
+        self.vm = self.backend.state.add_vm("web", disks=[disk])
+        library.set_folder(self.backend, self.vm.uuid, "Labs", self.config)
+
+    def state(self) -> tuple[str | None, str, bool]:
+        return self.vm.disks[0].path, self.vm.metadata["folder"], self.disk.exists()
+
+
+@pytest.mark.parametrize("what", ["vm", "folder"])
+def test_a_move_that_fails_is_undone_whole(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, what: str
+) -> None:
+    given = Library(tmp_path)
+    before, real = given.state(), given.backend.vms.set_metadata
+    calls: list[dict[str, str]] = []
+
+    def cut(uuid: str, **values: str) -> None:
+        calls.append(values)
+        if len(calls) == 1:
+            raise Failed("libvirt.unreachable", "the connection was cut")
+        real(uuid, **values)
+
+    monkeypatch.setattr(given.backend.vms, "set_metadata", cut)
+    move, args = {
+        "vm": (library.move_vm, (given.vm.uuid, "Prod")),
+        "folder": (library.rename_folder, ("Labs", "Tests")),
+    }[what]
+    with pytest.raises(BackendError, match="cut"):
+        move(given.backend, given.config, *args)
+    assert given.state() == before
+    assert sorted(p.name for p in given.root.iterdir()) == ["Labs", "Prod"]

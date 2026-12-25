@@ -421,24 +421,55 @@ def _relocate(backend: Backend, config: Config, folder: str, target: str) -> str
         members = {r.uuid for r, _p in inside}
         others = [r for r in domains if r.uuid not in members]
         old_resolved, new_resolved = resolve(old_dir), resolve(new_dir)
-        renamed = False
-        if old_dir.is_dir():
-            if blockers := _dependents(backend, [old_resolved], others, config):
-                raise ApiException(
-                    409, "library.backing_in_use", "Linked clones depend on: " + ", ".join(blockers)
-                )
-            os.rename(old_dir, new_dir)
-            renamed = True
+        there = old_dir.is_dir()
+        if there and (blockers := _dependents(backend, [old_resolved], others, config)):
+            raise ApiException(
+                409, "library.backing_in_use", "Linked clones depend on: " + ", ".join(blockers)
+            )
         moves = []
         folders = {}
         for record, place in inside:
             folders[record.uuid] = target + place.folder[len(folder) :]
             on_disk = place.vm_dir is not None and place.vm_dir.is_relative_to(old_resolved)
-            if renamed and place.managed and on_disk:
+            if there and place.managed and on_disk:
                 moves.append(_Move(record, old_resolved, new_resolved))
+        before = {record.uuid: place.folder for record, place in inside}
+        if not there:
+            _apply_moves(backend, config, moves, folders)
+        else:
+            _carry(backend, config, old_resolved, new_resolved, moves, folders, before)
+    return target
+
+
+def _carry(
+    backend: Backend,
+    config: Config,
+    old: Path,
+    new: Path,
+    moves: list[_Move],
+    folders: dict[str, str],
+    before: dict[str, str],
+) -> None:
+    """Rename a folder and tell its VMs; all of it is undone when a step fails."""
+    try:
+        os.rename(old, new)
+    except OSError as exc:
+        raise ApiException(500, "library.move_failed", str(exc)) from exc
+    try:
         _rebase_internal_chains(backend, moves)
         _apply_moves(backend, config, moves, folders)
-    return target
+    except Exception:
+        os.rename(new, old)
+        for move in moves:
+            back = _Move(move.record, move.new_dir, move.old_dir)
+            with contextlib.suppress(BackendError, OSError):
+                _rebase_internal_chains(backend, [back])
+            with contextlib.suppress(BackendError, OSError):
+                _apply_moves(backend, config, [back], {})
+        for uuid, folder in before.items():
+            with contextlib.suppress(BackendError, OSError):
+                set_folder(backend, uuid, folder, config)
+        raise
 
 
 @dataclass(slots=True)
@@ -582,17 +613,9 @@ def move_vm(backend: Backend, config: Config, uuid: str, folder: str) -> str:
             raise ApiException(
                 409, "library.backing_in_use", "Linked clones depend on: " + ", ".join(blockers)
             )
-        try:
-            os.rename(old_dir, new_dir)
-        except OSError as exc:
-            raise ApiException(500, "library.move_failed", str(exc)) from exc
         move = _Move(record, old_dir, new_dir)
-        try:
-            _rebase_internal_chains(backend, [move])
-            _apply_moves(backend, config, [move], {uuid: folder})
-        except Exception:
-            os.rename(new_dir, old_dir)  # put things back as they were
-            raise
+        before = {uuid: place.folder}
+        _carry(backend, config, old_dir, new_dir, [move], {uuid: folder}, before)
     return folder
 
 
@@ -731,7 +754,11 @@ def import_vm_files(backend: Backend, config: Config, uuid: str, folder: str) ->
             shutil.rmtree(vm_dir, ignore_errors=True)
             raise ApiException(500, "library.copy_failed", str(exc)) from exc
 
-        backend.vms.adopt_copies(uuid, mapping)
+        try:
+            backend.vms.adopt_copies(uuid, mapping)
+        except BackendError:
+            shutil.rmtree(vm_dir, ignore_errors=True)  # the VM still has its own disks
+            raise
         set_folder(backend, uuid, folder, config)
     return result
 
