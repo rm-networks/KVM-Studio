@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import ipaddress
 import json
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Literal
@@ -319,6 +320,8 @@ ExistingMode = Literal["in_place", "copy", "move"]
 class NicChoice:
     network: str
     model: NicModel
+    # The address to keep, for a VM brought back from a backup.
+    mac: str = ""
 
 
 @dataclass(slots=True)
@@ -369,11 +372,33 @@ class ForeignDisk:
     offset: int | None = None
 
 
+# What a backup holds besides the disks: the UEFI variables and the state of the TPM.
+StateKind = Literal["firmware", "tpm"]
+
+
+@dataclass(frozen=True, slots=True)
+class Kept:
+    """What the OVF format has no name for, in a backup."""
+
+    profile: str
+    disk_bus: str
+    tpm: bool
+    # Of each network card, in order: its model and its address.
+    nics: list[tuple[str, str]]
+    files: dict[StateKind, Path]
+
+
+# Called with a folder where the files may be written.
+Keep = Callable[[Path], Kept]
+
+
 @dataclass(frozen=True, slots=True)
 class ApplianceNic:
     # The network of the computer it comes from.
     network: str
     model: NicModel
+    # Its address, in a backup.
+    mac: str = ""
 
 
 @dataclass(slots=True)
@@ -389,10 +414,14 @@ class Appliance:
     vcpus: int = 2
     uefi: bool = False
     secure_boot: bool = False
+    # Only a backup says these.
+    tpm: bool = False
+    disk_bus: DiskBus | None = None
+    state: dict[StateKind, ForeignDisk] = field(default_factory=dict)
     notes: str = ""
     warnings: list[str] = field(default_factory=list)
     ignored: list[str] = field(default_factory=list)
-    # Name of a disk -> algorithm and digest of the manifest.
+    # Name of a file -> algorithm and digest of the manifest.
     sums: dict[str, tuple[str, str]] = field(default_factory=dict)
 
 

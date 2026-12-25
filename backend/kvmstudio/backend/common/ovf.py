@@ -11,11 +11,14 @@ from dataclasses import dataclass
 from lxml import etree
 
 from ..profiles import Family
+from ..types import Kept
 
 OVF = "http://schemas.dmtf.org/ovf/envelope/1"
 RASD = "http://schemas.dmtf.org/wbem/wscim/1/cim-schema/2/CIM_ResourceAllocationSettingData"
 VSSD = "http://schemas.dmtf.org/wbem/wscim/1/cim-schema/2/CIM_VirtualSystemSettingData"
 VMW = "http://www.vmware.com/schema/ovf"
+# What a backup says besides, in a section other software is told to skip.
+KEPT = "https://github.com/rm-networks/kvm-studio/ns/1.0"
 NSMAP = {"ovf": OVF, "rasd": RASD, "vssd": VSSD, "vmw": VMW}
 STREAM_OPTIMIZED = "http://www.vmware.com/interfaces/specifications/vmdk.html#streamOptimized"
 
@@ -62,7 +65,25 @@ def _sub(parent: etree._Element, tag: str, text: str = "", **attrs: str) -> etre
     return el
 
 
-def build(vm: OvfVm) -> bytes:
+def _keep(refs: etree._Element, system: etree._Element, kept: Kept) -> None:
+    section = etree.SubElement(
+        system,
+        _q(KEPT, "BackupSection"),
+        nsmap={"kvmstudio": KEPT},
+        profile=kept.profile,
+        diskBus=kept.disk_bus,
+        tpm="true" if kept.tpm else "false",
+    )
+    section.set(_q(OVF, "required"), "false")
+    _sub(section, "Info", "What KVM Studio needs to bring the virtual machine back as it was")
+    for model, mac in kept.nics:
+        etree.SubElement(section, _q(KEPT, "Card"), model=model, mac=mac)
+    for kind, file in kept.files.items():
+        _sub(refs, "File", href=file.name, id=kind, size=str(file.stat().st_size))
+        etree.SubElement(section, _q(KEPT, "State"), kind=kind, fileRef=kind)
+
+
+def build(vm: OvfVm, kept: Kept | None = None) -> bytes:
     root = etree.Element(_q(OVF, "Envelope"), nsmap=NSMAP)
     refs = _sub(root, "References")
     for i, disk in enumerate(vm.disks, 1):
@@ -138,4 +159,6 @@ def build(vm: OvfVm) -> bytes:
             config.set(_q(OVF, "required"), "false")
             config.set(_q(VMW, "key"), key)
             config.set(_q(VMW, "value"), value)
+    if kept is not None:
+        _keep(refs, system, kept)
     return etree.tostring(root, xml_declaration=True, encoding="UTF-8", pretty_print=True)

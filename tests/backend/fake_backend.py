@@ -14,6 +14,7 @@ import ipaddress
 import itertools
 import shutil
 import socket
+import tempfile
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -56,6 +57,7 @@ from kvmstudio.backend.types import (
     HostNetwork,
     HostUsage,
     IsoAccess,
+    Keep,
     KvmState,
     Limits,
     LostSnapshot,
@@ -282,6 +284,12 @@ class FakeVms:
     def set_firmware_variables(self, uuid: str, source: Path) -> bool:
         return self._state.vm(uuid).nvram is not None
 
+    def tpm_state(self, uuid: str, dest: Path) -> bool | None:
+        return None
+
+    def set_tpm_state(self, uuid: str, source: Path) -> bool:
+        return False
+
     def set_template(self, uuid: str, template: bool) -> None:
         vm = self._state.vm(uuid)
         if vm.active:
@@ -389,6 +397,9 @@ class FakeStorage:
         size = path.stat().st_size
         return Appliance(path.stem, [ForeignDisk(path.name, path, "raw", size, size)])
 
+    def extract_foreign(self, file: ForeignDisk, dest: Path) -> None:
+        dest.write_bytes(b"state")
+
     def verify_foreign(
         self, disk: ForeignDisk, expected: tuple[str, str], on_read: Callable[[int], None]
     ) -> None:
@@ -415,7 +426,9 @@ class FakeCreation:
         root = library_root(config)
         folder = (root / vm.folder if vm.folder else root) / vm.name if root else Path(vm.name)
         disk = vm.existing_disk or str(folder / f"{vm.name}.{vm.disk_format}")
-        nics = [Nic(self._state.new_mac(), c.network, c.model, None, True) for c in vm.nics]
+        nics = [
+            Nic(c.mac or self._state.new_mac(), c.network, c.model, None, True) for c in vm.nics
+        ]
         created = self._state.add_vm(
             vm.name,
             vcpus=vm.vcpus,
@@ -433,13 +446,22 @@ class FakeCreation:
         return created.uuid
 
     def prepare_export(
-        self, uuid: str, dest: Path, *, live: bool = False, fmt: ExportFormat = "ova"
+        self,
+        uuid: str,
+        dest: Path,
+        *,
+        live: bool = False,
+        fmt: ExportFormat = "ova",
+        keep: Keep | None = None,
     ) -> Callable[[Task], dict[str, Any]]:
         if self._state.vm(uuid).active and not live:
             raise Conflict("vm.not_shut_off", "Power the virtual machine off first")
 
         def job(_task: Task) -> dict[str, Any]:
             dest.write_bytes(b"ova")
+            if keep:
+                with tempfile.TemporaryDirectory() as folder:
+                    keep(Path(folder))
             return {"path": str(dest)}
 
         return job

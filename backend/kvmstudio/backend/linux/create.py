@@ -167,7 +167,7 @@ def create_vm(conn: LibvirtConnection, config: Config, vm: NewVm) -> str:
             disks=disks,
             iso=iso,
             nics=[
-                NicSpec(nic.network, nic.model, nic_target(uuid, i))
+                NicSpec(nic.network, nic.model, nic_target(uuid, i), nic.mac)
                 for i, nic in enumerate(vm.nics)
             ],
             uefi=vm.uefi,

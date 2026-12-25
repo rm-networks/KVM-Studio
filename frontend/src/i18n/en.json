@@ -563,7 +563,8 @@
       "unsafe_disk": "This disk is not complete or refers to other files: export it as a single file.",
       "damaged": "The file is damaged: it does not match its checksums. Copy it again.",
       "no_space": "There is not enough free space for this virtual machine.",
-      "failed": "The disk could not be converted."
+      "failed": "The disk could not be converted.",
+      "mac_used": "Another virtual machine already has the address of this network card."
     },
     "lab": {
       "empty": "No virtual machine in this folder.",
@@ -2272,7 +2273,11 @@
     "warning": {
       "disk_only": "A disk alone does not describe its virtual machine: check the system, the memory and the firmware.",
       "no_manifest": "This file has no checksums: a damaged copy cannot be detected."
-    }
+    },
+    "macKept": "keeps its address {{mac}}",
+    "macNew": "takes a new address: a machine here has the former one",
+    "noTpm": "This computer cannot emulate a TPM: the machine comes back without its own.",
+    "backupHint": "This backup of {{app}} brings the machine back as it was, UEFI settings and TPM included. The file is only read."
   },
   "lab": {
     "start": "Start the Machines",
@@ -2313,12 +2318,16 @@
     "free": "{{size}} free in this folder.",
     "absent": "This folder cannot be reached: the disk may be unplugged.",
     "offFirst": "Shut the virtual machine down to back it up.",
-    "hint": "A backup is a whole copy, in the OVA format. Choose a folder on another disk. Restoring makes a new machine and leaves this one alone. The state of the TPM and the UEFI variables are not saved.",
+    "hint": "A backup is a whole copy, in the OVA format, with the UEFI settings and the TPM. Choose a folder on another disk. Restoring makes a new machine and leaves this one alone. Protect the backups of an encrypted Windows: they hold the key of its TPM.",
     "task": "Backup of {{name}}",
     "done": "{{name}} is backed up",
     "checking": "Checking a backup of {{name}}",
     "intact": "The backup of {{name}} is intact",
-    "deleteIntro": "Delete this backup for good?"
+    "deleteIntro": "Delete this backup for good?",
+    "missing": {
+      "firmware": "without the UEFI settings",
+      "tpm": "without the TPM"
+    }
   },
   "keyring": {
     "remember": "Remember the password",

@@ -17,13 +17,13 @@ import shutil
 import tarfile
 import tempfile
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
 
 from ...services.tasks import Task
 from ..errors import Conflict, Denied, Failed
-from ..types import ExportFormat
+from ..types import ExportFormat, Keep, Kept
 from . import ovf, qemu_img
 
 CHUNK = 1024 * 1024
@@ -31,6 +31,7 @@ CHUNK = 1024 * 1024
 USTAR_LIMIT = 8 * 1024**3
 # Share of the work spent converting the disks; packing them is the rest.
 CONVERTING = 0.85
+Describe = Callable[[list[ovf.OvfDisk], Kept | None], bytes]
 
 
 @dataclass(slots=True)
@@ -86,9 +87,10 @@ def write(
     task: Task,
     name: str,
     sources: list[Source],
-    describe: Callable[[list[ovf.OvfDisk]], bytes],
+    describe: Describe,
     dest: Path,
     fmt: ExportFormat = "ova",
+    keep: Keep | None = None,
 ) -> dict[str, Any]:
     stem = file_stem(name)
     try:
@@ -98,7 +100,7 @@ def write(
     try:
         task.leftovers.add_folder(work)
         if fmt == "ova":
-            made = [_archive(task, work, stem, sources, describe, dest.name)]
+            made = [_archive(task, work, stem, sources, describe, dest.name, keep)]
         elif fmt == "ovf":
             made = [_folder(task, work, stem, sources, describe, dest.name)]
         else:
@@ -148,11 +150,16 @@ def _described(
     work: Path,
     stem: str,
     sources: list[Source],
-    describe: Callable[[list[ovf.OvfDisk]], bytes],
+    describe: Describe,
     shown: str,
     reads: int,
+    keep: Keep | None = None,
 ) -> tuple[bytes, bytes, list[Path], Callable[[int], None]]:
-    """The descriptor, the manifest and the disks, which are read this many times."""
+    """The descriptor, the manifest and the files, which are read this many times."""
+    kept = keep(work) if keep else None
+    if kept is not None:
+        named = {k: f.rename(work / f"{stem}-{k}.bin") for k, f in kept.files.items()}
+        kept = replace(kept, files=named)
     files = _disks(task, work, stem, sources, "stream", CONVERTING, shown)
     to_read = reads * sum(f.stat().st_size for f in files) or 1
     done = 0
@@ -166,8 +173,10 @@ def _described(
         [
             ovf.OvfDisk(f.name, f.stat().st_size, s.capacity)
             for f, s in zip(files, sources, strict=True)
-        ]
+        ],
+        kept,
     )
+    files = [*(kept.files.values() if kept else ()), *files]
     manifest = f"SHA256({stem}.ovf)= {hashlib.sha256(descriptor).hexdigest()}\n"
     manifest += "".join(f"SHA256({f.name})= {_sha256(f, step)}\n" for f in files)
     return descriptor, manifest.encode(), files, step
@@ -178,7 +187,7 @@ def _folder(
     work: Path,
     stem: str,
     sources: list[Source],
-    describe: Callable[[list[ovf.OvfDisk]], bytes],
+    describe: Describe,
     shown: str,
 ) -> Path:
     descriptor, manifest, files, _step = _described(task, work, stem, sources, describe, shown, 1)
@@ -196,12 +205,17 @@ def _archive(
     work: Path,
     stem: str,
     sources: list[Source],
-    describe: Callable[[list[ovf.OvfDisk]], bytes],
+    describe: Describe,
     shown: str,
+    keep: Keep | None,
 ) -> Path:
     # Every disk is read twice: for its digest, then into the archive.
-    descriptor, manifest, files, step = _described(task, work, stem, sources, describe, shown, 2)
+    descriptor, manifest, files, step = _described(
+        task, work, stem, sources, describe, shown, 2, keep
+    )
     archive = work / "archive"
+    if keep is not None:
+        archive.touch(mode=0o600)  # the keys of the TPM are in it
     big = any(f.stat().st_size >= USTAR_LIMIT for f in files)
     with tarfile.open(
         archive, "w", format=tarfile.GNU_FORMAT if big else tarfile.USTAR_FORMAT

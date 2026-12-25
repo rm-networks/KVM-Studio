@@ -18,6 +18,7 @@ from ..types import (
     ExportFormat,
     FoundVm,
     Hardware,
+    Keep,
     Limits,
     LostSnapshot,
     NewVm,
@@ -61,10 +62,16 @@ class Creation:
         return lambda task: clone.run(self._conn, plan, task)
 
     def prepare_export(
-        self, uuid: str, dest: Path, *, live: bool = False, fmt: ExportFormat = "ova"
+        self,
+        uuid: str,
+        dest: Path,
+        *,
+        live: bool = False,
+        fmt: ExportFormat = "ova",
+        keep: Keep | None = None,
     ) -> Callable[[Task], dict[str, Any]]:
         """Check an export to dest now; the returned job writes it."""
-        return export.prepare(self._conn, uuid, dest, live=live, fmt=fmt)
+        return export.prepare(self._conn, uuid, dest, live=live, fmt=fmt, keep=keep)
 
 
 @facet

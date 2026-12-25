@@ -155,7 +155,14 @@ export function BackupsDialog({ vm, onRestore, onClose }: Props) {
                         })}
                       </td>
                       <td>{formatSize(b.size)}</td>
-                      <td>{t(b.scheduled ? "backups.scheduled" : "backups.byHand")}</td>
+                      <td>
+                        {t(b.scheduled ? "backups.scheduled" : "backups.byHand")}
+                        {b.missing.map((what) => (
+                          <span key={what} className="backups-missing">
+                            {t(`backups.missing.${what}`)}
+                          </span>
+                        ))}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

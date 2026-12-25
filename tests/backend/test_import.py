@@ -14,10 +14,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from kvmstudio.app import create_app
-from kvmstudio.backend.common import appliance, foreign, ovf, qemu_img
+from kvmstudio.backend.common import appliance, foreign, ova, ovf, qemu_img
 from kvmstudio.backend.errors import BackendError
 from kvmstudio.backend.linux.connection import LibvirtConnection
+from kvmstudio.backend.types import Kept, StateKind
 from kvmstudio.config import Config
+from kvmstudio.services.tasks import Task
 
 from .conftest import TOKEN
 
@@ -196,6 +198,67 @@ def test_our_own_export_comes_back(tmp_path: Path) -> None:
     assert disk.exists()
 
 
+def backup(folder: Path, **changes: Any) -> Path:
+    """An archive as a backup makes it, with what brings the VM back as it was."""
+    disk = image(folder, "d.qcow2", "qcow2")
+
+    def keep(work: Path) -> Kept:
+        files: dict[StateKind, Path] = {"firmware": work / "a", "tpm": work / "b"}
+        for kind, file in files.items():
+            file.write_bytes(kind.encode() * 100)
+        values: dict[str, Any] = {
+            "profile": "windows11", "disk_bus": "nvme", "tpm": True, "files": files,
+            "nics": [("virtio", "52:54:00:00:00:01"), ("e1000e", "52:54:00:00:00:02")],
+        }  # fmt: skip
+        return Kept(**{**values, **changes})
+
+    def describe(disks: list[ovf.OvfDisk], kept: Kept | None) -> bytes:
+        vm = ovf.OvfVm("Srv", "windows", 2, 4096, True, False, disks, ["LAN", "DMZ"])
+        return ovf.build(vm, kept)
+
+    file = folder / "backup.ova"
+    ova.write(Task("t", "x"), "Srv", [ova.Source(disk, "qcow2", 4194304)], describe, file,
+              keep=keep)  # fmt: skip
+    return file
+
+
+def test_a_backup_says_all_of_its_vm(tmp_path: Path) -> None:
+    file = backup(tmp_path)
+    assert file.stat().st_mode & 0o077 == 0
+    found = appliance.read(file)
+    assert (found.profile, found.disk_bus, found.tpm) == ("windows11", "nvme", True)
+    assert [(n.model, n.mac) for n in found.nics] == [
+        ("virtio", "52:54:00:00:00:01"), ("e1000e", "52:54:00:00:00:02"),
+    ]  # fmt: skip
+    assert len(found.sums) == 3
+    assert found.warnings == []
+    out = tmp_path / "out"
+    for kind, kept in found.state.items():
+        appliance.verify(kept, found.sums[kept.name], lambda _n: None)
+        appliance.extract(kept, out)
+        assert out.read_bytes() == kind.encode() * 100
+
+
+def test_a_backup_that_was_changed_brings_nothing_unexpected(tmp_path: Path) -> None:
+    strange = {
+        "profile": "../x", "disk_bus": "usb", "nics": [("x", "01:00:5e:00:00:01"), ("", "\"")],
+    }  # fmt: skip
+    found = appliance.read(backup(tmp_path, **strange))
+    assert (found.profile, found.disk_bus) == ("windows10", None)
+    assert [(n.model, n.mac) for n in found.nics] == [("e1000e", ""), ("e1000e", "")]
+    kept = Kept("other", "sata", False, [], {})
+    vm = ovf.OvfVm("Srv", "linux", 1, 512, True, False, [ovf.OvfDisk("d.qcow2", 1, 1)], [])
+    text = ovf.build(vm, kept).decode()
+    outside = '<State xmlns="https://github.com/rm-networks/kvm-studio/ns/1.0" kind="tpm" '
+    outside += 'fileRef="out"/></kvmstudio:BackupSection>'
+    text = text.replace("</kvmstudio:BackupSection>", outside)
+    (tmp_path / "secret").write_text("x")
+    for href in ("../secret", "/etc/passwd"):
+        file = f'<ovf:File ovf:href="{href}" ovf:id="out"/></ovf:References>'
+        (tmp_path / "v.ovf").write_text(text.replace("</ovf:References>", file))
+        assert refused(tmp_path / "v.ovf") == "import.unsupported_disk"
+
+
 @pytest.fixture
 def http(lib_config: Config, conn: LibvirtConnection) -> TestClient:
     app = create_app(lib_config, conn, TOKEN, mode="web")
@@ -241,6 +304,34 @@ def test_an_appliance_becomes_a_vm(
     assert path.read_bytes() == before
     log = http.get("/api/activity").json()
     assert ("vm.import", "Web", None) in [(e["kind"], e["target"], e["error"]) for e in log]
+
+
+def test_a_backup_comes_back_with_its_addresses(
+    http: TestClient, conn: LibvirtConnection, tmp_path: Path
+) -> None:
+    path = str(backup(tmp_path))
+    plan = http.post("/api/import/plan", json={"path": path}).json()
+    assert (plan["tpm"], plan["disk_bus"]) == (True, "nvme")
+    body = {
+        "path": path, "name": "Back", "profile": plan["profile"], "vcpus": 1, "memory_mib": 512,
+        "uefi": True, "tpm": True, "disk_bus": "sata",
+        "nics": [{**nic, "network": "default"} for nic in plan["nics"]],
+    }  # fmt: skip
+    task = finish(http, body)
+    assert task["state"] == "done", task
+    uuid = task["result"]["uuid"]
+    try:
+        # The test driver keeps neither: it is said, and the VM is there.
+        assert task["result"]["warnings"] == ["firmware_not_copied", "tpm_not_copied"]
+        nics = http.get(f"/api/vms/{uuid}/hardware").json()["nics"]
+        assert [n["mac"] for n in nics] == ["52:54:00:00:00:01", "52:54:00:00:00:02"]
+        # The VM is there: a second one takes other addresses.
+        again = http.post("/api/import/plan", json={"path": path}).json()
+        assert [n["mac"] for n in again["nics"]] == ["", ""]
+        clash = http.post("/api/import", json={**body, "name": "Again"})
+        assert clash.json()["error"]["code"] == "import.mac_used"
+    finally:
+        conn.run(lambda c: c.lookupByUUIDString(uuid).undefine())
 
 
 def test_a_failed_import_leaves_nothing(http: TestClient, tmp_path: Path, library: Path) -> None:

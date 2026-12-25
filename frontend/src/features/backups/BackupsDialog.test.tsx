@@ -8,7 +8,7 @@ const vm = { uuid: "u", name: "web", state: "shutoff" } as VmSummary;
 const FILE = "/mnt/usb/web/web-20261224-010203.ova";
 const found: VmBackups = {
   settings: { folder: "/mnt/usb", every: null, keep: 5 },
-  backups: [{ file: FILE, created: 1798070000, size: 2_000_000, scheduled: true }],
+  backups: [{ file: FILE, created: 1798070000, size: 2_000_000, scheduled: true, missing: [] }],
   free: 5_000_000_000,
 };
 

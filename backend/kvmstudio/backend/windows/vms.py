@@ -157,6 +157,12 @@ class Vms:
             return False
         return True
 
+    def tpm_state(self, uuid: str, dest: Path) -> bool | None:
+        return None  # no VM has a TPM here
+
+    def set_tpm_state(self, uuid: str, source: Path) -> bool:
+        return False
+
     def set_template(self, uuid: str, template: bool) -> None:
         not_running(self._runtime, uuid)
         with self._store.edit(uuid) as machine:

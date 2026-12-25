@@ -16,9 +16,11 @@ const plan: ImportPlan = {
   secure_boot: false,
   disks: [{ name: "d.vmdk", size: 1024 ** 3, capacity: 8 * 1024 ** 3 }],
   nics: [
-    { network: "VM Network", model: "vmxnet3" },
-    { network: "DMZ", model: "e1000e" },
+    { network: "VM Network", model: "vmxnet3", mac: "" },
+    { network: "DMZ", model: "e1000e", mac: "" },
   ],
+  tpm: false,
+  disk_bus: null,
   notes: "",
   warnings: ["no_manifest"],
   ignored: ["sound"],
@@ -95,9 +97,47 @@ describe("ImportDialog", () => {
         vcpus: 2,
         uefi: true,
         secure_boot: false,
+        tpm: false,
         disk_bus: "sata",
-        nics: [{ network: "kvmnet8", model: "vmxnet3" }],
+        nics: [{ network: "kvmnet8", model: "vmxnet3", mac: "" }],
       },
     ]);
+  });
+
+  it("brings a backup back as it was", async () => {
+    const mac = "52:54:00:00:00:01";
+    const backup = {
+      ...plan,
+      disk_bus: "virtio",
+      tpm: true,
+      nics: [
+        { network: "kvmnet1", model: "virtio", mac },
+        { network: "gone", model: "virtio", mac: "" },
+      ],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        Promise.resolve(
+          new Response(JSON.stringify(url === "/api/import/plan" ? backup : answers[url])),
+        ),
+      ),
+    );
+    render(
+      <ImportDialog
+        path="/data/vm.ova"
+        library={null}
+        initialFolder=""
+        taken={[]}
+        onImported={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    await screen.findByText(new RegExp(mac));
+    const value = (id: string) => (document.getElementById(id) as HTMLSelectElement).value;
+    expect([value("import-nic-0"), value("import-nic-1")]).toEqual(["kvmnet1", "kvmnet8"]);
+    expect(value("import-bus")).toBe("virtio");
+    // The host of this test has no TPM to give.
+    expect(screen.getByText(/TPM:|TPM :/)).toBeTruthy();
   });
 });

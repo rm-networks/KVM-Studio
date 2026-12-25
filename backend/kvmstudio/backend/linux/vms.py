@@ -16,7 +16,7 @@ from ...paths import rebased, resolve
 from .. import errors as e
 from ..common import qemu_img
 from ..types import CloseAction, DirectBoot, DomainSummary, PowerAction, VmFiles, VmRecord
-from . import domain_xml, firmware, iso_access
+from . import domain_xml, firmware, iso_access, tpm
 from .connection import LibvirtConnection, summarize
 from .disk_format import set_backing_store
 from .errors import facet, kind_of
@@ -336,6 +336,12 @@ class Vms:
 
     def set_firmware_variables(self, uuid: str, source: Path) -> bool:
         return firmware.import_variables(self._conn, uuid, source)
+
+    def tpm_state(self, uuid: str, dest: Path) -> bool | None:
+        return tpm.export_state(self._conn, uuid, dest)
+
+    def set_tpm_state(self, uuid: str, source: Path) -> bool:
+        return tpm.import_state(self._conn, uuid, source)
 
     def set_template(self, uuid: str, template: bool) -> None:
         def op(c: libvirt.virConnect) -> list[Path]:

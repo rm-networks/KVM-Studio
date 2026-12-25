@@ -37,6 +37,12 @@ class ImportDisk(BaseModel):
 class ImportNic(BaseModel):
     network: str
     model: str
+    # Its address in a backup; "" when it has none, or when a VM here uses it.
+    mac: str
+
+
+class ImportNicChoice(NicChoice):
+    mac: str = Field(default="", pattern=r"^([0-9a-f][02468ace](:[0-9a-f]{2}){5})?$")
 
 
 class ImportPlan(BaseModel):
@@ -50,6 +56,9 @@ class ImportPlan(BaseModel):
     vcpus: int
     uefi: bool
     secure_boot: bool
+    tpm: bool
+    # Kept by a backup; None for what other software made.
+    disk_bus: DiskBus | None
     disks: list[ImportDisk]
     nics: list[ImportNic]
     notes: str
@@ -68,8 +77,9 @@ class ImportRequest(BaseModel):
     vcpus: int = Field(ge=1, le=512)
     uefi: bool
     secure_boot: bool = False
+    tpm: bool = False
     disk_bus: DiskBus = "sata"
-    nics: list[NicChoice] = []
+    nics: list[ImportNicChoice] = []
 
 
 def _path(given: str) -> Path:
@@ -82,6 +92,7 @@ def _path(given: str) -> Path:
 async def plan(ctx: Context, body: ImportSource) -> ImportPlan:
     """Reads the file; nothing is made."""
     found = await run_in_threadpool(ctx.backend.storage.read_appliance, _path(body.path))
+    used = await run_in_threadpool(importing.addresses, ctx.backend)
     return ImportPlan(
         name=found.name,
         profile=found.profile,
@@ -90,8 +101,13 @@ async def plan(ctx: Context, body: ImportSource) -> ImportPlan:
         vcpus=found.vcpus,
         uefi=found.uefi,
         secure_boot=found.secure_boot,
+        tpm=found.tpm,
+        disk_bus=found.disk_bus,
         disks=[ImportDisk(name=d.name, size=d.size, capacity=d.capacity) for d in found.disks],
-        nics=[ImportNic(network=n.network, model=n.model) for n in found.nics],
+        nics=[
+            ImportNic(network=n.network, model=n.model, mac="" if n.mac in used else n.mac)
+            for n in found.nics
+        ],
         notes=found.notes,
         warnings=found.warnings,
         ignored=found.ignored,
@@ -111,7 +127,8 @@ async def start(ctx: Context, request: Request, body: ImportRequest) -> TaskInfo
         uefi=body.uefi,
         secure_boot=body.secure_boot,
         disk_bus=body.disk_bus,
-        nics=[model.NicChoice(n.network, n.model) for n in body.nics],
+        nics=[model.NicChoice(n.network, n.model, n.mac) for n in body.nics],
+        tpm=body.tpm,
     )
     job = await run_in_threadpool(
         importing.prepare, ctx.backend, ctx.config, _path(body.path), choices

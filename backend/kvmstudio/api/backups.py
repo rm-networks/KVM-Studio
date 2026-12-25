@@ -25,6 +25,7 @@ class BackupFile(BaseModel):
     created: float
     size: int
     scheduled: bool
+    missing: list[str]
 
 
 class VmBackups(BaseModel):

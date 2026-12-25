@@ -20,6 +20,7 @@ import { formatSize } from "../../i18n/units";
 import { NetworkOptions } from "../../components/NetworkOptions";
 import { freeName } from "./freeName";
 import { isValidName } from "../library/names";
+import { useWarnings } from "../pve/useWarnings";
 import "./ImportDialog.css";
 
 interface Props {
@@ -39,6 +40,7 @@ const asError = (err: unknown) =>
 export function ImportDialog({ path, library, initialFolder, taken, onImported, onClose }: Props) {
   const { t } = useTranslation();
   const { track } = useTasks();
+  const warn = useWarnings();
   const [plan, setPlan] = useState<ImportPlan | null>(null);
   const [host, setHost] = useState<HostCapabilities | null>(null);
   const [profiles, setProfiles] = useState<ProfileInfo[]>([]);
@@ -59,7 +61,8 @@ export function ImportDialog({ path, library, initialFolder, taken, onImported, 
         setHost(caps);
         setProfiles(known);
         setNetworks(nets);
-        setPlugs(found.nics.map(() => wired));
+        // A backup goes back to its own networks, where they are still there.
+        setPlugs(found.nics.map((c) => nets.find((n) => n.name === c.network)?.name ?? wired));
         setDraft({
           name: freeName(found.name, taken),
           folder: initialFolder,
@@ -68,7 +71,8 @@ export function ImportDialog({ path, library, initialFolder, taken, onImported, 
           vcpus: Math.min(found.vcpus, caps.cpus),
           uefi: found.uefi && caps.uefi,
           secure_boot: found.secure_boot && caps.secure_boot,
-          disk_bus: "sata",
+          tpm: found.tpm && caps.tpm,
+          disk_bus: caps.disk_buses.find((bus) => bus === found.disk_bus) ?? "sata",
         });
       },
       (err: unknown) => !gone && setError(asError(err)),
@@ -91,13 +95,14 @@ export function ImportDialog({ path, library, initialFolder, taken, onImported, 
     setError(null);
     const nics = plan.nics.flatMap((nic, i) => {
       const network = plugs[i];
-      return network ? [{ network, model: nic.model as "e1000e" }] : [];
+      return network ? [{ network, model: nic.model as "e1000e", mac: nic.mac }] : [];
     });
     const { name } = draft;
     api.importAppliance({ ...draft, path, nics }).then(
       (task) => {
         track(task, t("import.task", { name }), t("import.done", { name }), (end) => {
           if (end.state === "done") onImported(String(end.result.uuid), name);
+          warn(name, end);
         });
         onClose();
       },
@@ -249,6 +254,11 @@ export function ImportDialog({ path, library, initialFolder, taken, onImported, 
                       {t("import.was", { network: nic.network })}
                     </span>
                   )}
+                  {plan.disk_bus && (
+                    <span className="muted import-note">
+                      {nic.mac ? t("import.macKept", { mac: nic.mac }) : t("import.macNew")}
+                    </span>
+                  )}
                 </div>,
               ];
             })}
@@ -264,7 +274,8 @@ export function ImportDialog({ path, library, initialFolder, taken, onImported, 
               {t("import.ignored", { devices: [...new Set(plan.ignored)].join(", ") })}
             </p>
           )}
-          <p className="muted">{t("import.hint")}</p>
+          {plan.tpm && !draft.tpm && <p className="muted">{t("import.noTpm")}</p>}
+          <p className="muted">{t(plan.disk_bus ? "import.backupHint" : "import.hint")}</p>
         </>
       )}
     </Dialog>

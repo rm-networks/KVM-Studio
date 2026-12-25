@@ -112,6 +112,9 @@ class Storage:
     def read_appliance(self, path: Path) -> Appliance:
         return appliance.read(path)
 
+    def extract_foreign(self, file: ForeignDisk, dest: Path) -> None:
+        appliance.extract(file, dest)
+
     def verify_foreign(
         self, disk: ForeignDisk, expected: tuple[str, str], on_read: Callable[[int], None]
     ) -> None:

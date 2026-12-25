@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Literal, cast, get_args
 
 from ..backend import Backend, BackendError
-from ..backend.types import VmRecord
+from ..backend.types import Kept, StateKind, VmRecord
 from ..config import Config
 from ..errors import ApiException
 from ..paths import in_iso_library, resolve
@@ -52,6 +52,8 @@ class Backup:
     size: int
     # Made by the schedule: one of those that make room for the next.
     scheduled: bool
+    # What it lacks: "firmware" (the UEFI variables), "tpm".
+    missing: tuple[str, ...] = ()
 
 
 def settings_of(metadata: dict[str, str]) -> Settings:
@@ -102,7 +104,11 @@ def _described(file: Path, uuid: str) -> Backup | None:
         if note["uuid"] != uuid:
             return None
         return Backup(
-            str(file), float(note["created"]), file.stat().st_size, bool(note["scheduled"])
+            str(file),
+            float(note["created"]),
+            file.stat().st_size,
+            bool(note["scheduled"]),
+            tuple(kind for kind in get_args(StateKind) if kind in note.get("missing", ())),
         )
     except (OSError, ValueError, KeyError, TypeError):
         return None
@@ -143,6 +149,30 @@ def _delete(path: Path) -> None:
         raise ApiException(409, "backup.not_deleted", str(exc)) from exc
 
 
+def _kept(backend: Backend, uuid: str, folder: Path, missing: list[str]) -> Kept:
+    options, hardware = backend.options.get(uuid), backend.hardware.get(uuid)
+    files: dict[StateKind, Path] = {}
+    readers: list[tuple[StateKind, Callable[[str, Path], bool | None]]] = [
+        ("firmware", backend.vms.firmware_variables),
+        ("tpm", backend.vms.tpm_state),
+    ]
+    for kind, read in readers:
+        path = folder / f"state-{kind}"
+        path.touch(mode=0o600)
+        got = read(uuid, path)
+        if got:
+            files[kind] = path
+        elif got is False:
+            missing.append(kind)
+    return Kept(
+        profile=options.profile or "other",
+        disk_bus=hardware.disks[0].bus if hardware.disks else "",
+        tpm=options.tpm,
+        nics=[(nic.model, nic.mac) for nic in hardware.nics],
+        files=files,
+    )
+
+
 Job = Callable[[Task], dict[str, Any]]
 
 
@@ -166,14 +196,18 @@ def prepare(
     file = folder / f"{_stem(name)}-{datetime.fromtimestamp(created):%Y%m%d-%H%M%S}.ova"
     if file.exists():
         raise ApiException(409, "export.exists", f"{file} already exists")
-    write = backend.creation.prepare_export(uuid, file, live=True)
+    missing: list[str] = []
+    write = backend.creation.prepare_export(
+        uuid, file, live=True, keep=lambda work: _kept(backend, uuid, work, missing)
+    )
 
     def job(task: Task) -> dict[str, Any]:
         task.source, task.destination = name, str(folder)
         folder.mkdir(exist_ok=True)
         try:
             write(task)
-            note = {"uuid": uuid, "name": name, "created": created, "scheduled": scheduled}
+            note = {"uuid": uuid, "name": name, "created": created, "scheduled": scheduled,
+                    "missing": missing}  # fmt: skip
             _note(file).write_text(json.dumps(note, ensure_ascii=False), encoding="utf-8")
         except BaseException:
             with contextlib.suppress(OSError):
@@ -192,10 +226,11 @@ def prepare_check(backend: Backend, uuid: str, file: str) -> Job:
     """Read a whole backup again and compare it with the digests it holds."""
     path = one(backend, uuid, file)
     appliance = backend.storage.read_appliance(path)
-    missing = [d.name for d in appliance.disks if d.name not in appliance.sums]
+    held = [*appliance.disks, *appliance.state.values()]
+    missing = [d.name for d in held if d.name not in appliance.sums]
     if missing:
         raise ApiException(409, "backup.no_digest", ", ".join(missing))
-    total = sum(d.size for d in appliance.disks) or 1
+    total = sum(d.size for d in held) or 1
 
     def job(task: Task) -> dict[str, Any]:
         task.source, done = path.name, 0
@@ -206,7 +241,7 @@ def prepare_check(backend: Backend, uuid: str, file: str) -> Job:
             task.measure("checking", done, total)
             task.report(done / total, path.name)
 
-        for disk in appliance.disks:
+        for disk in held:
             backend.storage.verify_foreign(disk, appliance.sums[disk.name], on_read)
         return {"path": str(path)}
 

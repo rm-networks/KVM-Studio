@@ -4061,6 +4061,8 @@ export interface components {
       size: number;
       /** Scheduled */
       scheduled: boolean;
+      /** Missing */
+      missing: string[];
     };
     /** BackupSettings */
     BackupSettings: {
@@ -5106,6 +5108,23 @@ export interface components {
       network: string;
       /** Model */
       model: string;
+      /** Mac */
+      mac: string;
+    };
+    /** ImportNicChoice */
+    ImportNicChoice: {
+      /** Network */
+      network: string;
+      /**
+       * Model
+       * @enum {string}
+       */
+      model: "virtio" | "e1000e" | "rtl8139" | "vmxnet3";
+      /**
+       * Mac
+       * @default
+       */
+      mac: string;
     };
     /**
      * ImportPlan
@@ -5126,6 +5145,10 @@ export interface components {
       uefi: boolean;
       /** Secure Boot */
       secure_boot: boolean;
+      /** Tpm */
+      tpm: boolean;
+      /** Disk Bus */
+      disk_bus: ("virtio" | "scsi" | "sata" | "nvme" | "ide") | null;
       /** Disks */
       disks: components["schemas"]["ImportDisk"][];
       /** Nics */
@@ -5169,6 +5192,11 @@ export interface components {
        */
       secure_boot: boolean;
       /**
+       * Tpm
+       * @default false
+       */
+      tpm: boolean;
+      /**
        * Disk Bus
        * @default sata
        * @enum {string}
@@ -5178,7 +5206,7 @@ export interface components {
        * Nics
        * @default []
        */
-      nics: components["schemas"]["NicChoice"][];
+      nics: components["schemas"]["ImportNicChoice"][];
     };
     /** ImportResult */
     ImportResult: {

@@ -563,7 +563,8 @@
       "unsafe_disk": "Ce disque n'est pas complet ou renvoie à d'autres fichiers : exportez-le en un seul fichier.",
       "damaged": "Le fichier est abîmé : il ne correspond pas à ses sommes de contrôle. Copiez-le de nouveau.",
       "no_space": "L'espace libre ne suffit pas pour cette machine virtuelle.",
-      "failed": "Le disque n'a pas pu être converti."
+      "failed": "Le disque n'a pas pu être converti.",
+      "mac_used": "Une autre machine virtuelle a déjà l'adresse de cette carte réseau."
     },
     "lab": {
       "empty": "Aucune machine virtuelle dans ce dossier.",
@@ -2272,7 +2273,11 @@
     "warning": {
       "disk_only": "Un disque seul ne décrit pas sa machine virtuelle : vérifiez le système, la mémoire et le firmware.",
       "no_manifest": "Ce fichier n'a pas de sommes de contrôle : une copie abîmée ne peut pas être détectée."
-    }
+    },
+    "macKept": "garde son adresse {{mac}}",
+    "macNew": "prend une nouvelle adresse : une machine d'ici a déjà l'ancienne",
+    "noTpm": "Cet ordinateur ne peut pas émuler de TPM : la machine revient sans le sien.",
+    "backupHint": "Cette sauvegarde de {{app}} ramène la machine telle qu'elle était, réglages UEFI et TPM compris. Le fichier est seulement lu."
   },
   "lab": {
     "start": "Démarrer les machines",
@@ -2313,12 +2318,16 @@
     "free": "{{size}} libres dans ce dossier.",
     "absent": "Ce dossier n'est pas accessible : le disque est peut-être débranché.",
     "offFirst": "Éteignez la machine virtuelle pour la sauvegarder.",
-    "hint": "Une sauvegarde est une copie entière, au format OVA. Choisissez un dossier sur un autre disque. La restauration crée une nouvelle machine, sans toucher à celle-ci. L'état de la puce TPM et les variables UEFI ne sont pas sauvegardés.",
+    "hint": "Une sauvegarde est une copie entière, au format OVA, avec les réglages UEFI et le TPM. Choisissez un dossier sur un autre disque. Restaurer crée une nouvelle machine et ne touche pas à celle-ci. Protégez les sauvegardes d'un Windows chiffré : elles contiennent la clé de son TPM.",
     "task": "Sauvegarde de {{name}}",
     "done": "{{name}} est sauvegardée",
     "checking": "Vérification d'une sauvegarde de {{name}}",
     "intact": "La sauvegarde de {{name}} est intacte",
-    "deleteIntro": "Supprimer définitivement cette sauvegarde ?"
+    "deleteIntro": "Supprimer définitivement cette sauvegarde ?",
+    "missing": {
+      "firmware": "sans les réglages UEFI",
+      "tpm": "sans le TPM"
+    }
   },
   "keyring": {
     "remember": "Retenir le mot de passe",

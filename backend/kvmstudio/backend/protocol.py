@@ -46,6 +46,7 @@ from .types import (
     HostNetwork,
     HostUsage,
     IsoAccess,
+    Keep,
     KvmState,
     Limits,
     LostSnapshot,
@@ -165,6 +166,13 @@ class VmsFacet(Protocol):
     def set_firmware_variables(self, uuid: str, source: Path) -> bool:
         """Give a VM that never ran these variables; False when its firmware cannot use them."""
 
+    def tpm_state(self, uuid: str, dest: Path) -> bool | None:
+        """Write the state of the TPM to dest; None without any yet, False when it cannot
+        be read."""
+
+    def set_tpm_state(self, uuid: str, source: Path) -> bool:
+        """Give the TPM of a VM that never ran this state; False when it cannot use it."""
+
     def set_template(self, uuid: str, template: bool) -> None:
         """Make a shut-off VM without snapshots a template, its disks read only, or back."""
 
@@ -230,6 +238,9 @@ class StorageFacet(Protocol):
     def read_appliance(self, path: Path) -> Appliance:
         """The VM an OVA, an OVF or a lone disk image describes; Invalid if it cannot be used."""
 
+    def extract_foreign(self, file: ForeignDisk, dest: Path) -> None:
+        """A file of an appliance as it is, for this account only."""
+
     def verify_foreign(
         self, disk: ForeignDisk, expected: tuple[str, str], on_read: Callable[[int], None]
     ) -> None:
@@ -255,11 +266,18 @@ class CreationFacet(Protocol):
         """Check a clone now; the returned job copies the files, as a task."""
 
     def prepare_export(
-        self, uuid: str, dest: Path, *, live: bool = False, fmt: ExportFormat = "ova"
+        self,
+        uuid: str,
+        dest: Path,
+        *,
+        live: bool = False,
+        fmt: ExportFormat = "ova",
+        keep: Keep | None = None,
     ) -> Callable[[Task], dict[str, Any]]:
         """Check an export to dest now; the returned job writes it.
 
         live: a running VM too, as it is when the job starts (`live_backup`).
+        keep: what an OVA holds besides, for a VM that comes back as it was.
         """
 
 

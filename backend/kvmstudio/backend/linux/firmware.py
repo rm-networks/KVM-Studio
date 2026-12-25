@@ -1,23 +1,20 @@
 """The UEFI variables of a VM, given to or taken from another host as a raw image.
 
 They hold the boot entries: a system that only registered itself there does
-not start with fresh ones. Once a VM ran, its file belongs to QEMU; libvirt
-then reads it for us, through a storage pool that only lives for that.
+not start with fresh ones. Once a VM ran, its file belongs to QEMU.
 """
 
 from __future__ import annotations
 
 import contextlib
 import os
-import secrets
 import tempfile
 from pathlib import Path
 
 import libvirt
-from lxml import etree
 
 from ..common import qemu_img
-from . import domain_xml
+from . import domain_xml, hidden_files
 from .connection import LibvirtConnection
 
 
@@ -32,32 +29,6 @@ def _variables(conn: LibvirtConnection, uuid: str) -> tuple[Path, str, str | Non
     if nvram is None or not path:
         return None
     return Path(path), nvram.get("format", "raw"), nvram.get("template")
-
-
-def _through_libvirt(conn: LibvirtConnection, path: Path, dest: Path) -> None:
-    def op(c: libvirt.virConnect) -> None:
-        pool = None
-        try:
-            volume = c.storageVolLookupByPath(str(path))
-        except libvirt.libvirtError:
-            root = etree.Element("pool", type="dir")
-            etree.SubElement(root, "name").text = f"kvmstudio-{secrets.token_hex(6)}"
-            target = etree.SubElement(root, "target")
-            etree.SubElement(target, "path").text = str(path.parent)
-            pool = c.storagePoolCreateXML(etree.tostring(root).decode(), 0)
-        try:
-            if pool is not None:
-                volume = pool.storageVolLookupByName(path.name)
-            stream = c.newStream(0)
-            volume.download(stream, 0, 0, 0)  # type: ignore[attr-defined]  # missing from the stubs
-            with dest.open("wb") as out:
-                stream.recvAll(lambda _s, data, _o: out.write(data), None)  # type: ignore[attr-defined]
-            stream.finish()  # type: ignore[attr-defined]
-        finally:
-            if pool is not None:
-                pool.destroy()  # transient: nothing of it stays
-
-    conn.run(op)
 
 
 def export_variables(conn: LibvirtConnection, uuid: str, dest: Path) -> bool | None:
@@ -76,8 +47,8 @@ def export_variables(conn: LibvirtConnection, uuid: str, dest: Path) -> bool | N
         source = path
         try:
             if not os.access(path, os.R_OK):
-                source = Path(tmp) / "variables"
-                _through_libvirt(conn, path, source)
+                source = copy = Path(tmp) / "variables"
+                conn.run(lambda c: hidden_files.read(c, path, copy))
             qemu_img.convert(source, fmt, dest, "raw")
         except (libvirt.libvirtError, qemu_img.QemuImgError, OSError):
             dest.unlink(missing_ok=True)

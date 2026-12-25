@@ -11,10 +11,11 @@ from typing import Any
 
 from ..backend import Backend
 from ..backend.profiles import DiskBus
-from ..backend.types import NewVm, NicChoice
+from ..backend.types import NewVm, NicChoice, StateKind
 from ..config import Config
 from ..errors import ApiException
 from ..paths import library_root
+from .copies import NO_FIRMWARE, NO_TPM
 from .library import check_folder
 from .tasks import Task
 
@@ -30,6 +31,13 @@ class ImportChoices:
     secure_boot: bool
     disk_bus: DiskBus
     nics: list[NicChoice] = field(default_factory=list)
+    tpm: bool = False
+
+
+def addresses(backend: Backend) -> set[str]:
+    """Those of the network cards of the VMs here: two never share one."""
+    uuids = [vm.uuid for vm in backend.vms.summaries()]
+    return {nic.mac.lower() for uuid in uuids for nic in backend.hardware.get(uuid).nics}
 
 
 def prepare(
@@ -49,6 +57,9 @@ def prepare(
         raise ApiException(409, "vm.exists", f"{choices.name} already exists")
     if vm_dir.exists():
         raise ApiException(409, "library.exists", f"{vm_dir} already exists")
+    macs = [nic.mac for nic in choices.nics if nic.mac]
+    if len(set(macs)) < len(macs) or addresses(backend) & set(macs):
+        raise ApiException(409, "import.mac_used", "a network card address is used already")
     needed, free = sum(d.size for d in appliance.disks), shutil.disk_usage(parent).free
     if needed > free:
         raise ApiException(409, "import.no_space", f"{needed} bytes to copy, {free} bytes free")
@@ -81,20 +92,44 @@ def prepare(
                     nics=choices.nics,
                     uefi=choices.uefi,
                     secure_boot=choices.secure_boot,
+                    tpm=choices.tpm,
                 ),
             )
             if appliance.notes:
                 backend.hardware.set_notes(uuid, appliance.notes)
+            warnings = _bring_back(uuid)
         except BaseException:
             if uuid is not None:
                 with contextlib.suppress(Exception):
                     backend.vms.undefine(uuid, delete_nvram=True)
             shutil.rmtree(vm_dir, ignore_errors=True)
             raise
-        return {"uuid": uuid, "name": choices.name}
+        return {"uuid": uuid, "name": choices.name, "warnings": warnings}
+
+    def _bring_back(uuid: str) -> list[str]:
+        """The UEFI variables and the TPM of a backup; what could not be, for the person to know."""
+        missing = []
+        if choices.uefi and not _given("firmware", backend.vms.set_firmware_variables, uuid):
+            missing.append(NO_FIRMWARE)
+        if choices.tpm and not _given("tpm", backend.vms.set_tpm_state, uuid):
+            missing.append(NO_TPM)
+        return missing
+
+    def _given(kind: StateKind, give: Callable[[str, Path], bool], uuid: str) -> bool:
+        """True without anything to give: nothing was promised."""
+        kept = appliance.state.get(kind)
+        if kept is None:
+            return True
+        file = vm_dir / f".{kind}"
+        try:
+            backend.storage.extract_foreign(kept, file)
+            return give(uuid, file)
+        finally:
+            file.unlink(missing_ok=True)
 
     def _verify(task: Task) -> None:
-        listed = [d for d in appliance.disks if d.name in appliance.sums]
+        held = [*appliance.disks, *appliance.state.values()]
+        listed = [d for d in held if d.name in appliance.sums]
         total, done = sum(d.size for d in listed), 0
 
         def on_read(count: int) -> None:

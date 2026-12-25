@@ -68,6 +68,17 @@ def test_a_backup_is_made_listed_and_deleted(lab: Lab, tmp_path: Path) -> None:
     assert [p.name for p in (folder / "Serveur").iterdir()] == ["note.txt"]
 
 
+def test_what_a_backup_lacks_is_said(
+    lab: Lab, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    uuid = lab.add("", "a")
+    url = f"/api/vms/{uuid}/backups"
+    _choose(lab, uuid, tmp_path / "b")
+    monkeypatch.setattr(lab.backend.vms, "tpm_state", lambda *_args: False)
+    assert _finish(lab, lab.http.post(url))["state"] == "done"
+    assert lab.http.get(url).json()["backups"][0]["missing"] == ["tpm"]
+
+
 def test_only_a_backup_can_be_reached(lab: Lab, tmp_path: Path) -> None:
     uuid = lab.add("", "a")
     url = f"/api/vms/{uuid}/backups"
@@ -95,7 +106,7 @@ def test_a_damaged_backup_is_found(lab: Lab, tmp_path: Path) -> None:
     file = folder / "a" / "a-20261224-010203.ova"
     file.parent.mkdir()
 
-    def describe(disks: Any) -> bytes:
+    def describe(disks: Any, _kept: Any) -> bytes:
         return ovf.build(ovf.OvfVm("a", "linux", 1, 512, False, False, disks, []))
 
     ova.write(Task("t", "x"), "a", [ova.Source(disk, "qcow2", 3_000_320)], describe, file)

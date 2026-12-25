@@ -21,7 +21,7 @@ from ..common import ova, ovf, qemu_img
 from ..common.disk_files import existing_disk, move_file
 from ..errors import Conflict, Denied, Failed, Invalid, NotFound, Unsupported
 from ..profiles import PROFILES, DiskBus
-from ..types import MAX_NICS, CloneKind, ExportFormat, NewVm
+from ..types import MAX_NICS, CloneKind, ExportFormat, Keep, Kept, NewVm
 from . import disk_images, live_copy
 from .networks import Networks
 from .runtime import Runtime, not_running_elsewhere
@@ -118,7 +118,7 @@ class Creation:
                 )
             )
             for nic in vm.nics:
-                mac = new_mac(self._store, machine)
+                mac = nic.mac or new_mac(self._store, machine)
                 machine.nics.append(Card(mac, nic.network, nic.model))
             # The disk first: an empty one lets the CD boot, an installed one is used.
             for device in (*machine.drives("disk")[:1], *machine.drives("cdrom")):
@@ -290,7 +290,13 @@ class Creation:
     # Export
 
     def prepare_export(
-        self, uuid: str, dest: Path, *, live: bool = False, fmt: ExportFormat = "ova"
+        self,
+        uuid: str,
+        dest: Path,
+        *,
+        live: bool = False,
+        fmt: ExportFormat = "ova",
+        keep: Keep | None = None,
     ) -> Callable[[Task], dict[str, Any]]:
         machine = self._store.get(uuid)
         running = self._runtime.active(uuid)
@@ -311,7 +317,7 @@ class Creation:
         ova.check_free(dest, fmt, sources)
         profile = PROFILES.get(machine.metadata.get("profile", ""), PROFILES["other"])
 
-        def describe(disks: list[ovf.OvfDisk]) -> bytes:
+        def describe(disks: list[ovf.OvfDisk], kept: Kept | None) -> bytes:
             return ovf.build(
                 ovf.OvfVm(
                     name=machine.name,
@@ -323,19 +329,20 @@ class Creation:
                     disks=disks,
                     networks=[card.network for card in machine.nics],
                     notes=machine.notes,
-                )
+                ),
+                kept,
             )
 
         def job(task: Task) -> dict[str, Any]:
             if not running or not sources:
-                return ova.write(task, machine.name, sources, describe, dest, fmt)
+                return ova.write(task, machine.name, sources, describe, dest, fmt, keep)
             disks = [(t, s.path, s.capacity) for t, s in zip(targets, sources, strict=True)]
             with live_copy.copies(self._runtime, uuid, disks, task) as made:
                 frozen = [
                     ova.Source(path, "qcow2", source.capacity)
                     for path, source in zip(made, sources, strict=True)
                 ]
-                return ova.write(task, machine.name, frozen, describe, dest, fmt)
+                return ova.write(task, machine.name, frozen, describe, dest, fmt, keep)
 
         return job
 

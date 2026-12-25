@@ -42,6 +42,7 @@ class NicSpec:
     network: str
     model: NicModel
     target: str  # host interface name, ks-<id>-<n>
+    mac: str = ""  # libvirt gives one
 
 
 @dataclass(slots=True)
@@ -169,6 +170,8 @@ def build_domain(spec: DomainSpec) -> str:
 
     for nic in spec.nics:
         el = _sub(devices, "interface", type="network")
+        if nic.mac:
+            _sub(el, "mac", address=nic.mac)
         _sub(el, "source", network=nic.network)
         _sub(el, "model", type=nic.model)
         _sub(el, "target", dev=nic.target)

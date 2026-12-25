@@ -13,19 +13,23 @@ import tarfile
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import get_args
 
 from lxml import etree
 
 from ...names import is_file_name
 from ..errors import Failed, Invalid, NotFound
-from ..profiles import NicModel
-from ..types import Appliance, ApplianceNic, ForeignDisk
+from ..profiles import PROFILES, DiskBus, NicModel
+from ..types import Appliance, ApplianceNic, ForeignDisk, StateKind
 from . import foreign
-from .ovf import OVF, RASD, VMW
+from .ovf import KEPT, OVF, RASD, VMW
 
 MAX_TEXT = 4 * 1024 * 1024
 MAX_MEMBERS = 1000
 MAX_DISKS = 32
+# Far more than the UEFI variables or the state of a TPM take.
+MAX_STATE = 16 * 1024 * 1024
+_MAC = re.compile(r"^[0-9a-f][02468ace](:[0-9a-f]{2}){5}$")
 _VBOX = "http://www.virtualbox.org/ovf/machine"
 _MANIFEST = re.compile(r"^\s*(SHA1|SHA256|SHA512)\s*\((.+)\)\s*=\s*([0-9a-fA-F]+)\s*$", re.I)
 
@@ -56,8 +60,13 @@ class _Files:
 
     def disk(self, name: str) -> ForeignDisk:
         fmt = foreign.FORMATS.get(Path(name).suffix.lower())
-        if not is_file_name(name) or fmt is None:
+        if fmt is None:
             raise Invalid("import.unsupported_disk", f"{name} is not a known disk image")
+        return self.file(name, fmt)
+
+    def file(self, name: str, fmt: str = "raw") -> ForeignDisk:
+        if not is_file_name(name):
+            raise Invalid("import.unsupported_disk", f"{name} is not a file name")
         if self.archive is not None:
             if name not in self.members:
                 raise Invalid("import.missing_file", f"{name} is missing from {self.archive.name}")
@@ -214,10 +223,44 @@ def _described(
     result.secure_boot = (
         result.uefi and firmware.get("bootoptions.efisecurebootenabled", "").lower() == "true"
     )
-    result.sums = {d.name: sums[d.name] for d in result.disks if d.name in sums}
-    if sums and len(result.sums) < len({d.name for d in result.disks}):
+    _kept(system, hrefs, files, result)
+    held = [*result.disks, *result.state.values()]
+    result.sums = {d.name: sums[d.name] for d in held if d.name in sums}
+    if sums and len(result.sums) < len({d.name for d in held}):
         result.warnings.append("no_manifest")
     return result
+
+
+def _kept(
+    system: etree._Element, hrefs: dict[str, etree._Element], files: _Files, result: Appliance
+) -> None:
+    """What our own backups say besides; anything unexpected there is left out."""
+    section = system.find(f"{{{KEPT}}}BackupSection")
+    if section is None:
+        return
+    if section.get("profile") in PROFILES:
+        result.profile = str(section.get("profile"))
+    result.disk_bus = next((b for b in get_args(DiskBus) if b == section.get("diskBus")), None)
+    result.tpm = section.get("tpm") == "true"
+    cards = section.findall(f"{{{KEPT}}}Card")
+    if len(cards) == len(result.nics):
+        for i, (nic, card) in enumerate(zip(result.nics, cards, strict=True)):
+            mac = str(card.get("mac") or "").lower()
+            result.nics[i] = ApplianceNic(
+                nic.network,
+                next((m for m in get_args(NicModel) if m == card.get("model")), nic.model),
+                mac if _MAC.fullmatch(mac) else "",
+            )
+    for state in section.iterfind(f"{{{KEPT}}}State"):
+        kind: StateKind | None = next(
+            (k for k in get_args(StateKind) if k == state.get("kind")), None
+        )
+        file = hrefs.get(str(state.get("fileRef") or ""))
+        if kind is None or file is None:
+            continue
+        found = files.file(_attr(file, "href"))
+        if 0 < found.size <= MAX_STATE:
+            result.state[kind] = found
 
 
 def _nic_model(name: str) -> NicModel:
@@ -272,6 +315,14 @@ def _disk(
     if _attr(file, "compression") not in ("", "identity") or _attr(file, "chunkSize"):
         raise Invalid("import.unsupported_disk", f"{_attr(file, 'href')} is compressed or split")
     return _checked(files.disk(_attr(file, "href")))
+
+
+def extract(file: ForeignDisk, dest: Path) -> None:
+    with file.path.open("rb") as stream:
+        stream.seek(file.offset or 0)
+        data = stream.read(file.size)
+    dest.touch(mode=0o600)
+    dest.write_bytes(data)
 
 
 def verify(disk: ForeignDisk, expected: tuple[str, str], on_read: Callable[[int], None]) -> None:
