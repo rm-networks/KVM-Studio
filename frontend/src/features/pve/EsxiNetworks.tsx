@@ -5,6 +5,7 @@ import { type ApiError, api, type EsxiNetwork, type PveServer } from "../../api/
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
+import { shownName } from "./address";
 import { asError } from "./useNode";
 
 /** The last VLAN is ESXi's own way to let them all through. */
@@ -178,7 +179,7 @@ export function EsxiNetworks({ server }: { server: PveServer }) {
           onConfirm={() => api.esxiDeleteNetwork(server.id, deleting.name).then(load)}
           onClose={() => setDeleting(null)}
         >
-          <p>{t("esxi.deleteNetworkConfirm", { name: deleting.name, host: server.host })}</p>
+          <p>{t("esxi.deleteNetworkConfirm", { name: deleting.name, host: shownName(server) })}</p>
         </ConfirmDialog>
       )}
     </>

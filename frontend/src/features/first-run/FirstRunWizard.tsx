@@ -1,4 +1,3 @@
-import { CircleCheck, CircleX, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -9,12 +8,11 @@ import { LANGUAGE_NAMES, type Language, languages } from "../../i18n";
 import { folderPicker } from "../../platform/folders";
 import { isAbsolutePath } from "../../platform/paths";
 import { RestartPrompt } from "../preferences/PreferencesDialog";
+import { HostChecks } from "./HostChecks";
 import "./FirstRunWizard.css";
 
 const STEPS = ["welcome", "checks", "group", "locations", "mode", "networks", "done"] as const;
 type Step = (typeof STEPS)[number];
-
-const LEVEL_ICON = { ok: CircleCheck, warn: TriangleAlert, fail: CircleX } as const;
 
 interface Props {
   onClose: () => void;
@@ -94,6 +92,10 @@ export function FirstRunWizard({ onClose, onSaved }: Props) {
     setBusy(true);
     try {
       setGroup((await api.joinLibvirtGroup()).libvirt_group);
+      // Now that libvirt answers, it tells which networks are there.
+      const found = await api.setup();
+      setStatus(found);
+      setCreateNetworks(found.networks.some((n) => !n.exists));
     } catch (err) {
       notifyError(t("firstRun.group.failed"), err);
     } finally {
@@ -217,28 +219,7 @@ export function FirstRunWizard({ onClose, onSaved }: Props) {
         </>
       )}
 
-      {step === "checks" && status && (
-        <ul className="checklist">
-          {status.checks.map((c) => {
-            const Icon = LEVEL_ICON[c.level];
-            return (
-              <li key={c.id} className={`checklist-${c.level}`}>
-                <Icon aria-hidden />
-                <span>
-                  {t(`firstRun.check.${c.id}.${c.level}`, { detail: c.detail })}
-                  {c.level !== "ok" && (
-                    <small>
-                      {c.id === "kvm" && c.detail
-                        ? t(`errors.kvm.${c.detail}`)
-                        : t(`firstRun.check.${c.id}.hint`, { detail: c.detail })}
-                    </small>
-                  )}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      {step === "checks" && status && <HostChecks checks={status.checks} />}
 
       {step === "group" && group && (
         <>
@@ -246,7 +227,7 @@ export function FirstRunWizard({ onClose, onSaved }: Props) {
           <p className={group === "member" || group === "not_needed" ? "note" : "note note-warn"}>
             {t(`firstRun.group.state.${group}`, { user: status?.user })}
           </p>
-          {group === "not_member" && (
+          {(group === "not_member" || group === "relogin") && (
             <button
               type="button"
               className="button"

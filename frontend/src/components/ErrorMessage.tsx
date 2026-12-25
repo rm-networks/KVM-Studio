@@ -9,9 +9,11 @@ import "./ErrorMessage.css";
 interface Props {
   error: ApiError;
   onRetry?: () => void;
+  /** Opens what repairs it. */
+  onRepair?: () => void;
 }
 
-export function ErrorMessage({ error, onRetry }: Props) {
+export function ErrorMessage({ error, onRetry, onRepair }: Props) {
   const { t } = useTranslation();
   const text = useErrorText();
 
@@ -22,6 +24,11 @@ export function ErrorMessage({ error, onRetry }: Props) {
         <span>{text(error.code)}</span>
       </div>
       <ErrorReason error={error} />
+      {onRepair && (
+        <button type="button" className="button error-message-retry" onClick={onRepair}>
+          {t("errors.repair")}
+        </button>
+      )}
       {onRetry && (
         <button type="button" className="button error-message-retry" onClick={onRetry}>
           {t("errors.retry")}

@@ -5,6 +5,7 @@ import { ApiError, api, isEsxiId, type PveServer } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { useTasks } from "../../components/taskContext";
+import { shownName } from "./address";
 import { NodeFields } from "./NodeFields";
 import type { CopySource } from "./pveContext";
 import { type UnknownKey, unknownKey } from "./sshKey";
@@ -134,7 +135,7 @@ export function UploadDialog({ source, servers, initial, onDone, onClose }: Prop
                 >
                   {servers.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.host}
+                      {shownName(s)}
                     </option>
                   ))}
                 </select>

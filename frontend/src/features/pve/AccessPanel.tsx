@@ -12,6 +12,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { useNotifier } from "../../components/notifier";
+import { shownName } from "./address";
 import { asError } from "./useNode";
 
 const MIN_PASSWORD = 8;
@@ -395,7 +396,7 @@ export function AccessPanel({ server }: { server: PveServer }) {
           <p>
             {t(`access.removeConfirm.${removing.kind}`, {
               name: removing.name,
-              host: server.host,
+              host: shownName(server),
             })}
           </p>
         </ConfirmDialog>

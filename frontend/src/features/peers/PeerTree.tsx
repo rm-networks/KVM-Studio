@@ -11,10 +11,12 @@ import { useTranslation } from "react-i18next";
 import { peerScope, type PeerInfo, type VmSummary } from "../../api/client";
 import type { MenuEntry } from "../../components/menuModel";
 import { DRAG_TYPE, PEER_TYPE, SERVER_TYPE } from "../library/drag";
+import { LockMark } from "../library/LockMark";
 import { RowMenu } from "../library/RowMenu";
 import { StateDot } from "../library/StateDot";
 import { onRowKey } from "../library/treeKeys";
 import { VmContextMenu } from "../library/VmContextMenu";
+import { shownName } from "../pve/address";
 import { SilentNote } from "../pve/SilentNote";
 import { useResourcesLine } from "../vm/vmResources";
 import { peerMenu, usePeersContext } from "./peersContext";
@@ -92,7 +94,7 @@ export function PeerTree({
         };
         const id = peerScope(peer.id);
         const here = id === active;
-        const show = () => (peer.connected ? onOpen(id, peer.host) : peers.connect(peer));
+        const show = () => (peer.connected ? onOpen(id, shownName(peer)) : peers.connect(peer));
         const silent = peer.connected && peers.away.has(peer.id);
         const state = !peer.connected
           ? ` (${t("pve.disconnected")})`
@@ -133,7 +135,7 @@ export function PeerTree({
                 </span>
                 <MonitorSmartphone className="tree-icon" />
                 <span className="tree-label">
-                  {peer.host}
+                  {shownName(peer)}
                   {state}
                 </span>
               </div>
@@ -159,7 +161,7 @@ export function PeerTree({
                             e.dataTransfer.effectAllowed = "copy";
                           }}
                           style={{ paddingLeft: 38 + depth * 16 }}
-                          title={`${vm.name}, ${peer.host} (${t(vm.template ? "template.label" : `state.${vm.state}`)})${resources(vm)}`}
+                          title={`${vm.name}, ${shownName(peer)} (${t(vm.template ? "template.label" : `state.${vm.state}`)})${resources(vm)}`}
                           onClick={show}
                           onKeyDown={(e) => onRowKey(e, show)}
                         >
@@ -173,6 +175,7 @@ export function PeerTree({
                               </>
                             )}
                           </span>
+                          <LockMark lock={vm.lock} />
                           <span className="tree-label">{vm.name}</span>
                         </div>
                       </VmContextMenu>

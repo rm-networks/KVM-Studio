@@ -12,6 +12,7 @@ import {
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
+import { shownName } from "./address";
 import { asError } from "./useNode";
 
 interface Props {
@@ -277,7 +278,7 @@ export function NetworksPanel({ server, node }: Props) {
           onConfirm={() => api.pveApplyNetworks(server.id, node).finally(load)}
           onClose={close}
         >
-          <p>{t("pve.net.applyConfirm", { host: server.host })}</p>
+          <p>{t("pve.net.applyConfirm", { host: shownName(server) })}</p>
         </ConfirmDialog>
       )}
     </>

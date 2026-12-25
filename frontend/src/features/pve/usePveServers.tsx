@@ -14,6 +14,7 @@ import {
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { useNotifier } from "../../components/notifier";
 import { GuestFilesDialog } from "../files/GuestFilesDialog";
+import { shownName } from "./address";
 import { useAway } from "./away";
 import { CloneDialog } from "./CloneDialog";
 import { ConnectDialog } from "./ConnectDialog";
@@ -27,6 +28,7 @@ import {
   serverTab,
 } from "./pveContext";
 import { RemoteSnapshots } from "./RemoteSnapshots";
+import { ServerNameDialog } from "./ServerNameDialog";
 import { SettingsDialog } from "./SettingsDialog";
 import { UploadDialog } from "./UploadDialog";
 
@@ -35,7 +37,7 @@ const POLL_MS = 5000;
 type Pending =
   | { kind: "connect"; server?: PveServer; peer?: PeerInfo }
   | { kind: "create"; server: PveServer }
-  | { kind: "forget"; server: PveServer }
+  | { kind: "forget" | "rename"; server: PveServer }
   | { kind: "power"; remote: RemoteVm; action: "poweroff" | "reset" }
   | {
       kind: "settings" | "snapshots" | "files" | "clone" | "template" | "delete";
@@ -86,15 +88,15 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
     (server: PveServer) =>
       api.pveVms(server.id).then(
         (list) => {
-          answered(server.id, server.host);
+          answered(server.id, shownName(server));
           setVms((all) => new Map(all).set(server.id, list));
         },
         (err: unknown) => {
           if (err instanceof ApiError && err.code === "pve.signed_out") {
             reset(server.id);
             readServers();
-            notifyError(server.host, err);
-          } else failed(server.id, server.host, err);
+            notifyError(shownName(server), err);
+          } else failed(server.id, shownName(server), err);
         },
       ),
     [answered, failed, notifyError, readServers, reset],
@@ -144,9 +146,10 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
               void api.pveDisconnect(server.id).then(readServers, readServers);
             },
             forget: (server) => setPending({ kind: "forget", server }),
+            rename: (server) => setPending({ kind: "rename", server }),
             create: (server) => setPending({ kind: "create", server }),
             openTab: ({ server, vm }) => openTabRef.current(remoteTab(server.id, vm.vmid), vm.name),
-            openServer: (server) => openTabRef.current(serverTab(server.id), server.host),
+            openServer: (server) => openTabRef.current(serverTab(server.id), shownName(server)),
             power: (remote, action) => {
               if (action === "poweroff" || action === "reset")
                 setPending({ kind: "power", remote, action });
@@ -180,7 +183,7 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
         onConnected={(server) => {
           close();
           reset(server.id);
-          notify(t("pve.connected", { host: server.host }));
+          notify(t("pve.connected", { host: shownName(server) }));
           readServers();
         }}
         onClose={close}
@@ -257,7 +260,7 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
     dialogs = (
       <ConfirmDialog
         title={t("pve.forget")}
-        message={t("pve.forgetConfirm", { host: server.host })}
+        message={t("pve.forgetConfirm", { host: shownName(server) })}
         confirmLabel={t("pve.forget")}
         onCancel={close}
         onConfirm={() => {
@@ -267,6 +270,15 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
             .catch((err: unknown) => notifyError(t("pve.forget"), err))
             .finally(readServers);
         }}
+      />
+    );
+  } else if (pending?.kind === "rename") {
+    const { server } = pending;
+    dialogs = (
+      <ServerNameDialog
+        server={server}
+        onSubmit={(name) => api.pveRename(server.id, name).then(readServers)}
+        onClose={close}
       />
     );
   } else if (pending?.kind === "power") {
@@ -294,7 +306,7 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
         message={t(kind === "delete" ? "pve.deleteConfirm" : "pve.templateConfirm", {
           name: vm.name,
           vmid: vm.vmid,
-          host: server.host,
+          host: shownName(server),
         })}
         confirmLabel={t(kind === "delete" ? "pve.deleteTitle" : "pve.convert")}
         danger={kind === "delete"}

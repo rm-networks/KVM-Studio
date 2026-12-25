@@ -18,6 +18,8 @@ import { VmActionsProvider } from "../features/vm/VmActions";
 import { NetworkEditor } from "../features/network-editor/NetworkEditor";
 import { PreferencesDialog } from "../features/preferences/PreferencesDialog";
 import { FirstRunWizard } from "../features/first-run/FirstRunWizard";
+import { SystemCheckDialog } from "../features/first-run/SystemCheckDialog";
+import { shownName } from "../features/pve/address";
 import { IsoPicker } from "../features/iso-picker/IsoPicker";
 import { GuestToolsDialog } from "../features/guest-tools/GuestToolsDialog";
 import { VmSettings } from "../features/vm-settings/VmSettings";
@@ -110,6 +112,7 @@ function MainWindow() {
   const [networkEditorOpen, setNetworkEditorOpen] = useState(false);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [firstRunOpen, setFirstRunOpen] = useState(false);
+  const [checkOpen, setCheckOpen] = useState(false);
   const [mediaTarget, setMediaTarget] = useState<{ vm: VmSummary; target: string } | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [easyInstallOpen, setEasyInstallOpen] = useState(false);
@@ -289,13 +292,17 @@ function MainWindow() {
   const vmActions = useVmActions();
   const everyVm = [...(vms ?? []), ...[...(peers?.vms.values() ?? [])].flat()];
   const vmByUuid = new Map(everyVm.map((vm) => [vm.uuid, vm]));
+  const serverName = (tab: string) => {
+    const server = findServer(pve, tab) ?? findPeer(peers, tab);
+    return server && shownName(server);
+  };
   const tabs = openVms.map((uuid) => ({
     id: uuid,
     label:
       vmByUuid.get(uuid)?.name ??
       findRemote(pve, uuid)?.vm.name ??
       knownNames.get(uuid) ??
-      findPeer(peers, uuid)?.host ??
+      serverName(uuid) ??
       tabNames.get(uuid) ??
       "",
   }));
@@ -488,6 +495,8 @@ function MainWindow() {
                     onNetworkEditor={guest ? undefined : () => setNetworkEditorOpen(true)}
                     onPreferences={guest ? undefined : () => setPreferencesOpen(true)}
                     onFirstRun={guest ? undefined : () => setFirstRunOpen(true)}
+                    onSystemCheck={guest ? undefined : () => setCheckOpen(true)}
+                    version={info?.version}
                     onLogout={guest ? logout : undefined}
                     guestLanguage={
                       guest
@@ -559,6 +568,7 @@ function MainWindow() {
                           if (id === ROOT_ID && !info?.ui.vm_tabs) setActiveTab(HOME_TAB);
                         }}
                         onOpen={(uuid) => openVm(uuid, vmByUuid.get(uuid)?.name)}
+                        onRepair={guest ? undefined : () => setCheckOpen(true)}
                         onRefresh={() => {
                           refresh();
                           pve?.refresh();
@@ -802,6 +812,9 @@ function MainWindow() {
                       onCancel={() => setQuitting(false)}
                       onProceed={() => void window.pywebview?.api?.close_window?.()}
                     />
+                  )}
+                  {checkOpen && (
+                    <SystemCheckDialog onRepaired={refresh} onClose={() => setCheckOpen(false)} />
                   )}
                   {firstRunOpen && (
                     <FirstRunWizard onClose={() => setFirstRunOpen(false)} onSaved={refresh} />

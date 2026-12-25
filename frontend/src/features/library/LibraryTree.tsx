@@ -25,6 +25,7 @@ import { findRemote, usePve } from "../pve/pveContext";
 import { useResourcesLine } from "../vm/vmResources";
 import { DRAG_TYPE, FOLDER_TYPE, PEER_TYPE, REMOTE_TYPE } from "./drag";
 import { useLibraryActions } from "./libraryActionsContext";
+import { LockMark } from "./LockMark";
 import { StateDot } from "./StateDot";
 import { type FolderNode, folderId, parentOf, ROOT_ID, visibleRows, vmId } from "./tree";
 import { VmContextMenu } from "./VmContextMenu";
@@ -399,6 +400,7 @@ export function LibraryTree({
                     </>
                   )}
                 </span>
+                <LockMark lock={vm.lock} />
                 <span className="tree-label">{vm.name}</span>
                 {vm.drift.length > 0 && (
                   <TriangleAlert className="tree-drift" role="img" aria-label={drift} />

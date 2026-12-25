@@ -9,7 +9,9 @@ import {
   type PeerInfo,
   type VmSummary,
 } from "../../api/client";
+import { shownName } from "../pve/address";
 import { useAway } from "../pve/away";
+import { ServerNameDialog } from "../pve/ServerNameDialog";
 import { useNotifier } from "../../components/notifier";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { NewVmWizard } from "../wizard/NewVmWizard";
@@ -36,6 +38,7 @@ export function usePeers({ enabled, openTab, askPassword }: Options): {
   const [peers, setPeers] = useState<PeerInfo[]>([]);
   const [vms, setVms] = useState<ReadonlyMap<string, VmSummary[]>>(new Map());
   const [forgetting, setForgetting] = useState<PeerInfo | null>(null);
+  const [renaming, setRenaming] = useState<PeerInfo | null>(null);
   const [creating, setCreating] = useState<{ peer: PeerInfo; library: LibraryInfo } | null>(null);
   const [copying, setCopying] = useState<{
     vm: VmSummary;
@@ -62,7 +65,7 @@ export function usePeers({ enabled, openTab, askPassword }: Options): {
     (peer: PeerInfo) =>
       api.listVms(peerScope(peer.id)).then(
         (list) => {
-          answered(peer.id, peer.host);
+          answered(peer.id, shownName(peer));
           // The same objects while nothing changes: open dialogs depend on them.
           setVms((all) =>
             JSON.stringify(all.get(peer.id)) === JSON.stringify(list)
@@ -72,7 +75,7 @@ export function usePeers({ enabled, openTab, askPassword }: Options): {
         },
         (err: unknown) => {
           if (err instanceof ApiError && err.code === "peer.signed_out") readPeers();
-          failed(peer.id, peer.host, err);
+          failed(peer.id, shownName(peer), err);
         },
       ),
     [answered, failed, readPeers],
@@ -102,10 +105,11 @@ export function usePeers({ enabled, openTab, askPassword }: Options): {
               void api.disconnectPeer(peer.id).then(readPeers, readPeers);
             },
             forget: setForgetting,
+            rename: setRenaming,
             create: (peer) => {
               api.library(peerScope(peer.id)).then(
                 (library) => setCreating({ peer, library }),
-                (err: unknown) => notifyError(peer.host, err),
+                (err: unknown) => notifyError(shownName(peer), err),
               );
             },
             download: (vm, folder) => {
@@ -116,7 +120,7 @@ export function usePeers({ enabled, openTab, askPassword }: Options): {
             refresh,
             connected: (peer) => {
               reset(peer.id);
-              notify(t("pve.connected", { host: peer.host }));
+              notify(t("pve.connected", { host: shownName(peer) }));
               readPeers();
             },
           }
@@ -129,7 +133,7 @@ export function usePeers({ enabled, openTab, askPassword }: Options): {
     dialogs = (
       <ConfirmDialog
         title={t("pve.forget")}
-        message={t("peers.forgetConfirm", { host: forgetting.host })}
+        message={t("peers.forgetConfirm", { host: shownName(forgetting) })}
         confirmLabel={t("pve.forget")}
         onCancel={() => setForgetting(null)}
         onConfirm={() => {
@@ -139,6 +143,14 @@ export function usePeers({ enabled, openTab, askPassword }: Options): {
             .catch((err: unknown) => notifyError(t("pve.forget"), err))
             .finally(readPeers);
         }}
+      />
+    );
+  } else if (renaming) {
+    dialogs = (
+      <ServerNameDialog
+        server={renaming}
+        onSubmit={(name) => api.renamePeer(renaming.id, name).then(readPeers)}
+        onClose={() => setRenaming(null)}
       />
     );
   } else if (copying) {

@@ -58,13 +58,20 @@ export function useAppData(): AppData {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.info(), api.listVms(), api.library()])
-      .then(([nextInfo, nextVms, nextLibrary]) => {
+    // First and alone: the settings and the servers do not depend on libvirt.
+    api
+      .info()
+      .then((nextInfo) => {
+        if (!cancelled) {
+          setFeatures(nextInfo.features);
+          setAppVersion(nextInfo.version);
+          setRole(nextInfo.role);
+          setInfo(nextInfo);
+        }
+        return Promise.all([api.listVms(), api.library()]);
+      })
+      .then(([nextVms, nextLibrary]) => {
         if (cancelled) return;
-        setFeatures(nextInfo.features);
-        setAppVersion(nextInfo.version);
-        setRole(nextInfo.role);
-        setInfo(nextInfo);
         setVms(nextVms);
         remember(nextVms);
         setLibrary(nextLibrary);

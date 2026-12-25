@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { api, type VmSummary } from "../../api/client";
 import { SerialConsole } from "../console/SerialConsole";
 import { VmConsole } from "../console/VmConsole";
+import { LockMark } from "../library/LockMark";
 import { vmAllows } from "./power";
 import { DeviceRow, Resources } from "./Resources";
 import { useLocalDisks } from "./vmResources";
@@ -89,7 +90,10 @@ export function VmTab({ vm, onSettings }: { vm: VmSummary | undefined; onSetting
   return (
     <div className="vm-summary">
       <h1 className="vm-summary-name">{vm.name}</h1>
-      <p className="vm-summary-state">{t(vm.template ? "template.label" : `state.${vm.state}`)}</p>
+      <p className="vm-summary-state">
+        {t(vm.template ? "template.label" : `state.${vm.state}`)}
+        <LockMark lock={vm.lock} />
+      </p>
       {vm.template && (
         <button type="button" className="vm-summary-action" onClick={() => actions.clone(vm)}>
           <Copy />

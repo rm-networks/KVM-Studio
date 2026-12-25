@@ -16,6 +16,7 @@ import { useNotifier } from "../../components/notifier";
 import { socketUrl } from "../console/socketUrl";
 import { TerminalView } from "../console/SerialConsole";
 import { AccessPanel } from "./AccessPanel";
+import { shownName } from "./address";
 import { EsxiNetworks } from "./EsxiNetworks";
 import { ImagesPanel } from "./ImagesPanel";
 import { NetworksPanel } from "./NetworksPanel";
@@ -85,8 +86,30 @@ function Summary({ server, node, active }: PanelProps & { active: boolean }) {
   );
 }
 
+function Progress({ value }: { value: number | null }) {
+  const { t } = useTranslation();
+  return (
+    <span className="task-progress">
+      {value === null ? (
+        t("pve.taskRunning")
+      ) : (
+        <>
+          <progress value={value} aria-label={t("pve.taskRunning")} />
+          {`${Math.floor(value * 100)} %`}
+        </>
+      )}
+    </span>
+  );
+}
+
 function Tasks({ server, node }: PanelProps) {
   const { t, i18n } = useTranslation();
+  // The server names a VM by its number alone.
+  const names = new Map(
+    usePve()
+      ?.vms.get(server.id)
+      ?.map((vm) => [`${vm.vmid}`, vm.name]),
+  );
   const [tasks, setTasks] = useState<PveTask[] | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   useEffect(() => {
@@ -128,10 +151,12 @@ function Tasks({ server, node }: PanelProps) {
                 timeStyle: "medium",
               })}
             </td>
-            <td>{task.kind}</td>
-            <td>{task.target}</td>
+            <td title={task.kind}>{t(`pve.task.${task.kind}`, { defaultValue: task.kind })}</td>
+            <td>
+              {names.has(task.target) ? `${task.target} (${names.get(task.target)})` : task.target}
+            </td>
             <td>{task.user}</td>
-            <td>{task.ended === null ? t("pve.taskRunning") : task.status}</td>
+            <td>{task.ended === null ? <Progress value={task.progress} /> : task.status}</td>
           </tr>
         ))}
       </tbody>
@@ -257,7 +282,7 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
   if (!server.connected) {
     return (
       <div className="vm-summary">
-        <h1 className="vm-summary-name">{server.host}</h1>
+        <h1 className="vm-summary-name">{shownName(server)}</h1>
         <p className="vm-summary-state">{t("pve.disconnected")}</p>
         <button type="button" className="button" onClick={() => pve.connect(server)}>
           {t("pve.connectAgain")}
@@ -271,7 +296,7 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
   return (
     <div className="server-tab">
       <div className="server-head">
-        <h1>{server.host}</h1>
+        <h1 title={server.host}>{shownName(server)}</h1>
         {nodes.length > 1 ? (
           <select
             aria-label={t("pve.node")}

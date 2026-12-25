@@ -6,6 +6,7 @@ import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { MemoryField } from "../../components/MemoryField";
 import { useNotifier } from "../../components/notifier";
+import { shownName } from "./address";
 import { NodeFields } from "./NodeFields";
 import {
   BUSES,
@@ -160,7 +161,7 @@ export function CreateDialog({ server, onCreated, onClose }: Props) {
       })
       .then(onCreated, (err: unknown) => {
         setBusy(false);
-        notifyError(t("pve.createTitle", { host: server.host }), err);
+        notifyError(t("pve.createTitle", { host: shownName(server) }), err);
       });
   };
 
@@ -211,7 +212,7 @@ export function CreateDialog({ server, onCreated, onClose }: Props) {
       open
       width={600}
       onOpenChange={(open) => !open && onClose()}
-      title={t("pve.createTitle", { host: server.host })}
+      title={t("pve.createTitle", { host: shownName(server) })}
       buttons={
         <>
           <button

@@ -7,6 +7,7 @@ import { AccessPanel } from "./AccessPanel";
 const server: PveServer = {
   id: "s1",
   host: "pve.lan",
+  name: "",
   port: 8006,
   username: "adm@pve!studio",
   connected: true,

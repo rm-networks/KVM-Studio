@@ -15,6 +15,7 @@ import { ErrorMessage } from "../../components/ErrorMessage";
 import { useTasks } from "../../components/taskContext";
 import { NetworkOptions } from "../../components/NetworkOptions";
 import { isValidName } from "../library/names";
+import { shownName } from "../pve/address";
 import { useWarnings } from "../pve/useWarnings";
 
 interface Props {
@@ -100,7 +101,7 @@ export function PeerCopyDialog({
       : api.peerUpload(peerId, vm.uuid, body)
     ).then(
       (task) => {
-        const host = peer?.host ?? "";
+        const host = peer ? shownName(peer) : "";
         track(
           task,
           t(to === "here" ? "pve.downloadTask" : "peers.uploadTask", { name: vm.name, host }),
@@ -142,7 +143,11 @@ export function PeerCopyDialog({
       }
     >
       {error && <ErrorMessage error={error} />}
-      <p>{t(to === "here" ? "peers.downloadIntro" : "peers.uploadIntro", { host: from?.host })}</p>
+      <p>
+        {t(to === "here" ? "peers.downloadIntro" : "peers.uploadIntro", {
+          host: from && shownName(from),
+        })}
+      </p>
       <div className="form">
         {targets.length > 0 && (
           <>
@@ -150,7 +155,7 @@ export function PeerCopyDialog({
             <select id="peer-to" value={peerId} onChange={(e) => setPeerId(e.target.value)}>
               {targets.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.host}
+                  {shownName(p)}
                 </option>
               ))}
             </select>

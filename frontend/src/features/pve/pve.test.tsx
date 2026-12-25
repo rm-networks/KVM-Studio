@@ -33,6 +33,7 @@ const FINGERPRINT = Array(32).fill("AB").join(":");
 const server: PveServer = {
   id: "s1",
   host: "pve.lan",
+  name: "",
   port: 8006,
   username: "root@pam",
   connected: true,
@@ -47,6 +48,8 @@ const vm = (values: Partial<PveVm> = {}): PveVm => ({
   template: false,
   vcpus: 2,
   memory_mib: 2048,
+  lock: "",
+  tags: [],
   ...values,
 });
 const actions = (vms: PveVm[], servers = [server]) =>

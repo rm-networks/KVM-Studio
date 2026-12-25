@@ -1439,7 +1439,8 @@ export interface paths {
     delete: operations["forget_api_peers__peer_id__delete"];
     options?: never;
     head?: never;
-    patch?: never;
+    /** Rename */
+    patch: operations["rename_api_peers__peer_id__patch"];
     trace?: never;
   };
   "/api/peers/{peer_id}/download": {
@@ -1531,7 +1532,8 @@ export interface paths {
     delete: operations["forget_api_pve_servers__server_id__delete"];
     options?: never;
     head?: never;
-    patch?: never;
+    /** Rename */
+    patch: operations["rename_api_pve_servers__server_id__patch"];
     trace?: never;
   };
   "/api/pve/servers/{server_id}/vms": {
@@ -1802,7 +1804,8 @@ export interface paths {
     delete: operations["forget_api_esxi_servers__server_id__delete"];
     options?: never;
     head?: never;
-    patch?: never;
+    /** Rename */
+    patch: operations["rename_api_esxi_servers__server_id__patch"];
     trace?: never;
   };
   "/api/esxi/servers/{server_id}/nodes": {
@@ -4027,7 +4030,7 @@ export interface components {
        * @enum {string}
        */
       mode: "desktop" | "web";
-      libvirt: components["schemas"]["LibvirtInfo"];
+      libvirt: components["schemas"]["LibvirtInfo"] | null;
       features: components["schemas"]["Features"];
       ui: components["schemas"]["UiPreferences"];
       kvm?: components["schemas"]["KvmInfo"] | null;
@@ -5945,6 +5948,11 @@ export interface components {
       port: number;
       /** User */
       user: string;
+      /**
+       * Name
+       * @default
+       */
+      name: string;
       /** Connected */
       connected: boolean;
       /**
@@ -6089,6 +6097,10 @@ export interface components {
       full: boolean;
       /** Vmid */
       vmid?: number | null;
+      /** Storage */
+      storage?: string | null;
+      /** Pool */
+      pool?: string | null;
     };
     /** PveDevice */
     PveDevice: {
@@ -6516,6 +6528,11 @@ export interface components {
       port: number;
       /** Username */
       username: string;
+      /**
+       * Name
+       * @default
+       */
+      name: string;
       /** Connected */
       connected: boolean;
       /**
@@ -6580,6 +6597,15 @@ export interface components {
       /** Shared */
       shared: boolean;
     };
+    /** PveTag */
+    PveTag: {
+      /** Name */
+      name: string;
+      /** Color */
+      color: string;
+      /** Text */
+      text: string;
+    };
     /** PveTask */
     PveTask: {
       /** Id */
@@ -6596,6 +6622,8 @@ export interface components {
       ended: number | null;
       /** Status */
       status: string;
+      /** Progress */
+      progress: number | null;
     };
     /** PveUsage */
     PveUsage: {
@@ -6660,6 +6688,16 @@ export interface components {
        * @default false
        */
       container: boolean;
+      /**
+       * Lock
+       * @default
+       */
+      lock: string;
+      /**
+       * Tags
+       * @default []
+       */
+      tags: components["schemas"]["PveTag"][];
     };
     /** PveVmDetails */
     PveVmDetails: {
@@ -6786,6 +6824,14 @@ export interface components {
        * @default false
        */
       replace: boolean;
+    };
+    /**
+     * ServerName
+     * @description How the person calls a server; empty: by its address.
+     */
+    ServerName: {
+      /** Name */
+      name: string;
     };
     /** SetupStatus */
     SetupStatus: {
@@ -7268,6 +7314,11 @@ export interface components {
       notes: string;
       /** Template */
       template: boolean;
+      /**
+       * Lock
+       * @default
+       */
+      lock: string;
     };
     /** VmUpdate */
     VmUpdate: {
@@ -14655,6 +14706,93 @@ export interface operations {
       };
     };
   };
+  rename_api_peers__peer_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        peer_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ServerName"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
   download_api_peers__peer_id__download_post: {
     parameters: {
       query?: never;
@@ -15087,6 +15225,93 @@ export interface operations {
       cookie?: never;
     };
     requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  rename_api_pve_servers__server_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        server_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ServerName"];
+      };
+    };
     responses: {
       /** @description Successful Response */
       204: {
@@ -16718,6 +16943,93 @@ export interface operations {
       cookie?: never;
     };
     requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  rename_api_esxi_servers__server_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        server_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ServerName"];
+      };
+    };
     responses: {
       /** @description Successful Response */
       204: {

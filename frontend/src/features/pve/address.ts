@@ -3,6 +3,11 @@ export const ESXI_PORT = 443;
 /** LAN sharing of another KVM Studio. */
 export const PEER_PORT = 60443;
 
+export const MAX_NAME = 64;
+
+/** What a server is called: the name the person gave it, else its address. */
+export const shownName = (server: { host: string; name: string }) => server.name || server.host;
+
 /** "host", "host:port", "[v6]:port" or a pasted https:// address. */
 export function splitAddress(
   text: string,

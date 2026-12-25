@@ -17,6 +17,7 @@ import { useTasks } from "../../components/taskContext";
 import { baseName } from "../../platform/paths";
 import { BrowseButton } from "../files/BrowseButton";
 import { formatSize } from "../../i18n/units";
+import { shownName } from "./address";
 import { asError } from "./useNode";
 
 interface Props {
@@ -115,7 +116,7 @@ export function ImagesPanel({ server, node }: Props) {
         track(
           task,
           t("pve.imageTask", { name }),
-          t("pve.imageDone", { name, host: server.host }),
+          t("pve.imageDone", { name, host: shownName(server) }),
           () => void load(),
         ),
       (err: unknown) => notifyError(t("pve.imageTask", { name }), err),
@@ -205,7 +206,7 @@ export function ImagesPanel({ server, node }: Props) {
           onConfirm={() => api.pveDeleteImage(server.id, node, deleting.volume).then(load)}
           onClose={() => setDeleting(null)}
         >
-          <p>{t("pve.deleteImageConfirm", { name: deleting.name, host: server.host })}</p>
+          <p>{t("pve.deleteImageConfirm", { name: deleting.name, host: shownName(server) })}</p>
         </ConfirmDialog>
       )}
     </>

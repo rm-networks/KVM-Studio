@@ -11,6 +11,7 @@ import { usePeers } from "./usePeers";
 const peer: PeerInfo = {
   id: "ab12",
   host: "192.0.2.7",
+  name: "",
   port: 60443,
   connected: true,
   user: "",
@@ -127,8 +128,12 @@ describe("another KVM Studio", () => {
       peerMenu(p, seen as unknown as PeersActions, (key) => key).flatMap((e) =>
         "label" in e ? [e.label] : [],
       );
-    expect(labels(peer)).toEqual(["menu.newVm", "pve.disconnect", "pve.forget"]);
-    expect(labels({ ...peer, connected: false })).toEqual(["pve.connect", "pve.forget"]);
+    expect(labels(peer)).toEqual(["menu.newVm", "pve.disconnect", "menu.rename", "pve.forget"]);
+    expect(labels({ ...peer, connected: false })).toEqual([
+      "pve.connect",
+      "menu.rename",
+      "pve.forget",
+    ]);
     await act(() => Promise.resolve());
   });
 });

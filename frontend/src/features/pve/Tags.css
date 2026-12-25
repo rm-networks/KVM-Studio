@@ -1,0 +1,20 @@
+.tag-dots {
+  display: inline-flex;
+  flex: none;
+  gap: 3px;
+  margin-left: var(--space-1);
+}
+
+.tag-dots > span {
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+}
+
+.tag {
+  display: inline-block;
+  margin-right: var(--space-1);
+  padding: 0 6px;
+  border-radius: 3px;
+}

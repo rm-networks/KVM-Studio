@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { api, peerScope, type PeerInfo } from "../../api/client";
 import { ErrorMessage } from "../../components/ErrorMessage";
+import { shownName } from "../pve/address";
 import { UsageView } from "../pve/UsageView";
 import { useUsage } from "../pve/useUsage";
 import { usePeersContext } from "./peersContext";
@@ -17,7 +18,7 @@ export function PeerTab({ peer, active }: { peer: PeerInfo | null; active: boole
   if (!peer.connected) {
     return (
       <div className="vm-summary">
-        <h1 className="vm-summary-name">{peer.host}</h1>
+        <h1 className="vm-summary-name">{shownName(peer)}</h1>
         <p className="vm-summary-state">{t("pve.disconnected")}</p>
         <button type="button" className="button" onClick={() => peers.connect(peer)}>
           {t("pve.connectAgain")}
@@ -28,7 +29,7 @@ export function PeerTab({ peer, active }: { peer: PeerInfo | null; active: boole
   return (
     <div className="server-tab">
       <div className="server-head">
-        <h1>{peer.host}</h1>
+        <h1>{shownName(peer)}</h1>
         <span className="muted">{t("peers.kind")}</span>
         <div className="server-buttons">
           <button type="button" className="button" onClick={() => peers.create(peer)}>
@@ -54,7 +55,7 @@ function PeerSummary({ peer, active }: { peer: PeerInfo; active: boolean }) {
     <>
       {error && <ErrorMessage error={error} />}
       <UsageView
-        name={peer.host}
+        name={shownName(peer)}
         usage={usage}
         version={t("peers.versionValue", { version: usage.version })}
       />

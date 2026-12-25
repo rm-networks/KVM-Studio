@@ -9,7 +9,10 @@ import { StateDot } from "../library/StateDot";
 import { onRowKey } from "../library/treeKeys";
 import { RowMenu } from "../library/RowMenu";
 import { useResourcesLine } from "../vm/vmResources";
+import { LockMark } from "../library/LockMark";
+import { shownName } from "./address";
 import { SilentNote } from "./SilentNote";
+import { TagDots } from "./Tags";
 import { copiesFrom, findRemote, remoteTab, serverTab, usePve } from "./pveContext";
 import { remoteMenu, serverMenu } from "./pveMenu";
 
@@ -119,7 +122,7 @@ export function PveTree({ localVms, active, query, runningOnly, only, depth, men
                 </span>
                 <Server className="tree-icon" />
                 <span className="tree-label">
-                  {server.host}
+                  {shownName(server)}
                   {state}
                 </span>
               </div>
@@ -160,7 +163,9 @@ export function PveTree({ localVms, active, query, runningOnly, only, depth, men
                               </>
                             )}
                           </span>
+                          <LockMark lock={vm.lock} />
                           <span className="tree-label">{vm.name}</span>
+                          <TagDots tags={vm.tags} />
                         </div>
                       </RowMenu>
                     </li>

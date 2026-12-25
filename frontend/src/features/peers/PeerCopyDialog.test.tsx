@@ -7,6 +7,7 @@ import { PeerCopyDialog } from "./PeerCopyDialog";
 const peer: PeerInfo = {
   id: "ab12",
   host: "bureau",
+  name: "",
   port: 60443,
   connected: true,
   user: "",

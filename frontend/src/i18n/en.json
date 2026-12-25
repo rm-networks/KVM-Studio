@@ -64,7 +64,10 @@
     "usbInputTitle": "Connect {{device}} to {{name}}?",
     "usbInputBody": "The host can no longer use this keyboard or mouse until you disconnect it or the virtual machine stops. Keep another way to control the host.",
     "usbInputConfirm": "Connect",
-    "easyInstall": "Easy Install…"
+    "easyInstall": "Easy Install…",
+    "systemCheck": "Check This Computer…",
+    "reportBug": "Report a Bug…",
+    "requestFeature": "Request a Feature…"
   },
   "toolbar": {
     "start": "Start",
@@ -205,7 +208,7 @@
       "viewer_forbidden": "This account only looks: it cannot change anything."
     },
     "libvirt": {
-      "unreachable": "Cannot reach libvirt. Check that the service is running: systemctl status virtqemud.socket",
+      "unreachable": "Cannot reach libvirt: its service is not running.",
       "auth_failed": "libvirt refused the connection. Is your account in the libvirt group?",
       "denied": "Operation denied by libvirt.",
       "no_domain": "This virtual machine no longer exists.",
@@ -213,7 +216,8 @@
       "invalid_state": "Not possible in the current state of the virtual machine.",
       "unsupported": "This operation is not supported by the installed libvirt version.",
       "no_network": "This network no longer exists.",
-      "busy": "Another operation is under way on this virtual machine (a snapshot, for example). Try again once it is over."
+      "busy": "Another operation is under way on this virtual machine (a snapshot, for example). Try again once it is over.",
+      "no_access": "libvirt is running, but this session is not allowed to use it."
     },
     "network": {
       "unreachable": "The {{app}} internal server is not responding."
@@ -500,7 +504,8 @@
       "container": "This does not exist for a container.",
       "bad_id": "This name has characters that Proxmox VE refuses.",
       "own_user": "Neither root nor the account you are signed in with can be changed from here.",
-      "damaged": "A disk was damaged on the way: the copy was removed."
+      "damaged": "A disk was damaged on the way: the copy was removed.",
+      "linked_storage": "A linked clone stays on the storage of its template. Choose a full clone to put it elsewhere."
     },
     "options": {
       "no_folder": "The folder of this virtual machine is missing.",
@@ -629,7 +634,8 @@
       "weak_password": "Windows Server asks for 8 characters or more, of three kinds (lowercase, uppercase, digits, symbols), without the account name.",
       "bad_region": "This region is not known.",
       "bad_key": "A product key is five groups of five letters or digits."
-    }
+    },
+    "repair": "Check and repair…"
   },
   "about": {
     "title": "About {{app}}",
@@ -1330,7 +1336,7 @@
       "libvirt": {
         "ok": "libvirt service reachable: {{detail}}",
         "fail": "libvirt service unreachable",
-        "hint": "{{detail}}. Check: systemctl status virtqemud.socket"
+        "hint": "{{detail}}"
       }
     },
     "group": {
@@ -1344,7 +1350,7 @@
       },
       "join": "Add my account to the libvirt group",
       "failed": "Could not add the account to the libvirt group",
-      "relogin": "Log out and back in for the libvirt group membership to take effect."
+      "relogin": "libvirt does not answer this session yet. Try again, or log out and back in."
     },
     "locations": {
       "vm": "Virtual machine folder",
@@ -2000,7 +2006,49 @@
     "logRefresh": "Refresh",
     "logText": "Event",
     "logDate": "Date",
-    "container": "Container"
+    "container": "Container",
+    "displayName": "Display name",
+    "rename": "Rename",
+    "sameStorage": "Same as the source",
+    "task": {
+      "qmclone": "Clone a VM",
+      "qmcreate": "Create a VM",
+      "qmstart": "Start a VM",
+      "qmstop": "Stop a VM",
+      "qmshutdown": "Shut down a VM",
+      "qmreboot": "Restart a VM",
+      "qmreset": "Reset a VM",
+      "qmsuspend": "Suspend a VM",
+      "qmresume": "Resume a VM",
+      "qmdestroy": "Delete a VM",
+      "qmtemplate": "Convert to a template",
+      "qmsnapshot": "Take a snapshot",
+      "qmrollback": "Return to a snapshot",
+      "qmdelsnapshot": "Delete a snapshot",
+      "qmigrate": "Migrate a VM",
+      "qmconfig": "Change a VM",
+      "qmmove": "Move a disk",
+      "resize": "Resize a disk",
+      "vzdump": "Backup",
+      "qmrestore": "Restore a VM",
+      "vzcreate": "Create a container",
+      "vzclone": "Clone a container",
+      "vzstart": "Start a container",
+      "vzstop": "Stop a container",
+      "vzshutdown": "Shut down a container",
+      "vzreboot": "Restart a container",
+      "vzdestroy": "Delete a container",
+      "vzrestore": "Restore a container",
+      "vncproxy": "VM console",
+      "vncshell": "Shell",
+      "termproxy": "Terminal",
+      "imgcopy": "Copy a file",
+      "download": "Download a file",
+      "imgdel": "Delete a file",
+      "aptupdate": "Update the package list",
+      "startall": "Start all VMs",
+      "stopall": "Stop all VMs"
+    }
   },
   "guestFiles": {
     "title": "Copy Files, {{name}}",
@@ -2151,7 +2199,8 @@
         "power": "Server restarted or shut down",
         "shell": "Shell opened",
         "storage": "Storage changed",
-        "access": "Access to a server changed"
+        "access": "Access to a server changed",
+        "rename": "Rename a server"
       },
       "image": {
         "add": "Disc image added",
@@ -2371,5 +2420,31 @@
     "ubuntuNetwork": "Ubuntu gets the guest agent from the Internet at its first start.",
     "install": "Install",
     "installing": "Preparing…"
+  },
+  "systemCheck": {
+    "title": "Check This Computer",
+    "checking": "Checking…",
+    "repair": "Repair",
+    "repairing": "Repairing…",
+    "repairHint": "Starts the libvirt service and gives this account access to it, without logging out. An administrator password is asked for."
+  },
+  "lock": {
+    "label": "Locked: {{reason}}",
+    "backup": "backup",
+    "clone": "being cloned",
+    "create": "being created",
+    "import": "being imported",
+    "migrate": "migration",
+    "rollback": "returning to a snapshot",
+    "snapshot": "snapshot",
+    "snapshot-delete": "deleting a snapshot",
+    "suspending": "being suspended",
+    "export": "being exported",
+    "disk": "disk operation",
+    "mounted": "mounted",
+    "fstrim": "freeing space",
+    "destroyed": "being deleted",
+    "pve_upload": "being copied",
+    "peer_upload": "being copied"
   }
 }

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { CdromDevice, UsbDevice, VmSummary } from "../api/client";
 import { MenuEntries } from "../components/MenuEntries";
 import { type MenuEntry as Entry, item, sep, sub } from "../components/menuModel";
-import { DOCS_URL } from "../brand";
+import { DOCS_URL, NEW_ISSUE_URL } from "../brand";
 import { openLink } from "../platform/links";
 import { LANGUAGE_NAMES, languages, type Language } from "../i18n";
 import { setAutofit, useAutofit } from "../features/console/consoleRegistry";
@@ -23,6 +23,8 @@ interface Props {
   onNetworkEditor?: () => void;
   onPreferences?: () => void;
   onFirstRun?: () => void;
+  onSystemCheck?: () => void;
+  version?: string;
   /** Guest of LAN sharing: ends the session. */
   onLogout?: () => void;
   /** Guest of LAN sharing: their own language, the only setting they have. */
@@ -68,6 +70,8 @@ export function MenuBar({
   onNetworkEditor,
   onPreferences,
   onFirstRun,
+  onSystemCheck,
+  version,
   onLogout,
   guestLanguage,
   onNewVm,
@@ -187,6 +191,14 @@ export function MenuBar({
         item(m("documentation"), undefined, () => openLink(DOCS_URL)),
         ...(onActivity ? [item(m("activity"), undefined, onActivity)] : []),
         ...(onFirstRun ? [item(m("firstRun"), undefined, onFirstRun)] : []),
+        ...(onSystemCheck ? [item(m("systemCheck"), undefined, onSystemCheck)] : []),
+        sep,
+        item(m("reportBug"), undefined, () =>
+          openLink(`${NEW_ISSUE_URL}?template=bug_report.yml&version=${version ?? ""}`),
+        ),
+        item(m("requestFeature"), undefined, () =>
+          openLink(`${NEW_ISSUE_URL}?template=feature_request.yml`),
+        ),
         sep,
         item(m("about"), undefined, onAbout),
       ],

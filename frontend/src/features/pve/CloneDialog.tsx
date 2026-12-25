@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api } from "../../api/client";
+import { api, type PveNode } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { useNotifier } from "../../components/notifier";
 import { useTasks } from "../../components/taskContext";
+import { formatSize } from "../../i18n/units";
 import type { RemoteVm } from "./pveContext";
-import { asRemoteName, isRemoteName } from "./useNode";
+import { asRemoteName, diskStorages, isRemoteName } from "./useNode";
 
 interface Props {
   remote: RemoteVm;
@@ -20,13 +21,31 @@ export function CloneDialog({ remote, onDone, onClose }: Props) {
   const { notifyError } = useNotifier();
   const { track } = useTasks();
   const { server, vm } = remote;
+  const form = useId();
   const [name, setName] = useState(asRemoteName(t("pve.cloneName", { name: vm.name })));
   const [full, setFull] = useState(!vm.template);
+  const [vmid, setVmid] = useState<number | null>(null);
+  const [storage, setStorage] = useState("");
+  const [pool, setPool] = useState("");
+  const [resources, setResources] = useState<PveNode | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let gone = false;
+    api.pveNode(server.id, vm.node).then(
+      (found) => !gone && setResources(found),
+      (err: unknown) => !gone && notifyError(t("pve.cloneTitle", { name: vm.name }), err),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [server.id, vm.node, vm.name, notifyError, t]);
+  const validId = vmid === null || (vmid >= 100 && vmid <= 999999999);
 
   const submit = () => {
     setBusy(true);
-    api.pveClone(server.id, vm.vmid, { name, full }).then(
+    const place = { vmid, storage: full && storage ? storage : null, pool: pool || null };
+    api.pveClone(server.id, vm.vmid, { name, full, ...place }).then(
       (task) => {
         track(task, t("pve.cloneTask", { name: vm.name }), t("pve.cloneDone", { name }), onDone);
         onClose();
@@ -48,7 +67,7 @@ export function CloneDialog({ remote, onDone, onClose }: Props) {
           <button
             type="button"
             className="button button-primary"
-            disabled={!isRemoteName(name) || busy}
+            disabled={!isRemoteName(name) || !validId || busy}
             onClick={submit}
           >
             {t("pve.clone")}
@@ -76,6 +95,44 @@ export function CloneDialog({ remote, onDone, onClose }: Props) {
           </label>
         </>
       )}
+      <div className="form">
+        <label htmlFor={`${form}-vmid`}>{t("pve.vmid")}</label>
+        <input
+          id={`${form}-vmid`}
+          type="number"
+          min={100}
+          max={999999999}
+          value={vmid ?? ""}
+          placeholder={resources ? `${resources.next_id}` : ""}
+          onChange={(e) => setVmid(e.target.value ? Number(e.target.value) : null)}
+        />
+        <label htmlFor={`${form}-storage`}>{t("pve.storage")}</label>
+        <select
+          id={`${form}-storage`}
+          value={full ? storage : ""}
+          disabled={!full || !resources}
+          onChange={(e) => setStorage(e.target.value)}
+        >
+          <option value="">{t("pve.sameStorage")}</option>
+          {diskStorages(resources).map((s) => (
+            <option key={s.name} value={s.name}>
+              {t("pve.storageFree", { name: s.name, free: formatSize(s.free) })}
+            </option>
+          ))}
+        </select>
+        <label htmlFor={`${form}-pool`}>{t("pve.pool")}</label>
+        <select
+          id={`${form}-pool`}
+          value={pool}
+          disabled={!resources}
+          onChange={(e) => setPool(e.target.value)}
+        >
+          <option value="">{t("pve.noPool")}</option>
+          {resources?.pools.map((p) => (
+            <option key={p}>{p}</option>
+          ))}
+        </select>
+      </div>
     </Dialog>
   );
 }

@@ -13,6 +13,7 @@ export function makeVm(overrides: Partial<VmSummary> & { name: string }): VmSumm
     drift: [],
     notes: "",
     template: false,
+    lock: "",
     ...overrides,
   };
 }

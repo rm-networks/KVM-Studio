@@ -16,6 +16,7 @@ function vm(name: string, folder = "", state: VmSummary["state"] = "shutoff"): V
     files: "own",
     notes: "",
     template: false,
+    lock: "",
     drift: [],
   };
 }

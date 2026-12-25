@@ -25,8 +25,13 @@ interface Props {
   onSelect: (id: string) => void;
   onOpen: (uuid: string, name?: string) => void;
   onRefresh: () => void;
+  /** Opens the check of this computer; absent for a guest. */
+  onRepair?: () => void;
   onClose: () => void;
 }
+
+/** Errors that come from the setup of this computer. */
+const REPAIRABLE = new Set(["libvirt.unreachable", "libvirt.no_access", "libvirt.auth_failed"]);
 
 function RadioItem({ value, label }: { value: string; label: string }) {
   return (
@@ -51,6 +56,7 @@ export function LibraryPanel({
   onSelect,
   onOpen,
   onRefresh,
+  onRepair,
   onClose,
 }: Props) {
   const { t } = useTranslation();
@@ -149,7 +155,13 @@ export function LibraryPanel({
             if (e.target instanceof Element && e.target.closest(".tree-row")) e.preventDefault();
           }}
         >
-          {error && <ErrorMessage error={error} onRetry={onRefresh} />}
+          {error && (
+            <ErrorMessage
+              error={error}
+              onRetry={onRefresh}
+              onRepair={REPAIRABLE.has(error.code) ? onRepair : undefined}
+            />
+          )}
           {!error && tree === null && <p className="library-note">{t("library.loading")}</p>}
           {tree !== null && (
             <LibraryTree

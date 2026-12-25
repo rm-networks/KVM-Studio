@@ -114,6 +114,7 @@ export function serverMenu(server: PveServer, pve: PveActions, t: TFunction): Me
       : [item(t("pve.connectAgain"), undefined, () => pve.connect(server))]),
     item(t("pve.openWeb"), undefined, () => openLink(webAddress(server))),
     sep,
+    item(t("menu.rename"), undefined, () => pve.rename(server)),
     item(t("pve.forget"), undefined, () => pve.forget(server)),
   ];
 }

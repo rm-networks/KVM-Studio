@@ -64,7 +64,10 @@
     "usbInputTitle": "Connecter {{device}} à {{name}} ?",
     "usbInputBody": "L'hôte ne peut plus utiliser ce clavier ou cette souris jusqu'à sa déconnexion ou l'arrêt de la machine virtuelle. Gardez un autre moyen de commander l'hôte.",
     "usbInputConfirm": "Connecter",
-    "easyInstall": "Installation facile…"
+    "easyInstall": "Installation facile…",
+    "systemCheck": "Vérifier cet ordinateur…",
+    "reportBug": "Signaler un bug…",
+    "requestFeature": "Demander une évolution…"
   },
   "toolbar": {
     "start": "Démarrer",
@@ -205,7 +208,7 @@
       "viewer_forbidden": "Ce compte regarde seulement : il ne peut rien changer."
     },
     "libvirt": {
-      "unreachable": "Impossible de joindre libvirt. Vérifiez que le service tourne : systemctl status virtqemud.socket",
+      "unreachable": "Impossible de joindre libvirt : son service ne tourne pas.",
       "auth_failed": "libvirt a refusé la connexion. Votre compte fait-il partie du groupe libvirt ?",
       "denied": "Opération refusée par libvirt.",
       "no_domain": "Cette machine virtuelle n'existe plus.",
@@ -213,7 +216,8 @@
       "invalid_state": "Opération impossible dans l'état actuel de la machine virtuelle.",
       "unsupported": "Cette opération n'est pas prise en charge par la version de libvirt installée.",
       "no_network": "Ce réseau n'existe plus.",
-      "busy": "Une autre opération est en cours sur cette machine virtuelle (un instantané, par exemple). Réessayez quand elle sera terminée."
+      "busy": "Une autre opération est en cours sur cette machine virtuelle (un instantané, par exemple). Réessayez quand elle sera terminée.",
+      "no_access": "libvirt tourne, mais cette session n'a pas le droit de l'utiliser."
     },
     "network": {
       "unreachable": "Le serveur interne de {{app}} ne répond pas."
@@ -500,7 +504,8 @@
       "container": "Cette opération n'existe pas pour un conteneur.",
       "bad_id": "Ce nom contient des caractères que Proxmox VE refuse.",
       "own_user": "Ni root, ni le compte avec lequel vous êtes connecté ne peuvent être modifiés d'ici.",
-      "damaged": "Un disque a été abîmé en chemin : la copie a été supprimée."
+      "damaged": "Un disque a été abîmé en chemin : la copie a été supprimée.",
+      "linked_storage": "Un clone lié reste sur le stockage de son modèle. Choisissez un clone complet pour le placer ailleurs."
     },
     "options": {
       "no_folder": "Le dossier de cette machine virtuelle est introuvable.",
@@ -629,7 +634,8 @@
       "weak_password": "Windows Server demande 8 caractères au moins, de trois sortes (minuscules, majuscules, chiffres, symboles), sans le nom du compte.",
       "bad_region": "Cette région n'est pas connue.",
       "bad_key": "Une clé de produit est faite de cinq groupes de cinq lettres ou chiffres."
-    }
+    },
+    "repair": "Vérifier et réparer…"
   },
   "about": {
     "title": "À propos de {{app}}",
@@ -1330,7 +1336,7 @@
       "libvirt": {
         "ok": "Service libvirt joignable : {{detail}}",
         "fail": "Service libvirt injoignable",
-        "hint": "{{detail}}. Vérifiez : systemctl status virtqemud.socket"
+        "hint": "{{detail}}"
       }
     },
     "group": {
@@ -1344,7 +1350,7 @@
       },
       "join": "Ajouter mon compte au groupe libvirt",
       "failed": "Impossible d'ajouter le compte au groupe libvirt",
-      "relogin": "Fermez votre session puis reconnectez-vous pour que l'ajout au groupe libvirt prenne effet."
+      "relogin": "libvirt ne répond pas encore à cette session. Réessayez, ou fermez puis rouvrez votre session."
     },
     "locations": {
       "vm": "Dossier des machines virtuelles",
@@ -2000,7 +2006,49 @@
     "logRefresh": "Actualiser",
     "logText": "Événement",
     "logDate": "Date",
-    "container": "Conteneur"
+    "container": "Conteneur",
+    "displayName": "Nom d'affichage",
+    "rename": "Renommer",
+    "sameStorage": "Le même que la source",
+    "task": {
+      "qmclone": "Cloner une VM",
+      "qmcreate": "Créer une VM",
+      "qmstart": "Démarrer une VM",
+      "qmstop": "Arrêter une VM",
+      "qmshutdown": "Éteindre une VM",
+      "qmreboot": "Redémarrer une VM",
+      "qmreset": "Réinitialiser une VM",
+      "qmsuspend": "Mettre en veille une VM",
+      "qmresume": "Reprendre une VM",
+      "qmdestroy": "Supprimer une VM",
+      "qmtemplate": "Convertir en modèle",
+      "qmsnapshot": "Prendre un instantané",
+      "qmrollback": "Revenir à un instantané",
+      "qmdelsnapshot": "Supprimer un instantané",
+      "qmigrate": "Migrer une VM",
+      "qmconfig": "Modifier une VM",
+      "qmmove": "Déplacer un disque",
+      "resize": "Agrandir un disque",
+      "vzdump": "Sauvegarde",
+      "qmrestore": "Restaurer une VM",
+      "vzcreate": "Créer un conteneur",
+      "vzclone": "Cloner un conteneur",
+      "vzstart": "Démarrer un conteneur",
+      "vzstop": "Arrêter un conteneur",
+      "vzshutdown": "Éteindre un conteneur",
+      "vzreboot": "Redémarrer un conteneur",
+      "vzdestroy": "Supprimer un conteneur",
+      "vzrestore": "Restaurer un conteneur",
+      "vncproxy": "Console d'une VM",
+      "vncshell": "Shell",
+      "termproxy": "Terminal",
+      "imgcopy": "Copier un fichier",
+      "download": "Télécharger un fichier",
+      "imgdel": "Supprimer un fichier",
+      "aptupdate": "Mettre à jour la liste des paquets",
+      "startall": "Démarrer toutes les VMs",
+      "stopall": "Arrêter toutes les VMs"
+    }
   },
   "guestFiles": {
     "title": "Copier des fichiers, {{name}}",
@@ -2151,7 +2199,8 @@
         "power": "Serveur redémarré ou éteint",
         "shell": "Shell ouvert",
         "storage": "Stockage modifié",
-        "access": "Accès d'un serveur modifiés"
+        "access": "Accès d'un serveur modifiés",
+        "rename": "Renommer un serveur"
       },
       "image": {
         "add": "Image disque ajoutée",
@@ -2371,5 +2420,31 @@
     "ubuntuNetwork": "Ubuntu récupère l'agent invité sur Internet à son premier démarrage.",
     "install": "Installer",
     "installing": "Préparation…"
+  },
+  "systemCheck": {
+    "title": "Vérifier cet ordinateur",
+    "checking": "Vérification…",
+    "repair": "Réparer",
+    "repairing": "Réparation…",
+    "repairHint": "Démarre le service libvirt et donne à ce compte le droit de l'utiliser, sans fermer la session. Un mot de passe administrateur est demandé."
+  },
+  "lock": {
+    "label": "Verrouillée : {{reason}}",
+    "backup": "sauvegarde",
+    "clone": "clonage en cours",
+    "create": "création en cours",
+    "import": "import en cours",
+    "migrate": "migration",
+    "rollback": "retour à un instantané",
+    "snapshot": "instantané",
+    "snapshot-delete": "suppression d'un instantané",
+    "suspending": "mise en veille",
+    "export": "export en cours",
+    "disk": "opération sur un disque",
+    "mounted": "montée",
+    "fstrim": "libération d'espace",
+    "destroyed": "suppression en cours",
+    "pve_upload": "copie en cours",
+    "peer_upload": "copie en cours"
   }
 }

@@ -27,7 +27,7 @@ export function StatusBar({ info, vms, libvirtLost, vmConsole, onActivity }: Pro
         className={
           libvirtLost
             ? "statusbar-dot statusbar-dot-lost"
-            : info
+            : info?.libvirt
               ? "statusbar-dot"
               : "statusbar-dot statusbar-dot-off"
         }
@@ -35,11 +35,11 @@ export function StatusBar({ info, vms, libvirtLost, vmConsole, onActivity }: Pro
       <span>
         {libvirtLost
           ? t("status.lost")
-          : info
+          : info?.libvirt
             ? t("status.connected", { uri: info.libvirt.uri })
             : t("status.disconnected")}
       </span>
-      {info && (
+      {info?.libvirt && (
         <span className="statusbar-muted">
           {t("status.versions", {
             libvirt: info.libvirt.libvirt_version,

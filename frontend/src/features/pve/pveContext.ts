@@ -29,6 +29,8 @@ export interface PveActions {
   /** Asks who signs in, on a new server or on a known one. */
   connect: (server?: PveServer) => void;
   disconnect: (server: PveServer) => void;
+  /** Asks for the name it is shown with. */
+  rename: (server: PveServer) => void;
   forget: (server: PveServer) => void;
   create: (server: PveServer) => void;
   openTab: (remote: RemoteVm) => void;

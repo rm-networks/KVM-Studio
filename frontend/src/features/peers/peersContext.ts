@@ -14,6 +14,8 @@ export interface PeersActions {
   away: Away;
   connect: (peer: PeerInfo) => void;
   disconnect: (peer: PeerInfo) => void;
+  /** Asks for the name it is shown with. */
+  rename: (peer: PeerInfo) => void;
   forget: (peer: PeerInfo) => void;
   create: (peer: PeerInfo) => void;
   /** Asks where a VM of a peer goes on this computer. */
@@ -47,6 +49,7 @@ export function peerMenu(
           item(t("pve.disconnect"), undefined, () => peers.disconnect(peer)),
         ]
       : [item(t("pve.connect"), undefined, () => peers.connect(peer))]),
+    item(t("menu.rename"), undefined, () => peers.rename(peer)),
     item(t("pve.forget"), undefined, () => peers.forget(peer)),
   ];
 }

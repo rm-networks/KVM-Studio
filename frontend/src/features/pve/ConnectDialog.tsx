@@ -6,7 +6,7 @@ import { ApiError, api, isEsxiId, type PeerInfo, type PveServer } from "../../ap
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { useNotifier } from "../../components/notifier";
-import { DEFAULT_PORT, ESXI_PORT, PEER_PORT, splitAddress } from "./address";
+import { DEFAULT_PORT, ESXI_PORT, MAX_NAME, PEER_PORT, splitAddress } from "./address";
 
 type Kind = "pve" | "esxi" | "peer";
 const PORTS: Record<Kind, number> = { pve: DEFAULT_PORT, esxi: ESXI_PORT, peer: PEER_PORT };
@@ -44,6 +44,7 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
   const [saved, setSaved] = useState(known?.saved ?? false);
   const [remember, setRemember] = useState(known?.saved ?? false);
   const [keyring, setKeyring] = useState(false);
+  const [name, setName] = useState(known?.name ?? "");
   const [otp, setOtp] = useState("");
   const { notify } = useNotifier();
   const [askOtp, setAskOtp] = useState(false);
@@ -69,10 +70,13 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
       accepted_fingerprint: fingerprint ?? null,
       remember: keyring ? remember : null,
     };
-    const checked = <T extends { host: string; saved?: boolean }>(done: (on: T) => void) => {
-      return (on: T) => {
+    const checked = <T extends PveServer | PeerInfo>(done: (on: T) => void) => {
+      return async (on: T) => {
+        const wanted = name.trim();
         if (keyring && remember && !on.saved) notify(on.host, t("keyring.notKept"));
-        done(on);
+        if (wanted !== on.name)
+          await (kind === "peer" ? api.renamePeer(on.id, wanted) : api.pveRename(on.id, wanted));
+        done({ ...on, name: wanted });
       };
     };
     (kind === "peer"
@@ -177,6 +181,16 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
                 placeholder={t(`${TEXTS[kind]}.addressExample`)}
                 disabled={known !== undefined}
                 onChange={(e) => setAddress(e.target.value)}
+              />
+              <label htmlFor={`${form}-name`}>{t("pve.displayName")}</label>
+              <input
+                id={`${form}-name`}
+                type="text"
+                value={name}
+                placeholder={splitAddress(address, port).host}
+                maxLength={MAX_NAME}
+                autoComplete="off"
+                onChange={(e) => setName(e.target.value)}
               />
               <label htmlFor={`${form}-user`}>{t("pve.username")}</label>
               <input

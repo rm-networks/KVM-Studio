@@ -7,6 +7,7 @@ import { ErrorMessage } from "../../components/ErrorMessage";
 import { useTasks } from "../../components/taskContext";
 import { NetworkOptions } from "../../components/NetworkOptions";
 import { isValidName } from "../library/names";
+import { shownName } from "./address";
 import type { RemoteVm } from "./pveContext";
 import { type UnknownKey, unknownKey } from "./sshKey";
 import { SshKeyNote } from "./SshKeyNote";
@@ -113,7 +114,7 @@ export function DownloadDialog({ remote, initialFolder = "", library, taken, onC
           {error && <ErrorMessage error={error} />}
           <p>
             {t(isEsxiId(server.id) ? "esxi.downloadIntro" : "pve.downloadIntro", {
-              host: server.host,
+              host: shownName(server),
             })}
           </p>
           <div className="form">

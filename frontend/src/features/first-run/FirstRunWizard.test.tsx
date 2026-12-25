@@ -101,7 +101,7 @@ describe("FirstRunWizard", () => {
     expect(screen.getByText("déjà présent")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Terminer" }));
     expect(await screen.findByText("Réseaux créés : kvmnet1.")).toBeTruthy();
-    expect(screen.getByText(/Fermez votre session/)).toBeTruthy();
+    expect(screen.getByText(/rouvrez votre session/)).toBeTruthy();
     expect(onSaved).toHaveBeenCalled();
     const saved = calls.find((c) => c.method === "PUT")?.body as Config;
     expect(saved.storage.vm_default_location).toBe("/srv/vm");

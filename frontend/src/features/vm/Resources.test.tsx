@@ -37,6 +37,8 @@ describe("resources of a VM", () => {
       vcpus: 1,
       memory_mib: 512,
       container: false,
+      lock: "",
+      tags: [],
     };
     const { result, rerender } = renderHook(
       ({ container }) => useRemoteDisks("esxi-1", { ...vm, container }),

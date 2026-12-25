@@ -103,6 +103,7 @@ export type SharedFolder = components["schemas"]["SharedFolder"];
 export type ExportFormat = NonNullable<components["schemas"]["ExportRequest"]["format"]>;
 export type PveAccess = components["schemas"]["PveAccess"];
 export type PvePermission = components["schemas"]["PvePermission"];
+export type PveCloneRequest = components["schemas"]["PveCloneRequest"];
 export type PveServer = components["schemas"]["PveServer"];
 export type PveVm = components["schemas"]["PveVm"];
 export type PveVmDetails = components["schemas"]["PveVmDetails"];
@@ -250,6 +251,7 @@ export const api = {
     ),
   peers: () => request<PeerInfo[]>("GET", "/api/peers"),
   connectPeer: (body: PeerConnect) => request<PeerInfo>("POST", "/api/peers", body),
+  renamePeer: (peer: string, name: string) => request<undefined>("PATCH", peerPath(peer), { name }),
   disconnectPeer: (peer: string) => request<undefined>("POST", `${peerPath(peer)}/disconnect`),
   /** The VM keeps its scoped id here: only the part the peer knows is sent. */
   peerDownload: (peer: string, uuid: string, body: CopyPlace) =>
@@ -489,6 +491,8 @@ export const api = {
   pveSetPermission: (server: string, permission: PvePermission, given: boolean) =>
     request<undefined>("PUT", `${pvePath(server)}/access/permissions`, { ...permission, given }),
   pveDisconnect: (server: string) => request<undefined>("POST", `${pvePath(server)}/disconnect`),
+  pveRename: (server: string, name: string) =>
+    request<undefined>("PATCH", pvePath(server), { name }),
   pveForget: (server: string) => request<undefined>("DELETE", pvePath(server)),
   pveVms: (server: string) => request<PveVm[]>("GET", `${pvePath(server)}/vms`),
   pveNodes: (server: string) => request<string[]>("GET", `${pvePath(server)}/nodes`),
@@ -606,7 +610,7 @@ export const api = {
     request<undefined>("POST", `${pveVmPath(server, vmid)}/clipboard`),
   pveTemplate: (server: string, vmid: number) =>
     request<undefined>("POST", `${pveVmPath(server, vmid)}/template`),
-  pveClone: (server: string, vmid: number, body: { name: string; full: boolean; vmid?: number }) =>
+  pveClone: (server: string, vmid: number, body: PveCloneRequest) =>
     request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/clone`, body),
   pveConsole: (server: string, vmid: number) =>
     request<{ key: string; password: string }>("POST", `${pveVmPath(server, vmid)}/console`),

@@ -1,4 +1,4 @@
-import { Camera, Copy, Download, Play, Server, Settings2 } from "lucide-react";
+import { Camera, Copy, Download, Play, Server, Settings2, Tag } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -12,6 +12,9 @@ import { HideNotice } from "../console/HideNotice";
 import { useClipboardNotice } from "../console/clipboardNotice";
 import { TerminalView } from "../console/SerialConsole";
 import { socketUrl } from "../console/socketUrl";
+import { LockMark } from "../library/LockMark";
+import { TagList } from "./Tags";
+import { shownName } from "./address";
 import { copiesFrom, type RemoteVm, remoteTab, usePve } from "./pveContext";
 import { remoteAllows } from "./pveMenu";
 import "../vm/VmTab.css";
@@ -111,7 +114,10 @@ export function PveVmTab({ remote }: { remote: RemoteVm | null }) {
   return (
     <div className="vm-summary">
       <h1 className="vm-summary-name">{vm.name}</h1>
-      <p className="vm-summary-state">{t(vm.template ? "template.label" : `state.${vm.state}`)}</p>
+      <p className="vm-summary-state">
+        {t(vm.template ? "template.label" : `state.${vm.state}`)}
+        <LockMark lock={vm.lock} />
+      </p>
       {vm.template && !vm.container && (
         <button type="button" className="vm-summary-action" onClick={() => pve.clone(remote)}>
           <Copy />
@@ -150,8 +156,13 @@ export function PveVmTab({ remote }: { remote: RemoteVm | null }) {
       <table className="vm-summary-devices">
         <tbody>
           <DeviceRow icon={Server} label={t("pve.server")}>
-            {t("pve.where", { host: server.host, node: vm.node, vmid: vm.vmid })}
+            {t("pve.where", { host: shownName(server), node: vm.node, vmid: vm.vmid })}
           </DeviceRow>
+          {vm.tags.length > 0 && (
+            <DeviceRow icon={Tag} label={t("pve.tags")}>
+              <TagList tags={vm.tags} />
+            </DeviceRow>
+          )}
           <Resources vm={vm} disks={disks} />
         </tbody>
       </table>
