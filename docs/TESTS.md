@@ -1,4 +1,4 @@
-# Tests of 1.2.7
+# Tests of 1.2.8
 
 What was tested, how, and what was not. Two kinds of tests are told apart:
 
@@ -20,6 +20,21 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Windows Server 2025 | the machine of the CI |
 | Guests | Debian 13.7, Debian 13 with Plasma, Fedora Server 44, Ubuntu Server 26.04.1, Windows 11 24H2 and Windows Server 2025 (evaluation) |
 | Two computers with KVM Studio | Debian 13, system libvirt with AppArmor, as VMs of the Proxmox VE server |
+
+## Real tests of 1.2.8
+
+| Test | Result |
+| --- | --- |
+| Removal on Ubuntu 26.04.1, as reported | reproduced: it waited without a word when another program held the package manager, and stopped when libvirt did not answer. Fixed, then removed for real: no file is left |
+| Script run in a Windows guest here, in a Linux VM of Proxmox VE and in one of ESXi | output and exit code shown; stopped halfway on each of the three |
+| Blue screen caused on purpose in a Windows guest | found by the diagnostics, with its code and what to do |
+| Example plugin, against another KVM computer over SSH | its VMs listed, started and stopped; a wrong address is explained |
+| Lab "Kubernetes cluster" of the library, three Debian 13.8 that install themselves | about 15 minutes; its scripts make a cluster of three nodes, all ready. After a restart they were not: the swap came back. Fixed, and they are |
+| Lab "VLANs behind one router" of the library | each PC installs itself through its own VLAN, gets its address there, and reaches the other VLAN and the Internet through the router only |
+| VLANs of two VMs that run, libvirt 12.6 | VLANs 10 and 20 do not see each other, two cards in 10 do; changed without a restart; a card with 10 and 20 reaches both |
+| Routed network | made, and this computer reached from the VM |
+| Start and Shut Down of a whole lab, export, then import on the same computer | in the order of the lab; the networks already there are used again |
+| Flatpak, on Fedora 45 | sees the VMs of the computer, imports a small lab, starts, takes a snapshot, powers off and deletes. The guest tools CD was not tried from it |
 
 ## Real tests of 1.2.7
 
@@ -154,6 +169,10 @@ hardware. No graphics card was given to a VM.
 
 ## Not tested for real
 
+- In 1.2.8: the labs "Active Directory", "Security operations centre" and "Company network
+  with a firewall" were imported, not built with their systems. The Flatpak on another
+  distribution than Fedora. VLANs on another libvirt than 12.6. The designer and the
+  scripts with a Windows computer: only in the automatic tests.
 - In 1.2.7: a Windows with BitLocker restored from a backup: only that the state of its TPM
   comes back identical. A backup restored on a computer with another UEFI firmware. The move
   between nodes of a VM on a shared storage. Easy Install with a DVD image of Debian, and
@@ -198,8 +217,8 @@ hardware. No graphics card was given to a VM.
 | Snapshots: tree, names, sizes, lost, automatic | better | |
 | Bridged on Linux | there | no Wi-Fi |
 | Bridged on Windows | new | needs Npcap; no Wi-Fi |
-| Network editor, reservations | better | VLAN only on servers |
-| Network diagram | new | view only |
+| Network editor, reservations, VLANs, routed networks | better | VLANs and routed networks on Linux only |
+| Network diagram and designer | better | |
 | Speed of the console | there | not measured again |
 | Copy and paste, display that follows, time | better | GNOME on Wayland, Windows display |
 | Shared folders | better | Linux computers only; one folder in a Windows guest |
@@ -214,7 +233,13 @@ hardware. No graphics card was given to a VM.
 | Certificates, login limits, request origin checks | there | |
 | Passwords in the keyring | new | |
 | Activity log | new | |
-| Labs | new | no dependencies beyond the order |
+| Labs: files, library, designer | better | no dependencies beyond the order |
+| Scripts in the guests | new | not in containers, nor in the VMs of another KVM Studio |
+| Diagnostics, blue screens explained | new | |
+| Plugins | new | servers of a plugin have no console |
+| Updates from the application | new | |
+| Tutorials | new | |
+| Flatpak | new | not on Flathub |
 | Backups and automatic snapshots, KVM Studio closed too | better | |
 | USB | better | Linux computers only |
 | PCI and graphics card | new | Linux computers only; no graphics card tested |

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kvm-studio"
-version = "1.2.7"
+version = "1.2.8"
 description = "Virtual machine manager for Linux and Windows, built on QEMU"
 license = "MIT"
 requires-python = ">=3.11"

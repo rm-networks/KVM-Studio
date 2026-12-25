@@ -204,7 +204,7 @@ function NicPart({
       <h3>{t("labs.cardOf", { name: vm.name })}</h3>
       <p className="mono">{nic.mac}</p>
       <label className="lab-field">
-        {t("networks.col.name")}
+        {t("settings.network")}
         <select value={joined} onChange={(e) => setJoined(e.target.value)}>
           <NetworkOptions networks={map.networks} />
         </select>

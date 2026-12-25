@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kvmstudio-helper"
-version = "1.2.7"
+version = "1.2.8"
 description = "Privileged helper of KVM Studio: a few named operations, authorized by polkit"
 license = "MIT"
 requires-python = ">=3.11"
