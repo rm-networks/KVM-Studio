@@ -7,6 +7,7 @@ from fastapi import APIRouter, Query, Request, Response
 from pydantic import AfterValidator, BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from ..auth.roles import only_vms, reaches
 from ..backend.types import DomainState, KeepReason, PowerAction
 from ..context import Context
 from ..errors import ApiException
@@ -93,6 +94,14 @@ class DeletionResult(BaseModel):
     keep: list[KeptFile]
 
 
+def known_names(ctx: Context, request: Request, names: list[str]) -> list[str]:
+    """These VMs, without the name of those the caller was not given."""
+    if only_vms(request) is None:
+        return names
+    seen = {vm.name for vm in ctx.backend.vms.summaries() if reaches(request, vm.uuid)}
+    return [name if name in seen else "?" for name in names]
+
+
 @router.get("")
 def list_vms(ctx: Context, request: Request) -> list[VmSummary]:
     tasks: TaskRegistry = request.app.state.tasks
@@ -100,19 +109,28 @@ def list_vms(ctx: Context, request: Request) -> list[VmSummary]:
     return [
         VmSummary(**e.as_dict(), lock=busy.get(e.uuid, ""))
         for e in vm_view.all_vms(ctx.backend, ctx.config)
+        if reaches(request, e.uuid)
     ]
 
 
 @router.post("/{uuid}/power/{action}", status_code=204)
 def power(
-    ctx: Context, uuid: str, action: PowerAction, force: Annotated[bool, Query()] = False
+    ctx: Context,
+    request: Request,
+    uuid: str,
+    action: PowerAction,
+    force: Annotated[bool, Query()] = False,
 ) -> Response:
     """force: start a VM even though linked clones depend on its disks."""
     if action == "start":
         templates.refuse_template(ctx.backend, uuid)
+    if only_vms(request) is not None:
+        force = False  # these clones may be the VMs of others
     if action == "start" and not force and (clones := ctx.backend.vms.linked_clones(uuid)):
         raise ApiException(
-            409, "vm.has_linked_clones", "Linked clones depend on it: " + ", ".join(clones)
+            409,
+            "vm.has_linked_clones",
+            "Linked clones depend on it: " + ", ".join(known_names(ctx, request, clones)),
         )
 
     ctx.backend.vms.power(uuid, action)

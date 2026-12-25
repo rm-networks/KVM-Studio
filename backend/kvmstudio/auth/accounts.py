@@ -1,8 +1,9 @@
 """The accounts of LAN sharing (F-105): a name, a password and what it may do.
 
 A "guest" manages the VMs, a "viewer" only looks at them; neither touches the
-host (roles.py). They are kept in accounts.json of the settings folder, readable
-by the user alone, with an argon2 hash in place of each password.
+host (roles.py). Either may be kept to some of the VMs. The accounts are kept in
+accounts.json of the settings folder, readable by the user alone, with an argon2 hash
+in place of each password.
 
 Before 1.2.2 there was one account without a name, whose hash was in guest.hash:
 it is read as the account "guest", which is also who signs in without a name.
@@ -39,6 +40,8 @@ class Account(BaseModel):
     name: str
     role: AccountRole
     hash: str
+    # The UUIDs of the only VMs it reaches; None for all, those to come included.
+    vms: list[str] | None = None
 
 
 _LIST = TypeAdapter(list[Account])
@@ -81,7 +84,7 @@ def _save(accounts: list[Account]) -> None:
         former_path().unlink()
 
 
-def put(name: str, role: AccountRole, password: str | None) -> None:
+def put(name: str, role: AccountRole, password: str | None, vms: list[str] | None = None) -> None:
     """Make an account, or change it; without a password it keeps the one it has.
 
     KeyError when a new account comes without one.
@@ -93,7 +96,7 @@ def put(name: str, role: AccountRole, password: str | None) -> None:
             raise KeyError(name)
         hash_ = _hasher.hash(password) if password is not None else known.hash  # type: ignore[union-attr]
         kept = [a for a in accounts if a.name != name]
-        new = Account(name=name, role=role, hash=hash_)
+        new = Account(name=name, role=role, hash=hash_, vms=vms)
         _save(sorted([*kept, new], key=lambda a: a.name))
 
 

@@ -3978,6 +3978,8 @@ export interface components {
        * @enum {string}
        */
       role: "guest" | "viewer";
+      /** Vms */
+      vms?: string[] | null;
       /** Password */
       password?: string | null;
     };
@@ -4040,6 +4042,11 @@ export interface components {
        * @enum {string}
        */
       role: "owner" | "guest" | "viewer";
+      /**
+       * Limited
+       * @default false
+       */
+      limited: boolean;
     };
     /** AutoSnapshotsChoice */
     AutoSnapshotsChoice: {
@@ -6897,6 +6904,8 @@ export interface components {
        * @enum {string}
        */
       role: "guest" | "viewer";
+      /** Vms */
+      vms: string[] | null;
     };
     /** SharingState */
     SharingState: {

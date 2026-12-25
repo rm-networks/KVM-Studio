@@ -13,6 +13,8 @@ interface Props {
   busyLabel?: string;
   onConfirm: () => Promise<unknown>;
   onClose: () => void;
+  /** false while what it asks about is being read. */
+  ready?: boolean;
 }
 
 /** Asks before an action that changes files; the action runs from here. */
@@ -23,6 +25,7 @@ export function ConfirmDialog({
   busyLabel,
   onConfirm,
   onClose,
+  ready = true,
 }: Props) {
   const { t } = useTranslation();
   const { notifyError } = useNotifier();
@@ -38,7 +41,7 @@ export function ConfirmDialog({
           <button
             type="button"
             className="button button-primary"
-            disabled={busy}
+            disabled={busy || !ready}
             onClick={() => {
               setBusy(true);
               onConfirm().then(onClose, (err: unknown) => {

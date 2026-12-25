@@ -6,6 +6,9 @@ account, only on the HTTPS listener of LAN sharing. A guest manages VMs but not
 the host: the routes below answer 403 to a guest, whatever the interface shows
 (F-102, docs/ARCHITECTURE.md). A viewer is a guest who changes nothing: only what
 reads is left, and the consoles pass nothing on to the VM.
+
+An account may be kept to some VMs. Then the rule is the other way round: only the
+routes named here answer, for these VMs, and the lists and events name no other.
 """
 
 from __future__ import annotations
@@ -85,6 +88,28 @@ GUEST_FORBIDDEN: list[tuple[frozenset[str] | None, re.Pattern[str]]] = [
 ]
 
 
+# What an account kept to some VMs reaches: to read, then of each of its VMs.
+_LIMITED_READS = re.compile(
+    r"^/api/(info|profiles|profiles/guess|host|host/summary|networks|isos|isos/access"
+    r"|library|vms|tasks/[^/]+)$"
+)
+_LIMITED_CANCEL = re.compile(r"^/api/tasks/[^/]+/cancel$")
+_LIMITED_VM = re.compile(
+    r"^/api/vms/[^/]+/(power/[^/]+|display(/.+)?|hardware(/.+)?|notes|nics(/.+)?|cdroms(/.+)?"
+    r"|disks(/.+)?|disks-folder|options|snapshots(/.+)?|lost-snapshots|auto-snapshots"
+    r"|guest-tools(/.+)?|agent|linked-clones)$"
+)
+
+
+def limited_allows(method: str, path: str) -> bool:
+    """Whether an account kept to some VMs reaches this route, for a VM it was given."""
+    if method.upper() == "GET" and _LIMITED_READS.match(path):
+        return True
+    if method.upper() == "POST" and _LIMITED_CANCEL.match(path):
+        return True
+    return _LIMITED_VM.match(path) is not None
+
+
 def guest_forbidden(method: str, path: str) -> bool:
     return any(
         (methods is None or method.upper() in methods) and pattern.match(path)
@@ -137,8 +162,21 @@ def role_of(conn: HTTPConnection, *, token_ok: bool) -> Role | None:
     session = guest_session(conn)
     if session is None:
         return None
-    conn.scope.setdefault("state", {})["account"] = session.account  # for the activity log
+    state = conn.scope.setdefault("state", {})
+    state["account"] = session.account  # for the activity log
+    state["vms"] = session.vms
     return session.role
+
+
+def only_vms(conn: HTTPConnection) -> frozenset[str] | None:
+    """The VMs the caller is kept to; None for all of them."""
+    kept: frozenset[str] | None = conn.scope.get("state", {}).get("vms")
+    return kept
+
+
+def reaches(conn: HTTPConnection, uuid: str) -> bool:
+    kept = only_vms(conn)
+    return kept is None or uuid in kept
 
 
 def require_access(request: Request) -> None:
@@ -150,6 +188,12 @@ def require_access(request: Request) -> None:
         raise ApiException(403, "auth.guest_forbidden", "Kept for the owner of the computer")
     if role == "viewer" and request.method not in ("GET", "HEAD"):
         raise ApiException(403, "auth.viewer_forbidden", "This account only looks")
+    if only_vms(request) is not None:
+        if not limited_allows(request.method, request.url.path):
+            raise ApiException(403, "auth.limited", "This account only uses the VMs it was given")
+        uuid = request.path_params.get("uuid")
+        if uuid is not None and not reaches(request, uuid):
+            raise ApiException(404, "libvirt.no_domain", f"no virtual machine {uuid}")
 
 
 def socket_role(websocket: HTTPConnection) -> Role | None:

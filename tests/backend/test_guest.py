@@ -263,7 +263,7 @@ def test_the_owner_keeps_the_accounts(app_with_sharing: FastAPI) -> None:
         assert put("lea", role="viewer") == (204, "")  # the password stays
         assert accounts.check("lea", PASSWORD) is not None
         state = local.get("/api/sharing").json()
-        assert state["accounts"] == [{"name": "lea", "role": "viewer"}]
+        assert state["accounts"] == [{"name": "lea", "role": "viewer", "vms": None}]
         assert (state["active"], state["guests"]) == (True, 0)
         assert local.delete("/api/sharing/accounts/lea").status_code == 204
         assert local.delete("/api/sharing/accounts/lea").status_code == 404

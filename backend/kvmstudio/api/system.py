@@ -6,6 +6,7 @@ from fastapi import Request
 from pydantic import BaseModel
 
 from .. import APP_NAME, __version__
+from ..auth.roles import only_vms
 from ..backend.errors import Denied, Unavailable
 from ..backend.types import KvmProblem, KvmState
 from ..config import Hotkey
@@ -73,6 +74,8 @@ class AppInfo(BaseModel):
     kvm: KvmInfo | None = None
     # A guest of LAN sharing sees no host settings (F-102).
     role: Literal["owner", "guest", "viewer"] = "owner"
+    # Kept to some VMs: it makes, copies and deletes none.
+    limited: bool = False
 
 
 def health() -> Health:
@@ -121,6 +124,7 @@ def info(ctx: Context, request: Request) -> AppInfo:
         ),
         kvm=_kvm(state) if (state := ctx.backend.host.kvm()) is not None else None,
         role=getattr(request.state, "role", "owner"),
+        limited=only_vms(request) is not None,
     )
 
 

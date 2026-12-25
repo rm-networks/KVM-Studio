@@ -32,6 +32,8 @@ export type EsxiNetwork = components["schemas"]["EsxiNetwork"];
 export type EsxiNetworkCreate = components["schemas"]["EsxiNetworkCreate"];
 export type PveTransfer = components["schemas"]["TransferRequest"];
 export type PeerInfo = components["schemas"]["PeerInfo"];
+export type AccountChange = Pick<SharingAccount, "role"> &
+  Partial<Pick<SharingAccount, "vms">> & { password?: string };
 export type SharingAccount = components["schemas"]["SharingAccount"];
 export type PeerConnect = components["schemas"]["PeerConnect"];
 export type HostCard = components["schemas"]["HostCard"];
@@ -239,7 +241,7 @@ export const api = {
   closeGuestSession: (id: string) =>
     request<undefined>("DELETE", `/api/sharing/sessions/${encodeURIComponent(id)}`),
   /** Makes the account, or changes it: without a password it keeps its own. */
-  putAccount: (name: string, change: { role: SharingAccount["role"]; password?: string }) =>
+  putAccount: (name: string, change: AccountChange) =>
     request<undefined>("PUT", `/api/sharing/accounts/${encodeURIComponent(name)}`, change),
   deleteAccount: (name: string) =>
     request<undefined>("DELETE", `/api/sharing/accounts/${encodeURIComponent(name)}`),

@@ -15,7 +15,7 @@ from typing import Any
 from fastapi import WebSocket
 from starlette.concurrency import run_in_threadpool
 
-from ..auth.roles import socket_role
+from ..auth.roles import reaches, socket_role
 from ..backend import Backend
 from ..backend.errors import from_native
 from ..backend.protocol import SerialChannel
@@ -37,7 +37,7 @@ def open_serial(backend: Backend, uuid: str) -> SerialChannel:
 async def serial_console(websocket: WebSocket, uuid: str) -> None:
     ctx = get_context(websocket)
     role = socket_role(websocket)
-    if role is None:
+    if role is None or not reaches(websocket, uuid):
         await websocket.close(code=4401)
         return
     try:

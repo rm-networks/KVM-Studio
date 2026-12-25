@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from typing import Annotated
 
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
@@ -14,6 +15,7 @@ from ..errors import ApiException
 from ..services import activity
 
 router = APIRouter(prefix="/sharing", tags=["sharing"])
+UUID = r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
 
 
 class SharingState(BaseModel):
@@ -44,10 +46,13 @@ class GuestSession(BaseModel):
 class SharingAccount(BaseModel):
     name: str
     role: accounts.AccountRole
+    vms: list[str] | None
 
 
 class AccountChange(BaseModel):
     role: accounts.AccountRole
+    # The only VMs it reaches; null for all. Left out: the account keeps what it has.
+    vms: list[Annotated[str, Field(pattern=UUID)]] | None = Field(default=None, max_length=1000)
     # None: the account keeps the one it has.
     password: str | None = Field(
         default=None, min_length=accounts.MIN_PASSWORD, max_length=accounts.MAX_PASSWORD
@@ -63,7 +68,7 @@ async def state(ctx: Context) -> SharingState:
         problem=ctx.sharing_problem,
         https_port=ctx.config.web.https_port,
         accounts=[
-            SharingAccount(name=a.name, role=a.role)
+            SharingAccount(name=a.name, role=a.role, vms=a.vms)
             for a in await run_in_threadpool(accounts.all_accounts)
         ],
         addresses=await run_in_threadpool(ctx.backend.platform.host_addresses),
@@ -114,8 +119,11 @@ async def put_account(ctx: Context, name: str, body: AccountChange) -> Response:
     known = await run_in_threadpool(accounts.all_accounts)
     if len(known) >= accounts.MAX_ACCOUNTS and all(a.name != name for a in known):
         raise ApiException(409, "sharing.too_many", f"At most {accounts.MAX_ACCOUNTS} accounts")
+    vms = body.vms
+    if "vms" not in body.model_fields_set:
+        vms = next((a.vms for a in known if a.name == name), None)
     try:
-        await run_in_threadpool(accounts.put, name, body.role, body.password)
+        await run_in_threadpool(accounts.put, name, body.role, body.password, vms)
     except KeyError:
         raise ApiException(422, "sharing.no_password", "A new account needs a password") from None
     # Whoever is logged in with it logs in again: other password, other rights.

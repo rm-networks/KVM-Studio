@@ -6,6 +6,7 @@ from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from ..auth.roles import only_vms, reaches
 from ..context import Context
 from ..events import EventHub
 from ..paths import library_root
@@ -80,15 +81,22 @@ def _changed(request: Request) -> None:
 
 
 @router.get("")
-async def info(ctx: Context) -> LibraryInfo:
+async def info(ctx: Context, request: Request) -> LibraryInfo:
     def run() -> LibraryInfo:
-        places = library.placements(ctx.backend.vms.files(), ctx.config)
+        vms = ctx.backend.vms.files()
+        places = library.placements(vms, ctx.config)
         root = library_root(ctx.config)
-        return LibraryInfo(
-            root=str(root) if root else None,
-            folders=library.list_folders(ctx.config, places),
-            order=folder_order.load(),
-        )
+        folders, order = library.list_folders(ctx.config, places), folder_order.load()
+        if only_vms(request) is not None:
+            # The folders on the way to its VMs, and nothing of the others.
+            own = [
+                f"{place.folder}/"
+                for vm, place in zip(vms, places, strict=True)
+                if reaches(request, vm.uuid)
+            ]
+            folders = [f for f in folders if any(o.startswith(f"{f}/") for o in own)]
+            order = {}
+        return LibraryInfo(root=str(root) if root else None, folders=folders, order=order)
 
     return await run_in_threadpool(run)
 

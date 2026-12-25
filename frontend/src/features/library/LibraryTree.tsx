@@ -24,6 +24,7 @@ import { usePeersContext } from "../peers/peersContext";
 import { findRemote, usePve } from "../pve/pveContext";
 import { useResourcesLine } from "../vm/vmResources";
 import { DRAG_TYPE, FOLDER_TYPE, PEER_TYPE, REMOTE_TYPE } from "./drag";
+import { onlySomeVms } from "../../platform/viewer";
 import { useLibraryActions } from "./libraryActionsContext";
 import { LockMark } from "./LockMark";
 import { StateDot } from "./StateDot";
@@ -80,7 +81,11 @@ function FolderMenu({ path, children }: { path: string; children: ReactNode }) {
       <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
       <ContextMenu.Portal>
         <ContextMenu.Content className="menu">
-          <MenuItem label={t("menu.newVm")} onSelect={() => actions.newVm(path)} />
+          <MenuItem
+            label={t("menu.newVm")}
+            disabled={onlySomeVms()}
+            onSelect={() => actions.newVm(path)}
+          />
           <MenuItem
             label={t("library.newFolder")}
             disabled={!actions.available}
@@ -104,10 +109,15 @@ function FolderMenu({ path, children }: { path: string; children: ReactNode }) {
           )}
           {path !== "" && (
             <>
-              <MenuItem label={t("menu.rename")} onSelect={() => actions.renameFolder(path)} />
+              <MenuItem
+                label={t("menu.rename")}
+                disabled={!actions.available}
+                onSelect={() => actions.renameFolder(path)}
+              />
               <ContextMenu.Separator className="menu-separator" />
               <MenuItem
                 label={t("library.deleteFolder")}
+                disabled={!actions.available}
                 onSelect={() => actions.deleteFolder(path)}
               />
             </>
@@ -210,7 +220,8 @@ export function LibraryTree({
         else if (row?.folder) toggle(row.folder.path);
         break;
       case "F2":
-        if (row?.folder && row.folder.path !== "") actions.renameFolder(row.folder.path);
+        if (row?.folder && row.folder.path !== "" && actions.available)
+          actions.renameFolder(row.folder.path);
         break;
       default:
         return;

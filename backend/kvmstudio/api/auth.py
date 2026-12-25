@@ -97,7 +97,12 @@ async def login(ctx: Context, request: Request, body: Login) -> Response:
     response = Response(status_code=204)
     response.set_cookie(
         COOKIE,
-        sharing.sessions.open(address, account.name, account.role),
+        sharing.sessions.open(
+            address,
+            account.name,
+            account.role,
+            None if account.vms is None else frozenset(account.vms),
+        ),
         max_age=SESSION_MAX_S,
         httponly=True,
         secure=True,

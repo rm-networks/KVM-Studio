@@ -7,12 +7,13 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from .. import rules
-from ..auth.roles import check_guest_networks
+from ..auth.roles import check_guest_networks, only_vms
 from ..backend.profiles import NicModel
 from ..backend.types import MAX_GIB, MAX_NOTES
 from ..backend.types import Drive as DriveInfo
 from ..backend.types import Nic as NicInfo
 from ..context import Context
+from ..errors import ApiException
 from ..paths import confine
 from ..services.templates import refuse_template
 
@@ -214,6 +215,8 @@ async def disks_folder(ctx: Context, uuid: str) -> dict[str, str]:
 
 @router.post("/{uuid}/disks", status_code=201)
 async def add_disk(ctx: Context, request: Request, uuid: str, body: DiskCreate) -> AddedDisk:
+    if body.existing and only_vms(request) is not None:
+        raise ApiException(403, "auth.limited", "This account only makes new disks")
     await run_in_threadpool(refuse_template, ctx.backend, uuid)
     added = await run_in_threadpool(
         lambda: ctx.backend.disks.add(

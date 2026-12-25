@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { isPeerId, type CdromDevice, type UsbDevice, type VmSummary } from "../../api/client";
 import { type MenuEntry, item, sep, sub } from "../../components/menuModel";
 import { baseName } from "../../platform/paths";
-import { onlyLooks } from "../../platform/viewer";
+import { onlyLooks, onlySomeVms } from "../../platform/viewer";
 import { useConsole } from "../console/consoleRegistry";
 import { hotkeyKeys, hotkeyLabel, useHotkeys } from "../console/hotkeys";
 import { formatSize } from "../../i18n/units";
@@ -55,6 +55,8 @@ export function useVmMenu(
   const here = vm === null || !isPeerId(vm.uuid);
   const m = (key: string) => t(`menu.${key}`);
   const on = (run: (vm: VmSummary) => void) => (vm && !onlyLooks() ? () => run(vm) : undefined);
+  // What makes, renames, moves or deletes a VM is not for an account kept to some of them.
+  const whole = (run: (vm: VmSummary) => void) => (onlySomeVms() ? undefined : on(run));
 
   const power = powerActions((a) => vm !== null && vmAllows(vm, a)).map((action) =>
     item(
@@ -104,11 +106,11 @@ export function useVmMenu(
   removable.push(...usbEntries);
 
   const manage: MenuEntry[] = [
-    item(m("clone"), undefined, on(actions.clone)),
+    item(m("clone"), undefined, whole(actions.clone)),
     item(
       m(vm?.template ? "toVm" : "toTemplate"),
       undefined,
-      vm?.state === "shutoff" ? on(actions.convert) : undefined,
+      vm?.state === "shutoff" ? whole(actions.convert) : undefined,
     ),
     ...(commands?.exportVm && here
       ? [item(m("export"), undefined, vm?.state === "shutoff" ? on(commands.exportVm) : undefined)]
@@ -134,13 +136,13 @@ export function useVmMenu(
           ),
         ]
       : []),
-    item(m("rename"), undefined, on(actions.rename)),
+    item(m("rename"), undefined, whole(actions.rename)),
     ...(here
       ? [
           item(
             t("library.moveTo"),
             undefined,
-            on((v) => library.moveVm(v)),
+            whole((v) => library.moveVm(v)),
           ),
         ]
       : []),
@@ -155,18 +157,18 @@ export function useVmMenu(
         ]
       : []),
     ...(here && vm?.files === "loose"
-      ? [item(t("library.tidyFiles"), undefined, on(library.tidyVm))]
+      ? [item(t("library.tidyFiles"), undefined, whole(library.tidyVm))]
       : []),
     sep,
     item(
       m("removeFromLibrary"),
       undefined,
-      on((v) => actions.remove(v, false)),
+      whole((v) => actions.remove(v, false)),
     ),
     item(
       m("deleteFromDisk"),
       undefined,
-      on((v) => actions.remove(v, true)),
+      whole((v) => actions.remove(v, true)),
     ),
   ];
 

@@ -34,6 +34,8 @@ class Session:
     ref: str
     account: str = DEFAULT
     role: AccountRole = "guest"
+    # The only VMs it reaches; None for all.
+    vms: frozenset[str] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,11 +62,18 @@ class GuestSessions:
         self._sessions: dict[str, Session] = {}
         self._lock = threading.Lock()
 
-    def open(self, address: str, account: str = DEFAULT, role: AccountRole = "guest") -> str:
+    def open(
+        self,
+        address: str,
+        account: str = DEFAULT,
+        role: AccountRole = "guest",
+        vms: frozenset[str] | None = None,
+    ) -> str:
         sid = secrets.token_urlsafe(32)
         now = time.monotonic()
         with self._lock:
-            self._sessions[sid] = Session(address, now, now, secrets.token_hex(8), account, role)
+            ref = secrets.token_hex(8)
+            self._sessions[sid] = Session(address, now, now, ref, account, role, vms)
         return sid
 
     def touch(self, sid: str | None) -> Session | None:

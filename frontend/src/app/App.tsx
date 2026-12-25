@@ -69,7 +69,7 @@ import { BackupsDialog } from "../features/backups/BackupsDialog";
 import { ImportDialog } from "../features/import/ImportDialog";
 import { AboutDialog } from "./AboutDialog";
 import { MenuBar } from "./MenuBar";
-import { onlyLooks } from "../platform/viewer";
+import { onlyLooks, onlySomeVms } from "../platform/viewer";
 import { StatusBar } from "./StatusBar";
 import { HOME_TAB, TabBar } from "./TabBar";
 import { Toolbar } from "./Toolbar";
@@ -379,6 +379,7 @@ function MainWindow() {
 
   const openWizard = () => {
     if (onlyLooks()) notify(t("errors.auth.viewer_forbidden"));
+    else if (onlySomeVms()) notify(t("errors.auth.limited"));
     else setWizardOpen(true);
   };
   const startFromDisk = (path: string) => {
@@ -513,7 +514,7 @@ function MainWindow() {
                     }
                     onNewVm={openWizard}
                     onEasyInstall={openEasyInstall}
-                    onOpenDisk={onlyLooks() ? undefined : openDisk}
+                    onOpenDisk={onlyLooks() || onlySomeVms() ? undefined : openDisk}
                     onImport={guest ? undefined : importFile}
                     onScan={guest ? undefined : () => setScanOpen(true)}
                     onConnect={pve ? () => pve.connect() : undefined}

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, type SharingAccount } from "../../api/client";
+import { api, type AccountChange, type SharingAccount } from "../../api/client";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useNotifier } from "../../components/notifier";
+import { AccountVms } from "./AccountVms";
 
 const NAME = /^[a-z0-9][a-z0-9._-]{0,31}$/;
 const MIN_PASSWORD = 8;
@@ -22,12 +23,13 @@ export function Accounts({ accounts, onChange }: Props) {
   const [name, setName] = useState(accounts.length ? "" : "guest");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<Role>("guest");
+  const [choosing, setChoosing] = useState<SharingAccount | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const account = name.trim().toLowerCase();
   const known = accounts.find((a) => a.name === account);
 
-  const save = (who: string, change: { role: Role; password?: string }) => {
+  const save = (who: string, change: AccountChange) => {
     setBusy(true);
     return api
       .putAccount(who, change)
@@ -77,6 +79,16 @@ export function Accounts({ accounts, onChange }: Props) {
                   </select>
                 </td>
                 <td>
+                  <button
+                    type="button"
+                    className="button"
+                    aria-label={t("sharing.vmsOf", { name: a.name })}
+                    onClick={() => setChoosing(a)}
+                  >
+                    {a.vms ? t("sharing.vms", { count: a.vms.length }) : t("sharing.allVms")}
+                  </button>
+                </td>
+                <td>
                   <button type="button" className="button" onClick={() => setRemoving(a.name)}>
                     {t("sharing.remove")}
                   </button>
@@ -122,6 +134,13 @@ export function Accounts({ accounts, onChange }: Props) {
         {t(known ? "sharing.setPassword" : "sharing.add")}
       </button>
       <p className="prefs-muted">{t(accounts.length ? "sharing.hint" : "sharing.noAccount")}</p>
+      {choosing && (
+        <AccountVms
+          account={choosing}
+          onSave={(vms) => save(choosing.name, { role: choosing.role, vms })}
+          onClose={() => setChoosing(null)}
+        />
+      )}
       {removing && (
         <ConfirmDialog
           title={t("sharing.removeTitle", { name: removing })}

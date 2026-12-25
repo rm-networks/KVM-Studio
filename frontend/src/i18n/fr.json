@@ -205,7 +205,8 @@
       "guest_forbidden": "C'est réservé au propriétaire de l'ordinateur.",
       "guest_network": "Ce compte ne branche les VMs que sur les réseaux kvmnet.",
       "no_sharing": "Le partage sur le réseau local est désactivé.",
-      "viewer_forbidden": "Ce compte regarde seulement : il ne peut rien changer."
+      "viewer_forbidden": "Ce compte regarde seulement : il ne peut rien changer.",
+      "limited": "Ce compte n'utilise que les machines virtuelles qui lui sont données."
     },
     "libvirt": {
       "unreachable": "Impossible de joindre libvirt : son service ne tourne pas.",
@@ -1675,7 +1676,14 @@
     "removeBody": "Les personnes connectées avec ce compte sont déconnectées.",
     "saved": "Compte {{name}} enregistré",
     "hint": "Au moins 8 caractères. Un compte modifié est déconnecté. Pour changer un mot de passe, tapez le nom du compte.",
-    "noAccount": "Aucun compte pour l'instant : ajoutez-en un (mot de passe d'au moins 8 caractères) pour activer le partage."
+    "noAccount": "Aucun compte pour l'instant : ajoutez-en un (mot de passe d'au moins 8 caractères) pour activer le partage.",
+    "vms_one": "{{count}} machine virtuelle…",
+    "vms_other": "{{count}} machines virtuelles…",
+    "allVms": "Toutes les machines virtuelles",
+    "someVms": "Seulement celles-ci :",
+    "vmsOf": "Machines virtuelles de {{name}}",
+    "vmsTitle": "Machines virtuelles de {{name}}",
+    "someVmsHint": "Avec un choix, le compte ne voit aucune autre machine, et il n'en crée, ne clone, ne renomme et n'en supprime aucune. Les personnes connectées avec ce compte sont déconnectées."
   },
   "serial": {
     "views": "Vues de la console",

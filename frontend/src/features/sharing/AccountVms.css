@@ -1,0 +1,9 @@
+.account-vms {
+  max-height: 260px;
+  margin: var(--space-2) 0;
+  padding: 0 var(--space-2);
+  overflow: auto;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}

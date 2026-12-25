@@ -10,6 +10,7 @@ from starlette.concurrency import run_in_threadpool
 from ..context import Context
 from ..events import EventHub
 from ..services.tasks import Phase, Task, TaskRegistry
+from .vms import known_names
 
 router = APIRouter(tags=["clone"])
 
@@ -98,8 +99,8 @@ async def start_clone(ctx: Context, request: Request, uuid: str, body: CloneRequ
 
 
 @router.get("/vms/{uuid}/linked-clones")
-async def linked_clones(ctx: Context, uuid: str) -> LinkedClones:
-    return LinkedClones(names=await run_in_threadpool(ctx.backend.vms.linked_clones, uuid))
+def linked_clones(ctx: Context, request: Request, uuid: str) -> LinkedClones:
+    return LinkedClones(names=known_names(ctx, request, ctx.backend.vms.linked_clones(uuid)))
 
 
 @router.get("/tasks/{task_id}")

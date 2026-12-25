@@ -205,7 +205,8 @@
       "guest_forbidden": "This is kept for the owner of the computer.",
       "guest_network": "This account only connects VMs to kvmnet networks.",
       "no_sharing": "Sharing on the local network is off.",
-      "viewer_forbidden": "This account only looks: it cannot change anything."
+      "viewer_forbidden": "This account only looks: it cannot change anything.",
+      "limited": "This account only uses the virtual machines it was given."
     },
     "libvirt": {
       "unreachable": "Cannot reach libvirt: its service is not running.",
@@ -1675,7 +1676,14 @@
     "removeBody": "Whoever is logged in with it is logged out.",
     "saved": "Account {{name}} saved",
     "hint": "At least 8 characters. An account you change is logged out. To change a password, type the name of the account.",
-    "noAccount": "No account yet: add one (password of 8 characters at least) to turn sharing on."
+    "noAccount": "No account yet: add one (password of 8 characters at least) to turn sharing on.",
+    "vms_one": "{{count}} virtual machine…",
+    "vms_other": "{{count}} virtual machines…",
+    "allVms": "All the virtual machines",
+    "someVms": "Only these:",
+    "vmsOf": "Virtual machines of {{name}}",
+    "vmsTitle": "Virtual Machines of {{name}}",
+    "someVmsHint": "With a choice, the account sees no other machine, and it creates, clones, renames and deletes none. Whoever is logged in with it is logged out."
   },
   "serial": {
     "views": "Console views",

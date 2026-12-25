@@ -65,7 +65,7 @@ export function useAppData(): AppData {
         if (!cancelled) {
           setFeatures(nextInfo.features);
           setAppVersion(nextInfo.version);
-          setRole(nextInfo.role);
+          setRole(nextInfo.role, nextInfo.limited);
           setInfo(nextInfo);
         }
         return Promise.all([api.listVms(), api.library()]);

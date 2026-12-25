@@ -23,7 +23,7 @@ from typing import Any
 from fastapi import WebSocket, WebSocketDisconnect
 from starlette.concurrency import run_in_threadpool
 
-from .auth.roles import socket_role
+from .auth.roles import only_vms, socket_role
 from .auth.token import offered_subprotocols
 from .backend import NotFound
 from .backend.errors import from_native
@@ -178,13 +178,20 @@ class EventHub:
                 queue.put_nowait({"type": "connection", "state": "restored"})
 
 
+def concerns(message: Message, vms: frozenset[str] | None) -> bool:
+    """Whether to tell it to who is kept to these VMs."""
+    if vms is None or message["type"] in ("library.changed", "connection"):
+        return True
+    return message.get("uuid", message.get("vm", {}).get("uuid")) in vms
+
+
 async def events_socket(websocket: WebSocket) -> None:
     protocols = websocket.scope.get("subprotocols", [])
     if socket_role(websocket) is None or EVENTS_PROTOCOL not in (offered_subprotocols(protocols)):
         await websocket.close(code=4401)
         return
     hub: EventHub = websocket.app.state.events
-    queue = hub.subscribe()
+    queue, vms = hub.subscribe(), only_vms(websocket)
     await websocket.accept(subprotocol=EVENTS_PROTOCOL)
 
     async def drain_client() -> None:
@@ -201,7 +208,8 @@ async def events_socket(websocket: WebSocket) -> None:
             if getter not in done:
                 getter.cancel()
                 break
-            await websocket.send_text(json.dumps(getter.result()))
+            if concerns(getter.result(), vms):
+                await websocket.send_text(json.dumps(getter.result()))
     except WebSocketDisconnect:
         pass
     finally:

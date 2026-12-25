@@ -6,6 +6,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useNotifier } from "../../components/notifier";
 import { useTasks } from "../../components/taskContext";
 import { baseName } from "../../platform/paths";
+import { onlySomeVms } from "../../platform/viewer";
 import { DeleteFolderDialog } from "./DeleteFolderDialog";
 import { FolderNameDialog } from "./FolderNameDialog";
 import { type LibraryActions, LibraryActionsContext } from "./libraryActionsContext";
@@ -44,7 +45,7 @@ export function LibraryActionsProvider({
   const { t } = useTranslation();
   const { notify, notifyError } = useNotifier();
   const [pending, setPending] = useState<Pending>(null);
-  const available = Boolean(library?.root);
+  const available = Boolean(library?.root) && !onlySomeVms();
   const { track } = useTasks();
   const labName = useCallback(
     (path: string) => (path ? baseName(path) : t("library.myComputer")),

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Gate } from "../../app/Gate";
 import { NotificationProvider } from "../../components/Notifications";
+import { makeVm } from "../../test/fixtures";
 import { GuestLogin } from "./GuestLogin";
 import { SharingPrefs } from "./SharingPrefs";
 
@@ -70,12 +71,19 @@ describe("LAN sharing", () => {
   });
 
   it("adds an account before sharing can be turned on", async () => {
-    let accounts: { name: string; role: string }[] = [];
+    let accounts: { name: string; role: string; vms: string[] | null }[] = [];
     const calls = mockFetch((path, init) => {
       const name = path.split("/accounts/")[1];
       if (name && init?.method === "PUT") {
-        const { role } = JSON.parse(init.body as string) as { role: string };
-        accounts = [...accounts.filter((a) => a.name !== name), { name, role }];
+        const { role, vms } = JSON.parse(init.body as string) as {
+          role: string;
+          vms?: string[] | null;
+        };
+        const before = accounts.find((a) => a.name === name)?.vms ?? null;
+        accounts = [
+          ...accounts.filter((a) => a.name !== name),
+          { name, role, vms: vms === undefined ? before : vms },
+        ];
         return [204, null];
       }
       if (name && init?.method === "DELETE") {
@@ -83,6 +91,8 @@ describe("LAN sharing", () => {
         return [204, null];
       }
       if (path === "/api/sharing/sessions") return [200, []];
+      if (path === "/api/vms")
+        return [200, [makeVm({ name: "web", uuid: "u1" }), makeVm({ name: "paie", uuid: "u2" })]];
       return [
         200,
         {
@@ -126,6 +136,19 @@ describe("LAN sharing", () => {
     await waitFor(() =>
       expect(calls.filter((c) => c.method === "PUT")[1]?.body).toEqual({ role: "guest" }),
     );
+    // Kept to one machine.
+    fireEvent.click(await screen.findByRole("button", { name: "Machines virtuelles de lea" }));
+    const choice = await screen.findByRole("dialog");
+    fireEvent.click(within(choice).getByLabelText("Seulement celles-ci :"));
+    fireEvent.click(await within(choice).findByLabelText("web"));
+    fireEvent.click(within(choice).getByRole("button", { name: "OK" }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "PUT")[2]?.body).toEqual({
+        role: "guest",
+        vms: ["u1"],
+      }),
+    );
+    expect(await screen.findByText("1 machine virtuelle…")).toBeTruthy();
     // Removing asks first.
     fireEvent.click(await screen.findByRole("button", { name: "Supprimer…" }));
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
