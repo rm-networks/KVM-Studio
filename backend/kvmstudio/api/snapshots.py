@@ -96,7 +96,7 @@ async def take(ctx: Context, request: Request, uuid: str, body: SnapshotCreate) 
         finally:
             hub.broadcast({"type": "snapshots.changed", "uuid": uuid})
 
-    return task_info(registry.start("snapshot", work))
+    return task_info(registry.start("snapshot", work, vm=uuid))
 
 
 @router.post("/{uuid}/snapshots/{name}/revert", status_code=204)

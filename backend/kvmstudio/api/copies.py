@@ -86,8 +86,12 @@ def start(
     body: BaseModel,
     target: str,
     build: Callable[[Leftovers | None], Job],
+    vm: str = "",
 ) -> TaskInfo:
-    """Start a copy that can go on once cut: build is given the one it takes up, if any."""
+    """Start a copy that can go on once cut: build is given the one it takes up, if any.
+
+    vm: the VM of this computer that is copied.
+    """
     registry: TaskRegistry = request.app.state.tasks
     asked = Asked(kind, request.url.path, body.model_dump(mode="json"), target, time.time())
     cut, operation = None, request.query_params.get("resume")
@@ -104,7 +108,7 @@ def start(
         if cut is not None:
             cut.leave()
         raise
-    return task_info(registry.start(kind, job, target, asked=asked, cut=cut))
+    return task_info(registry.start(kind, job, target, asked=asked, cut=cut, vm=vm))
 
 
 def _same(before: Asked, now: Asked) -> bool:

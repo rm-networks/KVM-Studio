@@ -130,6 +130,10 @@ def test_what_happened_on_the_server(http: TestClient, esxi: FakeEsxi, server: s
     (task,) = http.get(f"{server}/nodes/x/tasks").json()
     assert (task["kind"], task["target"], task["user"]) == ("Rename", "web", "root")
     assert (task["ended"] - task["started"], task["status"]) == (2, "OK")
+    esxi.progress = 42
+    (task,) = http.get(f"{server}/nodes/x/tasks").json()
+    assert (task["ended"], task["progress"]) == (None, 0.42)
+    esxi.progress = None
     # The latest first, without what the server says to itself.
     log = http.get(f"{server}/nodes/x/log").json()
     assert [(e["target"], e["text"]) for e in log] == [

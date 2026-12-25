@@ -6,6 +6,7 @@ from fastapi import Request
 from pydantic import BaseModel
 
 from .. import APP_NAME, __version__
+from ..backend.errors import Denied, Unavailable
 from ..backend.types import KvmProblem, KvmState
 from ..config import Hotkey
 from ..context import Context, Mode
@@ -64,7 +65,8 @@ class Features(BaseModel):
 class AppInfo(BaseModel):
     version: str
     mode: Mode
-    libvirt: LibvirtInfo
+    # None while the hypervisor cannot be reached: the rest works without it.
+    libvirt: LibvirtInfo | None
     features: Features
     ui: UiPreferences
     # Only for a QEMU connection (not the test driver).
@@ -78,7 +80,10 @@ def health() -> Health:
 
 
 def info(ctx: Context, request: Request) -> AppInfo:
-    host = ctx.backend.host.info()
+    try:
+        host = ctx.backend.host.info()
+    except (Denied, Unavailable):
+        host = None
     able = ctx.backend.capabilities
     return AppInfo(
         version=__version__,
@@ -89,7 +94,9 @@ def info(ctx: Context, request: Request) -> AppInfo:
             driver=host.driver,
             libvirt_version=host.libvirt_version,
             hypervisor_version=host.hypervisor_version,
-        ),
+        )
+        if host
+        else None,
         features=Features(
             engine=able.name,
             usb=able.usb_passthrough,

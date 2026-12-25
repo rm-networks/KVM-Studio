@@ -145,7 +145,7 @@ class AutoSnapshots:
                 self.changed(uuid)
             return {"vm": uuid, "name": name}
 
-        self.tasks.start("snapshot", work, record.summary.name)
+        self.tasks.start("snapshot", work, record.summary.name, vm=record.summary.uuid)
 
     def _forget_old(self, record: VmRecord, schedule: Schedule) -> None:
         uuid = record.summary.uuid

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from typing import Any
 
@@ -28,7 +29,8 @@ def test_the_lists_of_a_server_keep_their_order(studio: Studio, pve: FakePve) ->
     base = studio.connect()
     pve.more_storages = ["zfs", "Backup", "nas"]
     pve.tasks = [
-        {"upid": upid, "starttime": start} for upid, start in (("b", 5), ("c", 9), ("a", 5))
+        {"upid": f"UPID:pve:{key}:", "starttime": start, "endtime": 10}
+        for key, start in (("b", 5), ("c", 9), ("a", 5))
     ]
     for _ in range(3):
         used = studio.http.get(f"{base}{NODE}/usage").json()["storages"]
@@ -37,7 +39,99 @@ def test_the_lists_of_a_server_keep_their_order(studio: Studio, pve: FakePve) ->
             assert [s["name"] for s in shown] == ["Backup", "local", "nas", "zfs"]
         pve.tasks.reverse()
         tasks = studio.http.get(f"{base}{NODE}/tasks").json()
-        assert [t["id"] for t in tasks] == ["c", "a", "b"]
+        assert [t["id"] for t in tasks] == [f"UPID:pve:{key}:" for key in "cab"]
+
+
+def test_tasks_that_run_come_first_with_their_progress(studio: Studio, pve: FakePve) -> None:  # noqa: F811
+    base = studio.connect()
+    pve.tasks = [
+        {"upid": "UPID:pve:new:", "type": "qmstart", "starttime": 9, "endtime": 9, "status": "OK"},
+        {"upid": "UPID:pve:screen:", "type": "vncproxy", "starttime": 4},
+        {"upid": "UPID:pve:old:", "type": "vzdump", "starttime": 1},
+    ]
+    pve.log = [*(f"line {i}" for i in range(50)), "INFO:  12% (3.9 GiB of 32.0 GiB) in 3s", "x"]
+    tasks = studio.http.get(f"{base}{NODE}/tasks").json()
+    assert [(t["kind"], t["progress"]) for t in tasks] == [
+        ("vncproxy", None),
+        ("vzdump", 0.12),
+        ("qmstart", None),
+    ]
+    # Only the end of the log is read, and not at all for a screen someone looks at.
+    assert [f.get("start") for f in pve.called("GET", ".*/log")] == [None, "32"]
+
+
+def test_locks_and_tags(studio: Studio, pve: FakePve) -> None:  # noqa: F811
+    base = studio.connect()
+    pve.add(100, lock="clone", tags="prod;web;test-long_name")
+    pve.add(101, lock="suspended")
+    pve.options = {"tag-style": {"color-map": "prod:d00000:ffffff;web:00aa55;bad:zz"}}
+    busy, asleep = studio.http.get(f"{base}/vms").json()
+    assert (busy["lock"], busy["state"]) == ("clone", "shutoff")
+    assert (asleep["lock"], asleep["state"], asleep["tags"]) == ("", "suspended", [])
+    assert busy["tags"] == [
+        {"name": "prod", "color": "#d00000", "text": "#ffffff"},
+        {"name": "web", "color": "#00aa55", "text": "#ffffff"},
+        # No colour chosen: the one the web interface of the server works out.
+        {"name": "test-long_name", "color": "#e86687", "text": "#ffffff"},
+    ]
+
+
+def test_a_full_clone_goes_where_it_is_asked(studio: Studio, pve: FakePve) -> None:  # noqa: F811
+    base = studio.connect()
+    pve.add(100, template=1)
+    clone = f"{base}/vms/100/clone"
+    asked = {"name": "copy", "vmid": 250, "storage": "nas", "pool": "lab"}
+    done = studio.finish(studio.http.post(clone, json=asked))
+    assert done["result"] == {"vmid": 250, "name": "copy"}
+    [form] = pve.called("POST", "/nodes/pve/qemu/100/clone")
+    assert form == {"newid": "250", "name": "copy", "full": "1", "storage": "nas", "pool": "lab"}
+    for wrong, expected in (
+        ({"full": False, "storage": "nas"}, "pve.linked_storage"),
+        ({"storage": "nas,x=1"}, "pve.bad_value"),
+        ({"pool": "lab&x"}, "pve.bad_value"),
+    ):
+        refused = studio.http.post(clone, json={"name": "copy", **wrong})
+        assert code(refused) == expected
+
+
+def test_a_clone_tells_its_progress_and_stops_on_the_server(
+    studio: Studio,  # noqa: F811
+    pve: FakePve,  # noqa: F811
+) -> None:
+    base = studio.connect()
+    pve.add(100)
+    pve.endless, pve.log = True, ["transferred 1.5 GiB of 3.0 GiB (50.00%)"]
+    task = studio.http.post(f"{base}/vms/100/clone", json={"name": "copy"}).json()["id"]
+    for _ in range(300):
+        if studio.http.get(f"/api/tasks/{task}").json()["progress"] == 0.5:
+            break
+        time.sleep(0.01)
+    else:
+        raise AssertionError("no progress")
+    studio.http.post(f"/api/tasks/{task}/cancel")
+    for _ in range(300):
+        state = studio.http.get(f"/api/tasks/{task}").json()["state"]
+        if state != "running":
+            break
+        time.sleep(0.01)
+    assert state == "cancelled"
+    assert len(pve.called("DELETE", "/nodes/pve/tasks/.*")) == 1
+
+
+def test_a_server_has_the_name_the_person_gives_it(studio: Studio, pve: FakePve) -> None:  # noqa: F811
+    base = studio.connect()
+    other = studio.connect(username="lea@pve")
+    assert studio.http.patch(base, json={"name": "  Baie du haut "}).status_code == 204
+    assert studio.http.patch(base, json={"name": "a\nb"}).status_code == 422
+    assert studio.http.patch(base, json={"name": "x" * 65}).status_code == 422
+    assert studio.http.patch(base + "0", json={"name": "x"}).status_code == 404
+    # Signing in again keeps the name, and the place in the list.
+    studio.sign_in()
+    listed = studio.http.get("/api/pve/servers").json()
+    assert [(s["id"], s["name"]) for s in listed] == [
+        (base.rpartition("/")[2], "Baie du haut"),
+        (other.rpartition("/")[2], ""),
+    ]
 
 
 def test_the_journal_of_a_server(studio: Studio, pve: FakePve) -> None:  # noqa: F811

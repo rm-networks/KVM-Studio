@@ -1,16 +1,22 @@
 from __future__ import annotations
 
+import threading
+import time
 from pathlib import Path
+from unittest.mock import patch
 
 import libvirt
 import pytest
 from fastapi.testclient import TestClient
 
 from kvmstudio.app import create_app
+from kvmstudio.backend.errors import Unavailable
 from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.config import Config
 from kvmstudio.errors import classify
 from kvmstudio.frontend import find_frontend_dir
+
+from .fake_backend import FakeBackend
 
 
 def test_health_needs_no_token(client: TestClient) -> None:
@@ -54,6 +60,7 @@ def test_list_vms(client: TestClient, auth: dict[str, str]) -> None:
         "files",
         "notes",
         "template",
+        "lock",
     }
     assert vm["folder"] == ""
     assert vm["managed"] is False
@@ -65,6 +72,40 @@ def test_info(client: TestClient, auth: dict[str, str]) -> None:
     assert data["libvirt"]["driver"] == "TEST"
     assert data["ui"] == {"theme": "system", "language": "en", "size_units": "gb",
                           "vm_tabs": False, "hotkeys": None, "clipboard_notice": True}  # fmt: skip
+
+
+def test_info_without_the_hypervisor() -> None:
+    backend = FakeBackend()
+    refused = Unavailable("libvirt.no_access", "Permission denied")
+    app = create_app(Config(), backend, "t", mode="web")
+    with (
+        patch.object(backend.host, "info", side_effect=refused),
+        TestClient(app, base_url="http://127.0.0.1", headers={"Authorization": "Bearer t"}) as http,
+    ):
+        data = http.get("/api/info").json()
+    # The servers, the preferences and the repair stay within reach.
+    assert (data["libvirt"], data["role"]) == (None, "owner")
+
+
+def test_a_vm_is_locked_while_a_task_works_on_it() -> None:
+    backend = FakeBackend()
+    backend.state.add_vm("web")
+    backend.state.add_vm("other")
+    app = create_app(Config(), backend, "t", mode="web")
+    auth = {"Authorization": "Bearer t"}
+    with TestClient(app, base_url="http://127.0.0.1", headers=auth) as http:
+        uuid = http.get("/api/vms").json()[0]["uuid"]
+        go = threading.Event()
+        app.state.tasks.start("clone", lambda _task: {"done": go.wait(5)}, vm=uuid)
+        locks = {vm["uuid"]: vm["lock"] for vm in http.get("/api/vms").json()}
+        go.set()
+        assert locks.pop(uuid) == "clone"
+        assert not any(locks.values())
+        for _ in range(100):
+            if not app.state.tasks.busy():
+                break
+            time.sleep(0.02)
+        assert not any(vm["lock"] for vm in http.get("/api/vms").json())
 
 
 def test_foreign_host_header_is_refused(client: TestClient, auth: dict[str, str]) -> None:

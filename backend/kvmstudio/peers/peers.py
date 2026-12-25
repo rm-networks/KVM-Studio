@@ -43,6 +43,8 @@ class Peer(BaseModel):
     user: str = ""
     # Its password is in the keyring of the system.
     saved: bool = False
+    # How the person calls it; empty: by its address.
+    name: str = ""
 
 
 _LIST = TypeAdapter(list[Peer])
@@ -243,16 +245,27 @@ class Peers:
                 certificate=certificate,
                 user=user,
                 saved=known.saved if known else False,
+                name=known.name if known else "",
             )
-            self._save([p for p in self.all() if p.id != peer.id] + [peer])
+            # In its place: signing in again does not move it in the list.
+            peers = self.all()
+            at = next((i for i, p in enumerate(peers) if p.id == peer.id), len(peers))
+            peers[at : at + 1] = [peer]
+            self._save(peers)
             self._sessions[peer.id] = client
         return peer
 
-    def mark_saved(self, id_: str, saved: bool) -> None:
+    def _update(self, id_: str, **values: object) -> None:
         with self._lock:
-            self._save(
-                [s.model_copy(update={"saved": saved}) if s.id == id_ else s for s in self.all()]
-            )
+            self._save([p.model_copy(update=values) if p.id == id_ else p for p in self.all()])
+
+    def mark_saved(self, id_: str, saved: bool) -> None:
+        self._update(id_, saved=saved)
+
+    def rename(self, id_: str, name: str) -> None:
+        if all(p.id != id_ for p in self.all()):
+            raise ApiException(404, "peer.unknown", f"no peer {id_}")
+        self._update(id_, name=name)
 
     def disconnect(self, peer_id: str) -> None:
         with self._lock:

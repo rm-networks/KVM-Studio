@@ -94,7 +94,7 @@ async def start_clone(ctx: Context, request: Request, uuid: str, body: CloneRequ
         finally:
             hub.broadcast({"type": "library.changed"})
 
-    return task_info(_registry(request).start("clone", work))
+    return task_info(_registry(request).start("clone", work, vm=uuid))
 
 
 @router.get("/vms/{uuid}/linked-clones")

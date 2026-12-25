@@ -42,4 +42,4 @@ async def export(ctx: Context, request: Request, uuid: str, body: ExportRequest)
         raise ApiException(403, "export.unwritable", f"Cannot write in {folder}")
     job = await run_in_threadpool(ctx.backend.creation.prepare_export, uuid, dest, fmt=body.format)
     registry: TaskRegistry = request.app.state.tasks
-    return task_info(registry.start("export", job))
+    return task_info(registry.start("export", job, vm=uuid))

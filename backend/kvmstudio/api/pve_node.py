@@ -93,6 +93,8 @@ class PveTask(BaseModel):
     started: int
     ended: int | None
     status: str
+    # From 0 to 1 while it runs, when the server tells.
+    progress: float | None
 
 
 class ImageUpload(BaseModel):

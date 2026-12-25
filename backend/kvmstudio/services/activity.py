@@ -93,6 +93,8 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
         ("POST", r"^/api/handover/in/[^/]+/finish", "vm.taken"),
         ("DELETE", _SERVER, "server.forget"),
         ("DELETE", r"^/api/peers/(?P<peer>[^/]+)", "server.forget"),
+        ("PATCH", _SERVER + r"$", "server.rename"),
+        ("PATCH", r"^/api/peers/(?P<peer>[^/]+)", "server.rename"),
         ("POST", _SERVER + r"/vms", "vm.create"),
         ("DELETE", _REMOTE, "vm.delete"),
         ("PUT", _REMOTE, "vm.hardware"),

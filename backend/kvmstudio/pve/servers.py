@@ -35,6 +35,8 @@ class Server(BaseModel):
     ssh_keys: dict[str, str] = Field(default_factory=dict)
     # Its password is in the keyring of the system.
     saved: bool = False
+    # How the person calls it; empty: by its address.
+    name: str = ""
 
 
 _LIST = TypeAdapter(list[Server])
@@ -148,16 +150,25 @@ class Connections(ABC, Generic[C]):
                 certificate=certificate,
                 ssh_keys=known.ssh_keys if known else {},
                 saved=known.saved if known else False,
+                name=known.name if known else "",
             )
-            self._save([s for s in servers if s.id != server.id] + [server])
+            # In its place: signing in again does not move it in the list.
+            at = next((i for i, s in enumerate(servers) if s.id == server.id), len(servers))
+            servers[at : at + 1] = [server]
+            self._save(servers)
             self._sessions[server.id] = client
         return server
 
-    def mark_saved(self, id_: str, saved: bool) -> None:
+    def _update(self, id_: str, **values: object) -> None:
         with self._lock:
-            self._save(
-                [s.model_copy(update={"saved": saved}) if s.id == id_ else s for s in self.all()]
-            )
+            self._save([s.model_copy(update=values) if s.id == id_ else s for s in self.all()])
+
+    def mark_saved(self, id_: str, saved: bool) -> None:
+        self._update(id_, saved=saved)
+
+    def rename(self, id_: str, name: str) -> None:
+        self.server(id_)
+        self._update(id_, name=name)
 
     def disconnect(self, server_id: str) -> None:
         with self._lock:

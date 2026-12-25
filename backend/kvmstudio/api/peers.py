@@ -18,6 +18,7 @@ from ..services.copies import from_computer, to_computer
 from ..services.unfinished import Leftovers
 from . import copies, keyring
 from .clone import TaskInfo
+from .pve import ServerName
 from .vms import VmName
 
 router = APIRouter(prefix="/peers", tags=["peers"])
@@ -35,6 +36,8 @@ class PeerInfo(BaseModel):
     host: str
     port: int
     user: str
+    # How the person calls it; empty: by its address.
+    name: str = ""
     connected: bool
     # Its password is in the keyring of the system.
     saved: bool = False
@@ -64,6 +67,7 @@ def _info(peers: Peers, peer: Peer) -> PeerInfo:
         host=peer.host,
         port=peer.port,
         user=peer.user,
+        name=peer.name,
         connected=peers.connected(peer.id),
         saved=peer.saved,
     )
@@ -94,6 +98,12 @@ def connect(request: Request, body: PeerConnect) -> PeerInfo:
 @router.post("/{peer_id}/disconnect", status_code=204)
 def disconnect(request: Request, peer_id: str) -> Response:
     _peers(request).disconnect(peer_id)
+    return Response(status_code=204)
+
+
+@router.patch("/{peer_id}", status_code=204)
+def rename(request: Request, peer_id: str, body: ServerName) -> Response:
+    _peers(request).rename(peer_id, body.name)
     return Response(status_code=204)
 
 
@@ -157,7 +167,7 @@ def upload(ctx: Context, request: Request, peer_id: str, body: PeerDownload) -> 
             cut=cut,
         )
 
-    return copies.start(request, "peer_upload", body, body.name, build)
+    return copies.start(request, "peer_upload", body, body.name, build, vm=body.uuid)
 
 
 async def relay(request: Request, peer_id: str, path: str) -> Response:

@@ -247,7 +247,14 @@
       ]
      },
      "libvirt": {
-      "$ref": "#/components/schemas/LibvirtInfo"
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LibvirtInfo"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "mode": {
       "enum": [
@@ -5393,6 +5400,11 @@
       "title": "Id",
       "type": "string"
      },
+     "name": {
+      "default": "",
+      "title": "Name",
+      "type": "string"
+     },
      "port": {
       "title": "Port",
       "type": "integer"
@@ -5765,6 +5777,28 @@
      "name": {
       "title": "Name",
       "type": "string"
+     },
+     "pool": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pool"
+     },
+     "storage": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Storage"
      },
      "vmid": {
       "anyOf": [
@@ -6859,6 +6893,11 @@
       "title": "Id",
       "type": "string"
      },
+     "name": {
+      "default": "",
+      "title": "Name",
+      "type": "string"
+     },
      "port": {
       "title": "Port",
       "type": "integer"
@@ -7024,6 +7063,29 @@
     "title": "PveStorageUse",
     "type": "object"
    },
+   "PveTag": {
+    "properties": {
+     "color": {
+      "title": "Color",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "color",
+     "text"
+    ],
+    "title": "PveTag",
+    "type": "object"
+   },
    "PveTask": {
     "properties": {
      "ended": {
@@ -7044,6 +7106,17 @@
      "kind": {
       "title": "Kind",
       "type": "string"
+     },
+     "progress": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Progress"
      },
      "started": {
       "title": "Started",
@@ -7069,7 +7142,8 @@
      "user",
      "started",
      "ended",
-     "status"
+     "status",
+     "progress"
     ],
     "title": "PveTask",
     "type": "object"
@@ -7190,6 +7264,11 @@
       "title": "Container",
       "type": "boolean"
      },
+     "lock": {
+      "default": "",
+      "title": "Lock",
+      "type": "string"
+     },
      "memory_mib": {
       "title": "Memory Mib",
       "type": "integer"
@@ -7212,6 +7291,14 @@
       ],
       "title": "State",
       "type": "string"
+     },
+     "tags": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/PveTag"
+      },
+      "title": "Tags",
+      "type": "array"
      },
      "template": {
       "title": "Template",
@@ -7575,6 +7662,21 @@
      "folder"
     ],
     "title": "SendFile",
+    "type": "object"
+   },
+   "ServerName": {
+    "description": "How the person calls a server; empty: by its address.",
+    "properties": {
+     "name": {
+      "maxLength": 64,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "ServerName",
     "type": "object"
    },
    "SetupStatus": {
@@ -8875,6 +8977,11 @@
       "title": "Folder",
       "type": "string"
      },
+     "lock": {
+      "default": "",
+      "title": "Lock",
+      "type": "string"
+     },
      "managed": {
       "title": "Managed",
       "type": "boolean"
@@ -10046,6 +10153,109 @@
      }
     },
     "summary": "Forget",
+    "tags": [
+     "esxi"
+    ]
+   },
+   "patch": {
+    "operationId": "rename_api_esxi_servers__server_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ServerName"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Rename",
     "tags": [
      "esxi"
     ]
@@ -19861,6 +20071,109 @@
     "tags": [
      "peers"
     ]
+   },
+   "patch": {
+    "operationId": "rename_api_peers__peer_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "peer_id",
+      "required": true,
+      "schema": {
+       "title": "Peer Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ServerName"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Rename",
+    "tags": [
+     "peers"
+    ]
    }
   },
   "/api/peers/{peer_id}/disconnect": {
@@ -21029,6 +21342,109 @@
      }
     },
     "summary": "Forget",
+    "tags": [
+     "pve"
+    ]
+   },
+   "patch": {
+    "operationId": "rename_api_pve_servers__server_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ServerName"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Rename",
     "tags": [
      "pve"
     ]

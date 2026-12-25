@@ -65,6 +65,8 @@ class FakeEsxi:
         ]
         self.switches = ["vSwitch0"]
         self._results: list[tuple[str, str]] = []
+        # How far the tasks are (in %) while they run.
+        self.progress: int | None = None
         self._keys = 4000
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(self.cert, key)
@@ -299,9 +301,14 @@ class FakeEsxi:
                 f"<key>{target}</key><name>Rename_Task</name><entityName>web</entityName>"
                 "<reason><userName>root</userName></reason>"
                 "<startTime>2026-12-24T00:14:25Z</startTime>"
-                "<completeTime>2026-12-24T00:14:27Z</completeTime>"
-                f"<state>{'error' if fault else 'success'}</state>{error if fault else result}"
             )
+            if self.progress is None:
+                info += (
+                    "<completeTime>2026-12-24T00:14:27Z</completeTime>"
+                    f"<state>{'error' if fault else 'success'}</state>{error if fault else result}"
+                )
+            else:
+                info += f"<state>running</state><progress>{self.progress}</progress>"
             rows = {target: {"info": info}}
         elif kind == "VirtualMachine":
             rows = {target: self._vm(self.vms[int(target)])}

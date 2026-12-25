@@ -263,7 +263,7 @@ class ScheduledBackups:
                 self._tell(record, "task.cancelled" if task.cancel.is_set() else error, message)
             return result
 
-        self.tasks.start(KIND, work, record.summary.name)
+        self.tasks.start(KIND, work, record.summary.name, vm=record.summary.uuid)
 
     def _tell(self, record: VmRecord, error: str | None, message: str) -> None:
         name = record.summary.name

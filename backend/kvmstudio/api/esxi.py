@@ -32,6 +32,7 @@ from .pve import (
     PveNode,
     PveServer,
     PveVm,
+    ServerName,
     TransferRequest,
     UploadRequest,
     forgotten,
@@ -120,6 +121,12 @@ def connect(request: Request, body: EsxiConnect) -> PveServer:
 @router.post("/{server_id}/disconnect", status_code=NO_CONTENT)
 def disconnect(request: Request, server_id: str) -> Response:
     _servers(request).disconnect(server_id)
+    return Response(status_code=NO_CONTENT)
+
+
+@router.patch("/{server_id}", status_code=NO_CONTENT)
+def rename(request: Request, server_id: str, body: ServerName) -> Response:
+    _servers(request).rename(server_id, body.name)
     return Response(status_code=NO_CONTENT)
 
 
@@ -407,4 +414,5 @@ def upload(ctx: Context, request: Request, server_id: str, body: UploadRequest) 
         body,
         body.name,
         lambda _cut: copies.into_server(ctx, request, source, server_id, **there),
+        vm=body.uuid,
     )

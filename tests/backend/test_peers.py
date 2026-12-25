@@ -114,6 +114,9 @@ def test_the_vms_of_a_colleague(http: TestClient, peer: int) -> None:
     assert 4400 <= closed.value.code < 4600
 
     peer_id = known[0]["id"]
+    assert http.patch(f"/api/peers/{peer_id}", json={"name": "Office"}).status_code == 204
+    assert http.get("/api/peers").json()[0]["name"] == "Office"
+    assert http.patch("/api/peers/nope", json={"name": "x"}).status_code == 404
     assert http.post(f"/api/peers/{peer_id}/disconnect").status_code == 204
     assert _code(http.get(f"{base}/vms")) == "peer.signed_out"
     assert http.delete(f"/api/peers/{peer_id}").status_code == 204

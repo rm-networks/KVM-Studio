@@ -291,9 +291,10 @@ def tasks(client: EsxiClient) -> list[TaskRow]:
                 started=_when(text(info, "startTime") or text(info, "queueTime")) or 0,
                 ended=_when(text(info, "completeTime")) if done else None,
                 status=text(info, "error/localizedMessage") or ("OK" if done else ""),
+                progress=None if done else number(info, "progress") / 100 or None,
             )
         )
-    return sorted(rows, key=lambda row: (-row.started, row.id))
+    return sorted(rows, key=lambda row: (row.ended is not None, -row.started, row.id))
 
 
 def log(client: EsxiClient) -> list[LogRow]:

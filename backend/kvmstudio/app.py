@@ -186,7 +186,9 @@ def create_app(
     def describe(uuid: str) -> dict[str, object] | None:
         # Read the config at call time: Preferences may have replaced it.
         entry = vm_view.one_vm(backend, app.state.context.config, uuid)
-        return entry.as_dict() if entry else None
+        if entry is None:
+            return None
+        return {**entry.as_dict(), "lock": app.state.tasks.busy().get(uuid, "")}
 
     # A VM installed from a CD placed first comes up on its disk after the reboot.
     hub = EventHub(backend, describe, on_reboot=backend.options.after_reboot)
@@ -266,7 +268,9 @@ def create_app(
     )
     app.state.events = hub
     app.state.activity = Activity()
-    app.state.tasks = TaskRegistry(app.state.activity)
+    app.state.tasks = TaskRegistry(
+        app.state.activity, lambda: hub.broadcast({"type": "library.changed"})
+    )
     app.state.pve_servers = Servers()
     app.state.esxi_servers = EsxiServers()
     app.state.pve_tickets = ConsoleTickets()

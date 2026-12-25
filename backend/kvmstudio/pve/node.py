@@ -3,6 +3,7 @@ images, its networks, its latest tasks and its power."""
 
 from __future__ import annotations
 
+import contextlib
 import ipaddress
 import re
 from collections.abc import Callable
@@ -12,7 +13,7 @@ from typing import Any, Literal
 from urllib.parse import quote, urlsplit
 
 from ..errors import ApiException
-from ..services.tasks import Task
+from ..services.tasks import Cancelled, Task
 from . import vms as remote
 from .client import PveClient
 from .upload import check_room, send_file
@@ -25,7 +26,9 @@ _PORTS_RE = re.compile(r"^[A-Za-z0-9_.\-]+( [A-Za-z0-9_.\-]+)*$")
 _FILE_RE = re.compile(r"^[A-Za-z0-9_][-A-Za-z0-9_.]{0,250}\.(iso|img)$", re.IGNORECASE)
 # What the editor changes; the rest is shown and left to the web interface.
 EDITABLE = ("bridge",)
-LATEST_TASKS = 30
+LATEST_TASKS = 50
+# Tasks that last as long as someone looks: they have no progress.
+_SCREENS = ("vncproxy", "vncshell", "termproxy", "spiceproxy", "spiceshell")
 LATEST_LINES = 300
 
 
@@ -108,6 +111,8 @@ class TaskRow:
     started: int
     ended: int | None
     status: str
+    # From 0 to 1 while it runs, when the server tells.
+    progress: float | None = None
 
 
 def _base(node: str) -> str:
@@ -196,7 +201,7 @@ def prepare_image_url(
     upid = client.post(f"{_base(node)}/storage/{storage}/download-url", form)
 
     def job(task: Task) -> dict[str, Any]:
-        client.wait(upid, lambda: task.report(task.progress, name))
+        follow(client, upid, task, name)
         return {"volume": f"{storage}:iso/{name}"}
 
     return job
@@ -315,7 +320,30 @@ def discard_networks(client: PveClient, node: str) -> None:
 # The node
 
 
+def follow(client: PveClient, upid: Any, task: Task, step: str) -> None:
+    """Wait for a task of the server, telling its progress; cancelled here, it stops there."""
+
+    def tick() -> None:
+        task.report(_progress(client, str(upid)) or task.progress, step)
+
+    try:
+        client.wait(upid, tick)
+    except Cancelled:
+        client.stop(str(upid))
+        with contextlib.suppress(ApiException):  # it ends as a failed task
+            client.wait(upid)
+        raise
+
+
+def _progress(client: PveClient, upid: str) -> float | None:
+    try:
+        return client.progress(upid)
+    except ApiException:  # the task of someone else, or a server that is slow to answer
+        return None
+
+
 def tasks(client: PveClient, node: str) -> list[TaskRow]:
+    """The latest tasks, those that run first."""
     rows = [
         TaskRow(
             id=str(t["upid"]),
@@ -325,10 +353,13 @@ def tasks(client: PveClient, node: str) -> list[TaskRow]:
             started=int(t.get("starttime") or 0),
             ended=int(t["endtime"]) if t.get("endtime") else None,
             status=str(t.get("status") or ""),
+            progress=None
+            if t.get("endtime") or t.get("type") in _SCREENS
+            else _progress(client, str(t["upid"])),
         )
         for t in client.get(f"{_base(node)}/tasks", limit=LATEST_TASKS, source="all") or []
     ]
-    return sorted(rows, key=lambda t: (-t.started, t.id))
+    return sorted(rows, key=lambda t: (t.ended is not None, -t.started, t.id))
 
 
 def log(client: PveClient, node: str) -> list[LogRow]:

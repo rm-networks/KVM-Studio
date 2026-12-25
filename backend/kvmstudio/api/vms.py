@@ -4,7 +4,7 @@ import contextlib
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, Response
-from pydantic import AfterValidator, BaseModel
+from pydantic import AfterValidator, BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from ..backend.types import DomainState, KeepReason, PowerAction
@@ -15,6 +15,7 @@ from ..names import is_file_name
 from ..paths import is_strictly_within, library_root
 from ..services import deletion, library, templates, vm_view
 from ..services.library import Drift, Files
+from ..services.tasks import TaskRegistry
 
 router = APIRouter(prefix="/vms", tags=["vms"])
 
@@ -31,6 +32,17 @@ def _check_name(name: str) -> str:
 VmName = Annotated[str, AfterValidator(_check_name)]
 
 
+def _check_display_name(name: str) -> str:
+    name = name.strip()
+    if not name.isprintable():
+        raise ValueError("invalid name")
+    return name
+
+
+# Only shown, never a file: anything one line can hold.
+DisplayName = Annotated[str, Field(max_length=64), AfterValidator(_check_display_name)]
+
+
 class VmSummary(BaseModel):
     uuid: str
     name: str
@@ -44,6 +56,8 @@ class VmSummary(BaseModel):
     files: Files
     notes: str
     template: bool
+    # The kind of the task that works on it ("clone", "backup"...), empty without one.
+    lock: str = ""
 
 
 class MoveRequest(BaseModel):
@@ -80,8 +94,13 @@ class DeletionResult(BaseModel):
 
 
 @router.get("")
-def list_vms(ctx: Context) -> list[VmSummary]:
-    return [VmSummary.model_validate(e.as_dict()) for e in vm_view.all_vms(ctx.backend, ctx.config)]
+def list_vms(ctx: Context, request: Request) -> list[VmSummary]:
+    tasks: TaskRegistry = request.app.state.tasks
+    busy = tasks.busy()
+    return [
+        VmSummary(**e.as_dict(), lock=busy.get(e.uuid, ""))
+        for e in vm_view.all_vms(ctx.backend, ctx.config)
+    ]
 
 
 @router.post("/{uuid}/power/{action}", status_code=204)

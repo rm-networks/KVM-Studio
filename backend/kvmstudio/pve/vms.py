@@ -14,6 +14,7 @@ from urllib.parse import quote
 
 from ..errors import ApiException
 from .client import PveClient
+from .tags import Tag, chosen_colors, read_tags
 
 MIB = 1024**2
 GIB = 1024**3
@@ -60,6 +61,9 @@ class RemoteVm:
     memory_mib: int
     # A Linux container (LXC), not a virtual machine.
     container: bool = False
+    # Why the server holds it ("clone", "backup"...), empty when it does not.
+    lock: str = ""
+    tags: tuple[Tag, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -178,37 +182,33 @@ def properties(text: str) -> tuple[str, dict[str, str]]:
 
 def list_vms(client: PveClient) -> list[RemoteVm]:
     """Asked to each node: the list of the whole cluster is several seconds late."""
-    rows = []
+    rows: list[tuple[str, bool, dict[str, Any]]] = []
     for node in nodes(client):
-        for row in client.get(f"/nodes/{node}/qemu", full=1) or []:
-            state = str(row.get("qmpstatus") or row.get("status"))
-            if row.get("status") == "stopped":
-                state = "suspended" if row.get("lock") == "suspended" else "stopped"
-            rows.append(
-                RemoteVm(
-                    vmid=int(row["vmid"]),
-                    name=str(row.get("name") or f"VM {row['vmid']}"),
-                    node=node,
-                    state=_STATES.get(state, "unknown"),
-                    template=bool(row.get("template")),
-                    vcpus=int(row.get("cpus") or 0),
-                    memory_mib=int(row.get("maxmem") or 0) // MIB,
-                )
-            )
-        rows += [
+        rows += [(node, False, row) for row in client.get(f"/nodes/{node}/qemu", full=1) or []]
+        rows += [(node, True, row) for row in client.get(f"/nodes/{node}/lxc") or []]
+    colors = chosen_colors(client) if any(row.get("tags") for _, _, row in rows) else {}
+    found = []
+    for node, container, row in rows:
+        state, lock = str(row.get("status")), str(row.get("lock") or "")
+        if state != "stopped":
+            state = str(row.get("qmpstatus") or state)
+        elif lock == "suspended":  # a state here, and not something to wait for
+            state, lock = lock, ""
+        found.append(
             RemoteVm(
                 vmid=int(row["vmid"]),
-                name=str(row.get("name") or f"CT {row['vmid']}"),
+                name=str(row.get("name") or f"{'CT' if container else 'VM'} {row['vmid']}"),
                 node=node,
-                state=_STATES.get(str(row.get("status")), "unknown"),
+                state=_STATES.get(state, "unknown"),
                 template=bool(row.get("template")),
                 vcpus=int(row.get("cpus") or 0),
                 memory_mib=int(row.get("maxmem") or 0) // MIB,
-                container=True,
+                container=container,
+                lock=lock,
+                tags=read_tags(str(row.get("tags") or ""), colors),
             )
-            for row in client.get(f"/nodes/{node}/lxc") or []
-        ]
-    return sorted(rows, key=lambda v: v.vmid)
+        )
+    return sorted(found, key=lambda v: v.vmid)
 
 
 def find(client: PveClient, vmid: int, *, containers: bool = False) -> RemoteVm:
@@ -305,12 +305,26 @@ def make_template(client: PveClient, vm: RemoteVm) -> Any:
 
 
 def clone(
-    client: PveClient, vm: RemoteVm, name: str, *, full: bool, vmid: int | None = None
+    client: PveClient,
+    vm: RemoteVm,
+    name: str,
+    *,
+    full: bool,
+    vmid: int | None = None,
+    storage: str | None = None,
+    pool: str | None = None,
 ) -> tuple[int, Any]:
+    """storage: where the disks of a full copy go; None: where they are now."""
     vmid = vmid or next_id(client)
-    form = {"newid": vmid, "name": check_name(name)}
+    form: dict[str, Any] = {"newid": vmid, "name": check_name(name)}
     if vm.template:
         form["full"] = int(full)
+    if storage:
+        if vm.template and not full:
+            raise ApiException(422, "pve.linked_storage", "A linked clone stays with its template")
+        form["storage"] = check_id(storage)
+    if pool:
+        form["pool"] = check_id(pool)
     return vmid, client.post(f"{path_of(vm)}/clone", form)
 
 

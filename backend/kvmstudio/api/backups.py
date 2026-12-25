@@ -61,7 +61,8 @@ def choose(ctx: Context, uuid: str, body: BackupSettings) -> Response:
 def make(ctx: Context, request: Request, uuid: str) -> TaskInfo:
     """Back the VM up now: follow /tasks/{id}."""
     registry: TaskRegistry = request.app.state.tasks
-    return task_info(registry.start(backups.KIND, backups.prepare(ctx.backend, ctx.config, uuid)))
+    job = backups.prepare(ctx.backend, ctx.config, uuid)
+    return task_info(registry.start(backups.KIND, job, vm=uuid))
 
 
 @router.post("/check", status_code=202)

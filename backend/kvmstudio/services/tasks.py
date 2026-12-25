@@ -41,6 +41,8 @@ class Task:
     error_detail: str | None = None
     # What it acts on, as a person names it: a VM, a folder.
     target: str = ""
+    # The VM of this computer it works on: shown as busy meanwhile.
+    vm: str = ""
     cancel: threading.Event = field(default_factory=threading.Event)
     # A copy between two places, both named for the person following it.
     source: str = ""
@@ -118,8 +120,14 @@ Work = Callable[[Task], dict[str, Any]]
 
 
 class TaskRegistry:
-    def __init__(self, log: activity.Activity | None = None) -> None:
+    def __init__(
+        self,
+        log: activity.Activity | None = None,
+        on_busy: Callable[[], None] = lambda: None,
+    ) -> None:
+        """on_busy hears that a VM is taken by a task, or free again."""
         self._log = log
+        self._on_busy = on_busy
         self._tasks: dict[str, Task] = {}
         self._lock = threading.Lock()
 
@@ -131,9 +139,10 @@ class TaskRegistry:
         *,
         asked: Asked | None = None,
         cut: Leftovers | None = None,
+        vm: str = "",
     ) -> Task:
         """asked: a copy that can go on once cut; cut: the one it takes up."""
-        task = Task(id=str(uuidlib.uuid4()), kind=kind, target=target)
+        task = Task(id=str(uuidlib.uuid4()), kind=kind, target=target, vm=vm)
         with self._lock:
             finished = [t for t in self._tasks.values() if t.state != "running"]
             for old in finished[:-KEEP_FINISHED]:
@@ -170,13 +179,21 @@ class TaskRegistry:
             # Told last: who reads it may take the copy up at once.
             task.state = state
             task._marks.clear()  # no speed once it is over
+            if vm:
+                self._on_busy()
             if entry is not None and self._log is not None:
                 entry.error = "task.cancelled" if state == "cancelled" else task.error_code
                 entry.message = task.error_detail or ""
                 self._log.add(entry)
 
         threading.Thread(target=run, name=f"task-{kind}", daemon=True).start()
+        if vm:
+            self._on_busy()
         return task
+
+    def busy(self) -> dict[str, str]:
+        """The VMs a task works on, with the kind of that task."""
+        return {t.vm: t.kind for t in self.running() if t.vm}
 
     def running(self) -> list[Task]:
         with self._lock:

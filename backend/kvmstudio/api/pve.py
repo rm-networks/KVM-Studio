@@ -9,16 +9,17 @@ from pydantic import BaseModel, Field
 
 from ..context import Context
 from ..errors import ApiException
+from ..pve import node as nodes
 from ..pve import transfer
 from ..pve import vms as remote
 from ..pve.servers import Connections, Server, Servers
 from ..services import activity
 from ..services.copies import from_computer, to_computer
-from ..services.tasks import TaskRegistry
+from ..services.tasks import Task, TaskRegistry
 from ..services.unfinished import Leftovers
 from . import copies, keyring
 from .clone import TaskInfo, task_info
-from .vms import VmName
+from .vms import DisplayName, VmName
 
 router = APIRouter(prefix="/pve", tags=["pve"])
 
@@ -32,9 +33,17 @@ class PveServer(BaseModel):
     host: str
     port: int
     username: str
+    # How the person calls it; empty: by its address.
+    name: str = ""
     connected: bool
     # Its password is in the keyring of the system.
     saved: bool = False
+
+
+class PveTag(BaseModel):
+    name: str
+    color: str
+    text: str
 
 
 class PveVm(BaseModel):
@@ -46,6 +55,9 @@ class PveVm(BaseModel):
     vcpus: int
     memory_mib: int
     container: bool = False
+    # Why the server holds it ("clone", "backup"...), empty when it does not.
+    lock: str = ""
+    tags: list[PveTag] = []
 
 
 class PveDisk(BaseModel):
@@ -99,6 +111,12 @@ class ConnectRequest(BaseModel):
     accepted_fingerprint: str | None = None
 
 
+class ServerName(BaseModel):
+    """How the person calls a server; empty: by its address."""
+
+    name: DisplayName
+
+
 class PowerRequest(BaseModel):
     action: remote.Power
 
@@ -106,7 +124,11 @@ class PowerRequest(BaseModel):
 class PveCloneRequest(BaseModel):
     name: str
     full: bool = True
+    # None: the next free number.
     vmid: int | None = Field(default=None, ge=100, le=999999999)
+    # None: where the disks are now. Only for a full copy.
+    storage: str | None = None
+    pool: str | None = None
 
 
 class CreateRequest(BaseModel):
@@ -205,22 +227,14 @@ def shown_server(servers: Connections[Any], server: Server) -> PveServer:
         host=server.host,
         port=server.port,
         username=server.username,
+        name=server.name,
         connected=servers.connected(server.id),
         saved=server.saved,
     )
 
 
 def _vm(vm: remote.RemoteVm) -> PveVm:
-    return PveVm(
-        vmid=vm.vmid,
-        name=vm.name,
-        node=vm.node,
-        state=vm.state,
-        template=vm.template,
-        vcpus=vm.vcpus,
-        memory_mib=vm.memory_mib,
-        container=vm.container,
-    )
+    return PveVm.model_validate(vm, from_attributes=True)
 
 
 # Every route below waits for the network: plain functions, run in threads.
@@ -245,6 +259,12 @@ def connect(request: Request, body: ConnectRequest) -> PveServer:
 @router.post("/servers/{server_id}/disconnect", status_code=204)
 def disconnect(request: Request, server_id: str) -> Response:
     _servers(request).disconnect(server_id)
+    return Response(status_code=204)
+
+
+@router.patch("/servers/{server_id}", status_code=204)
+def rename(request: Request, server_id: str, body: ServerName) -> Response:
+    _servers(request).rename(server_id, body.name)
     return Response(status_code=204)
 
 
@@ -350,12 +370,19 @@ def make_template(request: Request, server_id: str, vmid: int) -> Response:
 @router.post("/servers/{server_id}/vms/{vmid}/clone", status_code=202)
 def clone_vm(request: Request, server_id: str, vmid: int, body: PveCloneRequest) -> TaskInfo:
     client = _servers(request).client(server_id)
+    activity.about(body.name)
     new, upid = remote.clone(
-        client, remote.find(client, vmid), body.name, full=body.full, vmid=body.vmid
+        client,
+        remote.find(client, vmid),
+        body.name,
+        full=body.full,
+        vmid=body.vmid,
+        storage=body.storage,
+        pool=body.pool,
     )
 
-    def job(_task: object) -> dict[str, object]:
-        client.wait(upid)
+    def job(task: Task) -> dict[str, object]:
+        nodes.follow(client, upid, task, body.name)
         return {"vmid": new, "name": body.name}
 
     registry: TaskRegistry = request.app.state.tasks
@@ -419,4 +446,5 @@ def upload(ctx: Context, request: Request, server_id: str, body: UploadRequest) 
         body,
         body.name,
         lambda _cut: copies.into_server(ctx, request, source, server_id, **there),
+        vm=body.uuid,
     )

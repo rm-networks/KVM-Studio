@@ -43,6 +43,10 @@ class FakePve:
         self.content = "images,import,iso"
         self.free = 50 * GIB
         self.task_result = "OK"
+        # What the log of a task says, and whether it goes on until it is stopped.
+        self.log: list[str] = []
+        self.endless = False
+        self.options: dict[str, Any] = {}
         # Bumped, every ticket given before is refused.
         self.age = 0
         self.taken: set[int] = set()
@@ -136,7 +140,17 @@ class FakePve:
             return 200, ["s=first", "pvedaemon: one", "pvedaemon: two", "s=last"]
         if path == "/nodes/pve/tasks":
             return 200, self.tasks
+        if path == "/cluster/options":
+            return 200, self.options
+        if path.startswith("/nodes/pve/tasks/") and path.endswith("/log"):
+            start, limit = int(form.get("start", 0)), int(form["limit"])
+            rows = [{"n": i + 1, "t": line} for i, line in enumerate(self.log)]
+            return 200, rows[start : start + limit]
         if path.startswith("/nodes/pve/tasks/"):
+            if method == "DELETE":
+                self.endless, self.task_result = False, "interrupted by signal"
+            if self.endless:
+                return 200, {"status": "running"}
             return 200, {"status": "stopped", "exitstatus": self.task_result}
         if path.startswith("/nodes/pve/storage/local/content"):
             return self._content(method, path, form)
@@ -149,6 +163,7 @@ class FakePve:
                     "status": self.status[i],
                     "maxmem": 2 * GIB,
                     "template": c.get("template", 0),
+                    **{k: c[k] for k in ("lock", "tags") if k in c},
                 }
                 for i, c in self.vms.items()
             ]
@@ -369,7 +384,9 @@ class FakePve:
                     status = 401
                 elif data is None:
                     status, data = fake.answer(self.command, path, form)
-                answer = json.dumps({"data": data, "changes": fake.changes}).encode()
+                answer = json.dumps(
+                    {"data": data, "changes": fake.changes, "total": len(fake.log)}
+                ).encode()
                 self.send_response(status, REASONS.get(status))
                 if "/journal" in path:  # compressed, asked or not
                     answer = gzip.compress(answer)

@@ -34,6 +34,9 @@ MAX_ANSWER = 32 * 1024 * 1024
 # A server that stops answering while it works is waited for this long.
 TASK_SILENCE_S = 120.0
 _TASK_POLL = 1.0
+# Lines at the end of the log of a task where its progress is looked for.
+_LOG_TAIL = 20
+_PERCENT_RE = re.compile(r"(\d{1,3}(?:\.\d+)?) ?%")
 _USER_RE = re.compile(r"^[^\s:/@!]+@[A-Za-z][A-Za-z0-9.\-_]+(![A-Za-z][A-Za-z0-9.\-_]*)?$")
 
 Params = dict[str, Any]
@@ -65,6 +68,10 @@ def tls_context(certificate: str | None) -> ssl.SSLContext:
     context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
     context.load_verify_locations(cadata=certificate)
     return context
+
+
+def _task_path(upid: str) -> str:
+    return f"/nodes/{quote(upid.split(':')[1])}/tasks/{quote(upid, safe='')}"
 
 
 def unreachable(host: str, port: int, exc: Exception) -> ApiException:
@@ -193,9 +200,9 @@ class PveClient:
     def _connection(self, timeout: float = TIMEOUT) -> http.client.HTTPSConnection:
         return http.client.HTTPSConnection(self.host, self.port, timeout=timeout, context=self.tls)
 
-    def answer(self, method: str, path: str) -> dict[str, Any]:
+    def answer(self, method: str, path: str, **params: Any) -> dict[str, Any]:
         """The whole answer: some calls say more than their data."""
-        return self._signed_call(method, path, {})
+        return self._signed_call(method, path, params)
 
     def _signed_call(self, method: str, path: str, params: Params) -> dict[str, Any]:
         """A call as the user, signing in again once if the server forgot them.
@@ -342,12 +349,24 @@ class PveClient:
                 self._answer(conn.getresponse())
             raise
 
+    def progress(self, upid: str) -> float | None:
+        """How far a task is, from 0 to 1, when its log tells."""
+        path = f"{_task_path(upid)}/log"
+        lines = int(self.answer("GET", path, limit=1).get("total") or 0)
+        rows = self.get(path, start=max(0, lines - _LOG_TAIL), limit=_LOG_TAIL) or []
+        for row in reversed(rows):
+            if told := _PERCENT_RE.findall(str(row.get("t", ""))):
+                return min(1.0, float(told[-1]) / 100)
+        return None
+
+    def stop(self, upid: str) -> None:
+        self.delete(_task_path(upid))
+
     def wait(self, upid: Any, tick: Callable[[], None] = lambda: None) -> None:
         """Follow a task of the server to its end; tick may raise to stop waiting."""
         if not isinstance(upid, str) or not upid.startswith("UPID:"):
             return  # done at once
-        node = upid.split(":")[1]
-        path = f"/nodes/{quote(node)}/tasks/{quote(upid, safe='')}"
+        path = _task_path(upid)
         since = time.monotonic()
         while True:
             try:
