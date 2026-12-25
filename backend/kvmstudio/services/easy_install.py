@@ -49,6 +49,15 @@ def media(config: Config, iso: str) -> Media:
     return read_media(path)
 
 
+def usual_edition(found: Media) -> int:
+    """The one to take when nobody chooses: with a desktop, and that can join a domain."""
+    for wanted in ("Desktop Experience", " Pro", " Professionnel"):
+        for edition in found.editions:
+            if edition.name.endswith((wanted, f"({wanted})")):
+                return edition.index
+    return found.editions[0].index if found.editions else 1
+
+
 def create(backend: Backend, config: Config, vm: NewVm, answers: Answers) -> str:
     """Makes the VM and starts its installation."""
     if vm.iso is None:

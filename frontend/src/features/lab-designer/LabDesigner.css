@@ -1,0 +1,274 @@
+.lab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.lab-bar label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.lab-palette,
+.lab-bar-end {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.lab-palette .button {
+  cursor: grab;
+}
+
+.lab-bar-end {
+  margin-left: auto;
+}
+
+.lab-area {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  gap: var(--space-3);
+  height: min(56vh, 560px);
+}
+
+.lab-frame {
+  overflow: auto;
+  touch-action: none;
+}
+
+.lab-frame svg {
+  display: block;
+  user-select: none;
+}
+
+.lab-box {
+  cursor: move;
+  outline: none;
+}
+
+.lab-box rect {
+  fill: var(--surface-alt);
+  stroke: var(--border-strong);
+}
+
+.lab-network rect {
+  stroke: var(--accent-fg);
+}
+
+.lab-stopped rect {
+  stroke-dasharray: 4 4;
+}
+
+.lab-chosen rect,
+.lab-box:focus-visible rect {
+  stroke: var(--accent-fg);
+  stroke-width: 2.5;
+}
+
+.lab-target rect {
+  fill: var(--surface-sunken);
+  stroke-width: 2;
+}
+
+.lab-box text {
+  fill: var(--text);
+  font-size: var(--font-size);
+  pointer-events: none;
+}
+
+.lab-box .lab-detail,
+.lab-label {
+  fill: var(--text-muted);
+  font-size: var(--font-size-small);
+}
+
+.lab-label {
+  pointer-events: none;
+}
+
+.lab-on {
+  fill: var(--state-running);
+}
+
+.lab-off {
+  fill: var(--text-muted);
+}
+
+.lab-port {
+  fill: var(--surface);
+  stroke: var(--text-muted);
+  cursor: crosshair;
+}
+
+.lab-port:hover {
+  fill: var(--accent-fg);
+}
+
+.lab-line,
+.lab-pulled {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+}
+
+.lab-pulled {
+  stroke: var(--accent-fg);
+  stroke-dasharray: 5 4;
+}
+
+.lab-grip {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  cursor: pointer;
+  outline: none;
+}
+
+.lab-cable.lab-chosen .lab-line,
+.lab-grip:focus-visible {
+  stroke: var(--accent-fg);
+  stroke-width: 2.5;
+}
+
+.lab-cut .lab-line {
+  stroke-dasharray: 4 4;
+}
+
+.lab-faded {
+  opacity: 0.25;
+}
+
+.lab-side {
+  overflow: auto;
+}
+
+.lab-side h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size);
+  overflow-wrap: anywhere;
+}
+
+.lab-side dl {
+  margin: 0 0 var(--space-3);
+}
+
+.lab-side dt {
+  color: var(--text-muted);
+}
+
+.lab-side dd {
+  margin: 0 0 var(--space-1);
+}
+
+.lab-side-buttons {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-2) 0;
+}
+
+.lab-field {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-2) 0;
+}
+
+.lab-into {
+  max-width: 380px;
+}
+
+.lab-findings {
+  max-height: 120px;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.lab-findings li {
+  display: flex;
+  gap: var(--space-2);
+  padding: 2px 0;
+}
+
+.lab-findings svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.lab-finding-ok svg {
+  color: var(--state-running);
+}
+
+.lab-finding-warn svg {
+  color: var(--warn-text);
+}
+
+.lab-finding-fail svg {
+  color: var(--danger-text);
+}
+
+.lab-description {
+  max-height: 190px;
+  margin: 0;
+  overflow: auto;
+  font: inherit;
+  white-space: pre-wrap;
+}
+
+.lab-row-buttons {
+  white-space: nowrap;
+}
+
+.lab-scripts,
+.lab-shared {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lab-scripts pre {
+  max-height: 200px;
+  overflow: auto;
+}
+
+.lab-shared li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.lab-shared li > div {
+  flex: 1;
+}
+
+.lab-shared p {
+  margin: 2px 0;
+}
+
+.lab-wide {
+  grid-column: 1 / -1;
+}
+
+.lab-side .link-button,
+.lab-row-buttons .link-button,
+.lab-scripts .link-button {
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  color: var(--accent-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lab-side .link-button:hover,
+.lab-row-buttons .link-button:hover,
+.lab-scripts .link-button:hover {
+  text-decoration: underline;
+}

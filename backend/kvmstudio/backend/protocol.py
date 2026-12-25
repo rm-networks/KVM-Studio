@@ -300,6 +300,7 @@ class HardwareFacet(Protocol):
         network: str | None = None,
         model: NicModel | None = None,
         connected: bool | None = None,
+        vlans: tuple[int, ...] | None = None,
     ) -> bool: ...
 
     def new_mac(self, uuid: str, mac: str) -> str: ...

@@ -87,6 +87,8 @@ class Network:
 
 
 def fitted(spec: NetworkSpec) -> NetworkSpec:
+    if spec.kind == "routed" or spec.vlans:
+        raise Unsupported("net.not_here", "Routed networks and VLANs are not available here")
     """The settings as this backend can keep them, checked."""
     if spec.kind == "nat" and spec.dhcp is None:
         raise Unsupported("net.nat_needs_dhcp", "A NAT network always has DHCP here")

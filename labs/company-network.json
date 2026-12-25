@@ -1,0 +1,129 @@
+{
+  "format": "kvm-studio-lab",
+  "version": 1,
+  "title": "Company network with a firewall",
+  "summary": "An OPNsense firewall between the Internet, the offices, the servers and a DMZ.",
+  "description": "Four networks, and one firewall that decides what goes from one to the other. The networks of the inside have no DHCP server and no way out of their own: everything goes through the firewall.\n\n1. Install OPNsense on FW01 from its DVD image, and start it again without the image.\n2. In its console, give its cards their roles: WAN on the card of net-wan, LAN on net-lan, OPT1 on net-servers, OPT2 on net-dmz. The order is that of the cards of the virtual machine. Give the LAN 10.40.10.1/24 and turn its DHCP server on.\n3. Install the other three virtual machines. PC01 gets its address from the firewall: open https://10.40.10.1 from it to go on.\n4. In the firewall, give OPT1 10.40.20.1/24 and OPT2 10.40.30.1/24, then write your rules.\n\nSRV01 and WEB01 need an address of their network once OPT1 and OPT2 are set.",
+  "author": "rm-networks",
+  "fr": {
+    "title": "Réseau d'entreprise avec pare-feu",
+    "summary": "Un pare-feu OPNsense entre Internet, les bureaux, les serveurs et une DMZ.",
+    "description": "Quatre réseaux, et un pare-feu qui décide de ce qui passe de l'un à l'autre. Les réseaux internes n'ont ni serveur DHCP ni sortie à eux : tout passe par le pare-feu.\n\n1. Installez OPNsense sur FW01 depuis son image DVD, puis redémarrez-le sans l'image.\n2. Dans sa console, donnez leur rôle à ses cartes : WAN sur la carte de net-wan, LAN sur net-lan, OPT1 sur net-servers, OPT2 sur net-dmz. L'ordre est celui des cartes de la machine virtuelle. Donnez 10.40.10.1/24 au LAN et activez son serveur DHCP.\n3. Installez les trois autres machines virtuelles. PC01 reçoit son adresse du pare-feu : ouvrez-y https://10.40.10.1 pour continuer.\n4. Dans le pare-feu, donnez 10.40.20.1/24 à OPT1 et 10.40.30.1/24 à OPT2, puis écrivez vos règles.\n\nSRV01 et WEB01 ont besoin d'une adresse de leur réseau une fois OPT1 et OPT2 réglés."
+  },
+  "networks": [
+    {
+      "name": "net-wan",
+      "kind": "nat",
+      "subnet": "10.40.1.0/24",
+      "x": 40,
+      "y": 200,
+      "dhcp": {
+        "start": "10.40.1.100",
+        "end": "10.40.1.200"
+      }
+    },
+    {
+      "name": "net-lan",
+      "kind": "host_only",
+      "host_adapter": false,
+      "x": 640,
+      "y": 40
+    },
+    {
+      "name": "net-servers",
+      "kind": "host_only",
+      "host_adapter": false,
+      "x": 640,
+      "y": 200
+    },
+    {
+      "name": "net-dmz",
+      "kind": "host_only",
+      "host_adapter": false,
+      "x": 640,
+      "y": 360
+    }
+  ],
+  "vms": [
+    {
+      "name": "FW01",
+      "profile": "firewall",
+      "memory_mib": 2048,
+      "vcpus": 2,
+      "disk_gib": 20,
+      "nics": [
+        {
+          "network": "net-wan"
+        },
+        {
+          "network": "net-lan"
+        },
+        {
+          "network": "net-servers"
+        },
+        {
+          "network": "net-dmz"
+        }
+      ],
+      "role": "Firewall: WAN, LAN, servers and DMZ, in the order of its cards.",
+      "image": "https://opnsense.org/download/",
+      "x": 340,
+      "y": 200,
+      "rank": 1,
+      "pause": 60
+    },
+    {
+      "name": "SRV01",
+      "profile": "linux",
+      "memory_mib": 2048,
+      "vcpus": 2,
+      "disk_gib": 25,
+      "nics": [
+        {
+          "network": "net-servers"
+        }
+      ],
+      "role": "Internal server: files, databases, a directory.",
+      "image": "https://www.debian.org/distrib/netinst",
+      "x": 940,
+      "y": 200,
+      "rank": 2,
+      "pause": 10
+    },
+    {
+      "name": "WEB01",
+      "profile": "linux",
+      "memory_mib": 1024,
+      "vcpus": 1,
+      "disk_gib": 20,
+      "nics": [
+        {
+          "network": "net-dmz"
+        }
+      ],
+      "role": "Web server seen from outside, in the DMZ.",
+      "image": "https://www.debian.org/distrib/netinst",
+      "x": 940,
+      "y": 360,
+      "rank": 2,
+      "pause": 10
+    },
+    {
+      "name": "PC01",
+      "profile": "linux",
+      "memory_mib": 2048,
+      "vcpus": 2,
+      "disk_gib": 25,
+      "nics": [
+        {
+          "network": "net-lan"
+        }
+      ],
+      "role": "Computer of the offices.",
+      "image": "https://www.debian.org/distrib/netinst",
+      "x": 940,
+      "y": 40,
+      "rank": 3
+    }
+  ]
+}

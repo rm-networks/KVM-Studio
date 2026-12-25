@@ -16,6 +16,7 @@ import { NetworkOptions } from "../../components/NetworkOptions";
 import { IsoPicker } from "../iso-picker/IsoPicker";
 import { isValidName } from "../library/names";
 import { defaultNics, uniqueName } from "../wizard/defaults";
+import { ownRegion } from "./regions";
 import "./EasyInstallDialog.css";
 
 interface Props {
@@ -27,16 +28,6 @@ interface Props {
 }
 
 const isWindows = (media: EasyMedia) => media.system.startsWith("windows");
-
-/** The region of this list closest to the language of the browser. */
-function ownRegion(regions: string[]): string {
-  const own = navigator.language;
-  return (
-    regions.find((r) => r === own) ??
-    regions.find((r) => r.startsWith(`${own.slice(0, 2)}-`)) ??
-    "en-US"
-  );
-}
 
 /** A VM whose system installs itself: an image, an account, and nothing else to answer. */
 export function EasyInstallDialog({ library, vms, initialFolder = "", onCreated, onClose }: Props) {

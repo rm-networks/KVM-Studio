@@ -100,9 +100,10 @@ class HardwareFacet:
         network: str | None = None,
         model: NicModel | None = None,
         connected: bool | None = None,
+        vlans: tuple[int, ...] | None = None,
     ) -> bool:
         return hardware.update_nic(
-            self._conn, uuid, mac, network=network, model=model, connected=connected
+            self._conn, uuid, mac, network=network, model=model, connected=connected, vlans=vlans
         )
 
     def new_mac(self, uuid: str, mac: str) -> str:

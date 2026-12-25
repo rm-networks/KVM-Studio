@@ -59,6 +59,7 @@ from .api import (
     setup,
     snapshots,
     system,
+    tutorials,
     uninstall,
     updates,
     usb,
@@ -146,6 +147,7 @@ def _routes() -> list[BaseRoute]:
     private.include_router(handover.router)
     private.include_router(keyring.router)
     private.include_router(labs.router)
+    private.include_router(tutorials.router)
     private.include_router(library.router)
     private.include_router(networks.router)
     private.include_router(preferences.router)

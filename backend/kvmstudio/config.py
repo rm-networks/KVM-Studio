@@ -78,6 +78,8 @@ class UiSettings(_Section):
     vm_tabs: bool = False
     # Bar over the console of a VM that has no copy and paste.
     clipboard_notice: bool = True
+    # Tutorial of a window, the first time it is opened.
+    tutorials: bool = True
 
     @field_validator("language", mode="before")
     @classmethod

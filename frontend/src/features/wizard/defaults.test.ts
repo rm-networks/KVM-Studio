@@ -18,6 +18,7 @@ function net(name: string, kind: Network["kind"]): Network {
     dhcp: null,
     gateway: "host",
     gateway_ip: null,
+    vlans: false,
   };
 }
 

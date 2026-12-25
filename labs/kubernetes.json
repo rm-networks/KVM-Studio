@@ -1,0 +1,106 @@
+{
+  "format": "kvm-studio-lab",
+  "version": 1,
+  "title": "Kubernetes cluster",
+  "summary": "One control plane and two workers, built with kubeadm on Debian.",
+  "description": "A real cluster of three nodes, on a network of its own that reaches the Internet.\n\n1. Install Debian on the three virtual machines. Easy Install does it alone.\n2. Run \"Lab Kubernetes: prepare a node\" on each of them.\n3. Run \"Lab Kubernetes: create the cluster\" on k8s-control. Its last line is the command that joins it.\n4. Run \"Lab Kubernetes: join the cluster\" on both workers, with what follows \"kubeadm join\" on that line as arguments.\n5. On k8s-control, as root: kubectl get nodes.\n\nThe nodes always get 10.50.0.10, 10.50.0.11 and 10.50.0.12.",
+  "author": "rm-networks",
+  "fr": {
+    "title": "Cluster Kubernetes",
+    "summary": "Un plan de contrôle et deux nœuds de travail, montés avec kubeadm sur Debian.",
+    "description": "Un vrai cluster de trois nœuds, sur un réseau à lui qui atteint Internet.\n\n1. Installez Debian sur les trois machines virtuelles. L'installation facile s'en charge seule.\n2. Lancez « Lab Kubernetes: prepare a node » sur chacune.\n3. Lancez « Lab Kubernetes: create the cluster » sur k8s-control. Sa dernière ligne est la commande pour le rejoindre.\n4. Lancez « Lab Kubernetes: join the cluster » sur les deux autres, avec ce qui suit « kubeadm join » sur cette ligne en arguments.\n5. Sur k8s-control, en root : kubectl get nodes.\n\nLes nœuds reçoivent toujours 10.50.0.10, 10.50.0.11 et 10.50.0.12."
+  },
+  "networks": [
+    {
+      "name": "k8s-lab",
+      "kind": "nat",
+      "subnet": "10.50.0.0/24",
+      "x": 360,
+      "y": 200,
+      "dhcp": {
+        "start": "10.50.0.100",
+        "end": "10.50.0.200"
+      }
+    }
+  ],
+  "vms": [
+    {
+      "name": "k8s-control",
+      "profile": "linux",
+      "memory_mib": 2048,
+      "vcpus": 2,
+      "disk_gib": 25,
+      "nics": [
+        {
+          "network": "k8s-lab",
+          "address": "10.50.0.10"
+        }
+      ],
+      "role": "Control plane of the cluster.",
+      "image": "https://www.debian.org/distrib/netinst",
+      "x": 700,
+      "y": 40,
+      "rank": 1,
+      "pause": 30
+    },
+    {
+      "name": "k8s-worker1",
+      "profile": "linux",
+      "memory_mib": 2048,
+      "vcpus": 2,
+      "disk_gib": 25,
+      "nics": [
+        {
+          "network": "k8s-lab",
+          "address": "10.50.0.11"
+        }
+      ],
+      "role": "Worker node.",
+      "image": "https://www.debian.org/distrib/netinst",
+      "x": 700,
+      "y": 200,
+      "rank": 2
+    },
+    {
+      "name": "k8s-worker2",
+      "profile": "linux",
+      "memory_mib": 2048,
+      "vcpus": 2,
+      "disk_gib": 25,
+      "nics": [
+        {
+          "network": "k8s-lab",
+          "address": "10.50.0.12"
+        }
+      ],
+      "role": "Worker node.",
+      "image": "https://www.debian.org/distrib/netinst",
+      "x": 700,
+      "y": 360,
+      "rank": 2
+    }
+  ],
+  "scripts": [
+    {
+      "name": "Lab Kubernetes: prepare a node",
+      "language": "bash",
+      "description": "On every node: containerd, kubelet and kubeadm.",
+      "body": "#!/bin/bash\nset -euo pipefail\nexport DEBIAN_FRONTEND=noninteractive\nVERSION=v1.37\nswapoff -a\nsed -i '/\\sswap\\s/s/^/#/' /etc/fstab\nprintf 'overlay\\nbr_netfilter\\n' > /etc/modules-load.d/k8s.conf\nmodprobe overlay\nmodprobe br_netfilter\ncat > /etc/sysctl.d/k8s.conf <<EOF\nnet.bridge.bridge-nf-call-iptables = 1\nnet.bridge.bridge-nf-call-ip6tables = 1\nnet.ipv4.ip_forward = 1\nEOF\nsysctl -q --system\napt-get update -q\napt-get install -y -q containerd curl gpg ca-certificates containernetworking-plugins\nmkdir -p /etc/containerd /etc/apt/keyrings\ncontainerd config default > /etc/containerd/config.toml\nsed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml\nsed -i 's#/usr/lib/cni#/opt/cni/bin#g' /etc/containerd/config.toml\nsystemctl restart containerd\ncurl -fsSL \"https://pkgs.k8s.io/core:/stable:/$VERSION/deb/Release.key\" |\n    gpg --batch --yes --dearmor -o /etc/apt/keyrings/kubernetes.gpg\necho \"deb [signed-by=/etc/apt/keyrings/kubernetes.gpg] https://pkgs.k8s.io/core:/stable:/$VERSION/deb/ /\" \\\n    > /etc/apt/sources.list.d/kubernetes.list\napt-get update -q\napt-get install -y -q kubelet kubeadm kubectl\napt-mark hold kubelet kubeadm kubectl\necho \"This node is ready.\"\n",
+      "timeout": 1800
+    },
+    {
+      "name": "Lab Kubernetes: create the cluster",
+      "language": "bash",
+      "description": "On the control plane only. Its last line joins the other nodes.",
+      "body": "#!/bin/bash\nset -euo pipefail\nexport HOME=/root KUBECONFIG=/etc/kubernetes/admin.conf\naddress=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \\([0-9.]*\\).*/\\1/p')\nkubeadm init --apiserver-advertise-address \"$address\" --pod-network-cidr 10.244.0.0/16\nmkdir -p /root/.kube\ncp /etc/kubernetes/admin.conf /root/.kube/config\nkubectl apply -f https://github.com/flannel-io/flannel/releases/latest/download/kube-flannel.yml\necho \"To add a node:\"\nkubeadm token create --print-join-command\n",
+      "timeout": 1800
+    },
+    {
+      "name": "Lab Kubernetes: join the cluster",
+      "language": "bash",
+      "description": "On the workers. Arguments: what follows \"kubeadm join\".",
+      "body": "#!/bin/bash\nset -euo pipefail\nif [ \"$#\" -lt 5 ]; then\n    echo \"Arguments: ADDRESS:6443 --token TOKEN --discovery-token-ca-cert-hash HASH\" >&2\n    exit 2\nfi\nexec kubeadm join \"$@\"\n",
+      "timeout": 900
+    }
+  ]
+}

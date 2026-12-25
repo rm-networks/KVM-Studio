@@ -3,6 +3,8 @@ import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Tutorial } from "../features/tutorials/Tutorial";
+import type { TutorialId } from "../features/tutorials/tutorials";
 import "./Dialog.css";
 import { focusFirstField } from "./focus";
 import { useDragMove } from "./useDragMove";
@@ -17,6 +19,8 @@ interface Props {
   /** Left of the footer, for actions that do not close the dialog. */
   extraButtons?: ReactNode;
   width?: number;
+  /** The tutorial of this window, when it has one. */
+  tutorial?: TutorialId;
 }
 
 export function Dialog({
@@ -27,6 +31,7 @@ export function Dialog({
   buttons,
   extraButtons,
   width = 440,
+  tutorial,
 }: Props) {
   const { t } = useTranslation();
   const drag = useDragMove(open);
@@ -48,6 +53,7 @@ export function Dialog({
               <X />
             </RadixDialog.Close>
           </div>
+          {tutorial && <Tutorial id={tutorial} />}
           <div className="dialog-body">{children}</div>
           <div className="dialog-buttons">
             {extraButtons && <div className="dialog-buttons-start">{extraButtons}</div>}

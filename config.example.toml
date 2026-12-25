@@ -51,6 +51,7 @@ size_units = "gb"         # "gb" (GB, MB, TB) | "gib" (GiB, MiB, TiB), both coun
 rendering = "auto"       # "auto" | "opengl" | "software", Windows only
 vm_tabs = false          # bar of the open VM tabs
 clipboard_notice = true  # bar over the console of a VM without copy and paste
+tutorials = true         # tutorial of a window, the first time it is opened
 
 [memory]
 # Warning, shown once, when the running VMs hold more host memory than this

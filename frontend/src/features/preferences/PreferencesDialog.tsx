@@ -529,6 +529,14 @@ export function PreferencesDialog({ onClose, onSaved, onScan }: Props) {
                 />
                 {t("prefs.clipboardNotice")}
               </label>
+              <label className="prefs-check">
+                <input
+                  type="checkbox"
+                  checked={config.ui.tutorials}
+                  onChange={(e) => update("ui", { ...config.ui, tutorials: e.target.checked })}
+                />
+                {t("prefs.tutorials")}
+              </label>
             </Group>
           )}
           {config && section === "interface" && (

@@ -41,6 +41,7 @@ class UiPreferences(BaseModel):
     size_units: Literal["gb", "gib"]
     vm_tabs: bool
     clipboard_notice: bool
+    tutorials: bool
     # None: the default list of the interface.
     hotkeys: list[Hotkey] | None
 
@@ -54,6 +55,8 @@ class Features(BaseModel):
     snapshots_with_memory: bool
     network_addressing: bool
     bridged_network: bool
+    routed_network: bool
+    vlans: bool
     easy_install: bool
     # Devices and folders of the host in the settings of a VM.
     pci: bool
@@ -109,6 +112,8 @@ def info(ctx: Context, request: Request) -> AppInfo:
             snapshots_with_memory=able.snapshots_with_memory,
             network_addressing=able.network_addressing,
             bridged_network=able.bridged_network,
+            routed_network=able.routed_network,
+            vlans=able.vlans,
             easy_install=able.easy_install,
             dhcp_reservations=able.dhcp_reservations,
             live_backup=able.live_backup,
@@ -120,6 +125,7 @@ def info(ctx: Context, request: Request) -> AppInfo:
             size_units=ctx.config.ui.size_units,
             vm_tabs=ctx.config.ui.vm_tabs,
             clipboard_notice=ctx.config.ui.clipboard_notice,
+            tutorials=ctx.config.ui.tutorials,
             hotkeys=ctx.config.hotkeys,
         ),
         kvm=_kvm(state) if (state := ctx.backend.host.kvm()) is not None else None,

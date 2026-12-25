@@ -24,6 +24,7 @@ interface Props {
   onNetworkEditor?: () => void;
   onPreferences?: () => void;
   onFirstRun?: () => void;
+  onTutorials?: () => void;
   onSystemCheck?: () => void;
   onDiagnostics?: () => void;
   /** The windows of the Tools menu: the owner's. */
@@ -77,6 +78,7 @@ export function MenuBar({
   onNetworkEditor,
   onPreferences,
   onFirstRun,
+  onTutorials,
   onSystemCheck,
   onDiagnostics,
   onTool,
@@ -205,6 +207,7 @@ export function MenuBar({
       [
         item(m("documentation"), undefined, () => openLink(DOCS_URL)),
         ...(onActivity ? [item(m("activity"), undefined, onActivity)] : []),
+        ...(onTutorials ? [item(m("tutorials"), undefined, onTutorials)] : []),
         ...(onFirstRun ? [item(m("firstRun"), undefined, onFirstRun)] : []),
         ...(onSystemCheck ? [item(m("systemCheck"), undefined, onSystemCheck)] : []),
         ...(onDiagnostics ? [item(m("diagnostics"), undefined, onDiagnostics)] : []),

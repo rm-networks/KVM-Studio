@@ -102,6 +102,7 @@ export function ScriptsDialog({ onClose }: { onClose: () => void }) {
       width={900}
       onOpenChange={(o) => !o && leave(onClose)}
       title={t("scripts.title")}
+      tutorial="scripts"
       extraButtons={
         selected && (
           <button type="button" className="button" onClick={() => setDeleting(selected)}>
@@ -169,6 +170,7 @@ export function ScriptsDialog({ onClose }: { onClose: () => void }) {
           <select
             value=""
             aria-label={t("scripts.example")}
+            data-tutorial="example"
             onChange={(e) => {
               const id = e.target.value;
               const example = EXAMPLES[id];
@@ -202,6 +204,7 @@ export function ScriptsDialog({ onClose }: { onClose: () => void }) {
               {t("scripts.language")}
               <select
                 value={draft.language}
+                data-tutorial="language"
                 onChange={(e) => change({ language: e.target.value as ScriptContent["language"] })}
               >
                 {LANGUAGES.map((language) => (

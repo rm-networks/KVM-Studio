@@ -11,7 +11,7 @@ import contextlib
 import time
 from pathlib import Path
 
-from ..errors import BackendError, Conflict, Invalid, NotFound
+from ..errors import BackendError, Conflict, Invalid, NotFound, Unsupported
 from ..profiles import NicModel
 from ..types import MAX_NICS, Drive, Hardware, Nic
 from . import command
@@ -149,7 +149,10 @@ class HardwareOf:
         network: str | None = None,
         model: NicModel | None = None,
         connected: bool | None = None,
+        vlans: tuple[int, ...] | None = None,
     ) -> bool:
+        if vlans:
+            raise Unsupported("net.no_vlans_here", "VLANs are not available here")
         if network is not None:
             self._networks.check_known(network)
         restart = False

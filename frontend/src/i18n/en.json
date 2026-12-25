@@ -74,9 +74,12 @@
     "tools": "Tools",
     "tool": {
       "scripts": "Scripts…",
-      "plugins": "Plugins…"
+      "plugins": "Plugins…",
+      "designer": "Network Lab Designer…",
+      "labs": "Lab Library…"
     },
-    "plugins": "Plugins"
+    "plugins": "Plugins",
+    "tutorials": "Tutorials…"
   },
   "toolbar": {
     "start": "Start",
@@ -316,7 +319,12 @@
       "no_bridge": "The network bridge of this virtual machine does not exist on this computer. Choose another network in its settings.",
       "vms_still_running": "Some virtual machines of this network are still running: they did not shut down.",
       "bad_target": "This is not the name or the address of a computer.",
-      "no_ping": "The ping command is missing or refused."
+      "no_ping": "The ping command is missing or refused.",
+      "bad_vlan": "A VLAN is a number from 1 to 4094.",
+      "no_vlans": "VLANs are off on this network: turn them on in its settings first.",
+      "vlans_old": "VLANs need libvirt 11.0 or later on this computer.",
+      "no_vlans_here": "VLANs are not available on this computer.",
+      "not_here": "Routed networks and VLANs are not available on this computer."
     },
     "library": {
       "no_location": "No virtual machine location is configured.",
@@ -592,7 +600,12 @@
     "lab": {
       "empty": "No virtual machine in this folder.",
       "stopped_at": "A machine did not start or shut down: the next ones were left as they were.",
-      "still_running": "Some machines are still on after 5 minutes. The ranks that were left are still running."
+      "still_running": "Some machines are still on after 5 minutes. The ranks that were left are still running.",
+      "bad_file": "This is not a lab, or it is damaged: {{detail}}",
+      "subnet_taken": "The addresses of this network are already used here: {{detail}}. Choose one of your networks instead.",
+      "no_bridged": "This lab needs a bridged network, and there is none here. Add one, or choose another network.",
+      "not_shared": "This lab is no longer in the library.",
+      "library_silent": "The library cannot be read now. Check the Internet connection, or import a lab from a file."
     },
     "backup": {
       "no_folder": "Choose a backup folder first.",
@@ -849,7 +862,8 @@
       "host_only": "Host-only",
       "nat": "NAT",
       "other": "Other ({{mode}})",
-      "bridged": "Bridged"
+      "bridged": "Bridged",
+      "routed": "Routed"
     },
     "connected": "Connected",
     "enabled": "Enabled",
@@ -952,15 +966,6 @@
       "removeOf": "Remove {{ip}}",
       "confirm": "Add"
     },
-    "map": {
-      "open": "Diagram…",
-      "title": "Network diagram",
-      "host": "This computer",
-      "nat": "outside access",
-      "card": "physical card",
-      "other": "host network",
-      "hint": "Dashed lines show a stopped network or an unplugged card. Machines without a card on these networks are not shown."
-    },
     "check": {
       "open": "Diagnose…",
       "title": "Network Diagnostics",
@@ -1061,7 +1066,11 @@
           "unplugged": "Connect it in the settings of the virtual machine."
         }
       }
-    }
+    },
+    "routedLabel": "Routed (the VMs keep their own addresses outside)",
+    "routedHint": "This computer passes the traffic on without changing addresses. The other computers and your router need a route to this subnet through this computer.",
+    "vlans": "VLANs (802.1Q) on this network",
+    "vlansHint": "Each card can then be put in a VLAN, or carry several. The network only lets through the addresses of the cards themselves: leave this off for a nested hypervisor whose virtual machines use this network. Needs libvirt 11.0 or later."
   },
   "prefs": {
     "title": "Preferences",
@@ -1173,7 +1182,8 @@
     "renderingOpengl": "OpenGL",
     "updates": "Updates",
     "updatesCheck": "Look for a new version once a day",
-    "updatesHint": "Reads the version number on the page of the project on GitHub. Nothing about this computer is sent, and nothing is installed by itself."
+    "updatesHint": "Reads the version number on the page of the project on GitHub. Nothing about this computer is sent, and nothing is installed by itself.",
+    "tutorials": "Show a short tutorial the first time a recent feature is opened"
   },
   "iso": {
     "title": "Choose an ISO Image",
@@ -2314,7 +2324,8 @@
       },
       "lab": {
         "start": "Machines of the folder started",
-        "stop": "Machines of the folder shut down"
+        "stop": "Machines of the folder shut down",
+        "import": "Lab imported"
       },
       "backup": {
         "make": "Backup",
@@ -2351,7 +2362,8 @@
       "script": "Script",
       "update": "Update",
       "diagnostics": "Check of the disks",
-      "plugin": "Action of a plugin"
+      "plugin": "Action of a plugin",
+      "lab_import": "Import of a lab"
     },
     "taskDone": "{{label}}: done",
     "auto": "{{app}}"
@@ -2805,5 +2817,166 @@
     "memory": "Memory",
     "noVm": "No virtual machine on this server.",
     "noScreen": "Its screen is not shown here: this server comes from a plugin."
+  },
+  "labs": {
+    "title": "Network Lab Designer",
+    "folder": "Lab",
+    "everything": "Every virtual machine",
+    "palette": "Networks to add",
+    "untitled": "My lab",
+    "newVm": "New Virtual Machine…",
+    "arrange": "Arrange",
+    "start": "Start the Lab",
+    "stop": "Shut the Lab Down",
+    "chooseFolder": "Choose a folder of the library first: a lab is a folder.",
+    "pull": "Drag to join",
+    "hint": "Drag a network onto the drawing, then drag from the dot of a virtual machine to a network to join them. Choose a box or a cable to change it.",
+    "kind": {
+      "nat": "NAT",
+      "host_only": "Host-only",
+      "isolated": "Isolated",
+      "routed": "Routed",
+      "bridged": "Bridged"
+    },
+    "about": {
+      "nat": "Reaches the outside through this computer's address. Click, or drag onto the drawing.",
+      "host_only": "The virtual machines and this computer. Click, or drag onto the drawing.",
+      "isolated": "The virtual machines only, without DHCP. Click, or drag onto the drawing.",
+      "routed": "Reaches the outside with the addresses of the virtual machines. Click, or drag onto the drawing.",
+      "bridged": "On the network of a card of this computer. Click, or drag onto the drawing."
+    },
+    "vlan": "VLAN {{vlan}}",
+    "trunk": "VLANs {{vlans}}",
+    "vlans": "VLAN",
+    "noVlan": "None",
+    "vlansHint": "One number: the card is in that VLAN. Several, separated by commas: the card carries them, tagged.",
+    "vlansOff": "VLANs are off on this network.",
+    "editNetwork": "Network Settings…",
+    "startNetwork": "Start the Network",
+    "stopNetwork": "Stop the Network",
+    "stillJoined": "Virtual machines are still joined to it.",
+    "openVm": "Open",
+    "connectTo": "Join to",
+    "addCard": "Add a Network Card",
+    "cardOf": "Card of {{name}}",
+    "reserved": "Address always given by DHCP",
+    "anyAddress": "Any",
+    "plugged": "Cable connected",
+    "removeCard": "Remove the Card",
+    "confirmRemoveCard": "Remove this card of \"{{name}}\" from {{network}}? Its address and its place in the system of the machine are lost.",
+    "checkTitle": "Consistency of the lab",
+    "check": {
+      "fine": "The networks of this lab hold together.",
+      "vm_alone": "{{about}} has no network card.",
+      "no_network": "{{about}} is joined to {{detail}}, which does not exist.",
+      "net_off": "{{about}}: this network is stopped.",
+      "unplugged": "{{about}}: the cable is disconnected.",
+      "vlan_ignored": "{{about}}: VLAN {{detail}} is ignored, this network does not keep VLANs apart.",
+      "overlap": "{{about}} use the same addresses ({{detail}}).",
+      "same_mac": "{{about}}: several cards have the same address ({{detail}}).",
+      "vlan_alone": "{{about}}: a single card is in VLAN {{detail}}.",
+      "vlan_closed": "{{about}}: nothing leads out of VLAN {{detail}}.",
+      "no_dhcp": "{{about}} has no DHCP server.",
+      "route_back": "{{about}} is routed ({{detail}}).",
+      "reserved_outside": "{{about}}: the reserved address {{detail}} is not in the subnet.",
+      "gateway": "{{about}} announces {{detail}} as its gateway."
+    },
+    "checkHint": {
+      "vm_alone": "Join it to a network if it needs one.",
+      "no_network": "Join its card to another network.",
+      "net_off": "Start the network, or the machine will not start.",
+      "unplugged": "Connect it if this is not on purpose.",
+      "vlan_ignored": "Turn VLANs on in the settings of the network.",
+      "overlap": "Give one of them another subnet.",
+      "same_mac": "Give one of the machines a new address in its settings.",
+      "vlan_alone": "It talks to nobody there.",
+      "vlan_closed": "No card carries it with another one, and this computer gives no address there. This is fine for a closed VLAN.",
+      "no_dhcp": "Its machines need a fixed address, or a machine that gives them.",
+      "route_back": "The other computers need a route to it through this one.",
+      "reserved_outside": "Change the reservation.",
+      "gateway": "Check that a machine of the lab holds this address."
+    },
+    "export": "Export…",
+    "import": "Import…",
+    "importTitle": "Import {{name}}",
+    "into": "Folder of the library",
+    "networks": "Networks",
+    "machines": "Virtual machines",
+    "insteadOf": "Network instead of {{name}}",
+    "asPlanned": "As planned",
+    "plan": {
+      "create": "Created as {{name}}",
+      "reuse": "Already here",
+      "subnet": "Addresses already used by {{detail}}: choose a network",
+      "bridged": "Your bridged network {{name}}",
+      "no_bridged": "No bridged network here: choose a network",
+      "join": "Joined to {{name}}"
+    },
+    "total": "{{memory}} of memory if all of them run, and up to {{disk}} GB of disk.",
+    "imageHint": "A lab holds no system: give each machine its installation image, now or later.",
+    "disk": "{{count}} GB",
+    "whereImage": "Get the image",
+    "unattended": "Install the systems without asking anything",
+    "unattendedHint": "Starts at once, on {{names}}, with this account:",
+    "scripts": "Add its scripts to the library of scripts",
+    "scriptsHint": "None is run now. Read them before you run them: they come from the author of the lab.",
+    "build": "Import",
+    "building": "Import of {{name}}",
+    "built": "{{name}} is ready",
+    "library": "Lab Library",
+    "libraryHint": "Labs shared by the community: networks and virtual machines ready to install. Read from the page of the project on GitHub when this window opens.",
+    "fromFile": "Import from a File…",
+    "share": "Share a Lab",
+    "reading": "Reading the library…",
+    "size_one": "{{count}} machine, {{memory}} of memory, {{disk}} GB of disk",
+    "size_other": "{{count}} machines, {{memory}} of memory, {{disk}} GB of disk",
+    "resources": "{{memory}} of memory, {{vcpus}} vCPU"
+  },
+  "tutorials": {
+    "title": "Tutorials",
+    "step": "Step {{step}} of {{count}}.",
+    "skip": "Skip",
+    "next": "Next",
+    "done": "Done",
+    "start": "Start",
+    "startNamed": "Start: {{name}}",
+    "designer": {
+      "title": "Draw a network lab",
+      "about": "Add networks, join the virtual machines to them, check the whole and start it.",
+      "network": "Drag one of these networks onto the drawing, or click it.",
+      "cable": "Drag from the dot of a virtual machine to a network: it gets a network card there.",
+      "change": "Click a box or a cable: its settings appear on the right.",
+      "check": "What does not hold together is said here, as you go.",
+      "start": "Keep the virtual machines of a lab in one folder of the library: they start and shut down together, in order."
+    },
+    "labs": {
+      "title": "Import a ready-made lab",
+      "about": "Networks, virtual machines and scripts described by others, built here.",
+      "list": "Each lab says what it needs in memory and disk space.",
+      "import": "Choose a lab: you read what it holds and give your own installation images. Nothing is created before you confirm.",
+      "share": "Your own labs can be added to this list."
+    },
+    "scripts": {
+      "title": "Run a script in several machines",
+      "about": "Write a script once, run it in local and remote virtual machines.",
+      "example": "Choose an example to start from.",
+      "language": "The language decides which systems it can run on.",
+      "body": "This is what runs, with all rights in the guest. Change it as you like.",
+      "run": "Then choose the machines. What each one answers is shown as it comes."
+    },
+    "plugins": {
+      "title": "Add a plugin",
+      "about": "Other hypervisors and functions, written by others.",
+      "what": "A plugin is a folder kept here.",
+      "add": "Add one from a .zip file. It stays off until you allow it: a plugin has the same rights as you.",
+      "write": "The guide to write your own, with an example."
+    },
+    "diagnostics": {
+      "title": "Find what is wrong",
+      "about": "What stops a virtual machine or this computer from working, and what to do.",
+      "read": "Problems come first, each with what to do about it.",
+      "disks": "This reads the disks of the virtual machines that are off, to find damage. It changes nothing.",
+      "report": "A report to join to a question, without names, addresses or passwords."
+    }
   }
 }

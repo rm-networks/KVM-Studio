@@ -3,7 +3,7 @@ import { intToIp, ipToInt, joinCidr, splitCidr } from "./subnet";
 
 /** What the editor panel edits before "Apply" sends it. */
 export interface Draft {
-  kind: "host_only" | "nat";
+  kind: "host_only" | "nat" | "routed";
   ip: string;
   mask: string;
   hostAdapter: boolean;
@@ -14,6 +14,8 @@ export interface Draft {
   dhcpEnd: string;
   gateway: "host" | "custom" | "none";
   gatewayIp: string;
+  /** Its cards may be put in VLANs. */
+  vlans: boolean;
 }
 
 export function draftFrom(network: Network): Draft | null {
@@ -28,8 +30,9 @@ export function draftFrom(network: Network): Draft | null {
     dhcpEnabled: network.dhcp !== null,
     dhcpStart: network.dhcp?.start ?? "",
     dhcpEnd: network.dhcp?.end ?? "",
-    gateway: network.gateway ?? (network.kind === "nat" ? "host" : "none"),
+    gateway: network.gateway ?? (network.kind === "host_only" ? "none" : "host"),
     gatewayIp: network.gateway_ip ?? "",
+    vlans: network.vlans ?? false,
   };
 }
 
@@ -70,13 +73,14 @@ function inSubnet(ip: string, cidr: string): boolean {
 
 /** Turn the panel fields into the API body; NAT always has the host address. */
 export function settingsFrom(draft: Draft): DraftResult {
-  const hostAdapter = draft.kind === "nat" || draft.hostAdapter;
-  if (!hostAdapter) return { settings: { kind: draft.kind, host_adapter: false } };
+  const hostAdapter = draft.kind !== "host_only" || draft.hostAdapter;
+  const { vlans } = draft;
+  if (!hostAdapter) return { settings: { kind: draft.kind, host_adapter: false, vlans } };
   const subnet = joinCidr(draft.ip, draft.mask);
   if (subnet === null) return { error: "subnet" };
   const hostIp = draft.hostIp.trim();
   if (hostIp && !inSubnet(hostIp, subnet)) return { error: "hostIp" };
-  const base = { kind: draft.kind, subnet, host_adapter: true, host_ip: hostIp || null };
+  const base = { kind: draft.kind, subnet, host_adapter: true, host_ip: hostIp || null, vlans };
   if (!draft.dhcpEnabled) return { settings: base };
   if (!draft.dhcpStart.trim() || !draft.dhcpEnd.trim()) return { error: "dhcp" };
   const gateway = draft.kind === "host_only" ? draft.gateway : "host";

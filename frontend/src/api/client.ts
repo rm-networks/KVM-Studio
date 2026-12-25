@@ -38,7 +38,8 @@ export type SharingAccount = components["schemas"]["SharingAccount"];
 export type PeerConnect = components["schemas"]["PeerConnect"];
 export type HostCard = components["schemas"]["HostCard"];
 // Fields with a default on the server stay optional here.
-type Defaulted<T> = Omit<T, "gateway"> & Partial<Pick<T & { gateway: unknown }, "gateway">>;
+type Defaulted<T> = Omit<T, "gateway" | "vlans"> &
+  Partial<Pick<T & { gateway: unknown; vlans: unknown }, "gateway" | "vlans">>;
 export type NetworkSettings = Defaulted<components["schemas"]["NetworkSettings"]>;
 export type NetworkCreate = Defaulted<components["schemas"]["NetworkCreate"]>;
 export type NetworkSuggestion = components["schemas"]["Suggestion"];
@@ -66,7 +67,15 @@ export type VmOptionsChange = components["schemas"]["OptionsChange"];
 export type BootDevice = components["schemas"]["BootDevice"];
 export type Reservation = Required<components["schemas"]["Reservation"]>;
 export type Finding = components["schemas"]["Finding"];
-export type NetworkMap = components["schemas"]["NetworkMap"];
+export type LabMap = components["schemas"]["LabMap"];
+export type LabMapVm = components["schemas"]["MapVm"];
+export type LabMapNic = components["schemas"]["MapNic"];
+export type LabFinding = components["schemas"]["LabFinding"];
+export type LabFile = components["schemas"]["LabFile"];
+export type LabPlan = components["schemas"]["LabPlan"];
+export type LabImport = components["schemas"]["LabImport"];
+export type LabCatalogue = components["schemas"]["Catalogue"];
+export type SharedLab = components["schemas"]["CatalogueLab"];
 export type LabVm = components["schemas"]["LabVm"];
 /** Where a VM copied from or to another KVM Studio goes. */
 export type CopyPlace = Omit<components["schemas"]["PeerDownload"], "uuid">;
@@ -131,6 +140,7 @@ export type PveSnapshot = components["schemas"]["PveSnapshot"];
 export type Diagnostics = components["schemas"]["Diagnostics"];
 export type DiagnosticFinding = components["schemas"]["DiagnosticFinding"];
 export type UpdateState = components["schemas"]["UpdateState"];
+export type Tutorials = components["schemas"]["Tutorials"];
 export type Script = components["schemas"]["Script"];
 export type ScriptContent = components["schemas"]["ScriptContent"];
 export type ScriptVm = components["schemas"]["ScriptVm"];
@@ -695,7 +705,22 @@ export const api = {
     request<undefined>("DELETE", `${vmPath(uuid)}/backups?file=${encodeURIComponent(file)}`),
   diagnoseNetworks: (body: { host: string; port: number | null }) =>
     request<Finding[]>("POST", "/api/networks/diagnosis", body),
-  networkMap: () => request<NetworkMap>("GET", "/api/networks/map"),
+  labMap: (folder = "") =>
+    request<LabMap>("GET", `/api/labs/map?folder=${encodeURIComponent(folder)}`),
+  setLabLayout: (places: LabMap["places"]) =>
+    request<undefined>("PUT", "/api/labs/layout", { places }),
+  checkLab: (folder: string) =>
+    request<LabFinding[]>("GET", `/api/labs/check?folder=${encodeURIComponent(folder)}`),
+  exportLab: (folder: string, title: string) =>
+    request<LabFile>(
+      "GET",
+      `/api/labs/file?folder=${encodeURIComponent(folder)}&title=${encodeURIComponent(title)}`,
+    ),
+  planLab: (lab: unknown) => request<LabPlan>("POST", "/api/labs/plan", lab),
+  importLab: (body: LabImport) => request<TaskInfo>("POST", "/api/labs/import", body),
+  labCatalogue: () => request<LabCatalogue>("GET", "/api/labs/catalogue"),
+  sharedLab: (id: string) =>
+    request<LabPlan>("GET", `/api/labs/catalogue/${encodeURIComponent(id)}`),
   reservations: (name: string) =>
     request<{ reservations: Reservation[] }>(
       "GET",
@@ -733,6 +758,9 @@ export const api = {
     request<{ libvirt_group: GroupState }>("POST", "/api/setup/libvirt-group"),
   createDefaultNetworks: () => request<string[]>("POST", "/api/setup/networks"),
   updateState: () => request<UpdateState>("GET", "/api/updates"),
+  tutorials: () => request<Tutorials>("GET", "/api/tutorials"),
+  tutorialSeen: (name: string) =>
+    request<Tutorials>("PUT", `/api/tutorials/${encodeURIComponent(name)}`),
   checkUpdate: () => request<UpdateState>("POST", "/api/updates/check"),
   installUpdate: () => request<TaskInfo>("POST", "/api/updates/install"),
   diagnostics: () => request<Diagnostics>("GET", "/api/diagnostics"),

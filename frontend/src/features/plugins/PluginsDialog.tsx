@@ -47,6 +47,7 @@ export function PluginsDialog({ onClose }: { onClose: () => void }) {
       width={620}
       onOpenChange={(open) => !open && onClose()}
       title={t("plugins.title")}
+      tutorial="plugins"
       extraButtons={
         <button
           type="button"
@@ -58,7 +59,12 @@ export function PluginsDialog({ onClose }: { onClose: () => void }) {
       }
       buttons={
         <>
-          <button type="button" className="button" onClick={() => file.current?.click()}>
+          <button
+            type="button"
+            className="button"
+            data-tutorial="add"
+            onClick={() => file.current?.click()}
+          >
             {t("plugins.add")}
           </button>
           <button type="button" className="button button-primary" onClick={onClose}>

@@ -628,10 +628,60 @@ def test_an_address_is_kept_for_a_card(client: TestClient, conn: LibvirtConnecti
     assert client.get(url, headers=AUTH).json()["reservations"] == []
 
 
-def test_the_map_says_which_vm_is_where(client: TestClient, conn: LibvirtConnection) -> None:
-    name = client.post("/api/networks", headers=AUTH, json=host_only()).json()["name"]
-    vm = add_vm(conn, name, start=False)
-    found = client.get("/api/networks/map", headers=AUTH).json()
-    assert name in [n["name"] for n in found["networks"]]
-    (shown,) = [v for v in found["vms"] if v["uuid"] == vm.UUIDString()]
-    assert [(p["network"], p["connected"]) for p in shown["plugs"]] == [(name, True)]
+def test_a_routed_network_and_vlans(client: TestClient, conn: LibvirtConnection) -> None:
+    body = {**host_only(), "kind": "routed", "vlans": True}
+    made = client.post("/api/networks", headers=AUTH, json=body).json()
+    name = made["name"]
+    assert (made["kind"], made["forward_mode"], made["vlans"]) == ("routed", "route", True)
+    xml = etree.fromstring(conn.run(lambda c: c.networkLookupByName(name).XMLDesc(0)).encode())
+    assert xml.xpath("string(bridge/@macTableManager)") == "libvirt"
+
+    vm = add_vm(conn, name, start=False).UUIDString()
+    (card,) = client.get(f"/api/vms/{vm}/hardware", headers=AUTH).json()["nics"]
+    assert card["vlans"] == []
+    url = f"/api/vms/{vm}/nics/{card['mac']}"
+
+    def tag(*vlans: int) -> Any:
+        return client.patch(url, headers=AUTH, json={"vlans": list(vlans)})
+
+    def shown() -> list[int]:
+        nics = client.get(f"/api/vms/{vm}/hardware", headers=AUTH).json()["nics"]
+        return list(nics[0]["vlans"])
+
+    def element() -> Any:
+        text = conn.run(lambda c: c.lookupByUUIDString(vm).XMLDesc(0))
+        return etree.fromstring(text.encode()).find("devices/interface/vlan")
+
+    assert tag(20, 10, 20).status_code == 200
+    assert (shown(), element().get("trunk")) == ([10, 20], "yes")
+    assert tag(30).status_code == 200
+    assert (shown(), element().get("trunk")) == ([30], None)
+    assert tag(4095).json()["error"]["code"] == "net.bad_vlan"
+    assert tag(0).json()["error"]["code"] == "net.bad_vlan"
+    # Another change leaves them alone.
+    assert client.patch(url, headers=AUTH, json={"connected": False}).status_code == 200
+    assert shown() == [30]
+    assert tag().status_code == 200
+    assert shown() == []
+
+    # Without VLANs on the network, the bridge would ignore them.
+    plain = {**body, "vlans": False}
+    assert client.post(f"/api/networks/{name}/plan", headers=AUTH, json=plain).json()["restart"]
+    # Stopped first: libvirt's test driver does not restart a network with new settings.
+    assert client.patch(f"/api/networks/{name}", headers=AUTH, json={"active": False}).is_success
+    assert client.put(f"/api/networks/{name}", headers=AUTH, json=plain).status_code == 204
+    assert tag(10).json()["error"]["code"] == "net.no_vlans"
+
+
+def test_changing_network_drops_the_vlans(client: TestClient, conn: LibvirtConnection) -> None:
+    body = {**host_only(), "vlans": True}
+    name = client.post("/api/networks", headers=AUTH, json=body).json()["name"]
+    other = {**host_only(), "name": "other", "subnet": "192.168.160.0/24", "dhcp": None}
+    assert client.post("/api/networks", headers=AUTH, json=other).status_code == 201
+    vm = add_vm(conn, name, start=False).UUIDString()
+    (card,) = client.get(f"/api/vms/{vm}/hardware", headers=AUTH).json()["nics"]
+    url = f"/api/vms/{vm}/nics/{card['mac']}"
+    assert client.patch(url, headers=AUTH, json={"vlans": [10]}).status_code == 200
+    assert client.patch(url, headers=AUTH, json={"network": "other"}).status_code == 200
+    (card,) = client.get(f"/api/vms/{vm}/hardware", headers=AUTH).json()["nics"]
+    assert (card["network"], card["vlans"]) == ("other", [])

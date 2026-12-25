@@ -1,0 +1,110 @@
+{
+  "format": "kvm-studio-lab",
+  "version": 1,
+  "title": "VLANs behind one router",
+  "summary": "Two VLANs on one network, and a Linux router that joins them on a single tagged card.",
+  "description": "What an 802.1Q trunk does, with three small Debian machines. PC10 and PC20 are on the same virtual network and cannot see each other: each is in its own VLAN. The router carries both, tagged, on one card, gives the addresses and leads to the Internet.\n\n1. The two PCs have no network until the router is ready. Install the router first, on its own, then run \"Lab VLAN: set the router up\" on it.\n2. Install PC10 and PC20: they now get their addresses from the router.\n3. From PC10, ping 10.70.20.1, then PC20. Look at what passes on the router: tcpdump -e -n vlan.\n\nThis lab needs libvirt 11.0 or later on this computer.",
+  "author": "rm-networks",
+  "fr": {
+    "title": "VLAN derrière un routeur",
+    "summary": "Deux VLAN sur un même réseau, et un routeur Linux qui les relie par une seule carte étiquetée.",
+    "description": "Ce que fait un trunk 802.1Q, avec trois petites machines Debian. PC10 et PC20 sont sur le même réseau virtuel et ne se voient pas : chacune est dans son VLAN. Le routeur porte les deux, étiquetés, sur une seule carte, donne les adresses et mène à Internet.\n\n1. Les deux PC n'ont pas de réseau tant que le routeur n'est pas prêt. Installez d'abord le routeur, seul, puis lancez-y « Lab VLAN: set the router up ».\n2. Installez PC10 et PC20 : ils reçoivent maintenant leur adresse du routeur.\n3. Depuis PC10, faites un ping de 10.70.20.1, puis de PC20. Regardez ce qui passe sur le routeur : tcpdump -e -n vlan.\n\nCe labo demande libvirt 11.0 ou plus récent sur cet ordinateur."
+  },
+  "networks": [
+    {
+      "name": "vlan-wan",
+      "kind": "nat",
+      "subnet": "10.70.1.0/24",
+      "x": 20,
+      "y": 120,
+      "dhcp": {
+        "start": "10.70.1.100",
+        "end": "10.70.1.200"
+      }
+    },
+    {
+      "name": "vlan-lan",
+      "kind": "host_only",
+      "host_adapter": false,
+      "vlans": true,
+      "x": 640,
+      "y": 120
+    }
+  ],
+  "vms": [
+    {
+      "name": "vlan-router",
+      "profile": "linux",
+      "memory_mib": 1024,
+      "vcpus": 1,
+      "disk_gib": 20,
+      "nics": [
+        {
+          "network": "vlan-wan"
+        },
+        {
+          "network": "vlan-lan",
+          "vlans": [
+            10,
+            20
+          ]
+        }
+      ],
+      "role": "Router: the Internet on its first card, VLANs 10 and 20 on the second.",
+      "image": "https://www.debian.org/distrib/netinst",
+      "x": 330,
+      "y": 120,
+      "rank": 1,
+      "pause": 20
+    },
+    {
+      "name": "PC10",
+      "profile": "linux",
+      "memory_mib": 1024,
+      "vcpus": 1,
+      "disk_gib": 20,
+      "nics": [
+        {
+          "network": "vlan-lan",
+          "vlans": [
+            10
+          ]
+        }
+      ],
+      "role": "In VLAN 10.",
+      "image": "https://www.debian.org/distrib/netinst",
+      "x": 940,
+      "y": 40,
+      "rank": 2
+    },
+    {
+      "name": "PC20",
+      "profile": "linux",
+      "memory_mib": 1024,
+      "vcpus": 1,
+      "disk_gib": 20,
+      "nics": [
+        {
+          "network": "vlan-lan",
+          "vlans": [
+            20
+          ]
+        }
+      ],
+      "role": "In VLAN 20.",
+      "image": "https://www.debian.org/distrib/netinst",
+      "x": 940,
+      "y": 200,
+      "rank": 2
+    }
+  ],
+  "scripts": [
+    {
+      "name": "Lab VLAN: set the router up",
+      "language": "bash",
+      "description": "On vlan-router: its two VLANs, their DHCP servers, and the way out.",
+      "body": "#!/bin/bash\nset -euo pipefail\nexport DEBIAN_FRONTEND=noninteractive\nwan=$(ip -4 route show default | awk '{ print $5; exit }')\nlan=$(ls /sys/class/net | grep -v -e '^lo$' -e \"^$wan\\$\" -e '\\.' | head -n 1)\napt-get update -q\napt-get install -y -q dnsmasq nftables tcpdump ifupdown vlan\ncat > /etc/network/interfaces.d/vlans <<EOF\nauto $lan\niface $lan inet manual\n\nauto $lan.10\niface $lan.10 inet static\n    address 10.70.10.1/24\n\nauto $lan.20\niface $lan.20 inet static\n    address 10.70.20.1/24\nEOF\nifup \"$lan\" \"$lan.10\" \"$lan.20\" || true\ncat > /etc/dnsmasq.d/lab.conf <<EOF\ninterface=$lan.10\ninterface=$lan.20\nbind-dynamic\ndhcp-range=10.70.10.100,10.70.10.200,12h\ndhcp-range=10.70.20.100,10.70.20.200,12h\nEOF\nsystemctl enable dnsmasq\nsystemctl restart dnsmasq\necho 'net.ipv4.ip_forward = 1' > /etc/sysctl.d/lab.conf\nsysctl -q --system\ncat > /etc/nftables.conf <<EOF\n#!/usr/sbin/nft -f\nflush ruleset\ntable ip lab {\n    chain out {\n        type nat hook postrouting priority srcnat;\n        oifname \"$wan\" masquerade\n    }\n}\nEOF\nsystemctl enable nftables\nsystemctl restart nftables\nip -brief address\necho \"The router is ready.\"\n",
+      "timeout": 900
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, ApiError, type Network, type NetworkMap, type Reservation } from "../../api/client";
+import { api, ApiError, type Network, type LabMap, type Reservation } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 
@@ -18,7 +18,7 @@ export function ReservationsDialog({
 }) {
   const { t } = useTranslation();
   const [rows, setRows] = useState<Reservation[] | null>(null);
-  const [vms, setVms] = useState<NetworkMap["vms"]>([]);
+  const [vms, setVms] = useState<LabMap["vms"]>([]);
   const [mac, setMac] = useState("");
   const [ip, setIp] = useState("");
   const [name, setName] = useState("");
@@ -33,7 +33,7 @@ export function ReservationsDialog({
       .catch((err: unknown) => !cancelled && setError(toApiError(err)));
     // Only to propose the cards: the addresses can be written without it.
     api
-      .networkMap()
+      .labMap()
       .then((map) => !cancelled && setVms(map.vms))
       .catch(() => undefined);
     return () => {
@@ -42,9 +42,9 @@ export function ReservationsDialog({
   }, [network.name]);
 
   const cards = vms.flatMap((vm) =>
-    vm.plugs
-      .filter((plug) => plug.network === network.name)
-      .map((plug) => ({ mac: plug.mac.toLowerCase(), vm: vm.name })),
+    vm.nics
+      .filter((nic) => nic.network === network.name)
+      .map((nic) => ({ mac: nic.mac.toLowerCase(), vm: vm.name })),
   );
   const free = cards.filter((c) => !rows?.some((r) => r.mac === c.mac));
   const owner = (address: string) => cards.find((c) => c.mac === address)?.vm;

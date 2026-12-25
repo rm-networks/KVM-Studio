@@ -517,6 +517,79 @@
     "title": "BridgedNetwork",
     "type": "object"
    },
+   "Catalogue": {
+    "properties": {
+     "labs": {
+      "items": {
+       "$ref": "#/components/schemas/CatalogueLab"
+      },
+      "title": "Labs",
+      "type": "array"
+     }
+    },
+    "required": [
+     "labs"
+    ],
+    "title": "Catalogue",
+    "type": "object"
+   },
+   "CatalogueLab": {
+    "properties": {
+     "author": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Author",
+      "type": "string"
+     },
+     "disk_gib": {
+      "default": 0,
+      "title": "Disk Gib",
+      "type": "integer"
+     },
+     "fr": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LabTexts"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "id": {
+      "pattern": "^[a-z0-9][a-z0-9-]{0,49}$",
+      "title": "Id",
+      "type": "string"
+     },
+     "memory_mib": {
+      "default": 0,
+      "title": "Memory Mib",
+      "type": "integer"
+     },
+     "summary": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Summary",
+      "type": "string"
+     },
+     "title": {
+      "maxLength": 200,
+      "title": "Title",
+      "type": "string"
+     },
+     "vms": {
+      "default": 0,
+      "title": "Vms",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "title"
+    ],
+    "title": "CatalogueLab",
+    "type": "object"
+   },
    "CdromCreate": {
     "properties": {
      "path": {
@@ -1066,7 +1139,8 @@
      "kind": {
       "enum": [
        "host_only",
-       "nat"
+       "nat",
+       "routed"
       ],
       "title": "Kind",
       "type": "string"
@@ -1935,6 +2009,10 @@
       "title": "Remote Disk Copy",
       "type": "boolean"
      },
+     "routed_network": {
+      "title": "Routed Network",
+      "type": "boolean"
+     },
      "shared_folders": {
       "title": "Shared Folders",
       "type": "boolean"
@@ -1950,6 +2028,10 @@
      "usb": {
       "title": "Usb",
       "type": "boolean"
+     },
+     "vlans": {
+      "title": "Vlans",
+      "type": "boolean"
      }
     },
     "required": [
@@ -1959,6 +2041,8 @@
      "snapshots_with_memory",
      "network_addressing",
      "bridged_network",
+     "routed_network",
+     "vlans",
      "easy_install",
      "pci",
      "shared_folders",
@@ -2048,7 +2132,7 @@
      },
      "places": {
       "items": {
-       "$ref": "#/components/schemas/Place"
+       "$ref": "#/components/schemas/kvmstudio__api__files__Place"
       },
       "title": "Places",
       "type": "array"
@@ -3770,6 +3854,171 @@
     "title": "KvmInfo",
     "type": "object"
    },
+   "LabAccount": {
+    "properties": {
+     "password": {
+      "format": "password",
+      "maxLength": 127,
+      "title": "Password",
+      "type": "string",
+      "writeOnly": true
+     },
+     "region": {
+      "title": "Region",
+      "type": "string"
+     },
+     "user": {
+      "maxLength": 32,
+      "title": "User",
+      "type": "string"
+     }
+    },
+    "required": [
+     "user",
+     "password",
+     "region"
+    ],
+    "title": "LabAccount",
+    "type": "object"
+   },
+   "LabDhcp": {
+    "additionalProperties": false,
+    "properties": {
+     "end": {
+      "maxLength": 18,
+      "title": "End",
+      "type": "string"
+     },
+     "start": {
+      "maxLength": 18,
+      "title": "Start",
+      "type": "string"
+     }
+    },
+    "required": [
+     "start",
+     "end"
+    ],
+    "title": "LabDhcp",
+    "type": "object"
+   },
+   "LabFile": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Author",
+      "type": "string"
+     },
+     "description": {
+      "default": "",
+      "maxLength": 8000,
+      "title": "Description",
+      "type": "string"
+     },
+     "format": {
+      "const": "kvm-studio-lab",
+      "default": "kvm-studio-lab",
+      "title": "Format",
+      "type": "string"
+     },
+     "fr": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LabTexts"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "networks": {
+      "items": {
+       "$ref": "#/components/schemas/LabNetwork"
+      },
+      "maxItems": 50,
+      "title": "Networks",
+      "type": "array"
+     },
+     "scripts": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/ScriptContent"
+      },
+      "maxItems": 50,
+      "title": "Scripts",
+      "type": "array"
+     },
+     "summary": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Summary",
+      "type": "string"
+     },
+     "title": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+     },
+     "version": {
+      "const": 1,
+      "default": 1,
+      "title": "Version",
+      "type": "integer"
+     },
+     "vms": {
+      "items": {
+       "$ref": "#/components/schemas/LabMachine"
+      },
+      "maxItems": 100,
+      "title": "Vms",
+      "type": "array"
+     }
+    },
+    "required": [
+     "title",
+     "networks",
+     "vms"
+    ],
+    "title": "LabFile",
+    "type": "object"
+   },
+   "LabFinding": {
+    "properties": {
+     "about": {
+      "title": "About",
+      "type": "string"
+     },
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "ok",
+       "info",
+       "warn",
+       "fail"
+      ],
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "code",
+     "about",
+     "detail"
+    ],
+    "title": "LabFinding",
+    "type": "object"
+   },
    "LabFolder": {
     "properties": {
      "folder": {
@@ -3779,6 +4028,408 @@
      }
     },
     "title": "LabFolder",
+    "type": "object"
+   },
+   "LabImport": {
+    "properties": {
+     "account": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LabAccount"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "folder": {
+      "default": "",
+      "title": "Folder",
+      "type": "string"
+     },
+     "images": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "default": {},
+      "title": "Images",
+      "type": "object"
+     },
+     "lab": {
+      "$ref": "#/components/schemas/LabFile"
+     },
+     "networks": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "default": {},
+      "title": "Networks",
+      "type": "object"
+     },
+     "scripts": {
+      "default": true,
+      "title": "Scripts",
+      "type": "boolean"
+     },
+     "unattended": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 100,
+      "title": "Unattended",
+      "type": "array"
+     }
+    },
+    "required": [
+     "lab"
+    ],
+    "title": "LabImport",
+    "type": "object"
+   },
+   "LabLayout": {
+    "properties": {
+     "places": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/Place-Input"
+      },
+      "maxProperties": 2000,
+      "title": "Places",
+      "type": "object"
+     }
+    },
+    "required": [
+     "places"
+    ],
+    "title": "LabLayout",
+    "type": "object"
+   },
+   "LabMachine": {
+    "additionalProperties": false,
+    "properties": {
+     "disk_gib": {
+      "maximum": 16384.0,
+      "minimum": 1.0,
+      "title": "Disk Gib",
+      "type": "integer"
+     },
+     "image": {
+      "default": "",
+      "maxLength": 300,
+      "pattern": "^(https://\\S+)?$",
+      "title": "Image",
+      "type": "string"
+     },
+     "memory_mib": {
+      "maximum": 1048576.0,
+      "minimum": 64.0,
+      "title": "Memory Mib",
+      "type": "integer"
+     },
+     "name": {
+      "pattern": "^[A-Za-z0-9]([A-Za-z0-9 ._-]{0,58}[A-Za-z0-9])?$",
+      "title": "Name",
+      "type": "string"
+     },
+     "nics": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/LabNic"
+      },
+      "maxItems": 10,
+      "title": "Nics",
+      "type": "array"
+     },
+     "pause": {
+      "default": 0,
+      "maximum": 600.0,
+      "minimum": 0.0,
+      "title": "Pause",
+      "type": "integer"
+     },
+     "profile": {
+      "title": "Profile",
+      "type": "string"
+     },
+     "rank": {
+      "anyOf": [
+       {
+        "maximum": 99.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rank"
+     },
+     "role": {
+      "default": "",
+      "maxLength": 8000,
+      "title": "Role",
+      "type": "string"
+     },
+     "vcpus": {
+      "maximum": 256.0,
+      "minimum": 1.0,
+      "title": "Vcpus",
+      "type": "integer"
+     },
+     "x": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "X"
+     },
+     "y": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Y"
+     }
+    },
+    "required": [
+     "name",
+     "profile",
+     "memory_mib",
+     "vcpus",
+     "disk_gib"
+    ],
+    "title": "LabMachine",
+    "type": "object"
+   },
+   "LabMap": {
+    "properties": {
+     "networks": {
+      "items": {
+       "$ref": "#/components/schemas/Network"
+      },
+      "title": "Networks",
+      "type": "array"
+     },
+     "places": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/kvmstudio__api__labs__Place"
+      },
+      "title": "Places",
+      "type": "object"
+     },
+     "reservations": {
+      "additionalProperties": {
+       "items": {
+        "$ref": "#/components/schemas/Reservation"
+       },
+       "type": "array"
+      },
+      "title": "Reservations",
+      "type": "object"
+     },
+     "vms": {
+      "items": {
+       "$ref": "#/components/schemas/MapVm"
+      },
+      "title": "Vms",
+      "type": "array"
+     }
+    },
+    "required": [
+     "networks",
+     "vms",
+     "reservations",
+     "places"
+    ],
+    "title": "LabMap",
+    "type": "object"
+   },
+   "LabNetwork": {
+    "additionalProperties": false,
+    "properties": {
+     "dhcp": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LabDhcp"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "gateway": {
+      "anyOf": [
+       {
+        "enum": [
+         "host",
+         "custom",
+         "none"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gateway"
+     },
+     "gateway_ip": {
+      "anyOf": [
+       {
+        "maxLength": 18,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gateway Ip"
+     },
+     "host_adapter": {
+      "default": true,
+      "title": "Host Adapter",
+      "type": "boolean"
+     },
+     "host_ip": {
+      "anyOf": [
+       {
+        "maxLength": 18,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Host Ip"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "enum": [
+         "host_only",
+         "nat",
+         "routed"
+        ],
+        "type": "string"
+       },
+       {
+        "const": "bridged",
+        "type": "string"
+       }
+      ],
+      "title": "Kind"
+     },
+     "name": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,49}$",
+      "title": "Name",
+      "type": "string"
+     },
+     "subnet": {
+      "anyOf": [
+       {
+        "maxLength": 18,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Subnet"
+     },
+     "vlans": {
+      "default": false,
+      "title": "Vlans",
+      "type": "boolean"
+     },
+     "x": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "X"
+     },
+     "y": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Y"
+     }
+    },
+    "required": [
+     "name",
+     "kind"
+    ],
+    "title": "LabNetwork",
+    "type": "object"
+   },
+   "LabNic": {
+    "additionalProperties": false,
+    "properties": {
+     "address": {
+      "anyOf": [
+       {
+        "maxLength": 18,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "enum": [
+         "virtio",
+         "e1000e",
+         "rtl8139",
+         "vmxnet3"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "network": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,49}$",
+      "title": "Network",
+      "type": "string"
+     },
+     "vlans": {
+      "default": [],
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 64,
+      "title": "Vlans",
+      "type": "array"
+     }
+    },
+    "required": [
+     "network"
+    ],
+    "title": "LabNic",
     "type": "object"
    },
    "LabPlace": {
@@ -3829,6 +4480,59 @@
      "vms"
     ],
     "title": "LabPlaces",
+    "type": "object"
+   },
+   "LabPlan": {
+    "properties": {
+     "lab": {
+      "$ref": "#/components/schemas/LabFile"
+     },
+     "networks": {
+      "items": {
+       "$ref": "#/components/schemas/PlannedNetwork"
+      },
+      "title": "Networks",
+      "type": "array"
+     },
+     "vms": {
+      "items": {
+       "$ref": "#/components/schemas/PlannedVm"
+      },
+      "title": "Vms",
+      "type": "array"
+     }
+    },
+    "required": [
+     "lab",
+     "networks",
+     "vms"
+    ],
+    "title": "LabPlan",
+    "type": "object"
+   },
+   "LabTexts": {
+    "additionalProperties": false,
+    "properties": {
+     "description": {
+      "default": "",
+      "maxLength": 8000,
+      "title": "Description",
+      "type": "string"
+     },
+     "summary": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Summary",
+      "type": "string"
+     },
+     "title": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "title": "LabTexts",
     "type": "object"
    },
    "LabVm": {
@@ -4060,35 +4764,112 @@
     "title": "LostSnapshot",
     "type": "object"
    },
-   "MappedVm": {
+   "MapNic": {
     "properties": {
+     "address": {
+      "title": "Address",
+      "type": "string"
+     },
+     "connected": {
+      "title": "Connected",
+      "type": "boolean"
+     },
+     "mac": {
+      "title": "Mac",
+      "type": "string"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "network": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Network"
+     },
+     "reserved": {
+      "title": "Reserved",
+      "type": "string"
+     },
+     "vlans": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Vlans",
+      "type": "array"
+     }
+    },
+    "required": [
+     "mac",
+     "network",
+     "model",
+     "connected",
+     "vlans",
+     "address",
+     "reserved"
+    ],
+    "title": "MapNic",
+    "type": "object"
+   },
+   "MapVm": {
+    "properties": {
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "memory_mib": {
+      "title": "Memory Mib",
+      "type": "integer"
+     },
      "name": {
       "title": "Name",
       "type": "string"
      },
-     "plugs": {
+     "nics": {
       "items": {
-       "$ref": "#/components/schemas/Plug"
+       "$ref": "#/components/schemas/MapNic"
       },
-      "title": "Plugs",
+      "title": "Nics",
       "type": "array"
      },
      "state": {
+      "enum": [
+       "running",
+       "paused",
+       "shutting_down",
+       "shutoff",
+       "crashed",
+       "suspended",
+       "unknown"
+      ],
       "title": "State",
       "type": "string"
      },
      "uuid": {
       "title": "Uuid",
       "type": "string"
+     },
+     "vcpus": {
+      "title": "Vcpus",
+      "type": "integer"
      }
     },
     "required": [
      "uuid",
      "name",
      "state",
-     "plugs"
+     "folder",
+     "memory_mib",
+     "vcpus",
+     "nics"
     ],
-    "title": "MappedVm",
+    "title": "MapVm",
     "type": "object"
    },
    "Me": {
@@ -4328,6 +5109,7 @@
       "enum": [
        "host_only",
        "nat",
+       "routed",
        "bridged",
        "other"
       ],
@@ -4356,6 +5138,11 @@
        }
       ],
       "title": "Subnet"
+     },
+     "vlans": {
+      "default": false,
+      "title": "Vlans",
+      "type": "boolean"
      }
     },
     "required": [
@@ -4437,7 +5224,8 @@
      "kind": {
       "enum": [
        "host_only",
-       "nat"
+       "nat",
+       "routed"
       ],
       "title": "Kind",
       "type": "string"
@@ -4476,6 +5264,11 @@
        }
       ],
       "title": "Subnet"
+     },
+     "vlans": {
+      "default": false,
+      "title": "Vlans",
+      "type": "boolean"
      }
     },
     "required": [
@@ -4510,30 +5303,6 @@
      "networks"
     ],
     "title": "NetworkExport",
-    "type": "object"
-   },
-   "NetworkMap": {
-    "properties": {
-     "networks": {
-      "items": {
-       "$ref": "#/components/schemas/Network"
-      },
-      "title": "Networks",
-      "type": "array"
-     },
-     "vms": {
-      "items": {
-       "$ref": "#/components/schemas/MappedVm"
-      },
-      "title": "Vms",
-      "type": "array"
-     }
-    },
-    "required": [
-     "networks",
-     "vms"
-    ],
-    "title": "NetworkMap",
     "type": "object"
    },
    "NetworkRemoval": {
@@ -4641,7 +5410,8 @@
      "kind": {
       "enum": [
        "host_only",
-       "nat"
+       "nat",
+       "routed"
       ],
       "title": "Kind",
       "type": "string"
@@ -4656,6 +5426,11 @@
        }
       ],
       "title": "Subnet"
+     },
+     "vlans": {
+      "default": false,
+      "title": "Vlans",
+      "type": "boolean"
      }
     },
     "required": [
@@ -4750,7 +5525,8 @@
      "kind": {
       "enum": [
        "host_only",
-       "nat"
+       "nat",
+       "routed"
       ],
       "title": "Kind",
       "type": "string"
@@ -4780,6 +5556,11 @@
        }
       ],
       "title": "Subnet"
+     },
+     "vlans": {
+      "default": false,
+      "title": "Vlans",
+      "type": "boolean"
      }
     },
     "required": [
@@ -5009,6 +5790,14 @@
        }
       ],
       "title": "Target"
+     },
+     "vlans": {
+      "default": [],
+      "items": {
+       "type": "integer"
+      },
+      "title": "Vlans",
+      "type": "array"
      }
     },
     "required": [
@@ -5061,6 +5850,21 @@
        }
       ],
       "title": "Network"
+     },
+     "vlans": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "maxItems": 64,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vlans"
      }
     },
     "title": "NicChange",
@@ -5659,45 +6463,79 @@
     "title": "PeerInfo",
     "type": "object"
    },
-   "Place": {
+   "Place-Input": {
     "properties": {
-     "kind": {
-      "title": "Kind",
-      "type": "string"
+     "x": {
+      "maximum": 20000.0,
+      "minimum": 0.0,
+      "title": "X",
+      "type": "integer"
      },
-     "path": {
-      "title": "Path",
-      "type": "string"
+     "y": {
+      "maximum": 20000.0,
+      "minimum": 0.0,
+      "title": "Y",
+      "type": "integer"
      }
     },
     "required": [
-     "kind",
-     "path"
+     "x",
+     "y"
     ],
     "title": "Place",
     "type": "object"
    },
-   "Plug": {
+   "PlannedNetwork": {
     "properties": {
-     "connected": {
-      "title": "Connected",
-      "type": "boolean"
-     },
-     "mac": {
-      "title": "Mac",
+     "action": {
+      "enum": [
+       "create",
+       "reuse",
+       "subnet",
+       "bridged",
+       "no_bridged"
+      ],
+      "title": "Action",
       "type": "string"
      },
-     "network": {
-      "title": "Network",
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "here": {
+      "title": "Here",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
       "type": "string"
      }
     },
     "required": [
-     "network",
-     "mac",
-     "connected"
+     "name",
+     "action",
+     "here",
+     "detail"
     ],
-    "title": "Plug",
+    "title": "PlannedNetwork",
+    "type": "object"
+   },
+   "PlannedVm": {
+    "properties": {
+     "here": {
+      "title": "Here",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "here"
+    ],
+    "title": "PlannedVm",
     "type": "object"
    },
    "PluginAction": {
@@ -9127,6 +9965,27 @@
     "title": "TransferRequest",
     "type": "object"
    },
+   "Tutorials": {
+    "properties": {
+     "offered": {
+      "title": "Offered",
+      "type": "boolean"
+     },
+     "seen": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Seen",
+      "type": "array"
+     }
+    },
+    "required": [
+     "offered",
+     "seen"
+    ],
+    "title": "Tutorials",
+    "type": "object"
+   },
    "UiPreferences": {
     "properties": {
      "clipboard_notice": {
@@ -9172,6 +10031,10 @@
       "title": "Theme",
       "type": "string"
      },
+     "tutorials": {
+      "title": "Tutorials",
+      "type": "boolean"
+     },
      "vm_tabs": {
       "title": "Vm Tabs",
       "type": "boolean"
@@ -9183,6 +10046,7 @@
      "size_units",
      "vm_tabs",
      "clipboard_notice",
+     "tutorials",
      "hotkeys"
     ],
     "title": "UiPreferences",
@@ -9233,6 +10097,11 @@
       ],
       "title": "Theme",
       "type": "string"
+     },
+     "tutorials": {
+      "default": true,
+      "title": "Tutorials",
+      "type": "boolean"
      },
      "vm_tabs": {
       "default": false,
@@ -9991,6 +10860,46 @@
      }
     },
     "title": "WorkspaceSettings",
+    "type": "object"
+   },
+   "kvmstudio__api__files__Place": {
+    "properties": {
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "path"
+    ],
+    "title": "Place",
+    "type": "object"
+   },
+   "kvmstudio__api__labs__Place": {
+    "properties": {
+     "x": {
+      "maximum": 20000.0,
+      "minimum": 0.0,
+      "title": "X",
+      "type": "integer"
+     },
+     "y": {
+      "maximum": 20000.0,
+      "minimum": 0.0,
+      "title": "Y",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y"
+    ],
+    "title": "Place",
     "type": "object"
    }
   }
@@ -17609,6 +18518,714 @@
     ]
    }
   },
+  "/api/labs/catalogue": {
+   "get": {
+    "description": "The labs shared by the community.",
+    "operationId": "catalogue_api_labs_catalogue_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Catalogue"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Catalogue",
+    "tags": [
+     "labs"
+    ]
+   }
+  },
+  "/api/labs/catalogue/{lab_id}": {
+   "get": {
+    "operationId": "shared_api_labs_catalogue__lab_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "lab_id",
+      "required": true,
+      "schema": {
+       "title": "Lab Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LabPlan"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Shared",
+    "tags": [
+     "labs"
+    ]
+   }
+  },
+  "/api/labs/check": {
+   "get": {
+    "description": "Whether the settings of the networks and of the cards go together.",
+    "operationId": "check_api_labs_check_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "folder",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Folder",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/LabFinding"
+         },
+         "title": "Response Check Api Labs Check Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Check",
+    "tags": [
+     "labs"
+    ]
+   }
+  },
+  "/api/labs/file": {
+   "get": {
+    "description": "The lab of the folder: what to build it again elsewhere, without its disks.",
+    "operationId": "export_api_labs_file_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "title",
+      "required": true,
+      "schema": {
+       "maxLength": 200,
+       "minLength": 1,
+       "title": "Title",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "folder",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Folder",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LabFile"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Export",
+    "tags": [
+     "labs"
+    ]
+   }
+  },
+  "/api/labs/import": {
+   "post": {
+    "description": "Makes the networks and the VMs of the lab: follow /tasks/{id}.",
+    "operationId": "build_api_labs_import_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LabImport"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Build",
+    "tags": [
+     "labs"
+    ]
+   }
+  },
+  "/api/labs/layout": {
+   "put": {
+    "description": "Where the boxes were put; it changes nothing else.",
+    "operationId": "set_layout_api_labs_layout_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LabLayout"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Set Layout",
+    "tags": [
+     "labs"
+    ]
+   }
+  },
+  "/api/labs/map": {
+   "get": {
+    "description": "Every network, and the VMs of the folder with their cards.",
+    "operationId": "lab_picture_api_labs_map_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "folder",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Folder",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LabMap"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Lab Picture",
+    "tags": [
+     "labs"
+    ]
+   }
+  },
   "/api/labs/places": {
    "put": {
     "operationId": "set_places_api_labs_places_put",
@@ -17698,6 +19315,110 @@
      }
     },
     "summary": "Set Places",
+    "tags": [
+     "labs"
+    ]
+   }
+  },
+  "/api/labs/plan": {
+   "post": {
+    "description": "Reads a lab file and says what it would make here; makes nothing.",
+    "operationId": "plan_api_labs_plan_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "title": "Body",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LabPlan"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Plan",
     "tags": [
      "labs"
     ]
@@ -19514,88 +21235,6 @@
      }
     },
     "summary": "Import Networks",
-    "tags": [
-     "networks"
-    ]
-   }
-  },
-  "/api/networks/map": {
-   "get": {
-    "description": "Which VMs are on which network.",
-    "operationId": "network_map_api_networks_map_get",
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/NetworkMap"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "401": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ApiError"
-        }
-       }
-      },
-      "description": "Unauthorized"
-     },
-     "403": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ApiError"
-        }
-       }
-      },
-      "description": "Forbidden"
-     },
-     "404": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ApiError"
-        }
-       }
-      },
-      "description": "Not Found"
-     },
-     "409": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ApiError"
-        }
-       }
-      },
-      "description": "Conflict"
-     },
-     "500": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ApiError"
-        }
-       }
-      },
-      "description": "Internal Server Error"
-     },
-     "503": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ApiError"
-        }
-       }
-      },
-      "description": "Service Unavailable"
-     }
-    },
-    "summary": "Network Map",
     "tags": [
      "networks"
     ]
@@ -32800,6 +34439,190 @@
     "summary": "Cancel",
     "tags": [
      "clone"
+    ]
+   }
+  },
+  "/api/tutorials": {
+   "get": {
+    "operationId": "tutorials_api_tutorials_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Tutorials"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Tutorials",
+    "tags": [
+     "tutorials"
+    ]
+   }
+  },
+  "/api/tutorials/{name}": {
+   "put": {
+    "operationId": "seen_api_tutorials__name__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "pattern": "^[a-z][a-z-]{0,29}$",
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Tutorials"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Seen",
+    "tags": [
+     "tutorials"
     ]
    }
   },

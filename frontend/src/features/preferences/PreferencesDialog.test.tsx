@@ -26,6 +26,7 @@ const config: Config = {
     size_units: "gb",
     vm_tabs: true,
     clipboard_notice: true,
+    tutorials: true,
     rendering: "auto",
   },
   hotkeys: null,

@@ -74,9 +74,12 @@
     "tools": "Outils",
     "tool": {
       "scripts": "Scripts…",
-      "plugins": "Plugins…"
+      "plugins": "Plugins…",
+      "designer": "Concepteur de labo réseau…",
+      "labs": "Bibliothèque de labos…"
     },
-    "plugins": "Plugins"
+    "plugins": "Plugins",
+    "tutorials": "Tutoriels…"
   },
   "toolbar": {
     "start": "Démarrer",
@@ -316,7 +319,12 @@
       "no_bridge": "Le pont réseau de cette machine virtuelle n'existe pas sur cet ordinateur. Choisissez un autre réseau dans ses paramètres.",
       "vms_still_running": "Des machines virtuelles de ce réseau tournent encore : elles ne se sont pas arrêtées.",
       "bad_target": "Ce n'est ni le nom ni l'adresse d'un ordinateur.",
-      "no_ping": "La commande ping manque ou est refusée."
+      "no_ping": "La commande ping manque ou est refusée.",
+      "bad_vlan": "Un VLAN est un nombre de 1 à 4094.",
+      "no_vlans": "Les VLAN ne sont pas activés sur ce réseau : activez-les d'abord dans ses réglages.",
+      "vlans_old": "Les VLAN demandent libvirt 11.0 ou plus récent sur cet ordinateur.",
+      "no_vlans_here": "Les VLAN ne sont pas disponibles sur cet ordinateur.",
+      "not_here": "Les réseaux routés et les VLAN ne sont pas disponibles sur cet ordinateur."
     },
     "library": {
       "no_location": "Aucun emplacement des machines virtuelles n'est configuré.",
@@ -592,7 +600,12 @@
     "lab": {
       "empty": "Aucune machine virtuelle dans ce dossier.",
       "stopped_at": "Une machine n'a pas démarré ou ne s'est pas éteinte : les suivantes ont été laissées telles quelles.",
-      "still_running": "Des machines ne se sont pas éteintes après 5 minutes. Les rangs qui restaient sont toujours allumés."
+      "still_running": "Des machines ne se sont pas éteintes après 5 minutes. Les rangs qui restaient sont toujours allumés.",
+      "bad_file": "Ce n'est pas un labo, ou il est abîmé : {{detail}}",
+      "subnet_taken": "Les adresses de ce réseau sont déjà utilisées ici : {{detail}}. Choisissez plutôt un de vos réseaux.",
+      "no_bridged": "Ce labo a besoin d'un réseau ponté, et il n'y en a pas ici. Ajoutez-en un, ou choisissez un autre réseau.",
+      "not_shared": "Ce labo n'est plus dans la bibliothèque.",
+      "library_silent": "La bibliothèque ne peut pas être lue pour le moment. Vérifiez la connexion Internet, ou importez un labo depuis un fichier."
     },
     "backup": {
       "no_folder": "Choisissez d'abord un dossier de sauvegarde.",
@@ -849,7 +862,8 @@
       "host_only": "Host-only",
       "nat": "NAT",
       "other": "Autre ({{mode}})",
-      "bridged": "Pont"
+      "bridged": "Pont",
+      "routed": "Routé"
     },
     "connected": "Connecté",
     "enabled": "Activé",
@@ -952,15 +966,6 @@
       "removeOf": "Retirer {{ip}}",
       "confirm": "Ajouter"
     },
-    "map": {
-      "open": "Schéma…",
-      "title": "Schéma des réseaux",
-      "host": "Cet ordinateur",
-      "nat": "accès extérieur",
-      "card": "carte physique",
-      "other": "réseau de l'hôte",
-      "hint": "Les pointillés signalent un réseau arrêté ou une carte débranchée. Les machines sans carte sur ces réseaux ne figurent pas ici."
-    },
     "check": {
       "open": "Diagnostiquer…",
       "title": "Diagnostic réseau",
@@ -1061,7 +1066,11 @@
           "unplugged": "Connectez-la dans les réglages de la machine virtuelle."
         }
       }
-    }
+    },
+    "routedLabel": "Routé (les VM gardent leurs propres adresses dehors)",
+    "routedHint": "Cet ordinateur fait suivre le trafic sans changer les adresses. Les autres ordinateurs et votre routeur ont besoin d'une route vers ce sous-réseau par cet ordinateur.",
+    "vlans": "VLAN (802.1Q) sur ce réseau",
+    "vlansHint": "Chaque carte peut alors être mise dans un VLAN, ou en porter plusieurs. Le réseau ne laisse passer que les adresses des cartes elles-mêmes : laissez décoché pour un hyperviseur imbriqué dont les machines virtuelles utilisent ce réseau. Demande libvirt 11.0 ou plus récent."
   },
   "prefs": {
     "title": "Préférences",
@@ -1173,7 +1182,8 @@
     "renderingOpengl": "OpenGL",
     "updates": "Mises à jour",
     "updatesCheck": "Chercher une nouvelle version une fois par jour",
-    "updatesHint": "Lit le numéro de version sur la page du projet sur GitHub. Rien n'est envoyé sur cet ordinateur, et rien ne s'installe tout seul."
+    "updatesHint": "Lit le numéro de version sur la page du projet sur GitHub. Rien n'est envoyé sur cet ordinateur, et rien ne s'installe tout seul.",
+    "tutorials": "Afficher un court tutoriel à la première ouverture d'une fonction récente"
   },
   "iso": {
     "title": "Choisir une image ISO",
@@ -2314,7 +2324,8 @@
       },
       "lab": {
         "start": "Machines du dossier démarrées",
-        "stop": "Machines du dossier éteintes"
+        "stop": "Machines du dossier éteintes",
+        "import": "Labo importé"
       },
       "backup": {
         "make": "Sauvegarde",
@@ -2351,7 +2362,8 @@
       "script": "Script",
       "update": "Mise à jour",
       "diagnostics": "Vérification des disques",
-      "plugin": "Action d'un plugin"
+      "plugin": "Action d'un plugin",
+      "lab_import": "Import d'un labo"
     },
     "taskDone": "{{label}} : terminé",
     "auto": "{{app}}"
@@ -2805,5 +2817,166 @@
     "memory": "Mémoire",
     "noVm": "Aucune machine virtuelle sur ce serveur.",
     "noScreen": "Son écran ne s'affiche pas ici : ce serveur vient d'un plugin."
+  },
+  "labs": {
+    "title": "Concepteur de labo réseau",
+    "folder": "Labo",
+    "everything": "Toutes les machines virtuelles",
+    "palette": "Réseaux à ajouter",
+    "untitled": "Mon labo",
+    "newVm": "Nouvelle machine virtuelle…",
+    "arrange": "Ranger",
+    "start": "Démarrer le labo",
+    "stop": "Arrêter le labo",
+    "chooseFolder": "Choisissez d'abord un dossier de la bibliothèque : un labo est un dossier.",
+    "pull": "Glissez pour relier",
+    "hint": "Glissez un réseau sur le schéma, puis tirez depuis le point d'une machine virtuelle jusqu'à un réseau pour les relier. Choisissez une boîte ou un câble pour le modifier.",
+    "kind": {
+      "nat": "NAT",
+      "host_only": "Privé hôte",
+      "isolated": "Isolé",
+      "routed": "Routé",
+      "bridged": "Ponté"
+    },
+    "about": {
+      "nat": "Sort avec l'adresse de cet ordinateur. Cliquez, ou glissez sur le schéma.",
+      "host_only": "Les machines virtuelles et cet ordinateur. Cliquez, ou glissez sur le schéma.",
+      "isolated": "Les machines virtuelles seulement, sans DHCP. Cliquez, ou glissez sur le schéma.",
+      "routed": "Sort avec les adresses des machines virtuelles. Cliquez, ou glissez sur le schéma.",
+      "bridged": "Sur le réseau d'une carte de cet ordinateur. Cliquez, ou glissez sur le schéma."
+    },
+    "vlan": "VLAN {{vlan}}",
+    "trunk": "VLAN {{vlans}}",
+    "vlans": "VLAN",
+    "noVlan": "Aucun",
+    "vlansHint": "Un nombre : la carte est dans ce VLAN. Plusieurs, séparés par des virgules : la carte les porte, étiquetés.",
+    "vlansOff": "Les VLAN ne sont pas activés sur ce réseau.",
+    "editNetwork": "Réglages du réseau…",
+    "startNetwork": "Démarrer le réseau",
+    "stopNetwork": "Arrêter le réseau",
+    "stillJoined": "Des machines virtuelles y sont encore reliées.",
+    "openVm": "Ouvrir",
+    "connectTo": "Relier à",
+    "addCard": "Ajouter une carte réseau",
+    "cardOf": "Carte de {{name}}",
+    "reserved": "Adresse toujours donnée par le DHCP",
+    "anyAddress": "N'importe laquelle",
+    "plugged": "Câble branché",
+    "removeCard": "Retirer la carte",
+    "confirmRemoveCard": "Retirer cette carte de « {{name}} » du réseau {{network}} ? Son adresse et sa place dans le système de la machine sont perdues.",
+    "checkTitle": "Cohérence du labo",
+    "check": {
+      "fine": "Les réseaux de ce labo se tiennent.",
+      "vm_alone": "{{about}} n'a pas de carte réseau.",
+      "no_network": "{{about}} est reliée à {{detail}}, qui n'existe pas.",
+      "net_off": "{{about}} : ce réseau est arrêté.",
+      "unplugged": "{{about}} : le câble est débranché.",
+      "vlan_ignored": "{{about}} : le VLAN {{detail}} est ignoré, ce réseau ne sépare pas les VLAN.",
+      "overlap": "{{about}} utilisent les mêmes adresses ({{detail}}).",
+      "same_mac": "{{about}} : plusieurs cartes ont la même adresse ({{detail}}).",
+      "vlan_alone": "{{about}} : une seule carte est dans le VLAN {{detail}}.",
+      "vlan_closed": "{{about}} : rien ne mène hors du VLAN {{detail}}.",
+      "no_dhcp": "{{about}} n'a pas de serveur DHCP.",
+      "route_back": "{{about}} est routé ({{detail}}).",
+      "reserved_outside": "{{about}} : l'adresse réservée {{detail}} n'est pas dans le sous-réseau.",
+      "gateway": "{{about}} annonce {{detail}} comme passerelle."
+    },
+    "checkHint": {
+      "vm_alone": "Reliez-la à un réseau si elle en a besoin.",
+      "no_network": "Reliez sa carte à un autre réseau.",
+      "net_off": "Démarrez le réseau, sinon la machine ne démarrera pas.",
+      "unplugged": "Rebranchez-le si ce n'est pas voulu.",
+      "vlan_ignored": "Activez les VLAN dans les réglages du réseau.",
+      "overlap": "Donnez un autre sous-réseau à l'un d'eux.",
+      "same_mac": "Donnez une nouvelle adresse à l'une des machines, dans ses réglages.",
+      "vlan_alone": "Elle n'y parle à personne.",
+      "vlan_closed": "Aucune carte ne le porte avec un autre, et cet ordinateur n'y donne pas d'adresse. C'est normal pour un VLAN fermé.",
+      "no_dhcp": "Ses machines ont besoin d'une adresse fixe, ou d'une machine qui en donne.",
+      "route_back": "Les autres ordinateurs ont besoin d'une route vers lui par celui-ci.",
+      "reserved_outside": "Modifiez la réservation.",
+      "gateway": "Vérifiez qu'une machine du labo a cette adresse."
+    },
+    "export": "Exporter…",
+    "import": "Importer…",
+    "importTitle": "Importer {{name}}",
+    "into": "Dossier de la bibliothèque",
+    "networks": "Réseaux",
+    "machines": "Machines virtuelles",
+    "insteadOf": "Réseau à la place de {{name}}",
+    "asPlanned": "Comme prévu",
+    "plan": {
+      "create": "Créé sous le nom {{name}}",
+      "reuse": "Déjà là",
+      "subnet": "Adresses déjà utilisées par {{detail}} : choisissez un réseau",
+      "bridged": "Votre réseau ponté {{name}}",
+      "no_bridged": "Pas de réseau ponté ici : choisissez un réseau",
+      "join": "Relié à {{name}}"
+    },
+    "total": "{{memory}} de mémoire si toutes tournent, et jusqu'à {{disk}} Go de disque.",
+    "imageHint": "Un labo ne contient aucun système : donnez à chaque machine son image d'installation, maintenant ou plus tard.",
+    "disk": "{{count}} Go",
+    "whereImage": "Obtenir l'image",
+    "unattended": "Installer les systèmes sans rien demander",
+    "unattendedHint": "Démarre tout de suite, sur {{names}}, avec ce compte :",
+    "scripts": "Ajouter ses scripts à la bibliothèque de scripts",
+    "scriptsHint": "Aucun n'est lancé maintenant. Lisez-les avant de les lancer : ils viennent de l'auteur du labo.",
+    "build": "Importer",
+    "building": "Import de {{name}}",
+    "built": "{{name}} est prêt",
+    "library": "Bibliothèque de labos",
+    "libraryHint": "Des labos partagés par la communauté : des réseaux et des machines virtuelles prêts à installer. Lus sur la page GitHub du projet à l'ouverture de cette fenêtre.",
+    "fromFile": "Importer depuis un fichier…",
+    "share": "Partager un labo",
+    "reading": "Lecture de la bibliothèque…",
+    "size_one": "{{count}} machine, {{memory}} de mémoire, {{disk}} Go de disque",
+    "size_other": "{{count}} machines, {{memory}} de mémoire, {{disk}} Go de disque",
+    "resources": "{{memory}} de mémoire, {{vcpus}} vCPU"
+  },
+  "tutorials": {
+    "title": "Tutoriels",
+    "step": "Étape {{step}} sur {{count}}.",
+    "skip": "Passer",
+    "next": "Suivant",
+    "done": "Terminé",
+    "start": "Commencer",
+    "startNamed": "Commencer : {{name}}",
+    "designer": {
+      "title": "Dessiner un laboratoire réseau",
+      "about": "Ajouter des réseaux, y relier les machines virtuelles, vérifier l'ensemble et le démarrer.",
+      "network": "Faites glisser un de ces réseaux sur le dessin, ou cliquez dessus.",
+      "cable": "Tirez depuis le point d'une machine virtuelle jusqu'à un réseau : elle y reçoit une carte réseau.",
+      "change": "Cliquez sur une boîte ou un câble : ses réglages apparaissent à droite.",
+      "check": "Ce qui n'est pas cohérent est signalé ici, au fur et à mesure.",
+      "start": "Gardez les machines virtuelles d'un laboratoire dans un même dossier de la bibliothèque : elles démarrent et s'arrêtent ensemble, dans l'ordre."
+    },
+    "labs": {
+      "title": "Importer un laboratoire tout prêt",
+      "about": "Des réseaux, des machines virtuelles et des scripts décrits par d'autres, construits ici.",
+      "list": "Chaque laboratoire indique la mémoire et l'espace disque nécessaires.",
+      "import": "Choisissez un laboratoire : vous lisez ce qu'il contient et donnez vos propres images d'installation. Rien n'est créé avant votre confirmation.",
+      "share": "Vos propres laboratoires peuvent rejoindre cette liste."
+    },
+    "scripts": {
+      "title": "Exécuter un script sur plusieurs machines",
+      "about": "Écrire un script une fois, l'exécuter dans des machines virtuelles locales et distantes.",
+      "example": "Choisissez un exemple pour commencer.",
+      "language": "Le langage détermine les systèmes où il peut s'exécuter.",
+      "body": "Voici ce qui s'exécute, avec tous les droits dans l'invité. Modifiez-le à votre guise.",
+      "run": "Choisissez ensuite les machines. La réponse de chacune s'affiche au fur et à mesure."
+    },
+    "plugins": {
+      "title": "Ajouter une extension",
+      "about": "D'autres hyperviseurs et fonctions, écrits par d'autres.",
+      "what": "Une extension est un dossier rangé ici.",
+      "add": "Ajoutez-en une depuis un fichier .zip. Elle reste désactivée tant que vous ne l'autorisez pas : une extension a les mêmes droits que vous.",
+      "write": "Le guide pour écrire la vôtre, avec un exemple."
+    },
+    "diagnostics": {
+      "title": "Trouver ce qui ne va pas",
+      "about": "Ce qui empêche une machine virtuelle ou cet ordinateur de fonctionner, et quoi faire.",
+      "read": "Les problèmes viennent en premier, chacun avec la marche à suivre.",
+      "disks": "Lit les disques des machines virtuelles éteintes pour y trouver des dégâts. Rien n'est modifié.",
+      "report": "Un rapport à joindre à une question, sans noms, adresses ni mots de passe."
+    }
   }
 }

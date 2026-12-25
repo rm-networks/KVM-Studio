@@ -20,6 +20,7 @@ const kvmnet8: Network = {
   dhcp: { start: "192.168.108.128", end: "192.168.108.254" },
   gateway: "host",
   gateway_ip: null,
+  vlans: false,
 };
 const other: Network = {
   ...kvmnet8,
@@ -143,6 +144,7 @@ describe("NetworkEditor", () => {
       dhcp: { start: "192.168.108.200", end: "192.168.108.254" },
       gateway: "host",
       gateway_ip: null,
+      vlans: false,
       stop_vms: null,
     });
   });
@@ -194,17 +196,32 @@ describe("settingsFrom", () => {
     dhcpEnd: "",
     gateway: "host" as const,
     gatewayIp: "",
+    vlans: false,
   };
 
   it("drops the address for a lab segment", () => {
     expect(settingsFrom({ ...base, hostAdapter: false })).toEqual({
-      settings: { kind: "host_only", host_adapter: false },
+      settings: { kind: "host_only", host_adapter: false, vlans: false },
     });
   });
 
   it("always keeps the host address for NAT", () => {
     expect(settingsFrom({ ...base, kind: "nat", hostAdapter: false })).toEqual({
-      settings: { kind: "nat", subnet: "10.5.0.0/24", host_adapter: true, host_ip: null },
+      settings: {
+        kind: "nat",
+        subnet: "10.5.0.0/24",
+        host_adapter: true,
+        host_ip: null,
+        vlans: false,
+      },
+    });
+  });
+
+  it("sends a routed network with its VLANs", () => {
+    expect(
+      settingsFrom({ ...base, kind: "routed", hostAdapter: false, vlans: true }),
+    ).toMatchObject({
+      settings: { kind: "routed", host_adapter: true, vlans: true },
     });
   });
 

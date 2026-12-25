@@ -538,6 +538,7 @@ class FakeHardware:
         network: str | None = None,
         model: NicModel | None = None,
         connected: bool | None = None,
+        vlans: tuple[int, ...] | None = None,
     ) -> bool:
         vm, i = self._nic(uuid, mac)
         nic = vm.nics[i]
@@ -546,6 +547,7 @@ class FakeHardware:
             network=network if network is not None else nic.network,
             model=model if model is not None else nic.model,
             connected=connected if connected is not None else nic.connected,
+            vlans=vlans if vlans is not None else nic.vlans,
         )
         return False
 
@@ -831,7 +833,7 @@ class FakeNetworks:
             name=name,
             uuid=self._state.new_uuid(),
             kind=spec.kind,
-            forward_mode="nat" if spec.kind == "nat" else None,
+            forward_mode={"nat": "nat", "routed": "route"}.get(spec.kind),
             bridge=f"{BRIDGE_PREFIX}{number}",
             active=True,
             autostart=autostart,
@@ -841,6 +843,7 @@ class FakeNetworks:
             dhcp=spec.dhcp or default_dhcp(subnet),
             gateway=spec.gateway_mode,
             gateway_ip=spec.gateway_ip,
+            vlans=spec.vlans,
         )
         self._state.networks[name] = FakeNetwork(info, spec)
         return name
@@ -865,7 +868,9 @@ class FakeNetworks:
         network = self._network(name)
         subnet = spec.subnet or ipaddress.IPv4Network(network.info.subnet or "192.168.100.0/24")
         network.spec = spec
-        network.info = replace(network.info, subnet=str(subnet), dhcp=spec.dhcp)
+        network.info = replace(
+            network.info, kind=spec.kind, subnet=str(subnet), dhcp=spec.dhcp, vlans=spec.vlans
+        )
 
     def rename(self, name: str, new_name: str) -> None:
         network = self._network(name)

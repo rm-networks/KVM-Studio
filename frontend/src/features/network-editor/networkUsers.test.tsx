@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { Network, NetworkMap, Reservation } from "../../api/client";
+import type { Network, LabMap, Reservation } from "../../api/client";
 import { NotificationProvider } from "../../components/Notifications";
 import { NetworkEditor } from "./NetworkEditor";
 
@@ -19,21 +19,37 @@ const nat: Network = {
   dhcp: { start: "192.168.108.128", end: "192.168.108.254" },
   gateway: "host",
   gateway_ip: null,
+  vlans: false,
 };
 const MAC = "52:54:00:aa:bb:01";
-const used: NetworkMap = {
+const used: LabMap = {
   networks: [nat],
   vms: [
     {
       uuid: "1",
       name: "web",
       state: "running",
-      plugs: [{ network: "kvmnet8", mac: MAC, connected: true }],
+      folder: "",
+      memory_mib: 1024,
+      vcpus: 1,
+      nics: [
+        {
+          network: "kvmnet8",
+          mac: MAC,
+          connected: true,
+          model: "virtio",
+          vlans: [],
+          address: "",
+          reserved: "",
+        },
+      ],
     },
   ],
+  reservations: {},
+  places: {},
 };
 
-function mockApi(map: NetworkMap) {
+function mockApi(map: LabMap) {
   let kept: Reservation[] = [];
   const calls: string[] = [];
   vi.stubGlobal(
@@ -43,7 +59,7 @@ function mockApi(map: NetworkMap) {
       calls.push(`${method} ${path}`);
       let body: unknown = null;
       if (path === "/api/networks") body = [nat];
-      else if (path === "/api/networks/map") body = map;
+      else if (path === "/api/labs/map?folder=") body = map;
       else if (path.endsWith("/reservations")) {
         if (method === "PUT")
           kept = (JSON.parse(init?.body as string) as { reservations: Reservation[] }).reservations;
@@ -77,7 +93,7 @@ describe("networks and the machines on them", () => {
   });
 
   it("removes an unused network once confirmed", async () => {
-    const calls = mockApi({ networks: [nat], vms: [] });
+    const calls = mockApi({ ...used, vms: [] });
     show();
     await screen.findAllByText("kvmnet8");
     fireEvent.click(screen.getByText("Supprimer le réseau"));
@@ -95,12 +111,5 @@ describe("networks and the machines on them", () => {
     fireEvent.change(screen.getByLabelText("Adresse IP"), { target: { value: "192.168.108.10" } });
     fireEvent.click(screen.getByText("Ajouter"));
     expect(await screen.findByLabelText("Retirer 192.168.108.10")).toBeTruthy();
-  });
-
-  it("draws the networks and the machines", async () => {
-    mockApi(used);
-    show();
-    fireEvent.click(await screen.findByText("Schéma…"));
-    expect(await screen.findByText("web, kvmnet8, " + MAC)).toBeTruthy();
   });
 });

@@ -33,6 +33,9 @@ import { GuestToolsDialog } from "../features/guest-tools/GuestToolsDialog";
 import { VmSettings } from "../features/vm-settings/VmSettings";
 import { PathPicker } from "../features/files/PathPicker";
 import { GuestFilesDialog } from "../features/files/GuestFilesDialog";
+import { TutorialProvider } from "../features/tutorials/TutorialProvider";
+import { TutorialsDialog } from "../features/tutorials/TutorialsDialog";
+import type { TutorialId } from "../features/tutorials/tutorials";
 import { ToolWindows } from "./ToolWindows";
 import type { Tool } from "./tools";
 import { DiagnosticsDialog } from "../features/diagnostics/DiagnosticsDialog";
@@ -128,6 +131,9 @@ function MainWindow() {
   const [firstRunOpen, setFirstRunOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+  const [tutorialsOpen, setTutorialsOpen] = useState(false);
+  const [tutorial, setTutorial] = useState<TutorialId | null>(null);
+  const tutorialShown = useCallback(() => setTutorial(null), []);
   const [tool, setTool] = useState<Tool | null>(null);
   const [updateOpen, setUpdateOpen] = useState(false);
   const [mediaTarget, setMediaTarget] = useState<{ vm: VmSummary; target: string } | null>(null);
@@ -518,359 +524,395 @@ function MainWindow() {
       <PveContext.Provider value={pve}>
         <PeersContext.Provider value={peers}>
           <VmCommandsContext.Provider value={vmCommands}>
-            <ClipboardNoticeContext.Provider value={info?.ui.clipboard_notice ?? true}>
-              <HotkeysContext.Provider value={hotkeys}>
-                <div className="app">
-                  <MenuBar
-                    layout={layout}
-                    onToggle={toggle}
-                    onAbout={() => setAboutOpen(true)}
-                    onActivity={guest ? undefined : () => setActivityOpen(true)}
-                    onNetworkEditor={guest ? undefined : () => setNetworkEditorOpen(true)}
-                    onPreferences={guest ? undefined : () => setPreferencesOpen(true)}
-                    onFirstRun={guest ? undefined : () => setFirstRunOpen(true)}
-                    onSystemCheck={guest ? undefined : () => setCheckOpen(true)}
-                    onDiagnostics={guest ? undefined : () => setDiagnosticsOpen(true)}
-                    onTool={guest ? undefined : setTool}
-                    onUpdate={guest ? undefined : () => setUpdateOpen(true)}
-                    newVersion={update?.newer ? update.latest : undefined}
-                    version={info?.version}
-                    onLogout={guest ? logout : undefined}
-                    guestLanguage={
-                      guest
-                        ? {
-                            current: i18n.language,
-                            onChange: (language) => {
-                              storeGuestLanguage(language);
-                              nameUnits(info.ui.size_units);
-                              void i18n.changeLanguage(language);
-                              document.documentElement.lang = language;
-                            },
-                          }
-                        : undefined
-                    }
-                    onNewVm={openWizard}
-                    onEasyInstall={openEasyInstall}
-                    onOpenDisk={onlyLooks() || onlySomeVms() ? undefined : openDisk}
-                    onImport={guest ? undefined : importFile}
-                    onScan={guest ? undefined : () => setScanOpen(true)}
-                    onConnect={pve ? () => pve.connect() : undefined}
-                    onFullscreen={consoleFullscreenFor ? toggleConsoleFullscreen : undefined}
-                    onAppFullscreen={toggleFullscreen}
-                    onGoHome={() => setActiveTab(HOME_TAB)}
-                    onCloseTab={activeTab !== HOME_TAB ? () => closeTab(activeTab) : undefined}
-                    onNextTab={allTabs.length > 1 ? () => cycleTab(1) : undefined}
-                    onPreviousTab={allTabs.length > 1 ? () => cycleTab(-1) : undefined}
-                    tabs={[{ id: HOME_TAB, label: t("home.tab") }, ...tabs]}
-                    activeTab={activeTab}
-                    onActivateTab={setActiveTab}
-                    onQuit={
-                      info?.mode === "desktop" && desktopWindow()
-                        ? () => setQuitting(true)
-                        : undefined
-                    }
-                    drives={drives}
-                    usb={usb}
-                    onMenuOpen={(menu) => menu === "vm" && reloadUsb()}
-                    vm={currentVm}
-                    remoteEntries={
-                      pve && currentRemote ? remoteMenu(currentRemote, pve, t) : undefined
-                    }
-                  />
-                  {layout.toolbar && (
-                    <Toolbar
-                      libraryVisible={layout.library}
-                      onToggleLibrary={() => toggle("library")}
-                      vm={powerTarget}
-                      vmConsole={vmConsole}
-                      onFullscreen={consoleFullscreenFor ? toggleConsoleFullscreen : undefined}
-                      onSnapshot={
-                        currentVm && !currentVm.template
-                          ? (kind) => setSnapshotFor({ uuid: currentVm.uuid, kind })
+            <TutorialProvider
+              asked={tutorial}
+              onShown={tutorialShown}
+              offered={!guest && (info?.ui.tutorials ?? false)}
+            >
+              <ClipboardNoticeContext.Provider value={info?.ui.clipboard_notice ?? true}>
+                <HotkeysContext.Provider value={hotkeys}>
+                  <div className="app">
+                    <MenuBar
+                      layout={layout}
+                      onToggle={toggle}
+                      onAbout={() => setAboutOpen(true)}
+                      onActivity={guest ? undefined : () => setActivityOpen(true)}
+                      onNetworkEditor={guest ? undefined : () => setNetworkEditorOpen(true)}
+                      onPreferences={guest ? undefined : () => setPreferencesOpen(true)}
+                      onFirstRun={guest ? undefined : () => setFirstRunOpen(true)}
+                      onTutorials={guest ? undefined : () => setTutorialsOpen(true)}
+                      onSystemCheck={guest ? undefined : () => setCheckOpen(true)}
+                      onDiagnostics={guest ? undefined : () => setDiagnosticsOpen(true)}
+                      onTool={guest ? undefined : setTool}
+                      onUpdate={guest ? undefined : () => setUpdateOpen(true)}
+                      newVersion={update?.newer ? update.latest : undefined}
+                      version={info?.version}
+                      onLogout={guest ? logout : undefined}
+                      guestLanguage={
+                        guest
+                          ? {
+                              current: i18n.language,
+                              onChange: (language) => {
+                                storeGuestLanguage(language);
+                                nameUnits(info.ui.size_units);
+                                void i18n.changeLanguage(language);
+                                document.documentElement.lang = language;
+                              },
+                            }
                           : undefined
                       }
+                      onNewVm={openWizard}
+                      onEasyInstall={openEasyInstall}
+                      onOpenDisk={onlyLooks() || onlySomeVms() ? undefined : openDisk}
+                      onImport={guest ? undefined : importFile}
+                      onScan={guest ? undefined : () => setScanOpen(true)}
+                      onConnect={pve ? () => pve.connect() : undefined}
+                      onFullscreen={consoleFullscreenFor ? toggleConsoleFullscreen : undefined}
+                      onAppFullscreen={toggleFullscreen}
+                      onGoHome={() => setActiveTab(HOME_TAB)}
+                      onCloseTab={activeTab !== HOME_TAB ? () => closeTab(activeTab) : undefined}
+                      onNextTab={allTabs.length > 1 ? () => cycleTab(1) : undefined}
+                      onPreviousTab={allTabs.length > 1 ? () => cycleTab(-1) : undefined}
+                      tabs={[{ id: HOME_TAB, label: t("home.tab") }, ...tabs]}
+                      activeTab={activeTab}
+                      onActivateTab={setActiveTab}
+                      onQuit={
+                        info?.mode === "desktop" && desktopWindow()
+                          ? () => setQuitting(true)
+                          : undefined
+                      }
+                      drives={drives}
+                      usb={usb}
+                      onMenuOpen={(menu) => menu === "vm" && reloadUsb()}
+                      vm={currentVm}
+                      remoteEntries={
+                        pve && currentRemote ? remoteMenu(currentRemote, pve, t) : undefined
+                      }
                     />
-                  )}
-                  <div className="app-body">
-                    {layout.library && (
-                      <LibraryPanel
-                        vms={vms}
-                        library={library}
-                        loading={loading}
-                        error={error}
-                        selected={selectedNode}
-                        activeTab={activeTab}
-                        onSelect={(id) => {
-                          setSelectedNode(id);
-                          // Without a tab bar, My Computer is the way back to Home.
-                          if (id === ROOT_ID && !info?.ui.vm_tabs) setActiveTab(HOME_TAB);
-                        }}
-                        onOpen={(uuid) => openVm(uuid, vmByUuid.get(uuid)?.name)}
-                        onRepair={guest ? undefined : () => setCheckOpen(true)}
-                        onRefresh={() => {
-                          refresh();
-                          pve?.refresh();
-                          peers?.refresh();
-                        }}
-                        onClose={() => toggle("library")}
+                    {layout.toolbar && (
+                      <Toolbar
+                        libraryVisible={layout.library}
+                        onToggleLibrary={() => toggle("library")}
+                        vm={powerTarget}
+                        vmConsole={vmConsole}
+                        onFullscreen={consoleFullscreenFor ? toggleConsoleFullscreen : undefined}
+                        onSnapshot={
+                          currentVm && !currentVm.template
+                            ? (kind) => setSnapshotFor({ uuid: currentVm.uuid, kind })
+                            : undefined
+                        }
                       />
                     )}
-                    <main className="workspace">
-                      {info?.ui.vm_tabs && (
-                        <TabBar
-                          tabs={tabs}
-                          active={activeTab}
-                          onActivate={setActiveTab}
-                          onClose={closeTab}
+                    <div className="app-body">
+                      {layout.library && (
+                        <LibraryPanel
+                          vms={vms}
+                          library={library}
+                          loading={loading}
+                          error={error}
+                          selected={selectedNode}
+                          activeTab={activeTab}
+                          onSelect={(id) => {
+                            setSelectedNode(id);
+                            // Without a tab bar, My Computer is the way back to Home.
+                            if (id === ROOT_ID && !info?.ui.vm_tabs) setActiveTab(HOME_TAB);
+                          }}
+                          onOpen={(uuid) => openVm(uuid, vmByUuid.get(uuid)?.name)}
+                          onRepair={guest ? undefined : () => setCheckOpen(true)}
+                          onRefresh={() => {
+                            refresh();
+                            pve?.refresh();
+                            peers?.refresh();
+                          }}
+                          onClose={() => toggle("library")}
                         />
                       )}
-                      <div className="workspace-content" hidden={activeTab !== HOME_TAB}>
-                        <HomeTab
-                          onNewVm={openWizard}
-                          onEasyInstall={openEasyInstall}
-                          onConnect={pve ? () => pve.connect() : undefined}
-                          manages={info != null && !guest}
-                          showUsage={info != null && !guest && activeTab === HOME_TAB}
-                        />
-                      </div>
-                      {/* VM tabs stay mounted so their console keeps its connection. */}
-                      {openVms.map((uuid) => (
-                        <div
-                          key={uuid}
-                          className={
-                            uuid === consoleFullscreen
-                              ? "workspace-content workspace-fullscreen"
-                              : "workspace-content"
-                          }
-                          hidden={activeTab !== uuid}
-                        >
-                          {isServerTab(uuid) ? (
-                            <ServerTab server={findServer(pve, uuid)} active={uuid === activeTab} />
-                          ) : isRemoteTab(uuid) ? (
-                            <PveVmTab remote={findRemote(pve, uuid)} />
-                          ) : isPeerTab(uuid) ? (
-                            <PeerTab peer={findPeer(peers, uuid)} active={uuid === activeTab} />
-                          ) : (
-                            <VmTab
-                              vm={vmByUuid.get(uuid)}
-                              onSettings={() => setSettingsFor(uuid)}
-                            />
-                          )}
+                      <main className="workspace">
+                        {info?.ui.vm_tabs && (
+                          <TabBar
+                            tabs={tabs}
+                            active={activeTab}
+                            onActivate={setActiveTab}
+                            onClose={closeTab}
+                          />
+                        )}
+                        <div className="workspace-content" hidden={activeTab !== HOME_TAB}>
+                          <HomeTab
+                            onNewVm={openWizard}
+                            onEasyInstall={openEasyInstall}
+                            onConnect={pve ? () => pve.connect() : undefined}
+                            manages={info != null && !guest}
+                            showUsage={info != null && !guest && activeTab === HOME_TAB}
+                          />
                         </div>
-                      ))}
-                    </main>
+                        {/* VM tabs stay mounted so their console keeps its connection. */}
+                        {openVms.map((uuid) => (
+                          <div
+                            key={uuid}
+                            className={
+                              uuid === consoleFullscreen
+                                ? "workspace-content workspace-fullscreen"
+                                : "workspace-content"
+                            }
+                            hidden={activeTab !== uuid}
+                          >
+                            {isServerTab(uuid) ? (
+                              <ServerTab
+                                server={findServer(pve, uuid)}
+                                active={uuid === activeTab}
+                              />
+                            ) : isRemoteTab(uuid) ? (
+                              <PveVmTab remote={findRemote(pve, uuid)} />
+                            ) : isPeerTab(uuid) ? (
+                              <PeerTab peer={findPeer(peers, uuid)} active={uuid === activeTab} />
+                            ) : (
+                              <VmTab
+                                vm={vmByUuid.get(uuid)}
+                                onSettings={() => setSettingsFor(uuid)}
+                              />
+                            )}
+                          </div>
+                        ))}
+                      </main>
+                    </div>
+                    {layout.statusBar && (
+                      <StatusBar
+                        info={info}
+                        vms={vms}
+                        libvirtLost={libvirtLost}
+                        vmConsole={activeTab !== HOME_TAB ? vmConsole : null}
+                        onActivity={guest ? undefined : () => setActivityOpen(true)}
+                      />
+                    )}
+                    {tutorialsOpen && (
+                      <TutorialsDialog
+                        onStart={(id) => {
+                          setTutorialsOpen(false);
+                          setTutorial(id);
+                          if (id === "diagnostics") setDiagnosticsOpen(true);
+                          else setTool(id);
+                        }}
+                        onClose={() => setTutorialsOpen(false)}
+                      />
+                    )}
+                    {diagnosticsOpen && (
+                      <DiagnosticsDialog onClose={() => setDiagnosticsOpen(false)} />
+                    )}
+                    <ToolWindows
+                      tool={tool}
+                      folders={library?.folders ?? []}
+                      onNewVm={(folder) => {
+                        setWizardFolder(folder);
+                        setWizardOpen(true);
+                      }}
+                      onOpenVm={(uuid, name) => {
+                        setTool(null);
+                        openVm(uuid, name);
+                      }}
+                      onClose={() => setTool(null)}
+                    />
+                    {updateOpen && (
+                      <UpdateDialog
+                        known={update}
+                        onState={setUpdate}
+                        onClose={() => setUpdateOpen(false)}
+                      />
+                    )}
+                    {activityOpen && <ActivityDialog onClose={() => setActivityOpen(false)} />}
+                    {consoleFullscreen && powerTarget && (
+                      <FullscreenBar
+                        vm={powerTarget}
+                        vmConsole={vmConsole}
+                        onExit={exitConsoleFullscreen}
+                      />
+                    )}
+                    <AboutDialog
+                      open={aboutOpen}
+                      onOpenChange={setAboutOpen}
+                      version={info?.version}
+                    />
+                    {networkEditorOpen && (
+                      <NetworkEditor onClose={() => setNetworkEditorOpen(false)} />
+                    )}
+                    {settingsFor && vmByUuid.get(settingsFor) && (
+                      <VmSettings
+                        owner={!guest}
+                        vm={vmByUuid.get(settingsFor) as VmSummary}
+                        onClose={() => setSettingsFor(null)}
+                      />
+                    )}
+                    {backupsFor && vmByUuid.get(backupsFor) && (
+                      <BackupsDialog
+                        vm={vmByUuid.get(backupsFor) as VmSummary}
+                        onRestore={(file) => {
+                          setBackupsFor(null);
+                          setImporting(file);
+                        }}
+                        onClose={() => setBackupsFor(null)}
+                      />
+                    )}
+                    {exportFor && vmByUuid.get(exportFor) && (
+                      <ExportDialog
+                        vm={vmByUuid.get(exportFor) as VmSummary}
+                        start={library?.root ?? null}
+                        onClose={() => setExportFor(null)}
+                      />
+                    )}
+                    {usbAsked && (
+                      <ConfirmDialog
+                        title={t("menu.usbInputTitle", {
+                          device: usbAsked.device.name,
+                          name: usbAsked.vm.name,
+                        })}
+                        confirmLabel={t("menu.usbInputConfirm")}
+                        onConfirm={async () => toggleUsb(usbAsked.vm, usbAsked.device, true, true)}
+                        onClose={() => setUsbAsked(null)}
+                      >
+                        <p>{t("menu.usbInputBody")}</p>
+                      </ConfirmDialog>
+                    )}
+                    {filesFor && vmByUuid.get(filesFor) && (
+                      <GuestFilesDialog
+                        name={vmByUuid.get(filesFor)?.name ?? ""}
+                        access={{
+                          send: (paths, folder, replace) =>
+                            api.sendFile(filesFor, { paths, folder, replace }),
+                          fetch: (paths, folder) => api.fetchFile(filesFor, { paths, folder }),
+                        }}
+                        onClose={() => setFilesFor(null)}
+                      />
+                    )}
+                    {pveDialogs}
+                    {peerDialogs}
+                    {guestToolsFor && vmByUuid.get(guestToolsFor) && (
+                      <GuestToolsDialog
+                        vm={vmByUuid.get(guestToolsFor) as VmSummary}
+                        onClose={() => setGuestToolsFor(null)}
+                      />
+                    )}
+                    {wizardOpen && (
+                      <NewVmWizard
+                        library={library}
+                        vms={vms ?? []}
+                        initialFolder={
+                          wizardFolder ??
+                          (selectedNode?.startsWith("f:") ? selectedNode.slice(2) : "")
+                        }
+                        initialDisk={wizardDisk}
+                        onCreated={(uuid, name) => {
+                          refresh();
+                          openVm(uuid, name);
+                        }}
+                        onClose={() => {
+                          setWizardOpen(false);
+                          setWizardDisk(undefined);
+                          setWizardFolder(undefined);
+                        }}
+                      />
+                    )}
+                    {easyInstallOpen && (
+                      <EasyInstallDialog
+                        library={library}
+                        vms={vms ?? []}
+                        initialFolder={selectedNode?.startsWith("f:") ? selectedNode.slice(2) : ""}
+                        onCreated={(uuid, name) => {
+                          refresh();
+                          openVm(uuid, name);
+                        }}
+                        onClose={() => setEasyInstallOpen(false)}
+                      />
+                    )}
+                    {scanOpen && (
+                      <ScanDialog
+                        start={library?.root ?? null}
+                        onClose={() => setScanOpen(false)}
+                      />
+                    )}
+                    {importing && (
+                      <ImportDialog
+                        path={importing}
+                        library={library}
+                        initialFolder={selectedNode?.startsWith("f:") ? selectedNode.slice(2) : ""}
+                        taken={(vms ?? []).map((vm) => vm.name)}
+                        onImported={(uuid, name) => {
+                          refresh();
+                          openVm(uuid, name);
+                        }}
+                        onClose={() => setImporting(null)}
+                      />
+                    )}
+                    {pickingImport && (
+                      <PathPicker
+                        kind="appliance"
+                        title={t("import.pick")}
+                        start={null}
+                        onChoose={(path) => {
+                          setPickingImport(false);
+                          setImporting(path);
+                        }}
+                        onClose={() => setPickingImport(false)}
+                      />
+                    )}
+                    {pickingDisk && (
+                      <PathPicker
+                        kind="disk"
+                        title={t("files.openDisk")}
+                        start={library?.root ?? null}
+                        onChoose={(path) => {
+                          setPickingDisk(false);
+                          startFromDisk(path);
+                        }}
+                        onClose={() => setPickingDisk(false)}
+                      />
+                    )}
+                    {mediaTarget && (
+                      <IsoPicker
+                        scope={mediaTarget.vm.uuid}
+                        title={t("iso.titleFor", {
+                          name: mediaTarget.vm.name,
+                          target: mediaTarget.target,
+                        })}
+                        onPick={(path) => {
+                          setMedia(mediaTarget.vm, mediaTarget.target, path);
+                          setMediaTarget(null);
+                        }}
+                        onClose={() => setMediaTarget(null)}
+                      />
+                    )}
+                    {preferencesOpen && (
+                      <PreferencesDialog
+                        onClose={() => setPreferencesOpen(false)}
+                        onSaved={refresh}
+                        onScan={() => {
+                          setPreferencesOpen(false);
+                          setScanOpen(true);
+                        }}
+                      />
+                    )}
+                    {snapshotFor && vmByUuid.get(snapshotFor.uuid) && (
+                      <SnapshotRequest
+                        vm={vmByUuid.get(snapshotFor.uuid) as VmSummary}
+                        kind={snapshotFor.kind}
+                        onClose={closeSnapshot}
+                      />
+                    )}
+                    {quitting && (
+                      <CloseDialog
+                        reason="quit"
+                        onCancel={() => setQuitting(false)}
+                        onProceed={() => void window.pywebview?.api?.close_window?.()}
+                      />
+                    )}
+                    {checkOpen && (
+                      <SystemCheckDialog onRepaired={refresh} onClose={() => setCheckOpen(false)} />
+                    )}
+                    {firstRunOpen && (
+                      <FirstRunWizard onClose={() => setFirstRunOpen(false)} onSaved={refresh} />
+                    )}
                   </div>
-                  {layout.statusBar && (
-                    <StatusBar
-                      info={info}
-                      vms={vms}
-                      libvirtLost={libvirtLost}
-                      vmConsole={activeTab !== HOME_TAB ? vmConsole : null}
-                      onActivity={guest ? undefined : () => setActivityOpen(true)}
-                    />
-                  )}
-                  {diagnosticsOpen && (
-                    <DiagnosticsDialog onClose={() => setDiagnosticsOpen(false)} />
-                  )}
-                  <ToolWindows tool={tool} onClose={() => setTool(null)} />
-                  {updateOpen && (
-                    <UpdateDialog
-                      known={update}
-                      onState={setUpdate}
-                      onClose={() => setUpdateOpen(false)}
-                    />
-                  )}
-                  {activityOpen && <ActivityDialog onClose={() => setActivityOpen(false)} />}
-                  {consoleFullscreen && powerTarget && (
-                    <FullscreenBar
-                      vm={powerTarget}
-                      vmConsole={vmConsole}
-                      onExit={exitConsoleFullscreen}
-                    />
-                  )}
-                  <AboutDialog
-                    open={aboutOpen}
-                    onOpenChange={setAboutOpen}
-                    version={info?.version}
-                  />
-                  {networkEditorOpen && (
-                    <NetworkEditor onClose={() => setNetworkEditorOpen(false)} />
-                  )}
-                  {settingsFor && vmByUuid.get(settingsFor) && (
-                    <VmSettings
-                      owner={!guest}
-                      vm={vmByUuid.get(settingsFor) as VmSummary}
-                      onClose={() => setSettingsFor(null)}
-                    />
-                  )}
-                  {backupsFor && vmByUuid.get(backupsFor) && (
-                    <BackupsDialog
-                      vm={vmByUuid.get(backupsFor) as VmSummary}
-                      onRestore={(file) => {
-                        setBackupsFor(null);
-                        setImporting(file);
-                      }}
-                      onClose={() => setBackupsFor(null)}
-                    />
-                  )}
-                  {exportFor && vmByUuid.get(exportFor) && (
-                    <ExportDialog
-                      vm={vmByUuid.get(exportFor) as VmSummary}
-                      start={library?.root ?? null}
-                      onClose={() => setExportFor(null)}
-                    />
-                  )}
-                  {usbAsked && (
-                    <ConfirmDialog
-                      title={t("menu.usbInputTitle", {
-                        device: usbAsked.device.name,
-                        name: usbAsked.vm.name,
-                      })}
-                      confirmLabel={t("menu.usbInputConfirm")}
-                      onConfirm={async () => toggleUsb(usbAsked.vm, usbAsked.device, true, true)}
-                      onClose={() => setUsbAsked(null)}
-                    >
-                      <p>{t("menu.usbInputBody")}</p>
-                    </ConfirmDialog>
-                  )}
-                  {filesFor && vmByUuid.get(filesFor) && (
-                    <GuestFilesDialog
-                      name={vmByUuid.get(filesFor)?.name ?? ""}
-                      access={{
-                        send: (paths, folder, replace) =>
-                          api.sendFile(filesFor, { paths, folder, replace }),
-                        fetch: (paths, folder) => api.fetchFile(filesFor, { paths, folder }),
-                      }}
-                      onClose={() => setFilesFor(null)}
-                    />
-                  )}
-                  {pveDialogs}
-                  {peerDialogs}
-                  {guestToolsFor && vmByUuid.get(guestToolsFor) && (
-                    <GuestToolsDialog
-                      vm={vmByUuid.get(guestToolsFor) as VmSummary}
-                      onClose={() => setGuestToolsFor(null)}
-                    />
-                  )}
-                  {wizardOpen && (
-                    <NewVmWizard
-                      library={library}
-                      vms={vms ?? []}
-                      initialFolder={
-                        wizardFolder ??
-                        (selectedNode?.startsWith("f:") ? selectedNode.slice(2) : "")
-                      }
-                      initialDisk={wizardDisk}
-                      onCreated={(uuid, name) => {
-                        refresh();
-                        openVm(uuid, name);
-                      }}
-                      onClose={() => {
-                        setWizardOpen(false);
-                        setWizardDisk(undefined);
-                        setWizardFolder(undefined);
-                      }}
-                    />
-                  )}
-                  {easyInstallOpen && (
-                    <EasyInstallDialog
-                      library={library}
-                      vms={vms ?? []}
-                      initialFolder={selectedNode?.startsWith("f:") ? selectedNode.slice(2) : ""}
-                      onCreated={(uuid, name) => {
-                        refresh();
-                        openVm(uuid, name);
-                      }}
-                      onClose={() => setEasyInstallOpen(false)}
-                    />
-                  )}
-                  {scanOpen && (
-                    <ScanDialog start={library?.root ?? null} onClose={() => setScanOpen(false)} />
-                  )}
-                  {importing && (
-                    <ImportDialog
-                      path={importing}
-                      library={library}
-                      initialFolder={selectedNode?.startsWith("f:") ? selectedNode.slice(2) : ""}
-                      taken={(vms ?? []).map((vm) => vm.name)}
-                      onImported={(uuid, name) => {
-                        refresh();
-                        openVm(uuid, name);
-                      }}
-                      onClose={() => setImporting(null)}
-                    />
-                  )}
-                  {pickingImport && (
-                    <PathPicker
-                      kind="appliance"
-                      title={t("import.pick")}
-                      start={null}
-                      onChoose={(path) => {
-                        setPickingImport(false);
-                        setImporting(path);
-                      }}
-                      onClose={() => setPickingImport(false)}
-                    />
-                  )}
-                  {pickingDisk && (
-                    <PathPicker
-                      kind="disk"
-                      title={t("files.openDisk")}
-                      start={library?.root ?? null}
-                      onChoose={(path) => {
-                        setPickingDisk(false);
-                        startFromDisk(path);
-                      }}
-                      onClose={() => setPickingDisk(false)}
-                    />
-                  )}
-                  {mediaTarget && (
-                    <IsoPicker
-                      scope={mediaTarget.vm.uuid}
-                      title={t("iso.titleFor", {
-                        name: mediaTarget.vm.name,
-                        target: mediaTarget.target,
-                      })}
-                      onPick={(path) => {
-                        setMedia(mediaTarget.vm, mediaTarget.target, path);
-                        setMediaTarget(null);
-                      }}
-                      onClose={() => setMediaTarget(null)}
-                    />
-                  )}
-                  {preferencesOpen && (
-                    <PreferencesDialog
-                      onClose={() => setPreferencesOpen(false)}
-                      onSaved={refresh}
-                      onScan={() => {
-                        setPreferencesOpen(false);
-                        setScanOpen(true);
-                      }}
-                    />
-                  )}
-                  {snapshotFor && vmByUuid.get(snapshotFor.uuid) && (
-                    <SnapshotRequest
-                      vm={vmByUuid.get(snapshotFor.uuid) as VmSummary}
-                      kind={snapshotFor.kind}
-                      onClose={closeSnapshot}
-                    />
-                  )}
-                  {quitting && (
-                    <CloseDialog
-                      reason="quit"
-                      onCancel={() => setQuitting(false)}
-                      onProceed={() => void window.pywebview?.api?.close_window?.()}
-                    />
-                  )}
-                  {checkOpen && (
-                    <SystemCheckDialog onRepaired={refresh} onClose={() => setCheckOpen(false)} />
-                  )}
-                  {firstRunOpen && (
-                    <FirstRunWizard onClose={() => setFirstRunOpen(false)} onSaved={refresh} />
-                  )}
-                </div>
-              </HotkeysContext.Provider>
-            </ClipboardNoticeContext.Provider>
+                </HotkeysContext.Provider>
+              </ClipboardNoticeContext.Provider>
+            </TutorialProvider>
           </VmCommandsContext.Provider>
         </PeersContext.Provider>
       </PveContext.Provider>

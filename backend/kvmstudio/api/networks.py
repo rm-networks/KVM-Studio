@@ -23,7 +23,6 @@ from ..backend.types import (
 from ..context import Context
 from ..errors import ApiException
 from ..services import net_check
-from ..services import network_map as maps
 
 router = APIRouter(prefix="/networks", tags=["networks"])
 
@@ -48,6 +47,7 @@ class Network(BaseModel):
     gateway: GatewayMode = "host"
     gateway_ip: str | None = None
     interface: str | None = None
+    vlans: bool = False
 
 
 class HostCard(BaseModel):
@@ -72,6 +72,7 @@ class NetworkSettings(BaseModel):
     # None: libvirt's default (the host on NAT, no gateway on host-only).
     gateway: GatewayMode | None = None
     gateway_ip: str | None = None
+    vlans: bool = False
 
     def to_spec(self) -> NetworkSpec:
         try:
@@ -87,6 +88,7 @@ class NetworkSettings(BaseModel):
             self.host_ip or None,
             self.gateway,
             self.gateway_ip if self.gateway == "custom" else None,
+            self.vlans,
         )
 
 
@@ -138,24 +140,6 @@ class Reservations(BaseModel):
     reservations: list[Reservation] = Field(max_length=1000)
 
 
-class Plug(BaseModel):
-    network: str
-    mac: str
-    connected: bool
-
-
-class MappedVm(BaseModel):
-    uuid: str
-    name: str
-    state: str
-    plugs: list[Plug]
-
-
-class NetworkMap(BaseModel):
-    networks: list[Network]
-    vms: list[MappedVm]
-
-
 class NetworkRename(BaseModel):
     name: str
 
@@ -183,7 +167,7 @@ class ImportReport(BaseModel):
     skipped: list[str]
 
 
-def _model(info: NetworkInfo) -> Network:
+def network_model(info: NetworkInfo) -> Network:
     return Network(
         name=info.name,
         kind=info.kind,
@@ -199,12 +183,13 @@ def _model(info: NetworkInfo) -> Network:
         gateway=info.gateway,
         gateway_ip=info.gateway_ip,
         interface=info.interface,
+        vlans=info.vlans,
     )
 
 
 @router.get("")
 async def list_all(ctx: Context) -> list[Network]:
-    return [_model(n) for n in await run_in_threadpool(ctx.backend.networks.all)]
+    return [network_model(n) for n in await run_in_threadpool(ctx.backend.networks.all)]
 
 
 @router.get("/suggestion")
@@ -223,16 +208,6 @@ async def suggestion(ctx: Context) -> Suggestion:
         )
 
     return await run_in_threadpool(run)
-
-
-@router.get("/map")
-async def network_map(ctx: Context) -> NetworkMap:
-    """Which VMs are on which network."""
-    networks, vms = await run_in_threadpool(maps.network_map, ctx.backend)
-    return NetworkMap(
-        networks=[_model(n) for n in networks],
-        vms=[MappedVm.model_validate(v, from_attributes=True) for v in vms],
-    )
 
 
 class DiagnosisRequest(BaseModel):
@@ -276,7 +251,7 @@ async def create(ctx: Context, body: NetworkCreate) -> Network:
         number = body.number or ctx.backend.networks.free_number()
         name = body.name or f"{BRIDGE_PREFIX}{number}"
         ctx.backend.networks.create(name, number, body.to_spec(), autostart=body.autostart)
-        return next(_model(n) for n in ctx.backend.networks.all() if n.name == name)
+        return next(network_model(n) for n in ctx.backend.networks.all() if n.name == name)
 
     return await run_in_threadpool(run)
 
@@ -389,6 +364,9 @@ async def export(ctx: Context) -> NetworkExport:
                 host_adapter=n.host_ip is not None,
                 dhcp=Dhcp(start=n.dhcp.start, end=n.dhcp.end) if n.dhcp else None,
                 autostart=n.autostart,
+                gateway=n.gateway,
+                gateway_ip=n.gateway_ip,
+                vlans=n.vlans,
             )
         )
     return NetworkExport(networks=exported)

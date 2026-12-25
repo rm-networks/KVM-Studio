@@ -162,6 +162,8 @@ class Nic:
     model: str
     target: str | None
     connected: bool
+    # One: the VLAN the card is in. Several: those it carries, tagged (a trunk).
+    vlans: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -465,10 +467,10 @@ class Limits:
     memory: int = 0
 
 
-NetworkKind = Literal["host_only", "nat", "bridged", "other"]
+NetworkKind = Literal["host_only", "nat", "routed", "bridged", "other"]
 
 
-EditableKind = Literal["host_only", "nat"]
+EditableKind = Literal["host_only", "nat", "routed"]
 
 
 # What DHCP announces as gateway. libvirt announces the host on a NAT network
@@ -478,8 +480,12 @@ GatewayMode = Literal["host", "custom", "none"]
 
 
 def default_gateway(kind: str) -> GatewayMode:
-    return "host" if kind == "nat" else "none"
+    return "none" if kind == "host_only" else "host"
 
+
+# The numbers a card may be given: 0 and 4095 are reserved by the standard.
+MAX_VLAN = 4094
+MAX_VLANS = 64
 
 BRIDGE_PREFIX = "kvmnet"
 # The usual name of the bridged network.
@@ -516,6 +522,8 @@ class NetworkSpec:
     # None: libvirt's default for the kind (see default_gateway).
     gateway: GatewayMode | None = None
     gateway_ip: str | None = None
+    # Its cards may be put in VLANs (802.1Q).
+    vlans: bool = False
 
     @property
     def gateway_mode(self) -> GatewayMode:
@@ -547,6 +555,7 @@ class NetworkInfo:
     gateway_ip: str | None = None
     # Bridged only: the card of this computer it joins.
     interface: str | None = None
+    vlans: bool = False
 
     @property
     def managed(self) -> bool:

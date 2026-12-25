@@ -18,6 +18,8 @@ const windows: Features = {
   snapshots_with_memory: false,
   network_addressing: false,
   bridged_network: false,
+  routed_network: false,
+  vlans: false,
   easy_install: false,
   dhcp_reservations: false,
   live_backup: false,

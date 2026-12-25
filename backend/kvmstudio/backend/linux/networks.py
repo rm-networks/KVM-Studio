@@ -33,7 +33,7 @@ from ..common.network_rules import (
     check_spec,
     fit_range,
 )
-from ..errors import Conflict, Invalid
+from ..errors import Conflict, Invalid, Unsupported
 from ..types import (
     BRIDGE_PREFIX,
     DEFAULT_SUBNET_STARTS,
@@ -56,7 +56,9 @@ from .connection import LibvirtConnection
 DNSMASQ_NS = "http://libvirt.org/schemas/network/dnsmasq/1.0"
 # Clean shutdown of the VMs of a network about to restart.
 SHUTDOWN_WAIT_S = 60
-DEFAULT_KINDS = ("host_only", "nat")
+DEFAULT_KINDS = ("host_only", "nat", "routed")
+# The first libvirt that puts the cards of a Linux bridge in VLANs.
+VLAN_VERSION = 11_000_000
 
 
 _PARSER = etree.XMLParser(resolve_entities=False, remove_blank_text=True)
@@ -91,7 +93,8 @@ def parse(
     root = etree.fromstring(xml.encode(), parser=_PARSER)
     forward = root.find("forward")
     mode = forward.get("mode", "nat") if forward is not None else None
-    kind: Kind = "host_only" if mode is None else "nat" if mode == "nat" else "other"
+    kinds: dict[str | None, Kind] = {None: "host_only", "nat": "nat", "route": "routed"}
+    kind = kinds.get(mode, "other")
     if (
         mode == "bridge"
         and root.find("bridge") is None
@@ -112,6 +115,20 @@ def parse(
         iface,
         dhcp,
     )
+
+
+def has_vlans(root: etree._Element) -> bool:
+    bridge = root.find("bridge")
+    return bridge is not None and bridge.get("macTableManager") == "libvirt"
+
+
+def has_vlans_xml(xml: str) -> bool:
+    return has_vlans(etree.fromstring(xml.encode(), parser=_PARSER))
+
+
+def check_vlans(c: libvirt.virConnect, wanted: bool) -> None:
+    if wanted and c.getLibVersion() < VLAN_VERSION:
+        raise Unsupported("net.vlans_old", "VLANs need libvirt 11.0 or later")
 
 
 def bridged_card(xml: str) -> str | None:
@@ -190,15 +207,24 @@ def apply_spec(xml: str | None, name: str, bridge: str, spec: NetworkSpec) -> st
         root.find("name").text = name  # type: ignore[union-attr]
     for old in root.findall("forward"):
         root.remove(old)
+    if (own := root.find("bridge")) is not None and spec.vlans != has_vlans(root):
+        # The bridge only keeps the VLANs apart when libvirt fills its address
+        # table. It then knows no other address than those of the cards.
+        if spec.vlans:
+            own.set("macTableManager", "libvirt")
+        else:
+            del own.attrib["macTableManager"]
     # Static hosts set with virsh are the administrator's: they stay.
     kept_hosts: list[etree._Element] = []
     for old in [ip for ip in root.findall("ip") if ip.get("family", "ipv4") == "ipv4"]:
         kept_hosts += old.findall("dhcp/host")
         root.remove(old)
-    if spec.kind == "nat":
+    if spec.kind != "host_only":
         bridge_el = root.find("bridge")
         position = list(root).index(bridge_el) if bridge_el is not None else len(root)
-        root.insert(position, etree.Element("forward", mode="nat"))
+        root.insert(
+            position, etree.Element("forward", mode="nat" if spec.kind == "nat" else "route")
+        )
     if spec.host_adapter and spec.subnet is not None:
         host = spec.host_address()
         ip = etree.Element("ip", address=str(host), netmask=str(spec.subnet.netmask))
@@ -408,6 +434,7 @@ def list_networks(conn: LibvirtConnection) -> list[NetworkInfo]:
                     gateway=gateway,
                     gateway_ip=gateway_ip,
                     interface=bridged_card(xml) if kind == "bridged" else None,
+                    vlans=has_vlans_xml(xml),
                 )
             )
         return sorted(result, key=lambda n: n.name.casefold())
@@ -483,6 +510,7 @@ def create_network(
     xml = apply_spec(None, name, bridge, spec)
 
     def op(c: libvirt.virConnect) -> None:
+        check_vlans(c, spec.vlans)
         net = c.networkDefineXML(xml)
         net.setAutostart(int(autostart))
         net.create()
@@ -503,6 +531,7 @@ def _needs_restart(xml: str, spec: NetworkSpec) -> bool:
     wanted_gateway = (mode, spec.gateway_ip if mode == "custom" else None)
     return not (
         kind == spec.kind
+        and has_vlans_xml(xml) == spec.vlans
         and same_address
         and (dhcp is None) == (spec.dhcp is None)
         and (gateway, gateway_ip) == wanted_gateway
@@ -520,6 +549,7 @@ def _prepare(
     check_spec(spec)
 
     def current(c: libvirt.virConnect) -> tuple[str, bool]:
+        check_vlans(c, spec.vlans)
         net = c.networkLookupByName(name)
         return _config_xml(net), bool(net.isActive())
 

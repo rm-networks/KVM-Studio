@@ -9,7 +9,7 @@ from starlette.concurrency import run_in_threadpool
 from .. import rules
 from ..auth.roles import check_guest_networks, only_vms
 from ..backend.profiles import NicModel
-from ..backend.types import MAX_GIB, MAX_NOTES
+from ..backend.types import MAX_GIB, MAX_NOTES, MAX_VLANS
 from ..backend.types import Drive as DriveInfo
 from ..backend.types import Nic as NicInfo
 from ..context import Context
@@ -33,6 +33,8 @@ class Nic(BaseModel):
     model: str
     target: str | None
     connected: bool
+    # One: the VLAN it is in. Several: those it carries, tagged.
+    vlans: list[int] = []
 
 
 class Hardware(BaseModel):
@@ -58,6 +60,7 @@ class NicChange(BaseModel):
     network: str | None = None
     model: NicModel | None = None
     connected: bool | None = None
+    vlans: list[int] | None = Field(default=None, max_length=MAX_VLANS)
 
 
 class CdromCreate(BaseModel):
@@ -77,7 +80,14 @@ def _drive(d: DriveInfo) -> Drive:
 
 
 def _nic(n: NicInfo) -> Nic:
-    return Nic(mac=n.mac, network=n.network, model=n.model, target=n.target, connected=n.connected)
+    return Nic(
+        mac=n.mac,
+        network=n.network,
+        model=n.model,
+        target=n.target,
+        connected=n.connected,
+        vlans=list(n.vlans),
+    )
 
 
 @router.get("/{uuid}/hardware")
@@ -121,7 +131,12 @@ async def change_nic(
     await run_in_threadpool(check_guest_networks, request, [body.network])
     restart = await run_in_threadpool(
         lambda: ctx.backend.hardware.update_nic(
-            uuid, mac, network=body.network, model=body.model, connected=body.connected
+            uuid,
+            mac,
+            network=body.network,
+            model=body.model,
+            connected=body.connected,
+            vlans=None if body.vlans is None else tuple(body.vlans),
         )
     )
     return Changed(restart_required=restart)

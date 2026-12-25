@@ -221,7 +221,8 @@ answer: [
   "managed": false,
   "name": "default",
   "persistent": true,
-  "subnet": "192.168.122.0/24"
+  "subnet": "192.168.122.0/24",
+  "vlans": false
  }
 ]
 
@@ -265,6 +266,7 @@ answer: {
    "rendering": "auto",
    "size_units": "gb",
    "theme": "system",
+   "tutorials": true,
    "vm_tabs": false
   },
   "updates": {
@@ -393,7 +395,8 @@ answer: {
    "mac": "aa:bb:cc:dd:ee:ff",
    "model": "",
    "network": "default",
-   "target": "testnet0"
+   "target": "testnet0",
+   "vlans": []
   }
  ],
  "vcpus": 2
@@ -1685,21 +1688,24 @@ answer: {
    "mac": "<MAC1>",
    "model": "virtio",
    "network": "default",
-   "target": "ks-6b0d54-0"
+   "target": "ks-6b0d54-0",
+   "vlans": []
   },
   {
    "connected": true,
    "mac": "<MAC2>",
    "model": "virtio",
    "network": "default",
-   "target": "ks-6b0d54-1"
+   "target": "ks-6b0d54-1",
+   "vlans": []
   },
   {
    "connected": true,
    "mac": "<MAC3>",
    "model": "virtio",
    "network": "default",
-   "target": "ks-6b0d54-2"
+   "target": "ks-6b0d54-2",
+   "vlans": []
   }
  ],
  "vcpus": 2
@@ -1807,7 +1813,8 @@ answer: {
  "mac": "<MAC4>",
  "model": "e1000e",
  "network": "default",
- "target": "ks-651327-0"
+ "target": "ks-651327-0",
+ "vlans": []
 }
 libvirt: virConnect.defineXML[](
 <domain type="test"><name>Debian</name><uuid>6513270e-269e-4d37-b2a7-4de452e6b438</uuid><description>lab router, WAN on default</description><metadata><kvmstudio:vm xmlns:kvmstudio="https://github.com/rm-networks/kvm-studio/ns/1.0"><kvmstudio:folder>Lab</kvmstudio:folder><kvmstudio:profile>linux</kvmstudio:profile><kvmstudio:library><TMP>/data/KVM-Studio/VM</kvmstudio:library></kvmstudio:vm></metadata><memory unit="KiB">3143680</memory><currentMemory unit="KiB">3143680</currentMemory><vcpu placement="static">3</vcpu><os firmware="efi"><type arch="x86_64" machine="q35">hvm</type><firmware><feature enabled="no" name="enrolled-keys"/><feature enabled="no" name="secure-boot"/></firmware><nvram><TMP>/data/KVM-Studio/VM/Lab/Debian/Debian_VARS.fd</nvram><boot dev="hd"/><boot dev="cdrom"/><bootmenu enable="yes" timeout="3000"/></os><features><acpi/><apic/><vmport state="off"/></features><cpu mode="host-passthrough" check="none" migratable="on"/><clock offset="utc"><timer name="rtc" tickpolicy="catchup"/><timer name="pit" tickpolicy="delay"/><timer name="hpet" present="no"/></clock><on_poweroff>destroy</on_poweroff><on_reboot>restart</on_reboot><on_crash>destroy</on_crash><pm><suspend-to-mem enabled="no"/><suspend-to-disk enabled="no"/></pm><devices><disk type="file" device="disk"><driver name="qemu" type="qcow2" discard="unmap"/><source file="<TMP>/data/KVM-Studio/VM/Lab/Debian/Debian.qcow2"/><target dev="vda" bus="virtio"/></disk><disk type="file" device="cdrom"><driver name="qemu" type="raw"/><source file="<TMP>/iso/debian-13-netinst.iso"/><target dev="sda" bus="sata"/><readonly/><address type="drive" controller="0" bus="0" target="0" unit="0"/></disk><controller type="usb" index="0" model="qemu-xhci" ports="15"/><controller type="pci" index="0" model="pcie-root"/><controller type="pci" index="1" model="pcie-root-port"/><controller type="pci" index="2" model="pcie-root-port"/><controller type="pci" index="3" model="pcie-root-port"/><controller type="pci" index="4" model="pcie-root-port"/><controller type="pci" index="5" model="pcie-root-port"/><controller type="pci" index="6" model="pcie-root-port"/><controller type="pci" index="7" model="pcie-root-port"/><controller type="pci" index="8" model="pcie-root-port"/><controller type="pci" index="9" model="pcie-root-port"/><controller type="pci" index="10" model="pcie-root-port"/><controller type="pci" index="11" model="pcie-root-port"/><controller type="pci" index="12" model="pcie-root-port"/><controller type="pci" index="13" model="pcie-root-port"/><controller type="pci" index="14" model="pcie-root-port"/><controller type="sata" index="0"/><controller type="virtio-serial" index="0"/><channel type="qemu-vdagent"><source><clipboard copypaste="yes"/><mouse mode="client"/></source><target type="virtio" name="com.redhat.spice.0"/></channel><channel type="unix"><target type="virtio" name="org.qemu.guest_agent.0"/></channel><input type="tablet" bus="usb"/><graphics type="vnc" sharePolicy="allow-exclusive"><listen type="none"/></graphics><video><model type="virtio" heads="1" primary="yes"/></video><memballoon model="virtio"/><rng model="virtio"><backend model="random">/dev/urandom</backend></rng><interface type="network"><mac address="<MAC4>"/><source network="default"/><model type="e1000e"/><target dev="ks-651327-0"/></interface></devices></domain>
@@ -1840,7 +1847,8 @@ answer: {
    "mac": "<MAC4>",
    "model": "e1000e",
    "network": "default",
-   "target": "ks-651327-0"
+   "target": "ks-651327-0",
+   "vlans": []
   }
  ],
  "vcpus": 3
@@ -1902,7 +1910,8 @@ answer: {
    "mac": "<MAC5>",
    "model": "virtio",
    "network": "default",
-   "target": "ks-651327-0"
+   "target": "ks-651327-0",
+   "vlans": []
   }
  ],
  "vcpus": 3
@@ -3769,7 +3778,7 @@ status: 201
 answer: {
  "active": true,
  "autostart": true,
- "bridge": "kvmnet1",
+ "bridge": "kvmnet2",
  "dhcp": {
   "end": "192.168.150.200",
   "start": "192.168.150.100"
@@ -3783,12 +3792,13 @@ answer: {
  "managed": true,
  "name": "LAN-1",
  "persistent": true,
- "subnet": "192.168.150.0/24"
+ "subnet": "192.168.150.0/24",
+ "vlans": false
 }
 libvirt: virConnect.networkDefineXML[](
 <network>
   <name>LAN-1</name>
-  <bridge name="kvmnet1" stp="on" delay="0"/>
+  <bridge name="kvmnet2" stp="on" delay="0"/>
   <ip address="192.168.150.1" netmask="255.255.255.0">
     <dhcp>
       <range start="192.168.150.100" end="192.168.150.200"/>
@@ -3816,7 +3826,8 @@ answer: {
  "managed": true,
  "name": "kvmnet9",
  "persistent": true,
- "subnet": "10.20.0.0/24"
+ "subnet": "10.20.0.0/24",
+ "vlans": false
 }
 libvirt: virConnect.networkDefineXML[](
 <network>
@@ -3835,7 +3846,7 @@ answer: [
  {
   "active": true,
   "autostart": true,
-  "bridge": "kvmnet1",
+  "bridge": "kvmnet2",
   "dhcp": {
    "end": "192.168.150.200",
    "start": "192.168.150.100"
@@ -3849,7 +3860,8 @@ answer: [
   "managed": true,
   "name": "LAN-1",
   "persistent": true,
-  "subnet": "192.168.150.0/24"
+  "subnet": "192.168.150.0/24",
+  "vlans": false
  },
  {
   "active": true,
@@ -3868,7 +3880,8 @@ answer: [
   "managed": false,
   "name": "default",
   "persistent": true,
-  "subnet": "192.168.122.0/24"
+  "subnet": "192.168.122.0/24",
+  "vlans": false
  },
  {
   "active": true,
@@ -3884,7 +3897,8 @@ answer: [
   "managed": true,
   "name": "kvmnet9",
   "persistent": true,
-  "subnet": "10.20.0.0/24"
+  "subnet": "10.20.0.0/24",
+  "vlans": false
  }
 ]
 
@@ -3944,26 +3958,28 @@ answer: {
     "end": "192.168.150.200",
     "start": "192.168.150.100"
    },
-   "gateway": null,
+   "gateway": "none",
    "gateway_ip": null,
    "host_adapter": true,
    "host_ip": null,
    "kind": "host_only",
    "name": "LAN-1",
-   "number": 1,
-   "subnet": "192.168.150.0/24"
+   "number": 2,
+   "subnet": "192.168.150.0/24",
+   "vlans": false
   },
   {
    "autostart": true,
    "dhcp": null,
-   "gateway": null,
+   "gateway": "host",
    "gateway_ip": null,
    "host_adapter": true,
    "host_ip": null,
    "kind": "nat",
    "name": "kvmnet9",
    "number": 9,
-   "subnet": "10.20.0.0/24"
+   "subnet": "10.20.0.0/24",
+   "vlans": false
   }
  ],
  "version": 1
@@ -4015,6 +4031,7 @@ answer: {
    "rendering": "auto",
    "size_units": "gb",
    "theme": "system",
+   "tutorials": true,
    "vm_tabs": false
   },
   "updates": {
@@ -4039,7 +4056,7 @@ answer: {
 }
 
 ### PUT /api/preferences
-request: {"defaults": {"disk_bus": "virtio", "firmware": "uefi", "nic_model": "virtio", "virtio_win_iso": null}, "hotkeys": null, "interface": {"mode": "desktop"}, "iso_libraries": [{"extensions": [".iso", ".img"], "name": "ISO", "path": "<TMP>/iso", "recursive": true}], "libvirt": {"uri": "test://<TMP>/node.xml"}, "memory": {"limit_gb": null}, "storage": {"vm_default_location": "<TMP>/data"}, "ui": {"clipboard_notice": true, "language": "en", "rendering": "auto", "size_units": "gb", "theme": "dark", "vm_tabs": false}, "updates": {"check": true}, "web": {"guest_enabled": true, "https_port": 60443, "login_max_attempts": 5, "port": 60080, "share_on_lan": false, "tls": "auto"}, "workspace": {"close_reminder": true, "on_close": "keep"}}
+request: {"defaults": {"disk_bus": "virtio", "firmware": "uefi", "nic_model": "virtio", "virtio_win_iso": null}, "hotkeys": null, "interface": {"mode": "desktop"}, "iso_libraries": [{"extensions": [".iso", ".img"], "name": "ISO", "path": "<TMP>/iso", "recursive": true}], "libvirt": {"uri": "test://<TMP>/node.xml"}, "memory": {"limit_gb": null}, "storage": {"vm_default_location": "<TMP>/data"}, "ui": {"clipboard_notice": true, "language": "en", "rendering": "auto", "size_units": "gb", "theme": "dark", "tutorials": true, "vm_tabs": false}, "updates": {"check": true}, "web": {"guest_enabled": true, "https_port": 60443, "login_max_attempts": 5, "port": 60080, "share_on_lan": false, "tls": "auto"}, "workspace": {"close_reminder": true, "on_close": "keep"}}
 status: 200
 answer: {
  "library_root": "<TMP>/data/KVM-Studio/VM",
@@ -4114,6 +4131,7 @@ answer: {
    "rendering": "auto",
    "size_units": "gb",
    "theme": "dark",
+   "tutorials": true,
    "vm_tabs": false
   },
   "updates": {
@@ -4177,6 +4195,7 @@ answer: {
    "rendering": "auto",
    "size_units": "gb",
    "theme": "dark",
+   "tutorials": true,
    "vm_tabs": false
   },
   "updates": {
@@ -4666,7 +4685,8 @@ answer: {
    "mac": "<MAC6>",
    "model": "e1000e",
    "network": "default",
-   "target": "ks-18f135-0"
+   "target": "ks-18f135-0",
+   "vlans": []
   }
  ],
  "vcpus": 2
@@ -4862,7 +4882,8 @@ answer: {
    "mac": "aa:bb:cc:dd:ee:ff",
    "model": "",
    "network": "default",
-   "target": "testnet0"
+   "target": "testnet0",
+   "vlans": []
   }
  ],
  "vcpus": 2
@@ -4929,21 +4950,24 @@ answer: {
    "mac": "<MAC1>",
    "model": "virtio",
    "network": "default",
-   "target": "ks-6b0d54-0"
+   "target": "ks-6b0d54-0",
+   "vlans": []
   },
   {
    "connected": true,
    "mac": "<MAC2>",
    "model": "virtio",
    "network": "default",
-   "target": "ks-6b0d54-1"
+   "target": "ks-6b0d54-1",
+   "vlans": []
   },
   {
    "connected": true,
    "mac": "<MAC3>",
    "model": "virtio",
    "network": "default",
-   "target": "ks-6b0d54-2"
+   "target": "ks-6b0d54-2",
+   "vlans": []
   }
  ],
  "vcpus": 2
@@ -5087,7 +5111,8 @@ answer: {
    "mac": "<MAC7>",
    "model": "e1000e",
    "network": "default",
-   "target": "ks-907a70-0"
+   "target": "ks-907a70-0",
+   "vlans": []
   }
  ],
  "vcpus": 2

@@ -72,6 +72,7 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
         ("DELETE", r"^/api/library/folders", "folder.delete"),
         ("POST", r"^/api/labs/start", "lab.start"),
         ("POST", r"^/api/labs/stop", "lab.stop"),
+        ("POST", r"^/api/labs/import", "lab.import"),
         ("POST", r"^/api/easy-install", "vm.create"),
         ("POST", r"^/api/networks", "network.create"),
         ("DELETE", r"^/api/networks/(?P<target>[^/]+)", "network.delete"),
@@ -133,7 +134,7 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
 QUIET = re.compile(
     r"^/api/(auth/(link|redeem)|restart|copies/unfinished/[^/]+|tasks/[^/]+/cancel"
     r"|library/(order|folders.*)|server-folders"
-    r"|updates/check|diagnostics/disks|labs/places|networks/([^/]+/plan|diagnosis)|(scan|import)/plan|vms/[^/]+/(notes|guest-tools.*)"
+    r"|updates/check|diagnostics/disks|labs/(places|layout|plan)|tutorials/[^/]+|networks/([^/]+/plan|diagnosis)|(scan|import)/plan|vms/[^/]+/(notes|guest-tools.*)"
     r"|(pve|esxi)/servers/[^/]+/vms/[^/]+/console"
     # The pieces of a copy, told once by its beginning or its end.
     r"|handover/(in|[^/]+/[^/]+|(in|out)/[^/]+/(disks/[^/]+|firmware)))$"

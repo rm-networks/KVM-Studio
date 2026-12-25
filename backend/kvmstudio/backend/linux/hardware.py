@@ -13,12 +13,13 @@ import re
 import libvirt
 from lxml import etree
 
+from ..common.network_rules import check_vlans
 from ..errors import Conflict, Invalid, NotFound
 from ..profiles import NicModel
 from ..types import MAX_NICS, Drive, Hardware, Nic
 from .connection import LibvirtConnection
 from .create import nic_target
-from .networks import bridged_card
+from .networks import bridged_card, has_vlans_xml
 
 _PARSER = etree.XMLParser(resolve_entities=False, remove_blank_text=True)
 MAC_RE = re.compile(r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
@@ -66,9 +67,14 @@ def read(xml: str, active: bool) -> Hardware:
                 model=model.get("type", "") if model is not None else "",
                 target=target.get("dev") if target is not None else None,
                 connected=link is None or link.get("state") != "down",
+                vlans=_vlans(iface),
             )
         )
     return hw
+
+
+def _vlans(iface: etree._Element) -> tuple[int, ...]:
+    return tuple(int(tag.get("id", "0")) for tag in iface.iterfind("vlan/tag"))
 
 
 def domain_xml(c: libvirt.virConnect, uuid: str) -> tuple[libvirt.virDomain, etree._Element]:
@@ -246,7 +252,17 @@ def _edit_nic(
     network: str | None,
     model: str | None,
     connected: bool | None,
+    vlans: tuple[int, ...] | None,
 ) -> None:
+    if vlans is not None:
+        for old in iface.findall("vlan"):
+            iface.remove(old)
+        if vlans:
+            el = etree.SubElement(iface, "vlan")
+            if len(vlans) > 1:
+                el.set("trunk", "yes")
+            for number in vlans:
+                etree.SubElement(el, "tag", id=str(number))
     if network is not None:
         iface.set("type", "network")
         source = iface.find("source")
@@ -255,7 +271,7 @@ def _edit_nic(
         source.attrib.clear()
         source.set("network", network)
     if model is not None:
-        el = iface.find("model")
+        el = iface.find("model")  # type: ignore[assignment]
         if el is None:
             el = etree.SubElement(iface, "model")
         el.set("type", model)
@@ -272,6 +288,12 @@ def _bridged(c: libvirt.virConnect, network: str | None) -> bool:
     return bridged_card(c.networkLookupByName(network).XMLDesc(0)) is not None
 
 
+def _keeps_vlans(c: libvirt.virConnect, network: str | None) -> bool:
+    if network is None or network not in {n.name() for n in c.listAllNetworks()}:
+        return False
+    return has_vlans_xml(c.networkLookupByName(network).XMLDesc(0))
+
+
 def update_nic(
     conn: LibvirtConnection,
     uuid: str,
@@ -280,14 +302,26 @@ def update_nic(
     network: str | None = None,
     model: NicModel | None = None,
     connected: bool | None = None,
+    vlans: tuple[int, ...] | None = None,
 ) -> bool:
     """Change a card; True if part of the change waits for the next boot."""
+    if vlans is not None:
+        vlans = check_vlans(vlans)
 
     def op(c: libvirt.virConnect) -> bool:
         if network is not None and network not in {n.name() for n in c.listAllNetworks()}:
             raise NotFound("libvirt.no_network", f"network {network} not found")
         dom, root = domain_xml(c, uuid)
-        _edit_nic(_find_nic(root, mac), network, model, connected)
+        card = _find_nic(root, mac)
+        joined = card.find("source")
+        former = joined.get("network") if joined is not None else None
+        tags = vlans
+        if tags is None and network not in (None, former):
+            tags = ()  # they were those of the other network
+        if tags and not _keeps_vlans(c, network or former):
+            # The bridge would ignore them: everything would seem apart, and is not.
+            raise Conflict("net.no_vlans", f"VLANs are off on {network or former}")
+        _edit_nic(card, network, model, connected, tags)
         restart = False
         if dom.isActive():
             live = _find_nic(etree.fromstring(dom.XMLDesc(0).encode(), parser=_PARSER), mac)
@@ -298,8 +332,8 @@ def update_nic(
             now = source.get("network") if source is not None else None
             if network not in (None, now) and _bridged(c, network) != _bridged(c, now):
                 restart = True  # another kind of interface on the host: a new device too
-            elif network is not None or connected is not None:
-                _edit_nic(live, network, None, connected)
+            elif network is not None or connected is not None or tags is not None:
+                _edit_nic(live, network, None, connected, tags)
                 dom.updateDeviceFlags(etree.tostring(live).decode(), libvirt.VIR_DOMAIN_AFFECT_LIVE)
         c.defineXML(etree.tostring(root).decode())
         return restart

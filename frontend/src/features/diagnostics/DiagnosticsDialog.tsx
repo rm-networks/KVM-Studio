@@ -130,6 +130,7 @@ export function DiagnosticsDialog({ onClose }: { onClose: () => void }) {
       width={680}
       onOpenChange={(open) => !open && onClose()}
       title={t("diagnostics.title")}
+      tutorial="diagnostics"
       extraButtons={
         <>
           <button
@@ -157,6 +158,7 @@ export function DiagnosticsDialog({ onClose }: { onClose: () => void }) {
             className="button"
             disabled={busy}
             title={t("diagnostics.disksHint")}
+            data-tutorial="disks"
             onClick={() => start(checkDisks)}
           >
             {t("diagnostics.disks")}

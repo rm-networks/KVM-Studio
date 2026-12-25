@@ -24,7 +24,7 @@ export function BlueScreenHelp() {
           type="text"
           value={typed}
           maxLength={60}
-          placeholder="INACCESSIBLE_BOOT_DEVICE"
+          placeholder={STOP_CODES["0x0000007b"]}
           onChange={(e) => setTyped(e.target.value)}
         />
       </label>

@@ -1,0 +1,80 @@
+{
+  "format": "kvm-studio-lab",
+  "version": 1,
+  "title": "Active Directory",
+  "summary": "A domain controller with its DNS, and a Windows 11 computer that joins the domain.",
+  "description": "A small Windows domain, lab.test, on a network of its own that still reaches the Internet.\n\n1. Install Windows on both virtual machines. Easy Install does it alone.\n2. Run \"Lab AD: create the domain\" on DC01, with the recovery password as its argument. It restarts by itself.\n3. Once it is back, run \"Lab AD: join the domain\" on CLIENT01, with a domain account and its password: LAB\\Administrator Password. It restarts too.\n4. Sign in on CLIENT01 with an account of the domain.\n\nDC01 always gets 10.30.0.10. The evaluation of Windows Server works for 180 days.",
+  "author": "rm-networks",
+  "fr": {
+    "title": "Active Directory",
+    "summary": "Un contrôleur de domaine avec son DNS, et un poste Windows 11 qui rejoint le domaine.",
+    "description": "Un petit domaine Windows, lab.test, sur un réseau à lui qui atteint quand même Internet.\n\n1. Installez Windows sur les deux machines virtuelles. L'installation facile s'en charge seule.\n2. Lancez « Lab AD: create the domain » sur DC01, avec le mot de passe de récupération en argument. La machine redémarre d'elle-même.\n3. Une fois revenue, lancez « Lab AD: join the domain » sur CLIENT01, avec un compte du domaine et son mot de passe : LAB\\Administrateur MotDePasse. Elle redémarre aussi.\n4. Ouvrez une session sur CLIENT01 avec un compte du domaine.\n\nDC01 reçoit toujours 10.30.0.10. L'évaluation de Windows Server fonctionne 180 jours."
+  },
+  "networks": [
+    {
+      "name": "ad-lab",
+      "kind": "nat",
+      "subnet": "10.30.0.0/24",
+      "x": 360,
+      "y": 120,
+      "dhcp": {
+        "start": "10.30.0.100",
+        "end": "10.30.0.200"
+      }
+    }
+  ],
+  "vms": [
+    {
+      "name": "DC01",
+      "profile": "windows-server",
+      "memory_mib": 4096,
+      "vcpus": 2,
+      "disk_gib": 64,
+      "nics": [
+        {
+          "network": "ad-lab",
+          "address": "10.30.0.10"
+        }
+      ],
+      "role": "Domain controller and DNS of lab.test.",
+      "image": "https://www.microsoft.com/en-us/evalcenter/evaluate-windows-server-2025",
+      "x": 700,
+      "y": 40,
+      "rank": 1,
+      "pause": 120
+    },
+    {
+      "name": "CLIENT01",
+      "profile": "windows11",
+      "memory_mib": 4096,
+      "vcpus": 2,
+      "disk_gib": 64,
+      "nics": [
+        {
+          "network": "ad-lab"
+        }
+      ],
+      "role": "Computer that joins lab.test.",
+      "image": "https://www.microsoft.com/software-download/windows11",
+      "x": 700,
+      "y": 200,
+      "rank": 2
+    }
+  ],
+  "scripts": [
+    {
+      "name": "Lab AD: create the domain",
+      "language": "powershell",
+      "description": "Argument: the recovery password of the directory. Restarts the computer.",
+      "body": "param([Parameter(Mandatory = $true)][string]$RecoveryPassword)\n$ErrorActionPreference = 'Stop'\n# A domain controller keeps its address: the one it has becomes a fixed one.\n$route = Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Sort-Object RouteMetric | Select-Object -First 1\n$card = $route.InterfaceIndex\n$address = Get-NetIPAddress -InterfaceIndex $card -AddressFamily IPv4 | Select-Object -First 1\nif ($address.PrefixOrigin -eq 'Dhcp') {\n    $ip, $prefix, $gateway = $address.IPAddress, $address.PrefixLength, $route.NextHop\n    Set-NetIPInterface -InterfaceIndex $card -Dhcp Disabled\n    Remove-NetIPAddress -InterfaceIndex $card -AddressFamily IPv4 -Confirm:$false -ErrorAction SilentlyContinue\n    Remove-NetRoute -InterfaceIndex $card -AddressFamily IPv4 -Confirm:$false -ErrorAction SilentlyContinue\n    New-NetIPAddress -InterfaceIndex $card -IPAddress $ip -PrefixLength $prefix -DefaultGateway $gateway | Out-Null\n    Set-DnsClientServerAddress -InterfaceIndex $card -ServerAddresses $gateway\n}\nInstall-WindowsFeature AD-Domain-Services -IncludeManagementTools | Out-Null\n$secret = ConvertTo-SecureString $RecoveryPassword -AsPlainText -Force\nInstall-ADDSForest -DomainName 'lab.test' -DomainNetbiosName 'LAB' -InstallDns `\n    -SafeModeAdministratorPassword $secret -NoRebootOnCompletion -Force | Out-Null\nWrite-Output 'The domain lab.test is there. Restarting in 10 seconds.'\nshutdown /r /t 10\n",
+      "timeout": 3600
+    },
+    {
+      "name": "Lab AD: join the domain",
+      "language": "powershell",
+      "description": "Arguments: a domain account and its password. Restarts the computer.",
+      "body": "param(\n    [Parameter(Mandatory = $true)][string]$Account,\n    [Parameter(Mandatory = $true)][string]$Password\n)\n$ErrorActionPreference = 'Stop'\n$card = (Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Select-Object -First 1).InterfaceIndex\nSet-DnsClientServerAddress -InterfaceIndex $card -ServerAddresses '10.30.0.10'\nClear-DnsClientCache\nResolve-DnsName -Name '_ldap._tcp.dc._msdcs.lab.test' -Type SRV | Out-Null\n$secret = ConvertTo-SecureString $Password -AsPlainText -Force\n$who = New-Object System.Management.Automation.PSCredential($Account, $secret)\nAdd-Computer -DomainName 'lab.test' -Credential $who -Force\nWrite-Output 'This computer is in lab.test. Restarting in 10 seconds.'\nshutdown /r /t 10\n",
+      "timeout": 1800
+    }
+  ]
+}

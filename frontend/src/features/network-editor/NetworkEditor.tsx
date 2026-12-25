@@ -19,7 +19,6 @@ import { BridgedDialog } from "./BridgedDialog";
 import { DhcpSettingsDialog } from "./DhcpSettingsDialog";
 import { NatSettingsDialog } from "./NatSettingsDialog";
 import { DiagnosisDialog } from "./DiagnosisDialog";
-import { NetworkMapDialog } from "./NetworkMapDialog";
 import { ReservationsDialog } from "./ReservationsDialog";
 import { type Draft, draftFrom, firstHost, fittedRange, sameDraft, settingsFrom } from "./draft";
 import { defaultDhcp, joinCidr } from "./subnet";
@@ -31,7 +30,6 @@ const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,49}$/;
 
 type Pending =
   | { kind: "delete"; network: Network; users: string[] }
-  | { kind: "map" }
   | { kind: "check" }
   | { kind: "reservations"; network: Network }
   | { kind: "rename"; network: Network }
@@ -43,12 +41,19 @@ type Pending =
   | { kind: "stop"; name: string; settings: NetworkSettings; running: string[]; force: boolean }
   | null;
 
-export function NetworkEditor({ onClose }: { onClose: () => void }) {
+export function NetworkEditor({
+  initial = null,
+  onClose,
+}: {
+  /** The network shown first. */
+  initial?: string | null;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const { notify, notifyError } = useNotifier();
   const [networks, setNetworks] = useState<Network[] | null>(null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initial);
   const [pending, setPending] = useState<Pending>(null);
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -208,9 +213,9 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
   const askDelete = (target: Network) => {
     setBusy(true);
     api
-      .networkMap()
+      .labMap()
       .then((map) => {
-        const users = map.vms.filter((vm) => vm.plugs.some((p) => p.network === target.name));
+        const users = map.vms.filter((vm) => vm.nics.some((nic) => nic.network === target.name));
         setPending({ kind: "delete", network: target, users: users.map((vm) => vm.name) });
       })
       .catch((err: unknown) => notifyError(t("networks.remove"), err))
@@ -228,7 +233,9 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
   // Without a choice of addressing, every network has its own DHCP server and
   // a NAT cannot do without it.
   const { network_addressing: addressing } = features();
-  const effectiveAdapter = draft ? !addressing || draft.kind === "nat" || draft.hostAdapter : false;
+  const effectiveAdapter = draft
+    ? !addressing || draft.kind !== "host_only" || draft.hostAdapter
+    : false;
 
   return (
     <>
@@ -312,7 +319,7 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
               {(networks ?? []).map((n) => {
                 const d = drafts[n.name] ?? draftFrom(n);
                 const adapter =
-                  !addressing || (d ? d.kind === "nat" || d.hostAdapter : n.host_ip !== null);
+                  !addressing || (d ? d.kind !== "host_only" || d.hostAdapter : n.host_ip !== null);
                 const subnet = d ? (joinCidr(d.ip, d.mask) ?? "?") : n.subnet;
                 return (
                   <tr
@@ -333,7 +340,9 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
                           ? n.interface
                           : n.kind === "other"
                             ? n.forward_mode
-                            : "-"}
+                            : (d?.kind ?? n.kind) === "routed"
+                              ? t("networks.kind.routed")
+                              : "-"}
                     </td>
                     <td>{adapter && addressing ? t("networks.connected") : "-"}</td>
                     <td>
@@ -352,11 +361,8 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
           <button
             type="button"
             className="button net-first-button"
-            onClick={() => setPending({ kind: "map" })}
+            onClick={() => setPending({ kind: "check" })}
           >
-            {t("networks.map.open")}
-          </button>
-          <button type="button" className="button" onClick={() => setPending({ kind: "check" })}>
             {t("networks.check.open")}
           </button>
           <button type="button" className="button" disabled={busy} onClick={() => void add()}>
@@ -435,6 +441,19 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
                     </button>
                   )}
                 </label>
+                {features().routed_network && (
+                  <label className="check">
+                    <input
+                      type="radio"
+                      checked={draft.kind === "routed"}
+                      onChange={() => edit({ kind: "routed" })}
+                    />
+                    {t("networks.routedLabel")}
+                  </label>
+                )}
+                {draft.kind === "routed" && (
+                  <p className="check-hint">{t("networks.routedHint")}</p>
+                )}
                 <label className="check">
                   <input
                     type="radio"
@@ -449,7 +468,7 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
                     <input
                       type="checkbox"
                       checked={effectiveAdapter}
-                      disabled={draft.kind === "nat"}
+                      disabled={draft.kind !== "host_only"}
                       onChange={(e) => edit({ hostAdapter: e.target.checked })}
                     />
                     {t("networks.hostAdapter")}
@@ -518,6 +537,19 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
                     </label>
                   </div>
                 )}
+                {features().vlans && (
+                  <>
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={draft.vlans}
+                        onChange={(e) => edit({ vlans: e.target.checked })}
+                      />
+                      {t("networks.vlans")}
+                    </label>
+                    {draft.vlans && <p className="check-hint">{t("networks.vlansHint")}</p>}
+                  </>
+                )}
                 <div className="net-grid">
                   <label>
                     {t("networks.subnetIp")}
@@ -548,12 +580,18 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
                         {t("networks.hostIp")}
                         <Info
                           aria-label={t(
-                            draft.kind === "nat" ? "networks.hostIpNat" : "networks.hostIpHint",
+                            draft.kind === "host_only"
+                              ? "networks.hostIpHint"
+                              : "networks.hostIpNat",
                           )}
                           role="img"
                         >
                           <title>
-                            {t(draft.kind === "nat" ? "networks.hostIpNat" : "networks.hostIpHint")}
+                            {t(
+                              draft.kind === "host_only"
+                                ? "networks.hostIpHint"
+                                : "networks.hostIpNat",
+                            )}
                           </title>
                         </Info>
                       </span>
@@ -637,7 +675,6 @@ export function NetworkEditor({ onClose }: { onClose: () => void }) {
           onClose={() => setPending(null)}
         />
       )}
-      {pending?.kind === "map" && <NetworkMapDialog onClose={() => setPending(null)} />}
       {pending?.kind === "check" && <DiagnosisDialog onClose={() => setPending(null)} />}
       {pending?.kind === "reservations" && (
         <ReservationsDialog network={pending.network} onClose={() => setPending(null)} />

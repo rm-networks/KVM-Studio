@@ -1,0 +1,123 @@
+{
+  "format": "kvm-studio-lab",
+  "version": 1,
+  "title": "Security operations centre",
+  "summary": "Wazuh watching a Linux and a Windows computer, and a Kali machine to give it work.",
+  "description": "A Wazuh server collects what happens on the computers of the lab. A Kali machine on the same network lets you see what an attack looks like from the other side.\n\n1. Install Ubuntu Server 24.04 on siem, then the systems of the other virtual machines. Easy Install does it alone, except for Kali.\n2. Run \"Lab SOC: install Wazuh\" on siem. It takes ten to twenty minutes, and ends with the address and the password of its dashboard.\n3. Run \"Lab SOC: watch this Linux\" on web, and \"Lab SOC: watch this Windows\" on desk.\n4. Open https://10.60.0.10 and sign in as admin.\n\nKeep what you do from Kali inside this lab: its network reaches the Internet, so that updates work. To close it, change the network to host-only.",
+  "author": "rm-networks",
+  "fr": {
+    "title": "Centre de supervision de la sécurité (SOC)",
+    "summary": "Wazuh surveille un poste Linux et un poste Windows, et une machine Kali lui donne du travail.",
+    "description": "Un serveur Wazuh récolte ce qui se passe sur les machines du labo. Une machine Kali sur le même réseau permet de voir à quoi ressemble une attaque vue de l'autre côté.\n\n1. Installez Ubuntu Server 24.04 sur siem, puis les systèmes des autres machines virtuelles. L'installation facile s'en charge seule, sauf pour Kali.\n2. Lancez « Lab SOC: install Wazuh » sur siem. Comptez dix à vingt minutes ; la fin donne l'adresse et le mot de passe du tableau de bord.\n3. Lancez « Lab SOC: watch this Linux » sur web, et « Lab SOC: watch this Windows » sur desk.\n4. Ouvrez https://10.60.0.10 et connectez-vous en admin.\n\nGardez ce que vous faites depuis Kali dans ce labo : son réseau atteint Internet, pour les mises à jour. Pour le fermer, passez le réseau en réseau privé d'hôte."
+  },
+  "networks": [
+    {
+      "name": "soc-lab",
+      "kind": "nat",
+      "subnet": "10.60.0.0/24",
+      "x": 360,
+      "y": 200,
+      "dhcp": {
+        "start": "10.60.0.100",
+        "end": "10.60.0.200"
+      }
+    }
+  ],
+  "vms": [
+    {
+      "name": "siem",
+      "profile": "linux",
+      "memory_mib": 8192,
+      "vcpus": 4,
+      "disk_gib": 60,
+      "nics": [
+        {
+          "network": "soc-lab",
+          "address": "10.60.0.10"
+        }
+      ],
+      "role": "Wazuh: its server, its database and its dashboard.",
+      "image": "https://ubuntu.com/download/server",
+      "x": 20,
+      "y": 200,
+      "rank": 1,
+      "pause": 60
+    },
+    {
+      "name": "web",
+      "profile": "linux",
+      "memory_mib": 2048,
+      "vcpus": 2,
+      "disk_gib": 25,
+      "nics": [
+        {
+          "network": "soc-lab",
+          "address": "10.60.0.20"
+        }
+      ],
+      "role": "Linux server to watch.",
+      "image": "https://www.debian.org/distrib/netinst",
+      "x": 700,
+      "y": 40,
+      "rank": 2
+    },
+    {
+      "name": "desk",
+      "profile": "windows11",
+      "memory_mib": 4096,
+      "vcpus": 2,
+      "disk_gib": 64,
+      "nics": [
+        {
+          "network": "soc-lab",
+          "address": "10.60.0.30"
+        }
+      ],
+      "role": "Windows computer to watch.",
+      "image": "https://www.microsoft.com/software-download/windows11",
+      "x": 700,
+      "y": 200,
+      "rank": 2
+    },
+    {
+      "name": "kali",
+      "profile": "linux",
+      "memory_mib": 4096,
+      "vcpus": 2,
+      "disk_gib": 40,
+      "nics": [
+        {
+          "network": "soc-lab"
+        }
+      ],
+      "role": "Where the attacks of the lab come from.",
+      "image": "https://www.kali.org/get-kali/",
+      "x": 700,
+      "y": 360,
+      "rank": 3
+    }
+  ],
+  "scripts": [
+    {
+      "name": "Lab SOC: install Wazuh",
+      "language": "bash",
+      "description": "On siem: the server, its database and its dashboard.",
+      "body": "#!/bin/bash\nset -euo pipefail\nexport HOME=/root\nwork=$(mktemp -d)\ncd \"$work\"\ncurl -fsSLO https://packages.wazuh.com/4.14/wazuh-install.sh\nbash wazuh-install.sh -a\n",
+      "timeout": 3600
+    },
+    {
+      "name": "Lab SOC: watch this Linux",
+      "language": "bash",
+      "description": "On Debian or Ubuntu: the Wazuh agent, joined to 10.60.0.10.",
+      "body": "#!/bin/bash\nset -euo pipefail\nexport DEBIAN_FRONTEND=noninteractive\napt-get update -q\napt-get install -y -q curl gpg ca-certificates\ncurl -fsSL https://packages.wazuh.com/key/GPG-KEY-WAZUH |\n    gpg --batch --yes --dearmor -o /usr/share/keyrings/wazuh.gpg\necho \"deb [signed-by=/usr/share/keyrings/wazuh.gpg] https://packages.wazuh.com/4.x/apt/ stable main\" \\\n    > /etc/apt/sources.list.d/wazuh.list\napt-get update -q\n# An agent more recent than its server is refused by it.\nversion=$(apt-cache madison wazuh-agent | awk '$3 ~ /^4\\.14\\./ { print $3; exit }')\nWAZUH_MANAGER=10.60.0.10 apt-get install -y -q \"wazuh-agent=$version\"\nsystemctl daemon-reload\nsystemctl enable --now wazuh-agent\necho \"This computer is watched.\"\n",
+      "timeout": 900
+    },
+    {
+      "name": "Lab SOC: watch this Windows",
+      "language": "powershell",
+      "description": "The Wazuh agent, joined to 10.60.0.10.",
+      "body": "$ErrorActionPreference = 'Stop'\n$ProgressPreference = 'SilentlyContinue'\n$file = Join-Path $env:TEMP 'wazuh-agent.msi'\nInvoke-WebRequest -UseBasicParsing -OutFile $file `\n    -Uri 'https://packages.wazuh.com/4.x/windows/wazuh-agent-4.14.0-1.msi'\n$setup = Start-Process msiexec.exe -Wait -PassThru `\n    -ArgumentList '/i', \"`\"$file`\"\", '/q', 'WAZUH_MANAGER=10.60.0.10'\nif ($setup.ExitCode -ne 0) { throw \"The setup ended with code $($setup.ExitCode).\" }\nStart-Service WazuhSvc\nWrite-Output 'This computer is watched.'\n",
+      "timeout": 900
+    }
+  ]
+}

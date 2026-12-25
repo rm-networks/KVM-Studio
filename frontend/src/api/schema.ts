@@ -905,6 +905,197 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/labs/map": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Lab Picture
+     * @description Every network, and the VMs of the folder with their cards.
+     */
+    get: operations["lab_picture_api_labs_map_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/labs/layout": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Set Layout
+     * @description Where the boxes were put; it changes nothing else.
+     */
+    put: operations["set_layout_api_labs_layout_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/labs/check": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Check
+     * @description Whether the settings of the networks and of the cards go together.
+     */
+    get: operations["check_api_labs_check_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/labs/file": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Export
+     * @description The lab of the folder: what to build it again elsewhere, without its disks.
+     */
+    get: operations["export_api_labs_file_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/labs/plan": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Plan
+     * @description Reads a lab file and says what it would make here; makes nothing.
+     */
+    post: operations["plan_api_labs_plan_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/labs/catalogue": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Catalogue
+     * @description The labs shared by the community.
+     */
+    get: operations["catalogue_api_labs_catalogue_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/labs/catalogue/{lab_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Shared */
+    get: operations["shared_api_labs_catalogue__lab_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/labs/import": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Build
+     * @description Makes the networks and the VMs of the lab: follow /tasks/{id}.
+     */
+    post: operations["build_api_labs_import_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/tutorials": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Tutorials */
+    get: operations["tutorials_api_tutorials_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/tutorials/{name}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Seen */
+    put: operations["seen_api_tutorials__name__put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/library": {
     parameters: {
       query?: never;
@@ -1075,26 +1266,6 @@ export interface paths {
      * @description Free kvmnet number and subnet for the "Add network" button.
      */
     get: operations["suggestion_api_networks_suggestion_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/networks/map": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Network Map
-     * @description Which VMs are on which network.
-     */
-    get: operations["network_map_api_networks_map_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -4537,6 +4708,44 @@ export interface components {
       /** Interface */
       interface: string;
     };
+    /** Catalogue */
+    Catalogue: {
+      /** Labs */
+      labs: components["schemas"]["CatalogueLab"][];
+    };
+    /** CatalogueLab */
+    CatalogueLab: {
+      /** Id */
+      id: string;
+      /** Title */
+      title: string;
+      /**
+       * Summary
+       * @default
+       */
+      summary: string;
+      /**
+       * Author
+       * @default
+       */
+      author: string;
+      fr?: components["schemas"]["LabTexts"] | null;
+      /**
+       * Vms
+       * @default 0
+       */
+      vms: number;
+      /**
+       * Memory Mib
+       * @default 0
+       */
+      memory_mib: number;
+      /**
+       * Disk Gib
+       * @default 0
+       */
+      disk_gib: number;
+    };
     /** CdromCreate */
     CdromCreate: {
       /** Path */
@@ -4775,7 +4984,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "host_only" | "nat";
+      kind: "host_only" | "nat" | "routed";
       /** Subnet */
       subnet: string | null;
       /** Exists */
@@ -5120,6 +5329,10 @@ export interface components {
       network_addressing: boolean;
       /** Bridged Network */
       bridged_network: boolean;
+      /** Routed Network */
+      routed_network: boolean;
+      /** Vlans */
+      vlans: boolean;
       /** Easy Install */
       easy_install: boolean;
       /** Pci */
@@ -5160,7 +5373,7 @@ export interface components {
       /** Entries */
       entries: components["schemas"]["FileEntry"][];
       /** Places */
-      places: components["schemas"]["Place"][];
+      places: components["schemas"]["kvmstudio__api__files__Place"][];
       /** Truncated */
       truncated: boolean;
     };
@@ -5794,6 +6007,81 @@ export interface components {
       /** Module */
       module: string;
     };
+    /** LabAccount */
+    LabAccount: {
+      /** User */
+      user: string;
+      /**
+       * Password
+       * Format: password
+       */
+      password: string;
+      /** Region */
+      region: string;
+    };
+    /** LabDhcp */
+    LabDhcp: {
+      /** Start */
+      start: string;
+      /** End */
+      end: string;
+    };
+    /** LabFile */
+    LabFile: {
+      /**
+       * Format
+       * @default kvm-studio-lab
+       * @constant
+       */
+      format: "kvm-studio-lab";
+      /**
+       * Version
+       * @default 1
+       * @constant
+       */
+      version: 1;
+      /** Title */
+      title: string;
+      /**
+       * Summary
+       * @default
+       */
+      summary: string;
+      /**
+       * Description
+       * @default
+       */
+      description: string;
+      /**
+       * Author
+       * @default
+       */
+      author: string;
+      fr?: components["schemas"]["LabTexts"] | null;
+      /** Networks */
+      networks: components["schemas"]["LabNetwork"][];
+      /** Vms */
+      vms: components["schemas"]["LabMachine"][];
+      /**
+       * Scripts
+       * @default []
+       */
+      scripts: components["schemas"]["ScriptContent"][];
+    };
+    /** LabFinding */
+    LabFinding: {
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "ok" | "info" | "warn" | "fail";
+      /** Code */
+      code: string;
+      /** About */
+      about: string;
+      /** Detail */
+      detail: string;
+    };
     /** LabFolder */
     LabFolder: {
       /**
@@ -5801,6 +6089,145 @@ export interface components {
        * @default
        */
       folder: string;
+    };
+    /** LabImport */
+    LabImport: {
+      lab: components["schemas"]["LabFile"];
+      /**
+       * Folder
+       * @default
+       */
+      folder: string;
+      /**
+       * Networks
+       * @default {}
+       */
+      networks: {
+        [key: string]: string;
+      };
+      /**
+       * Images
+       * @default {}
+       */
+      images: {
+        [key: string]: string;
+      };
+      /**
+       * Unattended
+       * @default []
+       */
+      unattended: string[];
+      account?: components["schemas"]["LabAccount"] | null;
+      /**
+       * Scripts
+       * @default true
+       */
+      scripts: boolean;
+    };
+    /** LabLayout */
+    LabLayout: {
+      /** Places */
+      places: {
+        [key: string]: components["schemas"]["Place-Input"];
+      };
+    };
+    /** LabMachine */
+    LabMachine: {
+      /** Name */
+      name: string;
+      /** Profile */
+      profile: string;
+      /** Memory Mib */
+      memory_mib: number;
+      /** Vcpus */
+      vcpus: number;
+      /** Disk Gib */
+      disk_gib: number;
+      /**
+       * Nics
+       * @default []
+       */
+      nics: components["schemas"]["LabNic"][];
+      /**
+       * Role
+       * @default
+       */
+      role: string;
+      /**
+       * Image
+       * @default
+       */
+      image: string;
+      /** Rank */
+      rank?: number | null;
+      /**
+       * Pause
+       * @default 0
+       */
+      pause: number;
+      /** X */
+      x?: number | null;
+      /** Y */
+      y?: number | null;
+    };
+    /** LabMap */
+    LabMap: {
+      /** Networks */
+      networks: components["schemas"]["Network"][];
+      /** Vms */
+      vms: components["schemas"]["MapVm"][];
+      /** Reservations */
+      reservations: {
+        [key: string]: components["schemas"]["Reservation"][];
+      };
+      /** Places */
+      places: {
+        [key: string]: components["schemas"]["kvmstudio__api__labs__Place"];
+      };
+    };
+    /** LabNetwork */
+    LabNetwork: {
+      /** Name */
+      name: string;
+      /** Kind */
+      kind: ("host_only" | "nat" | "routed") | "bridged";
+      /** Subnet */
+      subnet?: string | null;
+      /**
+       * Host Adapter
+       * @default true
+       */
+      host_adapter: boolean;
+      /** Host Ip */
+      host_ip?: string | null;
+      dhcp?: components["schemas"]["LabDhcp"] | null;
+      /** Gateway */
+      gateway?: ("host" | "custom" | "none") | null;
+      /** Gateway Ip */
+      gateway_ip?: string | null;
+      /**
+       * Vlans
+       * @default false
+       */
+      vlans: boolean;
+      /** X */
+      x?: number | null;
+      /** Y */
+      y?: number | null;
+    };
+    /** LabNic */
+    LabNic: {
+      /** Network */
+      network: string;
+      /** Model */
+      model?: ("virtio" | "e1000e" | "rtl8139" | "vmxnet3") | null;
+      /**
+       * Vlans
+       * @default []
+       */
+      vlans: number[];
+      /** Address */
+      address?: string | null;
     };
     /** LabPlace */
     LabPlace: {
@@ -5818,6 +6245,32 @@ export interface components {
     LabPlaces: {
       /** Vms */
       vms: components["schemas"]["LabPlace"][];
+    };
+    /** LabPlan */
+    LabPlan: {
+      lab: components["schemas"]["LabFile"];
+      /** Networks */
+      networks: components["schemas"]["PlannedNetwork"][];
+      /** Vms */
+      vms: components["schemas"]["PlannedVm"][];
+    };
+    /** LabTexts */
+    LabTexts: {
+      /**
+       * Title
+       * @default
+       */
+      title: string;
+      /**
+       * Summary
+       * @default
+       */
+      summary: string;
+      /**
+       * Description
+       * @default
+       */
+      description: string;
     };
     /** LabVm */
     LabVm: {
@@ -5914,16 +6367,43 @@ export interface components {
       /** Size */
       size: number;
     };
-    /** MappedVm */
-    MappedVm: {
+    /** MapNic */
+    MapNic: {
+      /** Mac */
+      mac: string;
+      /** Network */
+      network: string | null;
+      /** Model */
+      model: string;
+      /** Connected */
+      connected: boolean;
+      /** Vlans */
+      vlans: number[];
+      /** Address */
+      address: string;
+      /** Reserved */
+      reserved: string;
+    };
+    /** MapVm */
+    MapVm: {
       /** Uuid */
       uuid: string;
       /** Name */
       name: string;
-      /** State */
-      state: string;
-      /** Plugs */
-      plugs: components["schemas"]["Plug"][];
+      /**
+       * State
+       * @enum {string}
+       */
+      state:
+        "running" | "paused" | "shutting_down" | "shutoff" | "crashed" | "suspended" | "unknown";
+      /** Folder */
+      folder: string;
+      /** Memory Mib */
+      memory_mib: number;
+      /** Vcpus */
+      vcpus: number;
+      /** Nics */
+      nics: components["schemas"]["MapNic"][];
     };
     /** Me */
     Me: {
@@ -5976,7 +6456,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "host_only" | "nat" | "bridged" | "other";
+      kind: "host_only" | "nat" | "routed" | "bridged" | "other";
       /** Forward Mode */
       forward_mode: string | null;
       /** Bridge */
@@ -6004,6 +6484,11 @@ export interface components {
       gateway_ip?: string | null;
       /** Interface */
       interface?: string | null;
+      /**
+       * Vlans
+       * @default false
+       */
+      vlans: boolean;
     };
     /** NetworkCreate */
     NetworkCreate: {
@@ -6011,7 +6496,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "host_only" | "nat";
+      kind: "host_only" | "nat" | "routed";
       /** Subnet */
       subnet?: string | null;
       /**
@@ -6026,6 +6511,11 @@ export interface components {
       gateway?: ("host" | "custom" | "none") | null;
       /** Gateway Ip */
       gateway_ip?: string | null;
+      /**
+       * Vlans
+       * @default false
+       */
+      vlans: boolean;
       /** Name */
       name?: string | null;
       /** Number */
@@ -6053,13 +6543,6 @@ export interface components {
       /** Networks */
       networks: components["schemas"]["NetworkCreate"][];
     };
-    /** NetworkMap */
-    NetworkMap: {
-      /** Networks */
-      networks: components["schemas"]["Network"][];
-      /** Vms */
-      vms: components["schemas"]["MappedVm"][];
-    };
     /** NetworkRemoval */
     NetworkRemoval: {
       /** Name */
@@ -6082,7 +6565,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "host_only" | "nat";
+      kind: "host_only" | "nat" | "routed";
       /** Subnet */
       subnet?: string | null;
       /**
@@ -6097,6 +6580,11 @@ export interface components {
       gateway?: ("host" | "custom" | "none") | null;
       /** Gateway Ip */
       gateway_ip?: string | null;
+      /**
+       * Vlans
+       * @default false
+       */
+      vlans: boolean;
     };
     /** NetworkState */
     NetworkState: {
@@ -6111,7 +6599,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "host_only" | "nat";
+      kind: "host_only" | "nat" | "routed";
       /** Subnet */
       subnet?: string | null;
       /**
@@ -6126,6 +6614,11 @@ export interface components {
       gateway?: ("host" | "custom" | "none") | null;
       /** Gateway Ip */
       gateway_ip?: string | null;
+      /**
+       * Vlans
+       * @default false
+       */
+      vlans: boolean;
       /** Stop Vms */
       stop_vms?: ("shutdown" | "poweroff") | null;
     };
@@ -6238,6 +6731,11 @@ export interface components {
       target: string | null;
       /** Connected */
       connected: boolean;
+      /**
+       * Vlans
+       * @default []
+       */
+      vlans: number[];
     };
     /** NicChange */
     NicChange: {
@@ -6247,6 +6745,8 @@ export interface components {
       model?: ("virtio" | "e1000e" | "rtl8139" | "vmxnet3") | null;
       /** Connected */
       connected?: boolean | null;
+      /** Vlans */
+      vlans?: number[] | null;
     };
     /** NicChoice */
     NicChoice: {
@@ -6461,20 +6961,32 @@ export interface components {
       saved: boolean;
     };
     /** Place */
-    Place: {
-      /** Kind */
-      kind: string;
-      /** Path */
-      path: string;
+    "Place-Input": {
+      /** X */
+      x: number;
+      /** Y */
+      y: number;
     };
-    /** Plug */
-    Plug: {
-      /** Network */
-      network: string;
-      /** Mac */
-      mac: string;
-      /** Connected */
-      connected: boolean;
+    /** PlannedNetwork */
+    PlannedNetwork: {
+      /** Name */
+      name: string;
+      /**
+       * Action
+       * @enum {string}
+       */
+      action: "create" | "reuse" | "subnet" | "bridged" | "no_bridged";
+      /** Here */
+      here: string;
+      /** Detail */
+      detail: string;
+    };
+    /** PlannedVm */
+    PlannedVm: {
+      /** Name */
+      name: string;
+      /** Here */
+      here: string;
     };
     /** PluginAction */
     PluginAction: {
@@ -7782,6 +8294,13 @@ export interface components {
       /** Accepted Key */
       accepted_key?: string | null;
     };
+    /** Tutorials */
+    Tutorials: {
+      /** Offered */
+      offered: boolean;
+      /** Seen */
+      seen: string[];
+    };
     /** UiPreferences */
     UiPreferences: {
       /**
@@ -7803,6 +8322,8 @@ export interface components {
       vm_tabs: boolean;
       /** Clipboard Notice */
       clipboard_notice: boolean;
+      /** Tutorials */
+      tutorials: boolean;
       /** Hotkeys */
       hotkeys: components["schemas"]["Hotkey"][] | null;
     };
@@ -7842,6 +8363,11 @@ export interface components {
        * @default true
        */
       clipboard_notice: boolean;
+      /**
+       * Tutorials
+       * @default true
+       */
+      tutorials: boolean;
     };
     /** UninstallPlan */
     UninstallPlan: {
@@ -8125,6 +8651,20 @@ export interface components {
        * @default true
        */
       close_reminder: boolean;
+    };
+    /** Place */
+    kvmstudio__api__files__Place: {
+      /** Kind */
+      kind: string;
+      /** Path */
+      path: string;
+    };
+    /** Place */
+    kvmstudio__api__labs__Place: {
+      /** X */
+      x: number;
+      /** Y */
+      y: number;
     };
   };
   responses: never;
@@ -12386,6 +12926,841 @@ export interface operations {
       };
     };
   };
+  lab_picture_api_labs_map_get: {
+    parameters: {
+      query?: {
+        folder?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LabMap"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  set_layout_api_labs_layout_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["LabLayout"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  check_api_labs_check_get: {
+    parameters: {
+      query?: {
+        folder?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LabFinding"][];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  export_api_labs_file_get: {
+    parameters: {
+      query: {
+        title: string;
+        folder?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LabFile"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  plan_api_labs_plan_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          [key: string]: unknown;
+        };
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LabPlan"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  catalogue_api_labs_catalogue_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Catalogue"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  shared_api_labs_catalogue__lab_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        lab_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LabPlan"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  build_api_labs_import_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["LabImport"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TaskInfo"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  tutorials_api_tutorials_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Tutorials"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  seen_api_tutorials__name__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Tutorials"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
   info_api_library_get: {
     parameters: {
       query?: never;
@@ -13324,80 +14699,6 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Suggestion"];
-        };
-      };
-      /** @description Unauthorized */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiError"];
-        };
-      };
-      /** @description Forbidden */
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiError"];
-        };
-      };
-      /** @description Not Found */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiError"];
-        };
-      };
-      /** @description Conflict */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiError"];
-        };
-      };
-      /** @description Internal Server Error */
-      500: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiError"];
-        };
-      };
-      /** @description Service Unavailable */
-      503: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiError"];
-        };
-      };
-    };
-  };
-  network_map_api_networks_map_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["NetworkMap"];
         };
       };
       /** @description Unauthorized */

@@ -60,8 +60,7 @@ class Session:
     def vms(self) -> list[Vm]:
         return [Vm(id="42", name="web", state="running", vcpus=2, memory_mib=2048)]
 
-    def power(self, vm: str, action: str) -> None:
-        ...
+    def power(self, vm: str, action: str) -> None: ...
 
 
 def register(api: PluginApi) -> None:

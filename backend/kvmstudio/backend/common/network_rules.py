@@ -6,7 +6,15 @@ import ipaddress
 import re
 
 from ..errors import Invalid
-from ..types import DhcpRange, HostCard, NetworkSpec, Reservation, default_gateway
+from ..types import (
+    MAX_VLAN,
+    MAX_VLANS,
+    DhcpRange,
+    HostCard,
+    NetworkSpec,
+    Reservation,
+    default_gateway,
+)
 
 RESERVED_NUMBERS = {0}  # kvmnet0 is the bridged network, which has no bridge of its own
 MAC_RE = re.compile(r"^[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}$")
@@ -73,6 +81,13 @@ def fit_range(spec: NetworkSpec) -> NetworkSpec:
     )  # fmt: skip
 
 
+def check_vlans(vlans: tuple[int, ...]) -> tuple[int, ...]:
+    """The VLANs of a card, in order and once each."""
+    if len(vlans) > MAX_VLANS or any(not 1 <= v <= MAX_VLAN for v in vlans):
+        raise Invalid("net.bad_vlan", f"at most {MAX_VLANS} VLANs, from 1 to {MAX_VLAN}")
+    return tuple(sorted(set(vlans)))
+
+
 def check_spec(spec: NetworkSpec) -> None:
     def bad(code: str, detail: str) -> Invalid:
         return Invalid(f"net.{code}", detail)
@@ -89,8 +104,8 @@ def check_spec(spec: NetworkSpec) -> None:
             raise bad("address_reserved", f"{what} {address} is the network or broadcast address")
         return address
 
-    if spec.kind == "nat" and not spec.host_adapter:
-        raise bad("nat_needs_adapter", "A NAT network always has a host address")
+    if spec.kind != "host_only" and not spec.host_adapter:
+        raise bad("nat_needs_adapter", "A NAT or routed network always has a host address")
     if spec.host_adapter or spec.dhcp is not None:
         if spec.subnet is None:
             raise bad("subnet_required", "A subnet is required")
@@ -118,7 +133,7 @@ def check_spec(spec: NetworkSpec) -> None:
             raise bad("bad_dhcp", "The DHCP range must lie inside the subnet")
         if host is not None and start <= host <= end:
             raise bad("bad_dhcp", f"The DHCP range must not include the host address {host}")
-        if spec.kind == "nat" and spec.gateway_mode != "host":
+        if spec.kind != "host_only" and spec.gateway_mode != "host":
             raise bad("gateway_nat", "A NAT network's gateway is the host address")
         if spec.gateway_mode == "custom":
             if not spec.gateway_ip:

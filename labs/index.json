@@ -1,0 +1,74 @@
+{
+  "labs": [
+    {
+      "id": "active-directory",
+      "title": "Active Directory",
+      "summary": "A domain controller with its DNS, and a Windows 11 computer that joins the domain.",
+      "author": "rm-networks",
+      "fr": {
+        "title": "Active Directory",
+        "summary": "Un contrôleur de domaine avec son DNS, et un poste Windows 11 qui rejoint le domaine.",
+        "description": ""
+      },
+      "vms": 2,
+      "memory_mib": 8192,
+      "disk_gib": 128
+    },
+    {
+      "id": "company-network",
+      "title": "Company network with a firewall",
+      "summary": "An OPNsense firewall between the Internet, the offices, the servers and a DMZ.",
+      "author": "rm-networks",
+      "fr": {
+        "title": "Réseau d'entreprise avec pare-feu",
+        "summary": "Un pare-feu OPNsense entre Internet, les bureaux, les serveurs et une DMZ.",
+        "description": ""
+      },
+      "vms": 4,
+      "memory_mib": 7168,
+      "disk_gib": 90
+    },
+    {
+      "id": "kubernetes",
+      "title": "Kubernetes cluster",
+      "summary": "One control plane and two workers, built with kubeadm on Debian.",
+      "author": "rm-networks",
+      "fr": {
+        "title": "Cluster Kubernetes",
+        "summary": "Un plan de contrôle et deux nœuds de travail, montés avec kubeadm sur Debian.",
+        "description": ""
+      },
+      "vms": 3,
+      "memory_mib": 6144,
+      "disk_gib": 75
+    },
+    {
+      "id": "soc",
+      "title": "Security operations centre",
+      "summary": "Wazuh watching a Linux and a Windows computer, and a Kali machine to give it work.",
+      "author": "rm-networks",
+      "fr": {
+        "title": "Centre de supervision de la sécurité (SOC)",
+        "summary": "Wazuh surveille un poste Linux et un poste Windows, et une machine Kali lui donne du travail.",
+        "description": ""
+      },
+      "vms": 4,
+      "memory_mib": 18432,
+      "disk_gib": 189
+    },
+    {
+      "id": "vlan-router",
+      "title": "VLANs behind one router",
+      "summary": "Two VLANs on one network, and a Linux router that joins them on a single tagged card.",
+      "author": "rm-networks",
+      "fr": {
+        "title": "VLAN derrière un routeur",
+        "summary": "Deux VLAN sur un même réseau, et un routeur Linux qui les relie par une seule carte étiquetée.",
+        "description": ""
+      },
+      "vms": 3,
+      "memory_mib": 3072,
+      "disk_gib": 60
+    }
+  ]
+}
