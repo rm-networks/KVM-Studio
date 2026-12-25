@@ -167,6 +167,7 @@ def test_graphics_card(lib_client: TestClient, vm: libvirt.virDomain) -> None:
     assert lib_client.put(url, json={"video": "qxl"}, headers=AUTH).status_code == 422
     vm.create()
     refused = lib_client.put(url, json={"video": "bochs"}, headers=AUTH)
+    vm.destroy()
     assert refused.json()["error"]["code"] == "options.must_be_off"
 
 

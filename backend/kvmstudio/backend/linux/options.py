@@ -111,8 +111,8 @@ def _video(root: etree._Element) -> str:
 def _set_video(root: etree._Element, wanted: str) -> None:
     """The other model at the same place, without the memory sizes of the former one."""
     devices = root.find("devices")
-    if devices is None:
-        raise Invalid("libvirt.invalid_config", "the VM has no devices")
+    if devices is None:  # libvirt always writes it
+        return
     video = devices.find("video")
     if video is None:
         video = etree.SubElement(devices, "video")
