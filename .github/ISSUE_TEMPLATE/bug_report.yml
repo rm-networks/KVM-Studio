@@ -1,0 +1,38 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you did, what you expected, and what happened instead. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open...
+        2. Click on...
+  - type: input
+    id: version
+    attributes:
+      label: KVM Studio version
+      description: Help > About
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: Kubuntu 26.04, Fedora 43, Windows 11...
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Error message
+      description: The text under "Details" in the application. Remove passwords and addresses you do not want to publish.
+      render: text
