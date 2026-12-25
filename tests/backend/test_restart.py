@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import http.client
 import os
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -135,3 +137,16 @@ def test_sigterm_stops_the_backend_cleanly(tmp_path: Path) -> None:
     proc.send_signal(signal.SIGTERM)
     assert proc.wait(timeout=10) == 0  # the default handler would give -SIGTERM
     backend.stop()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="signals of Unix")
+def test_a_signal_is_never_lost_whenever_it_comes() -> None:
+    """Around the start of the wait, at every moment: one that slipped by left it for ever."""
+    code = (
+        "import signal; from kvmstudio.shell.backend_process import Stop\n"
+        "Stop.PAUSE_S = 0.01\n"
+        "for i in range(400):\n"
+        "    stop = Stop(); signal.signal(signal.SIGALRM, stop._on_signal)\n"
+        "    signal.setitimer(signal.ITIMER_REAL, 1e-6 + i * 1e-7); stop.wait()\n"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True, timeout=30)  # noqa: S603

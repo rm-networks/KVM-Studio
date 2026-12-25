@@ -27,6 +27,8 @@ Stability:
 - A VM that is being cloned, backed up or copied can no longer be deleted, moved or put back
   to a snapshot meanwhile.
 - Moving a folder of the library that fails halfway is undone whole.
+- Logging out right after the start could leave KVM Studio running, with the sharing port
+  open.
 - A backup or snapshot dated in the future, after a wrong clock, no longer stops the
   schedule. A snapshot that fails is tried again ten minutes later, not at each minute.
 

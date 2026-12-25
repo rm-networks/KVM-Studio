@@ -138,6 +138,32 @@ class BackendProcess:
         self._proc = None
 
 
+class Stop:
+    """What ends the backend: its parent gone, or a signal.
+
+    A signal that comes just before the wait is only seen at the next turn of the
+    interpreter, and its handler may find the lock of the event taken by the wait it
+    interrupts. So the handler takes no lock, and the wait looks up from time to time.
+    """
+
+    PAUSE_S = 0.5
+
+    def __init__(self) -> None:
+        self._gone = threading.Event()
+        self._signalled = False
+        signal.signal(signal.SIGTERM, self._on_signal)
+
+    def _on_signal(self, *_: object) -> None:
+        self._signalled = True
+
+    def parent_gone(self) -> None:
+        self._gone.set()
+
+    def wait(self) -> None:
+        while not self._signalled and not self._gone.wait(self.PAUSE_S):
+            pass
+
+
 def _serve(config_path: Path, mode: Literal["desktop", "web"], port: int) -> int:
     # Heavy imports only here, in the child.
     from ..app import create_app
@@ -199,8 +225,7 @@ def _serve(config_path: Path, mode: Literal["desktop", "web"], port: int) -> int
     server.start()
     # Exit when the parent closes our stdin (or dies). A logout or a kill sends
     # SIGTERM: the same clean stop, the sharing port closed.
-    stop = threading.Event()
-    signal.signal(signal.SIGTERM, lambda *_: stop.set())
+    stop = Stop()
     print(f"{READY_PREFIX}{server.port}", flush=True)
 
     def watch_stdin() -> None:
@@ -208,7 +233,7 @@ def _serve(config_path: Path, mode: Literal["desktop", "web"], port: int) -> int
             while sys.stdin.read(4096):
                 pass
         finally:
-            stop.set()
+            stop.parent_gone()
 
     threading.Thread(target=watch_stdin, daemon=True).start()
     try:
