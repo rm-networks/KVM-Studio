@@ -50,6 +50,7 @@ const options = {
     { kind: "nic", id: "52:54:00:aa:bb:cc", detail: "kvmnet8", enabled: false },
   ],
   clipboard: true,
+  video: "bochs",
   reset_nvram_pending: false,
   notes: "",
 };

@@ -2789,6 +2789,103 @@
     "title": "HostProcessor",
     "type": "object"
    },
+   "HostRoom": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     },
+     "used": {
+      "title": "Used",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "used",
+     "total"
+    ],
+    "title": "HostRoom",
+    "type": "object"
+   },
+   "HostSummary": {
+    "description": "What a guest may know of the host: no path, no user, no program.",
+    "properties": {
+     "cpu_cores": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cpu Cores"
+     },
+     "cpu_model": {
+      "title": "Cpu Model",
+      "type": "string"
+     },
+     "cpu_percent": {
+      "title": "Cpu Percent",
+      "type": "number"
+     },
+     "cpus": {
+      "title": "Cpus",
+      "type": "integer"
+     },
+     "disk_total": {
+      "title": "Disk Total",
+      "type": "integer"
+     },
+     "disk_used": {
+      "title": "Disk Used",
+      "type": "integer"
+     },
+     "memory_total": {
+      "title": "Memory Total",
+      "type": "integer"
+     },
+     "memory_used": {
+      "title": "Memory Used",
+      "type": "integer"
+     },
+     "storages": {
+      "items": {
+       "$ref": "#/components/schemas/HostRoom"
+      },
+      "title": "Storages",
+      "type": "array"
+     },
+     "uptime": {
+      "title": "Uptime",
+      "type": "integer"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "version",
+     "cpu_model",
+     "cpus",
+     "cpu_cores",
+     "cpu_percent",
+     "memory_used",
+     "memory_total",
+     "disk_used",
+     "disk_total",
+     "uptime",
+     "storages"
+    ],
+    "title": "HostSummary",
+    "type": "object"
+   },
    "HostUsage": {
     "properties": {
      "cpu_percent": {
@@ -4896,6 +4993,10 @@
      "tpm": {
       "title": "Tpm",
       "type": "boolean"
+     },
+     "video": {
+      "title": "Video",
+      "type": "string"
      }
     },
     "required": [
@@ -4912,6 +5013,7 @@
      "boot_menu",
      "boot",
      "clipboard",
+     "video",
      "reset_nvram_pending",
      "notes"
     ],
@@ -5050,6 +5152,21 @@
        }
       ],
       "title": "Tpm"
+     },
+     "video": {
+      "anyOf": [
+       {
+        "enum": [
+         "virtio",
+         "bochs"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Video"
      }
     },
     "title": "OptionsChange",
@@ -15340,6 +15457,87 @@
      }
     },
     "summary": "Host",
+    "tags": [
+     "create"
+    ]
+   }
+  },
+  "/api/host/summary": {
+   "get": {
+    "operationId": "host_state_api_host_summary_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HostSummary"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Host State",
     "tags": [
      "create"
     ]

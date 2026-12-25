@@ -1500,6 +1500,12 @@
     "name": "Nom",
     "os": "Système invité",
     "osHint": "Sert aux valeurs que {{app}} propose ; le matériel n'est pas modifié.",
+    "video": "Carte graphique",
+    "videoModel": {
+      "virtio": "virtio (images entières)",
+      "bochs": "Standard"
+    },
+    "videoHint": "virtio évite les images coupées en deux quand une fenêtre bouge vite. Windows a besoin pour cela des pilotes des outils invité ; sans eux, l'écran fonctionne comme avec la carte standard.",
     "notes": "Notes",
     "autostart": "Démarrer cette machine virtuelle avec l'hôte",
     "autostartShort": "Démarre avec l'hôte",

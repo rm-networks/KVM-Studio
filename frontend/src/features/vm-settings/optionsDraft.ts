@@ -22,6 +22,7 @@ export interface OptionsDraft {
   boot_menu: boolean;
   boot: BootDevice[];
   clipboard: boolean;
+  video: string;
   notes: string;
 }
 
@@ -38,6 +39,7 @@ export function draftOf(o: VmOptions): OptionsDraft {
     boot_menu: o.boot_menu,
     boot: o.boot,
     clipboard: o.clipboard,
+    video: o.video,
     notes: o.notes,
   };
 }
@@ -64,6 +66,7 @@ export function optionsChange(o: VmOptions, d: OptionsDraft): OptionsEdit {
     change.boot = d.boot.map(({ kind, id, enabled }) => ({ kind, id, enabled }));
   }
   if (d.clipboard !== o.clipboard) change.clipboard = d.clipboard;
+  if (d.video !== o.video) change.video = d.video as OptionsEdit["video"];
   return change;
 }
 

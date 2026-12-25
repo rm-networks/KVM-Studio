@@ -23,6 +23,7 @@ DEVICES = (
     "<source network='default'/><model type='virtio'/></interface>"
     "<channel type='qemu-vdagent'><source><clipboard copypaste='yes'/></source>"
     "<target type='virtio' name='com.redhat.spice.0'/></channel>"
+    "<video><model type='bochs' vram='16384' heads='1' primary='yes'/></video>"
 )
 
 
@@ -153,6 +154,20 @@ def test_firmware_and_tpm(lib_client: TestClient, vm: libvirt.virDomain) -> None
     assert root.find("os/nvram") is None
     assert root.find("os/loader") is None
     assert root.find("devices/tpm") is None
+
+
+def test_graphics_card(lib_client: TestClient, vm: libvirt.virDomain) -> None:
+    url = f"/api/vms/{vm.UUIDString()}/options"
+    assert lib_client.get(url, headers=AUTH).json()["video"] == "bochs"
+    assert lib_client.put(url, json={"video": "virtio"}, headers=AUTH).status_code == 200
+    root = etree.fromstring(vm.XMLDesc())
+    models = [dict(m.attrib) for m in root.iterfind("devices/video/model")]
+    assert models == [{"type": "virtio", "heads": "1", "primary": "yes"}]
+    assert lib_client.get(url, headers=AUTH).json()["video"] == "virtio"
+    assert lib_client.put(url, json={"video": "qxl"}, headers=AUTH).status_code == 422
+    vm.create()
+    refused = lib_client.put(url, json={"video": "bochs"}, headers=AUTH)
+    assert refused.json()["error"]["code"] == "options.must_be_off"
 
 
 def test_secure_boot_rebuilds_the_uefi_variables() -> None:

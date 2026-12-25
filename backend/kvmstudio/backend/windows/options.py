@@ -65,6 +65,7 @@ class OptionsOf:
             boot_menu=machine.boot_menu,
             boot=boot_devices(machine),
             clipboard=machine.clipboard,
+            video=machine.video,
             notes=machine.notes,
         )
 
@@ -75,18 +76,20 @@ class OptionsOf:
         if change.profile is not None and change.profile not in PROFILES:
             raise Invalid("options.unknown_profile", "Unknown guest system")
         firmware = change.firmware or now.firmware
-        if firmware != now.firmware:
+        video = change.video or now.video
+        if firmware != now.firmware or video != now.video:
             if now.active:
                 raise Conflict(
                     "options.must_be_off", "Power off the virtual machine to change this"
                 )
-            if now.installed and not change.confirmed:
+            if firmware != now.firmware and now.installed and not change.confirmed:
                 raise Conflict(
                     "options.confirm", "This change may stop the installed system from starting"
                 )
         with self._store.edit(uuid) as machine:
             if firmware != now.firmware:
                 machine.nvram = _new_variables(machine) if firmware == "uefi" else None
+            machine.video = video
             if change.boot is not None:
                 known = {(d.kind, d.id) for d in boot_devices(machine)}
                 if known != {(k, i) for k, i, _on in change.boot}:

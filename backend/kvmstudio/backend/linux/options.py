@@ -103,6 +103,24 @@ def _clipboard(root: etree._Element) -> bool:
     return clip is not None and clip.get("copypaste") == "yes"
 
 
+def _video(root: etree._Element) -> str:
+    model = root.find("devices/video/model")
+    return model.get("type", "") if model is not None else ""
+
+
+def _set_video(root: etree._Element, wanted: str) -> None:
+    """The other model at the same place, without the memory sizes of the former one."""
+    devices = root.find("devices")
+    if devices is None:
+        raise Invalid("libvirt.invalid_config", "the VM has no devices")
+    video = devices.find("video")
+    if video is None:
+        video = etree.SubElement(devices, "video")
+    for el in (*video.findall("model"), *video.findall("driver")):
+        video.remove(el)
+    video.insert(0, etree.Element("model", type=wanted, heads="1", primary="yes"))
+
+
 def _installed(root: etree._Element) -> bool:
     for disk in root.iterfind("devices/disk[@device='disk']"):
         source = disk.find("source")
@@ -150,6 +168,7 @@ def read(xml: str, *, active: bool, autostart: bool) -> Options:
         boot_menu=menu is not None and menu.get("enable") == "yes",
         boot=boot_devices(root),
         clipboard=_clipboard(root),
+        video=_video(root),
         reset_nvram_pending=meta.get(RESET_NVRAM_KEY) == "yes",
         notes=root.findtext("description", ""),
     )
@@ -387,7 +406,8 @@ def update(conn: LibvirtConnection, uuid: str, change: OptionsChange) -> bool:
         firmware_changed = firmware != now.firmware
         secure_changed = secure != now.secure_boot
         tpm_changed = change.tpm is not None and change.tpm != now.tpm
-        if (firmware_changed or secure_changed or tpm_changed) and active:
+        video_changed = change.video is not None and change.video != now.video
+        if (firmware_changed or secure_changed or tpm_changed or video_changed) and active:
             raise Conflict("options.must_be_off", "Power off the virtual machine to change this")
         risky = firmware_changed or (tpm_changed and not change.tpm)
         if risky and now.installed and not change.confirmed:
@@ -408,6 +428,8 @@ def update(conn: LibvirtConnection, uuid: str, change: OptionsChange) -> bool:
             _set_uefi(root, secure, _nvram_for(root, dom))
         if change.tpm is not None and tpm_changed:
             _set_tpm(root, change.tpm)
+        if change.video is not None and video_changed:
+            _set_video(root, change.video)
         if change.on_reboot is not None:
             _set_text(root, "on_reboot", change.on_reboot, before="on_crash")
         if change.on_crash is not None:

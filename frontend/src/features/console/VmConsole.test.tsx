@@ -39,6 +39,7 @@ const { FakeRfb, instances } = vi.hoisted(() => {
     keys: [number, string | null, boolean][] = [];
     disconnected = false;
     keysUp = 0;
+    _display = { flip: () => undefined };
     _keyboard = { _allKeysUp: () => (this.keysUp += 1) };
 
     constructor(_target: HTMLElement, url: string, options: { wsProtocols?: string[] }) {

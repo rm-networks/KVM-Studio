@@ -71,10 +71,11 @@ def _runs(pid: str) -> bool:
 
 def test_a_console_gets_the_keys_the_window_keeps() -> None:
     import ctypes
+    import importlib
     from ctypes import wintypes
     from typing import Any
 
-    from kvmstudio.shell.keys_windows import F4, F10, KeyTaker
+    keys: Any = importlib.import_module("kvmstudio.shell.keys_windows")
 
     system: Any = ctypes
     user32 = system.windll.user32
@@ -83,7 +84,7 @@ def test_a_console_gets_the_keys_the_window_keeps() -> None:
         user32.CreateWindowExW(0, "STATIC", "keys", 0, 0, 0, 9, 9, None, None, None, None)
     )
     got: list[tuple[int, int, bool, bool]] = []
-    taker = KeyTaker(lambda *key: got.append(key))
+    taker = keys.KeyTaker(lambda *key: got.append(key))
     message = wintypes.MSG()
 
     def press(key: int, scan: int, *, alt: bool = False) -> int:
@@ -97,16 +98,16 @@ def test_a_console_gets_the_keys_the_window_keeps() -> None:
         return left
 
     try:
-        assert press(F10, 68) == 2  # the console does not have the keyboard
+        assert press(keys.F10, 68) == 2  # the console does not have the keyboard
         taker.on = True
-        assert press(F10, 68) == 0
-        assert press(F4, 62, alt=True) == 0
-        assert press(F4, 62) == 2  # without Alt it reaches the page by itself
+        assert press(keys.F10, 68) == 0
+        assert press(keys.F4, 62, alt=True) == 0
+        assert press(keys.F4, 62) == 2  # without Alt it reaches the page by itself
         assert got == [
-            (F10, 68, True, False),
-            (F10, 68, False, False),
-            (F4, 62, True, False),
-            (F4, 62, False, False),
+            (keys.F10, 68, True, False),
+            (keys.F10, 68, False, False),
+            (keys.F4, 62, True, False),
+            (keys.F4, 62, False, False),
         ]
     finally:
         taker.close()

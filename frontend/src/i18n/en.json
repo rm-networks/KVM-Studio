@@ -1500,6 +1500,12 @@
     "name": "Name",
     "os": "Guest system",
     "osHint": "Used for the defaults {{app}} suggests; the hardware is not changed.",
+    "video": "Graphics card",
+    "videoModel": {
+      "virtio": "virtio (whole pictures)",
+      "bochs": "Standard"
+    },
+    "videoHint": "virtio avoids pictures cut in two when a window moves fast. Windows needs the drivers of the guest tools for that; without them the screen works as with the standard card.",
     "notes": "Notes",
     "autostart": "Start this virtual machine with the host",
     "autostartShort": "Starts with the host",

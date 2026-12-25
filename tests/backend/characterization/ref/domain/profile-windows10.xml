@@ -102,7 +102,7 @@
       <target type="virtio" name="org.qemu.guest_agent.0"/>
     </channel>
     <video>
-      <model type="bochs" heads="1" primary="yes"/>
+      <model type="virtio" heads="1" primary="yes"/>
     </video>
     <rng model="virtio">
       <backend model="random">/dev/urandom</backend>

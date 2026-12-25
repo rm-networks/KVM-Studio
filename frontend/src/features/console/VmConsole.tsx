@@ -31,6 +31,7 @@ import {
 import { pressCombo } from "./keys";
 import { socketUrl } from "./socketUrl";
 import { isShared, subscribeViewers, useViewers } from "./viewers";
+import { repairAfterMovement } from "./wholePicture";
 import "./VmConsole.css";
 
 type Status = "connecting" | "connected" | "disconnected" | "timeout";
@@ -265,6 +266,7 @@ function openScreen(
   // where the mouse is. Nothing changes when the guest hands its pointer over.
   rfb.showDotCursor = true;
   const bridge = new ClipboardBridge(rfb, hostClipboard);
+  const stopRepair = repairAfterMovement(rfb, () => isShared(uuid));
 
   const timer = setTimeout(() => {
     setStatus((s) => (s === "connecting" ? "timeout" : s));
@@ -375,6 +377,7 @@ function openScreen(
     resizes.disconnect();
     stopAutofit();
     stopViewers();
+    stopRepair();
     unregisterConsole(uuid);
     takeKeys(false);
     screen.removeEventListener("focusin", onFocus);

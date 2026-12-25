@@ -36,6 +36,8 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 - A GNOME session on Wayland in a guest does not send its copied text to the computer:
   GNOME lets no program see the clipboard. Plasma and others do, with the guest tools.
 - The display of a Windows guest does not follow the window by itself.
+- With several people on a console and QEMU older than 11.2, a window in movement can leave
+  pieces of itself on the screen. KVM Studio cleans the picture once the movement stops.
 
 ## Networks
 

@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Literal
 
-from .profiles import DiskBus, NicModel
+from .profiles import DiskBus, NicModel, VideoModel
 
 # A full copy of every disk, or overlays reading the source's disks.
 # An archive, a folder of the same files, or the disks alone in this format.
@@ -217,6 +217,8 @@ class Options:
     boot_menu: bool
     boot: list[BootDevice] = field(default_factory=list)
     clipboard: bool = True
+    # The model of the graphics card; "" without one.
+    video: str = ""
     reset_nvram_pending: bool = False
     notes: str = ""
 
@@ -234,6 +236,7 @@ class OptionsChange:
     # Every bootable device in order; the enabled ones get a <boot order>.
     boot: list[tuple[BootKind, str, bool]] | None = None
     clipboard: bool | None = None
+    video: VideoModel | None = None
     # Changing the firmware or removing the TPM of an installed VM may leave it
     # unable to start: the interface asks first and says so here.
     confirmed: bool = False

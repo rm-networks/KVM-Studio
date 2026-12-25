@@ -28,6 +28,8 @@ const PANES: { id: Pane; icon: typeof Cpu }[] = [
 
 const DEVICE_ICON = { disk: HardDrive, cdrom: Disc3, nic: NetworkIcon } as const;
 
+const VIDEO_MODELS = ["virtio", "bochs"];
+
 interface Props {
   options: VmOptions;
   draft: OptionsDraft;
@@ -119,6 +121,24 @@ export function OptionsTab({ options, draft, onChange }: Props) {
               </select>
             </label>
             <p className="muted">{t("options.osHint")}</p>
+            <label className="settings-inline">
+              {t("options.video")}
+              <select
+                value={draft.video}
+                disabled={!off}
+                onChange={(e) => set({ video: e.target.value })}
+              >
+                {!VIDEO_MODELS.includes(options.video) && (
+                  <option value={options.video}>{options.video || "-"}</option>
+                )}
+                {VIDEO_MODELS.map((model) => (
+                  <option key={model} value={model}>
+                    {t(`options.videoModel.${model}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="muted">{t("options.videoHint")}</p>
             <label className="settings-notes">
               {t("options.notes")}
               <textarea

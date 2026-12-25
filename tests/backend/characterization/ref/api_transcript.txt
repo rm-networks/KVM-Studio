@@ -425,7 +425,8 @@ answer: {
  "profile": null,
  "reset_nvram_pending": false,
  "secure_boot": false,
- "tpm": false
+ "tpm": false,
+ "video": ""
 }
 
 ### GET /api/vms/6695eb01-f6a4-8304-79aa-97f2502e193f/display
@@ -767,7 +768,7 @@ libvirt: virConnect.defineXML[](
       <target type="virtio" name="org.qemu.guest_agent.0"/>
     </channel>
     <video>
-      <model type="bochs" heads="1" primary="yes"/>
+      <model type="virtio" heads="1" primary="yes"/>
     </video>
     <tpm model="tpm-crb">
       <backend type="emulator" version="2.0"/>
@@ -887,7 +888,7 @@ libvirt: virConnect.defineXML[](
       <target type="virtio" name="org.qemu.guest_agent.0"/>
     </channel>
     <video>
-      <model type="bochs" heads="1" primary="yes"/>
+      <model type="virtio" heads="1" primary="yes"/>
     </video>
     <rng model="virtio">
       <backend model="random">/dev/urandom</backend>
@@ -1003,7 +1004,7 @@ libvirt: virConnect.defineXML[](
       <target type="virtio" name="org.qemu.guest_agent.0"/>
     </channel>
     <video>
-      <model type="bochs" heads="1" primary="yes"/>
+      <model type="virtio" heads="1" primary="yes"/>
     </video>
     <rng model="virtio">
       <backend model="random">/dev/urandom</backend>
@@ -1554,7 +1555,8 @@ answer: {
  "profile": "linux",
  "reset_nvram_pending": false,
  "secure_boot": false,
- "tpm": false
+ "tpm": false,
+ "video": "virtio"
 }
 
 ### GET /api/vms/6513270e-269e-4d37-b2a7-4de452e6b438/display
@@ -1626,7 +1628,8 @@ answer: {
  "profile": "windows11",
  "reset_nvram_pending": false,
  "secure_boot": true,
- "tpm": true
+ "tpm": true,
+ "video": "virtio"
 }
 
 ### GET /api/vms/d23f0824-128b-4f33-8c5c-7fd0a6a3a450/display
@@ -1738,7 +1741,8 @@ answer: {
  "profile": "firewall",
  "reset_nvram_pending": false,
  "secure_boot": false,
- "tpm": false
+ "tpm": false,
+ "video": "virtio"
 }
 
 ### GET /api/vms/6b0d549b-6f03-475a-9600-a35a099950d8/display
@@ -2475,7 +2479,8 @@ answer: {
  "profile": "linux",
  "reset_nvram_pending": false,
  "secure_boot": false,
- "tpm": false
+ "tpm": false,
+ "video": "virtio"
 }
 
 ### PUT /api/vms/6513270e-269e-4d37-b2a7-4de452e6b438/options
@@ -2548,7 +2553,7 @@ answer: {
  "restart_required": false
 }
 libvirt: virConnect.defineXML[](
-<domain type="test"><name>Win11</name><uuid>d23f0824-128b-4f33-8c5c-7fd0a6a3a450</uuid><metadata><kvmstudio:vm xmlns:kvmstudio="https://github.com/rm-networks/kvm-studio/ns/1.0"><kvmstudio:folder>Lab</kvmstudio:folder><kvmstudio:profile>windows11</kvmstudio:profile><kvmstudio:library><TMP>/data/KVM-Studio/VM</kvmstudio:library></kvmstudio:vm></metadata><memory unit="KiB">4194304</memory><currentMemory unit="KiB">4194304</currentMemory><vcpu placement="static">2</vcpu><os firmware="efi"><type arch="x86_64" machine="q35">hvm</type><firmware><feature enabled="no" name="enrolled-keys"/><feature enabled="no" name="secure-boot"/></firmware><nvram><TMP>/data/KVM-Studio/VM/Lab/Win11/Win11_VARS.fd</nvram><boot dev="hd"/><boot dev="cdrom"/><bootmenu enable="yes" timeout="3000"/></os><features><acpi/><apic/><hyperv mode="custom"><relaxed state="on"/><vapic state="on"/><spinlocks state="on" retries="8191"/><vpindex state="on"/><runtime state="on"/><synic state="on"/><stimer state="on"/><reset state="on"/><frequencies state="on"/><tlbflush state="on"/><ipi state="on"/></hyperv><vmport state="off"/><smm state="on"/></features><cpu mode="host-passthrough" check="none" migratable="on"/><clock offset="localtime"><timer name="rtc" tickpolicy="catchup"/><timer name="pit" tickpolicy="delay"/><timer name="hpet" present="no"/><timer name="hypervclock" present="yes"/></clock><on_poweroff>destroy</on_poweroff><on_reboot>restart</on_reboot><on_crash>destroy</on_crash><pm><suspend-to-mem enabled="no"/><suspend-to-disk enabled="no"/></pm><devices><disk type="file" device="disk"><driver name="qemu" type="qcow2" discard="unmap"/><source file="<TMP>/data/KVM-Studio/VM/Lab/Win11/Win11.qcow2"/><target dev="sda" bus="sata"/><address type="drive" controller="0" bus="0" target="0" unit="0"/></disk><disk type="file" device="cdrom"><driver name="qemu" type="raw"/><source file="<TMP>/iso/Win11_24H2.iso"/><target dev="sdb" bus="sata"/><readonly/><address type="drive" controller="0" bus="0" target="0" unit="1"/></disk><controller type="usb" index="0" model="qemu-xhci" ports="15"/><controller type="pci" index="0" model="pcie-root"/><controller type="pci" index="1" model="pcie-root-port"/><controller type="pci" index="2" model="pcie-root-port"/><controller type="pci" index="3" model="pcie-root-port"/><controller type="pci" index="4" model="pcie-root-port"/><controller type="pci" index="5" model="pcie-root-port"/><controller type="pci" index="6" model="pcie-root-port"/><controller type="pci" index="7" model="pcie-root-port"/><controller type="pci" index="8" model="pcie-root-port"/><controller type="pci" index="9" model="pcie-root-port"/><controller type="pci" index="10" model="pcie-root-port"/><controller type="pci" index="11" model="pcie-root-port"/><controller type="pci" index="12" model="pcie-root-port"/><controller type="pci" index="13" model="pcie-root-port"/><controller type="pci" index="14" model="pcie-root-port"/><controller type="sata" index="0"/><controller type="virtio-serial" index="0"/><channel type="qemu-vdagent"><source><clipboard copypaste="yes"/><mouse mode="client"/></source><target type="virtio" name="com.redhat.spice.0"/></channel><channel type="unix"><target type="virtio" name="org.qemu.guest_agent.0"/></channel><input type="tablet" bus="usb"/><tpm model="tpm-crb"><backend type="emulator" version="2.0"/></tpm><graphics type="vnc" sharePolicy="allow-exclusive"><listen type="none"/></graphics><video><model type="bochs" vram="16384" heads="1" primary="yes"/></video><memballoon model="virtio"/><rng model="virtio"><backend model="random">/dev/urandom</backend></rng></devices></domain>
+<domain type="test"><name>Win11</name><uuid>d23f0824-128b-4f33-8c5c-7fd0a6a3a450</uuid><metadata><kvmstudio:vm xmlns:kvmstudio="https://github.com/rm-networks/kvm-studio/ns/1.0"><kvmstudio:folder>Lab</kvmstudio:folder><kvmstudio:profile>windows11</kvmstudio:profile><kvmstudio:library><TMP>/data/KVM-Studio/VM</kvmstudio:library></kvmstudio:vm></metadata><memory unit="KiB">4194304</memory><currentMemory unit="KiB">4194304</currentMemory><vcpu placement="static">2</vcpu><os firmware="efi"><type arch="x86_64" machine="q35">hvm</type><firmware><feature enabled="no" name="enrolled-keys"/><feature enabled="no" name="secure-boot"/></firmware><nvram><TMP>/data/KVM-Studio/VM/Lab/Win11/Win11_VARS.fd</nvram><boot dev="hd"/><boot dev="cdrom"/><bootmenu enable="yes" timeout="3000"/></os><features><acpi/><apic/><hyperv mode="custom"><relaxed state="on"/><vapic state="on"/><spinlocks state="on" retries="8191"/><vpindex state="on"/><runtime state="on"/><synic state="on"/><stimer state="on"/><reset state="on"/><frequencies state="on"/><tlbflush state="on"/><ipi state="on"/></hyperv><vmport state="off"/><smm state="on"/></features><cpu mode="host-passthrough" check="none" migratable="on"/><clock offset="localtime"><timer name="rtc" tickpolicy="catchup"/><timer name="pit" tickpolicy="delay"/><timer name="hpet" present="no"/><timer name="hypervclock" present="yes"/></clock><on_poweroff>destroy</on_poweroff><on_reboot>restart</on_reboot><on_crash>destroy</on_crash><pm><suspend-to-mem enabled="no"/><suspend-to-disk enabled="no"/></pm><devices><disk type="file" device="disk"><driver name="qemu" type="qcow2" discard="unmap"/><source file="<TMP>/data/KVM-Studio/VM/Lab/Win11/Win11.qcow2"/><target dev="sda" bus="sata"/><address type="drive" controller="0" bus="0" target="0" unit="0"/></disk><disk type="file" device="cdrom"><driver name="qemu" type="raw"/><source file="<TMP>/iso/Win11_24H2.iso"/><target dev="sdb" bus="sata"/><readonly/><address type="drive" controller="0" bus="0" target="0" unit="1"/></disk><controller type="usb" index="0" model="qemu-xhci" ports="15"/><controller type="pci" index="0" model="pcie-root"/><controller type="pci" index="1" model="pcie-root-port"/><controller type="pci" index="2" model="pcie-root-port"/><controller type="pci" index="3" model="pcie-root-port"/><controller type="pci" index="4" model="pcie-root-port"/><controller type="pci" index="5" model="pcie-root-port"/><controller type="pci" index="6" model="pcie-root-port"/><controller type="pci" index="7" model="pcie-root-port"/><controller type="pci" index="8" model="pcie-root-port"/><controller type="pci" index="9" model="pcie-root-port"/><controller type="pci" index="10" model="pcie-root-port"/><controller type="pci" index="11" model="pcie-root-port"/><controller type="pci" index="12" model="pcie-root-port"/><controller type="pci" index="13" model="pcie-root-port"/><controller type="pci" index="14" model="pcie-root-port"/><controller type="sata" index="0"/><controller type="virtio-serial" index="0"/><channel type="qemu-vdagent"><source><clipboard copypaste="yes"/><mouse mode="client"/></source><target type="virtio" name="com.redhat.spice.0"/></channel><channel type="unix"><target type="virtio" name="org.qemu.guest_agent.0"/></channel><input type="tablet" bus="usb"/><tpm model="tpm-crb"><backend type="emulator" version="2.0"/></tpm><graphics type="vnc" sharePolicy="allow-exclusive"><listen type="none"/></graphics><video><model type="virtio" heads="1" primary="yes"/></video><memballoon model="virtio"/><rng model="virtio"><backend model="random">/dev/urandom</backend></rng></devices></domain>
 )
 libvirt: virDomain.setMetadata[Win11](2, 
 <vm><folder>Lab</folder><profile>windows11</profile><library><TMP>/data/KVM-Studio/VM</library><reset-nvram>yes</reset-nvram></vm>
@@ -2561,7 +2566,7 @@ answer: {
  "restart_required": false
 }
 libvirt: virConnect.defineXML[](
-<domain type="test"><name>Win11</name><uuid>d23f0824-128b-4f33-8c5c-7fd0a6a3a450</uuid><metadata><kvmstudio:vm xmlns:kvmstudio="https://github.com/rm-networks/kvm-studio/ns/1.0"><kvmstudio:folder>Lab</kvmstudio:folder><kvmstudio:profile>windows11</kvmstudio:profile><kvmstudio:library><TMP>/data/KVM-Studio/VM</kvmstudio:library><kvmstudio:reset-nvram>yes</kvmstudio:reset-nvram></kvmstudio:vm></metadata><memory unit="KiB">4194304</memory><currentMemory unit="KiB">4194304</currentMemory><vcpu placement="static">2</vcpu><os firmware="efi"><type arch="x86_64" machine="q35">hvm</type><firmware><feature enabled="no" name="enrolled-keys"/><feature enabled="no" name="secure-boot"/></firmware><nvram><TMP>/data/KVM-Studio/VM/Lab/Win11/Win11_VARS.fd</nvram><boot dev="hd"/><boot dev="cdrom"/><bootmenu enable="yes" timeout="3000"/></os><features><acpi/><apic/><vmport state="off"/><smm state="on"/></features><cpu mode="host-passthrough" check="none" migratable="on"/><clock offset="utc"><timer name="rtc" tickpolicy="catchup"/><timer name="pit" tickpolicy="delay"/><timer name="hpet" present="no"/></clock><on_poweroff>destroy</on_poweroff><on_reboot>restart</on_reboot><on_crash>destroy</on_crash><pm><suspend-to-mem enabled="no"/><suspend-to-disk enabled="no"/></pm><devices><disk type="file" device="disk"><driver name="qemu" type="qcow2" discard="unmap"/><source file="<TMP>/data/KVM-Studio/VM/Lab/Win11/Win11.qcow2"/><target dev="sda" bus="sata"/><address type="drive" controller="0" bus="0" target="0" unit="0"/></disk><disk type="file" device="cdrom"><driver name="qemu" type="raw"/><source file="<TMP>/iso/Win11_24H2.iso"/><target dev="sdb" bus="sata"/><readonly/><address type="drive" controller="0" bus="0" target="0" unit="1"/></disk><controller type="usb" index="0" model="qemu-xhci" ports="15"/><controller type="pci" index="0" model="pcie-root"/><controller type="pci" index="1" model="pcie-root-port"/><controller type="pci" index="2" model="pcie-root-port"/><controller type="pci" index="3" model="pcie-root-port"/><controller type="pci" index="4" model="pcie-root-port"/><controller type="pci" index="5" model="pcie-root-port"/><controller type="pci" index="6" model="pcie-root-port"/><controller type="pci" index="7" model="pcie-root-port"/><controller type="pci" index="8" model="pcie-root-port"/><controller type="pci" index="9" model="pcie-root-port"/><controller type="pci" index="10" model="pcie-root-port"/><controller type="pci" index="11" model="pcie-root-port"/><controller type="pci" index="12" model="pcie-root-port"/><controller type="pci" index="13" model="pcie-root-port"/><controller type="pci" index="14" model="pcie-root-port"/><controller type="sata" index="0"/><controller type="virtio-serial" index="0"/><channel type="qemu-vdagent"><source><clipboard copypaste="yes"/><mouse mode="client"/></source><target type="virtio" name="com.redhat.spice.0"/></channel><channel type="unix"><target type="virtio" name="org.qemu.guest_agent.0"/></channel><input type="tablet" bus="usb"/><tpm model="tpm-crb"><backend type="emulator" version="2.0"/></tpm><graphics type="vnc" sharePolicy="allow-exclusive"><listen type="none"/></graphics><video><model type="bochs" vram="16384" heads="1" primary="yes"/></video><memballoon model="virtio"/><rng model="virtio"><backend model="random">/dev/urandom</backend></rng></devices></domain>
+<domain type="test"><name>Win11</name><uuid>d23f0824-128b-4f33-8c5c-7fd0a6a3a450</uuid><metadata><kvmstudio:vm xmlns:kvmstudio="https://github.com/rm-networks/kvm-studio/ns/1.0"><kvmstudio:folder>Lab</kvmstudio:folder><kvmstudio:profile>windows11</kvmstudio:profile><kvmstudio:library><TMP>/data/KVM-Studio/VM</kvmstudio:library><kvmstudio:reset-nvram>yes</kvmstudio:reset-nvram></kvmstudio:vm></metadata><memory unit="KiB">4194304</memory><currentMemory unit="KiB">4194304</currentMemory><vcpu placement="static">2</vcpu><os firmware="efi"><type arch="x86_64" machine="q35">hvm</type><firmware><feature enabled="no" name="enrolled-keys"/><feature enabled="no" name="secure-boot"/></firmware><nvram><TMP>/data/KVM-Studio/VM/Lab/Win11/Win11_VARS.fd</nvram><boot dev="hd"/><boot dev="cdrom"/><bootmenu enable="yes" timeout="3000"/></os><features><acpi/><apic/><vmport state="off"/><smm state="on"/></features><cpu mode="host-passthrough" check="none" migratable="on"/><clock offset="utc"><timer name="rtc" tickpolicy="catchup"/><timer name="pit" tickpolicy="delay"/><timer name="hpet" present="no"/></clock><on_poweroff>destroy</on_poweroff><on_reboot>restart</on_reboot><on_crash>destroy</on_crash><pm><suspend-to-mem enabled="no"/><suspend-to-disk enabled="no"/></pm><devices><disk type="file" device="disk"><driver name="qemu" type="qcow2" discard="unmap"/><source file="<TMP>/data/KVM-Studio/VM/Lab/Win11/Win11.qcow2"/><target dev="sda" bus="sata"/><address type="drive" controller="0" bus="0" target="0" unit="0"/></disk><disk type="file" device="cdrom"><driver name="qemu" type="raw"/><source file="<TMP>/iso/Win11_24H2.iso"/><target dev="sdb" bus="sata"/><readonly/><address type="drive" controller="0" bus="0" target="0" unit="1"/></disk><controller type="usb" index="0" model="qemu-xhci" ports="15"/><controller type="pci" index="0" model="pcie-root"/><controller type="pci" index="1" model="pcie-root-port"/><controller type="pci" index="2" model="pcie-root-port"/><controller type="pci" index="3" model="pcie-root-port"/><controller type="pci" index="4" model="pcie-root-port"/><controller type="pci" index="5" model="pcie-root-port"/><controller type="pci" index="6" model="pcie-root-port"/><controller type="pci" index="7" model="pcie-root-port"/><controller type="pci" index="8" model="pcie-root-port"/><controller type="pci" index="9" model="pcie-root-port"/><controller type="pci" index="10" model="pcie-root-port"/><controller type="pci" index="11" model="pcie-root-port"/><controller type="pci" index="12" model="pcie-root-port"/><controller type="pci" index="13" model="pcie-root-port"/><controller type="pci" index="14" model="pcie-root-port"/><controller type="sata" index="0"/><controller type="virtio-serial" index="0"/><channel type="qemu-vdagent"><source><clipboard copypaste="yes"/><mouse mode="client"/></source><target type="virtio" name="com.redhat.spice.0"/></channel><channel type="unix"><target type="virtio" name="org.qemu.guest_agent.0"/></channel><input type="tablet" bus="usb"/><tpm model="tpm-crb"><backend type="emulator" version="2.0"/></tpm><graphics type="vnc" sharePolicy="allow-exclusive"><listen type="none"/></graphics><video><model type="virtio" heads="1" primary="yes"/></video><memballoon model="virtio"/><rng model="virtio"><backend model="random">/dev/urandom</backend></rng></devices></domain>
 )
 libvirt: virDomain.setMetadata[Win11](2, 
 <vm><folder>Lab</folder><profile>linux</profile><library><TMP>/data/KVM-Studio/VM</library><reset-nvram>yes</reset-nvram></vm>
@@ -2603,7 +2608,8 @@ answer: {
  "profile": "windows10",
  "reset_nvram_pending": false,
  "secure_boot": false,
- "tpm": true
+ "tpm": true,
+ "video": "virtio"
 }
 
 ### GET /api/vms/d23f0824-128b-4f33-8c5c-7fd0a6a3a450/options
@@ -2636,7 +2642,8 @@ answer: {
  "profile": "linux",
  "reset_nvram_pending": true,
  "secure_boot": false,
- "tpm": true
+ "tpm": true,
+ "video": "virtio"
 }
 
 ### POST /api/vms/6b0d549b-6f03-475a-9600-a35a099950d8/display/vnc
@@ -4654,7 +4661,8 @@ answer: {
  "profile": "other",
  "reset_nvram_pending": false,
  "secure_boot": false,
- "tpm": false
+ "tpm": false,
+ "video": "bochs"
 }
 
 ### GET /api/vms/36f675cc-81e7-4ef5-a8e2-5d940ed90475/hardware
@@ -4712,7 +4720,8 @@ answer: {
  "profile": "windows-server",
  "reset_nvram_pending": false,
  "secure_boot": false,
- "tpm": false
+ "tpm": false,
+ "video": "virtio"
 }
 
 ### GET /api/vms/6513270e-269e-4d37-b2a7-4de452e6b438/hardware
@@ -4782,7 +4791,8 @@ answer: {
  "profile": "windows10",
  "reset_nvram_pending": false,
  "secure_boot": false,
- "tpm": true
+ "tpm": true,
+ "video": "virtio"
 }
 
 ### GET /api/vms/6695eb01-f6a4-8304-79aa-97f2502e193f/hardware
@@ -4841,7 +4851,8 @@ answer: {
  "profile": null,
  "reset_nvram_pending": false,
  "secure_boot": false,
- "tpm": false
+ "tpm": false,
+ "video": ""
 }
 
 ### GET /api/vms/6b0d549b-6f03-475a-9600-a35a099950d8/hardware
@@ -4939,7 +4950,8 @@ answer: {
  "profile": "firewall",
  "reset_nvram_pending": false,
  "secure_boot": false,
- "tpm": false
+ "tpm": false,
+ "video": "virtio"
 }
 
 ### GET /api/vms/8d116ece-1738-47d9-bd9c-172411e20b8f/hardware
@@ -4997,7 +5009,8 @@ answer: {
  "profile": "nested",
  "reset_nvram_pending": false,
  "secure_boot": false,
- "tpm": false
+ "tpm": false,
+ "video": "virtio"
 }
 
 ### GET /api/vms/907a70c3-1012-4037-b64c-e4228c38fb29/hardware
@@ -5069,7 +5082,8 @@ answer: {
  "profile": "other",
  "reset_nvram_pending": false,
  "secure_boot": false,
- "tpm": false
+ "tpm": false,
+ "video": "bochs"
 }
 
 ### GET /api/vms/90c192cf-d3ac-44af-8f21-ddb66cad4a26/hardware
@@ -5127,7 +5141,8 @@ answer: {
  "profile": "other",
  "reset_nvram_pending": false,
  "secure_boot": false,
- "tpm": false
+ "tpm": false,
+ "video": "bochs"
 }
 
 ### GET /api/vms/9531985d-5d9d-49f8-9818-e811892f902b/hardware
@@ -5185,7 +5200,8 @@ answer: {
  "profile": "windows10",
  "reset_nvram_pending": false,
  "secure_boot": false,
- "tpm": false
+ "tpm": false,
+ "video": "virtio"
 }
 
 ### GET /api/vms/d23f0824-128b-4f33-8c5c-7fd0a6a3a450/hardware
@@ -5243,5 +5259,6 @@ answer: {
  "profile": "linux",
  "reset_nvram_pending": true,
  "secure_boot": false,
- "tpm": true
+ "tpm": true,
+ "video": "virtio"
 }

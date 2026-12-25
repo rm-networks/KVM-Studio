@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 from ..backend import types as model
+from ..backend.profiles import VideoModel
 from ..backend.types import BootKind, CrashAction, Firmware, RebootAction
 from ..context import Context
 
@@ -34,6 +35,7 @@ class Options(BaseModel):
     boot_menu: bool
     boot: list[BootDevice]
     clipboard: bool
+    video: str
     reset_nvram_pending: bool
     notes: str
 
@@ -55,6 +57,7 @@ class OptionsChange(BaseModel):
     boot_menu: bool | None = None
     boot: list[BootEntry] | None = None
     clipboard: bool | None = None
+    video: VideoModel | None = None
     confirmed: bool = False
 
 

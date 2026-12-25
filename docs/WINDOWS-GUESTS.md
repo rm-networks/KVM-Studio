@@ -25,7 +25,7 @@ The assistant's Windows 10, Windows 11 and Windows Server profiles produce:
 | Pointer | USB tablet (absolute), and the mouse of the QEMU vdagent channel once the guest tools run |
 | Disk | SATA, so that Windows setup finds it without drivers |
 | Network | e1000e, same reason |
-| Display | `bochs` |
+| Display | `virtio` since 1.2.5, `bochs` before |
 | Firmware | UEFI; Secure Boot for 11 and Server, TPM 2.0 for 11 |
 
 Since 1.1.3, `tlbflush` and `ipi` are added: Windows then flushes the TLB of
@@ -44,8 +44,21 @@ tablet and e1000e card. Differences:
 | `evmcs` | on | off | Intel hosts only; helps when Windows runs Hyper-V itself (VBS, WSL 2). Not set by default because it depends on the host CPU. |
 | `avic` | on | off | AMD hosts only. Same reason. |
 | `reset` | off | on | Lets Windows reset the VM through Hyper-V; harmless. |
-| Video | `bochs` (11), `vga` (10, 2022) | `bochs` | |
+| Video | `bochs` (11), `vga` (10, 2022) | `virtio` since 1.2.5 | See below. |
 | CPU topology | none | none | See below. |
+
+## Graphics card
+
+With `bochs`, QEMU reads the memory of the screen while Windows writes in it: a window
+moved fast shows cut in two, half at its old place. With `virtio` and its driver, Windows
+hands over whole pictures. Measured on Windows 10 with a window in constant movement, at
+the output of QEMU: 67 to 69 % of the pictures were cut with `bochs`, 3 % with `virtio`,
+at the same rate (about 30 pictures a second).
+
+The driver comes with the guest tools of KVM Studio. Without it, Windows starts and shows
+its screen through its basic driver. A VM made before 1.2.5 keeps its card: with the VM
+off, change it in Settings > Options > General > Graphics card, after the guest tools are
+installed.
 
 ## CPU topology: check it first
 

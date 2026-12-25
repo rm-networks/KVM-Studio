@@ -13,6 +13,10 @@ from typing import Literal
 Family = Literal["windows", "linux", "bsd", "other"]
 DiskBus = Literal["virtio", "scsi", "sata", "nvme", "ide"]
 NicModel = Literal["virtio", "e1000e", "rtl8139", "vmxnet3"]
+# bochs: a plain screen memory, read while the guest writes to it, so a picture
+# may come out cut in two. virtio: whole pictures, once the guest has the driver;
+# until then Windows uses it as a plain screen.
+VideoModel = Literal["virtio", "bochs"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,7 +34,7 @@ class Profile:
     tpm: bool
     serial: bool
     nested: bool
-    video: Literal["virtio", "bochs"]
+    video: VideoModel
     # Matched against the ISO file name to guess the profile.
     iso_hint: str
 
@@ -39,11 +43,11 @@ PROFILES: dict[str, Profile] = {
     p.id: p
     for p in [
         Profile("windows11", "windows", 4096, 2, 64, "sata", "e1000e", 1, True, True, True,
-                False, False, "bochs", r"win(dows)?[ _-]?11"),
+                False, False, "virtio", r"win(dows)?[ _-]?11"),
         Profile("windows10", "windows", 4096, 2, 64, "sata", "e1000e", 1, True, False, False,
-                False, False, "bochs", r"win(dows)?[ _-]?10"),
+                False, False, "virtio", r"win(dows)?[ _-]?10"),
         Profile("windows-server", "windows", 4096, 2, 64, "sata", "e1000e", 1, True, True, False,
-                False, False, "bochs", r"server|srv20\d\d|ws20\d\d"),
+                False, False, "virtio", r"server|srv20\d\d|ws20\d\d"),
         Profile("linux", "linux", 2048, 2, 25, "virtio", "virtio", 1, True, False, False,
                 False, False, "virtio",
                 r"debian|ubuntu|fedora|rhel|rocky|alma|centos|mint|kali|arch|opensuse|linux"),

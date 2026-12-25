@@ -628,6 +628,7 @@ class FakeOptions:
             tpm=False,
             boot_menu=False,
             boot=boot,
+            video="bochs",
             notes=vm.notes,
         )
 

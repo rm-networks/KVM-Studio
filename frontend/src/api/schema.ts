@@ -5821,6 +5821,8 @@ export interface components {
       boot: components["schemas"]["BootDevice"][];
       /** Clipboard */
       clipboard: boolean;
+      /** Video */
+      video: string;
       /** Reset Nvram Pending */
       reset_nvram_pending: boolean;
       /** Notes */
@@ -5848,6 +5850,8 @@ export interface components {
       boot?: components["schemas"]["BootEntry"][] | null;
       /** Clipboard */
       clipboard?: boolean | null;
+      /** Video */
+      video?: ("virtio" | "bochs") | null;
       /**
        * Confirmed
        * @default false
