@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.2.5 (2026-12-25)
+
+Bridged networks on Windows, keys and picture of the console, and the state of a KVM
+Studio on another computer.
+
+New:
+
+- The KVM Studio of another computer has a page like the servers: processor, memory, disk,
+  room for its VMs, version and uptime. It has to be in 1.2.5 too.
+- Graphics card of a VM, in Settings > Options > General: virtio, or the standard one.
+- Shift+F10 in the Hotkeys menu, for the command prompt of Windows setup.
+- A right click on the empty part of the library offers a new VM or a connection.
+
+Better:
+
+- A window moved fast in a Windows VM is no longer cut in two: new Windows VMs get the
+  virtio graphics card. For those you have, install the guest tools, shut the VM down,
+  then choose virtio in its settings.
+- Sizes are written the same way everywhere, in GB, or in GiB if you prefer.
+- The tab bar stays hidden until you show it in the Preferences.
+- Networks are listed with their type, and errors that repeat are grouped and can be copied.
+
+Fixed:
+
+- On Windows, no VM could be created on a bridged network, or moved to one: "network not
+  found". Renaming a network now also changes the VMs and port forwards that use it.
+- On Windows, Shift+F10 did not reach the VM and left Shift down in it, and Alt+F4 closed
+  KVM Studio instead of the window in the VM.
+- Ctrl and Alt could stay down in a VM after Ctrl+Alt gave the keyboard back.
+- With several people on a console, a moving window left pieces of itself on the screen.
+- The storages of a Proxmox VE server changed places at each refresh.
+
 ## 1.2.4 (2026-12-24)
 
 Systems that install themselves, and work that survives the end of KVM Studio.

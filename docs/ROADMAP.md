@@ -147,6 +147,12 @@ Easy Install (F-26), network diagnosis (F-78), copy and paste out of a Wayland s
 copies taken up after KVM Studio was closed (F-124), backups and snapshots while it is
 closed, servers in folders (F-125), title bar of the theme on Windows.
 
+## 1.2.5: done
+
+Bridged networks on Windows, renaming a network as a whole, the keys Windows kept for
+itself, whole pictures while a window moves (F-54, F-60), summary page of another KVM
+Studio (F-116).
+
 ## Next
 
 In this order:

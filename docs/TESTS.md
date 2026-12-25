@@ -1,4 +1,4 @@
-# Tests of 1.2.4
+# Tests of 1.2.5
 
 What was tested, how, and what was not. Two kinds of tests are told apart:
 
@@ -18,6 +18,18 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Windows Server 2025 | the machine of the CI |
 | Guests | Debian 13 with Plasma, Ubuntu Server 26.04.1, Windows 11 24H2 and Windows Server 2025 (evaluation) |
 | Two computers with KVM Studio | Debian 13, system libvirt with AppArmor, as VMs of the Proxmox VE server |
+
+## Real tests of 1.2.5
+
+| Test | Result |
+| --- | --- |
+| Bridged network on Windows 10 with Npcap: a VM created on it, then moved to it, then the network renamed | refused by 1.2.4 with "network not found"; the VM now gets an address from the real network, before and after the new name. NAT and host-only too. The VMs started from the network, without a system |
+| Keys on Windows 10, to a Debian guest that writes down what it gets | F10, Shift+F10, Alt+F4 and Alt+Space reach the guest, from the keyboard and from Hotkeys; Alt+Tab, Ctrl+Esc and the Windows key stay with this computer; no key stays down |
+| A window in constant movement in a Windows 10 guest, each picture compared at the output of QEMU and in the console, 1 and 2 people | standard card: 67 to 73 % of the pictures cut in two, already at the output of QEMU. virtio: 1 to 3 %, at the same rate |
+| The same in a Debian guest with Plasma and virtio, 1 person, scaling, console resized and guest resolution changed meanwhile | no broken picture |
+| The same with 3 people, QEMU 11.1.3 | more than a quarter of the screen could stay wrong after the movement; nothing wrong left after any of 12 stops with the repair. During the movement, pieces can still show |
+| Console on Windows 10 taken out of full screen while its text scrolls | the last picture is right |
+| Page of another KVM Studio, from Windows 10 to Debian 13 over HTTPS | in 1.2.4 it says that the other one is too old; in 1.2.5 it shows processor, memory, disks and uptime |
 
 ## Real tests of 1.2.4
 
@@ -102,12 +114,15 @@ hardware. No graphics card was given to a VM.
 
 ## Not tested for real
 
+- In 1.2.5, Shift+F10 in the real setup of Windows 11, and a network card without a link
+  during that setup, which could not be reproduced.
+
 - A graphics card given to a VM, and a real USB device other than storage.
 - The title bar and the display through OpenGL on Windows, on a real screen with a real
   graphics card: only that the settings are passed on.
 - Npcap over a real network card.
 - KVM Studio on Windows 11: only Windows 10 and Windows Server 2025 were.
-- In 1.2.4, a copy from this computer to Proxmox VE: the disk of the test server was full.
+- A copy from this computer to Proxmox VE: the disk of the test server was full.
 - Copy and paste out of Sway or another Wayland session than Plasma.
 - Clusters of Proxmox VE with several nodes, and versions older than 9.
 - ESXi 7 and 8, and a host under the free licence.
