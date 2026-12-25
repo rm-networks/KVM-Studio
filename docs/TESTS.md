@@ -36,6 +36,10 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Backup to a disk that fills up | refused with the reason, nothing left behind |
 | Folder of the state of KVM Studio on a full disk, during a clone | the clone ends well |
 | libvirt restarted, then stopped for 12 s, during a clone, and a VM running | the task ends, the VM still runs, the list comes back by itself |
+| VM deleted, or backed up a second time, during its backup | refused with the reason; powered off meanwhile, its backup ends and is identical to the disk |
+| Setup of 1.2.7 on Windows 11 with 1.2.6 there | upgraded |
+| Windows 11: KVM Studio killed during the backup of a running VM | a first run showed that the next backup was refused until the VM was off: fixed. The earlier backup is there, nothing half made is left, and the next backup works with the VM still running |
+| Windows 11: that backup restored | UEFI variables identical, the VM starts |
 
 ## Real tests of 1.2.6
 
