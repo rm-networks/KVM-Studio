@@ -45,6 +45,20 @@ en.EraseData=Erase the data of %1
 fr.EraseData=Effacer les données de %1
 en.Kept=The virtual machines and the settings are kept. To delete them, use "Erase the data of %1" in the Start menu first.%n%nRemove %1?
 fr.Kept=Les machines virtuelles et les réglages sont conservés. Pour les supprimer, utilisez d'abord « Effacer les données de %1 » dans le menu Démarrer.%n%nRetirer %1 ?
+en.Already=%1 is already installed
+fr.Already=%1 est déjà installé
+en.AlreadyWhat=Version %1 is on this computer, this setup is version %2. What do you want to do?
+fr.AlreadyWhat=La version %1 est sur cet ordinateur, ce programme installe la version %2. Que voulez-vous faire ?
+en.AlreadyNewer=Version %1 is on this computer, newer than this setup (%2). It cannot be replaced by an older one.
+fr.AlreadyNewer=La version %1 est sur cet ordinateur, plus récente que ce programme (%2). Une version plus ancienne ne peut pas la remplacer.
+en.AlreadyKept=The virtual machines and the settings are kept in every case.
+fr.AlreadyKept=Les machines virtuelles et les réglages sont conservés dans tous les cas.
+en.Upgrade=Upgrade to version %1
+fr.Upgrade=Mettre à jour vers la version %1
+en.Repair=Repair: put every file of the application back
+fr.Repair=Réparer : remettre en place tous les fichiers de l'application
+en.Remove=Uninstall
+fr.Remove=Désinstaller
 
 [Tasks]
 Name: "hypervisor"; Description: "{cm:Hypervisor}"; Check: HypervisorOff
@@ -80,6 +94,72 @@ Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /F /TN ""{#AppName}"""; Fla
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "kvm-studio"; Flags: uninsdeletevalue dontcreatekey
 
 [Code]
+const
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{00948D65-F883-4C4C-A78A-8FE943696BAC}_is1';
+
+var
+  // Shown only when the application is there already.
+  Already: TInputOptionWizardPage;
+  Leaving: Boolean;
+
+procedure InitializeWizard;
+var
+  Version, What: String;
+  Installed, Ours: Int64;
+  Order: Integer;
+begin
+  if not RegQueryStringValue(HKLM, UninstallKey, 'DisplayVersion', Version) then
+    Exit;
+  Order := 1;
+  if StrToVersion(Version, Installed) and StrToVersion('{#AppVersion}', Ours) then
+    Order := ComparePackedVersion(Ours, Installed);
+  What := 'AlreadyWhat';
+  if Order < 0 then
+    What := 'AlreadyNewer';
+  Already := CreateInputOptionPage(wpWelcome, FmtMessage(CustomMessage('Already'), ['{#AppName}']), '',
+    FmtMessage(CustomMessage(What), [Version, '{#AppVersion}']) + #13#10#13#10 + CustomMessage('AlreadyKept'), True, False);
+  if Order > 0 then
+    Already.Add(FmtMessage(CustomMessage('Upgrade'), ['{#AppVersion}']))
+  else if Order = 0 then
+    Already.Add(CustomMessage('Repair'));
+  Already.Add(CustomMessage('Remove'));
+  Already.SelectedValueIndex := 0;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := False;
+  if Already <> nil then
+    // A silent setup installs, as it always did; the licence was accepted before.
+    Result := (PageID = wpLicense) or ((PageID = Already.ID) and WizardSilent);
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  Uninstaller: String;
+  Code: Integer;
+begin
+  Result := True;
+  if (Already = nil) or (CurPageID <> Already.ID) then
+    Exit;
+  // Uninstall is the last choice.
+  if Already.SelectedValueIndex <> Already.CheckListBox.Items.Count - 1 then
+    Exit;
+  Result := False;
+  if RegQueryStringValue(HKLM, UninstallKey, 'UninstallString', Uninstaller) and
+     Exec(RemoveQuotes(Uninstaller), '', '', SW_SHOW, ewNoWait, Code) then begin
+    Leaving := True;
+    WizardForm.Close;
+  end else
+    MsgBox(SysErrorMessage(Code), mbError, MB_OK);
+end;
+
+procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
+begin
+  // The uninstaller took over: nothing to confirm here.
+  Confirm := Confirm and not Leaving;
+end;
+
 function WHvGetCapability(Code: Cardinal; var Present: Cardinal; Size: Cardinal; var Written: Cardinal): HResult;
   external 'WHvGetCapability@{sys}\WinHvPlatform.dll stdcall delayload setuponly';
 
