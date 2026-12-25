@@ -102,6 +102,16 @@ def test_what_keeps_a_virtual_network_from_working(backend: FakeBackend) -> None
     assert "net.wifi" in problems(backend)
 
 
+def test_a_computer_that_does_not_list_its_cards(
+    backend: FakeBackend, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def missing() -> list[HostCard]:
+        raise Unsupported("net.needs_npcap", "Npcap is not installed")
+
+    monkeypatch.setattr(backend.networks, "host_cards", missing)
+    assert any(f.code == "net.ok" and f.about == "Lab" for f in net_check.diagnose(backend))
+
+
 def test_a_computer_is_reached(backend: FakeBackend, names: dict[str, str]) -> None:
     names |= {"nas.lan": "127.0.0.1", "10.9.9.9": "10.9.9.9"}
     backend.state.answers["127.0.0.1"] = 0.1

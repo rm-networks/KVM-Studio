@@ -17,7 +17,8 @@ from dataclasses import dataclass
 from typing import Literal
 
 from ..backend import Backend, BackendError
-from ..backend.types import HostNetwork, NetworkInfo
+from ..backend.errors import Unsupported
+from ..backend.types import HostCard, HostNetwork, NetworkInfo
 from ..errors import ApiException
 from .network_map import MappedVm, network_map
 
@@ -64,10 +65,19 @@ def diagnose(backend: Backend, host: str = "", port: int | None = None) -> list[
         return [finding for part in parts for finding in part.result()]
 
 
+def _host_cards(backend: Backend) -> list[HostCard] | None:
+    """None when they cannot be listed: Windows takes Npcap for that, which few computers have."""
+    try:
+        return backend.networks.host_cards()
+    except Unsupported:
+        return None
+
+
 def _cards(backend: Backend, state: HostNetwork) -> list[Finding]:
     addresses = {name: str(address) for name, address in state.addresses}
     found = []
-    for card in backend.networks.host_cards():
+    cards = _host_cards(backend)
+    for card in cards or []:
         name = card.description or card.name
         if not card.connected:
             found.append(Finding("host", "info", "card.off", name))
@@ -75,7 +85,7 @@ def _cards(backend: Backend, state: HostNetwork) -> list[Finding]:
             found.append(Finding("host", "ok", "card.on", name, addresses[card.name]))
         else:
             found.append(Finding("host", "warn", "card.no_address", name))
-    if not any(f.status == "ok" for f in found) and not state.gateway:
+    if cards is not None and not any(f.status == "ok" for f in found) and not state.gateway:
         found.append(Finding("host", "fail", "card.none"))
     return found
 
@@ -140,7 +150,7 @@ def _port(address: str, port: int) -> Finding:
 
 def _networks(backend: Backend, state: HostNetwork) -> list[Finding]:
     networks, vms = network_map(backend)
-    cards = {card.name: card for card in backend.networks.host_cards()}
+    cards = {card.name: card for card in _host_cards(backend) or []}
     ours = {n.bridge for n in networks if n.bridge}
     others = [(name, a.network) for name, a in state.addresses if name not in ours]
     here = {name: str(a.ip) for name, a in state.addresses}
