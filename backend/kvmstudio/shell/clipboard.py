@@ -36,6 +36,12 @@ FILE_TYPES = {
 }
 
 
+def _is_maximized(window: Any) -> bool:
+    if sys.platform == "win32":
+        return str(window.WindowState) == "Maximized"
+    return bool(window.isMaximized())
+
+
 class DesktopApi:
     """Object handed to pywebview as js_api: every public method is callable from JS."""
 
@@ -44,6 +50,8 @@ class DesktopApi:
         self._window: Any = None
         # pywebview only toggles: remember the state to set it.
         self._fullscreen = False
+        # How the window was before: pywebview leaves full screen for a plain one.
+        self._maximized = False
         # The page asks what to do with running VMs before the window closes.
         self._close_guarded = False
         self._close_allowed = False
@@ -56,9 +64,14 @@ class DesktopApi:
 
     def toggle_fullscreen(self) -> None:
         """The page's own Fullscreen API is not honoured by the embedded engine."""
-        if self._window is not None:
-            self._window.toggle_fullscreen()
-            self._fullscreen = not self._fullscreen
+        if self._window is None:
+            return
+        if not self._fullscreen:
+            self._maximized = _is_maximized(self._window.native)
+        self._window.toggle_fullscreen()
+        self._fullscreen = not self._fullscreen
+        if not self._fullscreen and self._maximized:
+            self._window.maximize()
 
     def set_fullscreen(self, on: bool) -> bool:
         """Full screen on or off for the console; returns the state before."""

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -109,9 +110,14 @@ def test_desktop_api_opens_only_https_links(monkeypatch: pytest.MonkeyPatch) -> 
 def test_set_fullscreen_remembers_the_state() -> None:
     class Window:
         toggles = 0
+        maximized = 0
+        native = SimpleNamespace(isMaximized=lambda: False, WindowState="Normal")
 
         def toggle_fullscreen(self) -> None:
             self.toggles += 1
+
+        def maximize(self) -> None:
+            self.maximized += 1
 
     api = DesktopApi(FakeClipboard())
     window = Window()
@@ -122,6 +128,12 @@ def test_set_fullscreen_remembers_the_state() -> None:
     api.toggle_fullscreen()
     assert api.set_fullscreen(False) is False
     assert window.toggles == 2
+    assert window.maximized == 0
+    # It takes its whole screen again when it did before.
+    window.native = SimpleNamespace(isMaximized=lambda: True, WindowState="Maximized")
+    api.toggle_fullscreen()
+    api.toggle_fullscreen()
+    assert window.maximized == 1
 
 
 def test_closing_waits_for_the_page_once() -> None:
