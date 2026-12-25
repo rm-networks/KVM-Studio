@@ -148,7 +148,7 @@ describe("LAN sharing", () => {
         vms: ["u1"],
       }),
     );
-    expect(await screen.findByText("1 machine virtuelle…")).toBeTruthy();
+    expect(await screen.findByText("1 VM…")).toBeTruthy();
     // Removing asks first.
     fireEvent.click(await screen.findByRole("button", { name: "Supprimer…" }));
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);

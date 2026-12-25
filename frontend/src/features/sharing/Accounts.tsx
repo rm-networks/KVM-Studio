@@ -6,6 +6,8 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useNotifier } from "../../components/notifier";
 import { AccountVms } from "./AccountVms";
 
+import "./Accounts.css";
+
 const NAME = /^[a-z0-9][a-z0-9._-]{0,31}$/;
 const MIN_PASSWORD = 8;
 
@@ -61,42 +63,34 @@ export function Accounts({ accounts, onChange }: Props) {
     <fieldset className="group prefs-indent">
       <legend>{t("sharing.accounts")}</legend>
       {accounts.length > 0 && (
-        <table className="table table-controls">
-          <tbody>
-            {accounts.map((a) => (
-              <tr key={a.name}>
-                <td>{a.name}</td>
-                <td>
-                  <select
-                    aria-label={t("sharing.roleOf", { name: a.name })}
-                    value={a.role}
-                    disabled={busy}
-                    onChange={(e) =>
-                      void save(a.name, { role: e.target.value as Role }).catch(() => undefined)
-                    }
-                  >
-                    {roles}
-                  </select>
-                </td>
-                <td>
-                  <button
-                    type="button"
-                    className="button"
-                    aria-label={t("sharing.vmsOf", { name: a.name })}
-                    onClick={() => setChoosing(a)}
-                  >
-                    {a.vms ? t("sharing.vms", { count: a.vms.length }) : t("sharing.allVms")}
-                  </button>
-                </td>
-                <td>
-                  <button type="button" className="button" onClick={() => setRemoving(a.name)}>
-                    {t("sharing.remove")}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ul className="account-list">
+          {accounts.map((a) => (
+            <li key={a.name}>
+              <span>{a.name}</span>
+              <button type="button" className="button" onClick={() => setRemoving(a.name)}>
+                {t("sharing.remove")}
+              </button>
+              <select
+                aria-label={t("sharing.roleOf", { name: a.name })}
+                value={a.role}
+                disabled={busy}
+                onChange={(e) =>
+                  void save(a.name, { role: e.target.value as Role }).catch(() => undefined)
+                }
+              >
+                {roles}
+              </select>
+              <button
+                type="button"
+                className="button"
+                aria-label={t("sharing.vmsOf", { name: a.name })}
+                onClick={() => setChoosing(a)}
+              >
+                {a.vms ? t("sharing.vms", { count: a.vms.length }) : t("sharing.everyVm")}
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
       <label className="prefs-field prefs-inline">
         <span>{t("sharing.name")}</span>
