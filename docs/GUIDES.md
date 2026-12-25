@@ -204,7 +204,7 @@ Machines follows that order, Shut Down the Machines follows it backwards.
 | What you see | What to do |
 | --- | --- |
 | "Permission denied" when a VM starts (Linux) | KVM Studio opens the way through your own folders by itself. If the disk is under a folder of another account, give QEMU the right to go through it: `sudo setfacl -m u:qemu:x <folder>` (`libvirt-qemu` on Debian and Ubuntu). |
-| No VM can be created, "not in the libvirt group" | Accept the first-run assistant's offer, then log out of the session and in again. |
+| No VM can be created, "not in the libvirt group" | Help > Check This Computer, then Repair. |
 | VMs are very slow | Turn on VT-x or AMD-V in the firmware of the computer. On Windows, turn on Windows Hypervisor Platform. |
 | No network in the VMs (Linux with Docker) | Docker blocks forwarded traffic. KVM Studio reports it and changes nothing: allow the `kvmnet` bridges in the `DOCKER-USER` chain. |
 | Copy and paste does not leave a Linux VM | In a Wayland session, install the guest tools again (VM > Install Guest Tools), then log out and in: they bring what is missing since 1.2.4. GNOME does not allow it: use an X11 session there. |

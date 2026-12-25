@@ -135,9 +135,10 @@ sudo apt install ./kvm-studio_*.deb
 ```
 
 The files are the same as in the .rpm; QEMU runs as `libvirt-qemu` instead of
-`qemu`, which the helper finds by itself. Add your account to the `libvirt`
-group (the first-run assistant offers it), then log in again. On Ubuntu, ufw
-is used for the LAN sharing port when firewalld is not running.
+`qemu`, which the helper finds by itself. The first-run assistant offers to
+give your account access to libvirt, which works at once; later, it is in Help >
+Check This Computer. On Ubuntu, ufw is used for the LAN sharing port when
+firewalld is not running.
 
 `sudo apt remove kvm-studio` keeps the settings and `/etc/kvm-studio`;
 `sudo apt purge kvm-studio` removes them too. VMs and networks stay unless
@@ -151,16 +152,8 @@ The releases also carry a `.pkg.tar.zst`:
 sudo pacman -U ./kvm-studio-*.pkg.tar.zst
 ```
 
-Arch starts no service by itself. Turn libvirt on, and give your account access to it
-(the first-run assistant offers the second), then log in again:
-
-```bash
-sudo systemctl enable --now libvirtd.socket
-```
-
-```bash
-sudo usermod -aG libvirt "$USER"
-```
+Arch starts no service by itself: at the first start, Help > Check This Computer, then
+Repair, turns libvirt on and gives your account access to it.
 
 The firmware Arch packages holds no Secure Boot keys: untick Secure Boot when you create
 a VM.

@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.2.6 (2026-12-25)
+
+libvirt repaired from the application, more of Proxmox VE in the library, and a Windows
+setup that upgrades, repairs or uninstalls.
+
+New:
+
+- Help > Check This Computer says what is missing to run VMs and repairs the access to
+  libvirt: it starts the service and lets your account use it at once, without logging out.
+  The same button comes with the error when libvirt cannot be reached.
+- The setup for Windows sees a version already there and asks: upgrade, repair or uninstall.
+- Help > Report a Bug and Request a Feature open the right form on GitHub.
+- A name of your choice for a server or another KVM Studio, when you connect or from its
+  menu.
+- Tags of the VMs of Proxmox VE, in the colours of the server.
+- A padlock on the VMs that are being cloned, backed up or copied, on this computer and on
+  Proxmox VE, with the reason.
+- The full clone of a VM or template of Proxmox VE asks for its number, storage and pool.
+- The tasks of a server show how far they are, those under way first.
+
+Fixed:
+
+- On Debian, Ubuntu and Kubuntu, the first start could not reach libvirt ("Permission
+  denied") until the session was opened again, and the message named a service that these
+  systems do not have.
+- Without libvirt, the servers and the menus that do not need it work.
+- Cancelling the clone of a remote VM now stops it on the server too.
+- A window that filled the screen fills it again after full screen.
+- Signing in to a server again no longer moves it to the end of the list.
+
 ## 1.2.5 (2026-12-25)
 
 Bridged networks on Windows, keys and picture of the console, and the state of a KVM

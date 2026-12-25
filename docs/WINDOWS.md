@@ -34,8 +34,10 @@ first-run assistant says whether it is active and can turn it on later. If it
 stays inactive after a restart, turn on Intel VT-x or AMD-V in the firmware
 settings of the computer.
 
-An update is the new installer run over the old one. Shut the VMs down and
-close KVM Studio first: the installer refuses to replace programs in use.
+The installer sees a KVM Studio already there and asks what to do: upgrade it, repair it
+when both are the same version, or uninstall it. VMs and settings are kept in every case.
+Shut the VMs down and close KVM Studio first: the installer refuses to replace programs in
+use.
 
 ## What differs from Linux
 

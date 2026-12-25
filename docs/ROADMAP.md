@@ -153,6 +153,11 @@ Bridged networks on Windows, renaming a network as a whole, the keys Windows kep
 itself, whole pictures while a window moves (F-54, F-60), summary page of another KVM
 Studio (F-116).
 
+## 1.2.6: done
+
+Check and repair of libvirt (F-98), upgrade, repair or uninstall in the setup for Windows,
+display names, tags, locks and progress of the tasks of the servers (F-111).
+
 ## Next
 
 In this order:

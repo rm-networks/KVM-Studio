@@ -20,6 +20,9 @@ this computer. Each has its own connector and shows only what it can do.
 | Pools, users, permissions | yes | no | no |
 | Files of a running VM | yes, with the guest agent | no | no |
 
+A server goes by its address, or by the display name given when connecting or with
+Rename in its menu. The Tasks tab shows what runs on it, with its progress.
+
 ## Signing in
 
 The certificate of a server is checked before the password leaves this
@@ -52,6 +55,11 @@ server does not answer, its last known VMs stay in the library, greyed out.
 - **Access.** Pools, users of the `pve` realm and roles given to users. Neither
   root nor the account you are signed in with can be changed from there. Groups,
   custom roles, tokens and other realms stay in the web interface.
+- **Tags** show as dots in the library, in the colours set in the options of the
+  datacenter, with their names on the page of the VM. They are changed on the server.
+- **A padlock** marks a VM held by a task: clone, backup, snapshot, migration...
+- **Cloning.** A full clone takes a number, a storage and a pool, or leaves them to the
+  server. A linked clone stays on the storage of its template.
 - **Containers** are listed with a cube: power, terminal, snapshots, removal.
   They are created and set up in the web interface of the server.
 - Clusters: each node is chosen at the top of the server's tab. Live migration
