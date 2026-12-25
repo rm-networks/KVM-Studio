@@ -154,11 +154,13 @@ def ubuntu(answers: Answers) -> dict[str, str]:
 
 
 # What its installer is told when it reaches the Internet: until then it makes do with its CD,
-# rather than ask what to do of a network that leads nowhere.
+# rather than ask what to do of a network that leads nowhere. A busy computer answers late:
+# without the second try, the guest agent was missing.
 _DEBIAN_ONLINE = (
+    "for try in 1 2 3; do "
     "if wget -q -T 20 -O /dev/null http://deb.debian.org/debian/dists/stable/Release; then "
     "debconf-set netcfg/dhcp_options 'Retry network autoconfiguration'; "
-    "debconf-set pkgsel/include '{packages}'; fi"
+    "debconf-set pkgsel/include '{packages}'; break; fi; sleep 10; done"
 )
 
 
@@ -181,6 +183,7 @@ def debian(answers: Answers, *, network: bool) -> str:
         "netcfg/get_hostname": ("string", answers.computer.lower()),
         "netcfg/get_domain": ("string", ""),
         # No answer from a DHCP server: it goes on with what the CD holds.
+        "netcfg/dhcp_timeout": ("string", "60"),
         "netcfg/dhcp_failed": ("note", ""),
         "netcfg/no_default_route": ("boolean", "true"),
         "netcfg/get_nameservers": ("string", ""),

@@ -84,7 +84,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Install system packages
-        run: sudo apt-get update && sudo apt-get install -y python3-libvirt python3-venv
+        run: sudo apt-get update && sudo apt-get install -y python3-libvirt python3-venv qemu-utils
 
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
