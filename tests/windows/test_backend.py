@@ -142,6 +142,29 @@ def test_a_running_vm_takes_no_snapshot(backend: WindowsBackend, config: Config)
     assert err.value.code == "snapshot.power_off_first"
 
 
+def test_a_copy_cut_by_the_end_of_kvm_studio_does_not_stop_the_next_one(
+    backend: WindowsBackend, config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(live_space, "KEEP_FREE", 0)
+    uuid = backend.creation.create(config, new_vm("cut"))
+    backend.vms.power(uuid, "start")
+    with monkeypatch.context() as killed:  # QEMU is told nothing, as after a kill
+        killed.setattr(live_copy, "_let_go", lambda *_: None)
+        killed.setattr(live_copy, "_follow", lambda *_: (_ for _ in ()).throw(Cancelled()))
+        with pytest.raises(Cancelled):
+            backend.creation.prepare_export(uuid, tmp_path / "a.ova", live=True)(
+                Task("t", "backup")
+            )
+    held = backend._runtime.execute(uuid, "query-named-block-nodes")
+    assert any(n["node-name"] == "copy-0" for n in held)
+    backend._runtime.close()
+    backend._runtime.find_running()
+    held = backend._runtime.execute(uuid, "query-named-block-nodes")
+    assert not any(n["node-name"] == "copy-0" for n in held)
+    backend.creation.prepare_export(uuid, tmp_path / "b.ova", live=True)(Task("t", "backup"))
+    assert backend.vms.record(uuid).active
+
+
 def test_a_running_vm_is_copied_as_it_was_at_one_instant(
     backend: WindowsBackend, config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

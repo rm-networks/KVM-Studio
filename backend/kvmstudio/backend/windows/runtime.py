@@ -21,7 +21,7 @@ from ..common.causes import failure
 from ..errors import BackendError, Conflict, Failed
 from ..events import EventSink, VmEvent, VmEventKind
 from ..types import DirectBoot, DomainState, PowerAction
-from . import command, firmware, process
+from . import command, firmware, live_copy, process
 from .command import Engine, Sockets
 from .qmp import Qmp, QmpBusy, QmpClosed, QmpError
 from .store import Card, Machine, Store, from_json, to_json, write_json
@@ -168,6 +168,7 @@ class Runtime:
 
     def find_running(self) -> None:
         """Take back the VMs left running by a former KVM Studio."""
+        found = []
         for path in self._folder.glob("*.json"):
             uuid = path.stem
             with self._lock:
@@ -189,6 +190,10 @@ class Runtime:
                     continue
                 self._live[uuid] = Live(qmp, machine, _STATES.get(status, "unknown"))
                 self._ended[uuid] = threading.Event()
+                found.append(uuid)
+        # QEMU answers to one program at a time: nobody else is making these copies.
+        for uuid in found:
+            live_copy.drop_cut(self, uuid)
 
     def save_live(self, live: Live) -> None:
         """What runs changed (a card, a disk, a disc): the next KVM Studio must know."""

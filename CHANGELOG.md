@@ -26,6 +26,8 @@ Stability:
   events, schedules and installations goes on afterwards.
 - A VM that is being cloned, backed up or copied can no longer be deleted, moved or put back
   to a snapshot meanwhile.
+- On Windows, a backup of a running VM cut by the end of KVM Studio made every other one
+  fail until the VM was shut down.
 - Moving a folder of the library that fails halfway is undone whole.
 - Logging out right after the start could leave KVM Studio running, with the sharing port
   open.
