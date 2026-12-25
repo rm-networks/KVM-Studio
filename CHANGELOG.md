@@ -32,6 +32,8 @@ Fixed:
 
 - Uninstalling on Ubuntu and Debian: it could not start for an account that libvirt refuses,
   and gave up without a word while automatic updates were running.
+- Easy Install of Debian on a slow network left the guest agent and the updates out.
+- Started with `--mode web`, KVM Studio came back in a window when it restarted by itself.
 
 ## 1.2.7 (2026-12-25)
 

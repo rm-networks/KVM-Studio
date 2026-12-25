@@ -17,7 +17,7 @@ from ..config import Config, default_config_path, load_config, save_config
 from ..frontend import find_frontend_dir
 from ..i18n import t
 from .backend_process import BackendError, BackendProcess
-from .restart import exec_restart
+from .restart import exec_restart, mode_chosen
 from .server import WS_PROTOCOL
 from .session_client import SessionClient
 from .tray import run_tray
@@ -93,7 +93,7 @@ def run(config: Config, config_path: Path | None, *, open_browser: bool, reload:
     restart = outcome == "backend_exited" and backend.wants_restart()
     backend.stop()
     if restart:
-        exec_restart()
+        exec_restart(keep_mode=not mode_chosen(config, config_path))
     return 0
 
 

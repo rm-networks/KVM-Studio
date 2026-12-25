@@ -26,6 +26,7 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Test | Result |
 | --- | --- |
 | Removal on Ubuntu 26.04.1, as reported | reproduced: it waited without a word when another program held the package manager, and stopped when libvirt did not answer. Fixed, then removed for real: no file is left |
+| Update from the application, Ubuntu 26.04.1, a package marked 1.2.6 against the repository of the project | 1.2.7 found, installed in 22 s. It then came back in a window although started in web mode: fixed |
 | Script run in a Windows guest here, in a Linux VM of Proxmox VE and in one of ESXi | output and exit code shown; stopped halfway on each of the three |
 | Blue screen caused on purpose in a Windows guest | found by the diagnostics, with its code and what to do |
 | Example plugin, against another KVM computer over SSH | its VMs listed, started and stopped; a wrong address is explained |

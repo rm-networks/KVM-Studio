@@ -125,6 +125,27 @@ def test_children_never_import_from_the_current_directory(
     assert seen[0][1:3] == ["-P", "-m"]
 
 
+def test_the_mode_of_the_command_line_stays_unless_another_is_chosen(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from kvmstudio.config import load_config
+    from kvmstudio.shell import restart
+
+    seen: list[list[str]] = []
+    monkeypatch.setattr(os, "execv", lambda _exe, args: seen.append(args[4:]))
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(sys, "argv", ["kvm-studio", "--mode", "web", "--no-browser"])
+    path = tmp_path / "config.toml"
+    path.write_text('[interface]\nmode = "desktop"\n', encoding="utf-8")
+    config = load_config(path)
+    assert not restart.mode_chosen(config, path)
+    restart.exec_restart(keep_mode=True)
+    path.write_text('[interface]\nmode = "web"\n', encoding="utf-8")
+    assert restart.mode_chosen(config, path)
+    restart.exec_restart()
+    assert seen == [["--mode", "web", "--no-browser"], ["--no-browser"]]
+
+
 def test_sigterm_stops_the_backend_cleanly(tmp_path: Path) -> None:
     """A logout sends SIGTERM: the backend still runs its cleanup (sharing port)."""
     import signal

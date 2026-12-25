@@ -20,7 +20,7 @@ from ..i18n import resolve, t
 from . import qt_guard
 from .backend_process import BackendError, BackendProcess
 from .clipboard import DesktopApi, make_clipboard
-from .restart import exec_restart
+from .restart import exec_restart, mode_chosen
 
 # Smoke test: close the window that many seconds after the page loaded.
 SMOKE_ENV = "KVMSTUDIO_SMOKE_SECONDS"
@@ -175,7 +175,7 @@ def run(config: Config, config_path: Path | None = None, page: str | None = None
     finally:
         backend.stop()
     if restart.is_set():
-        exec_restart()
+        exec_restart(keep_mode=not mode_chosen(config, config_path))
     _leave()
     return 0
 
