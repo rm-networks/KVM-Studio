@@ -84,9 +84,15 @@ def _checked(backend: Backend, config: Config, folder: str) -> list[LabVm]:
     return found
 
 
-def _failed(vm: VmEntry, exc: Exception) -> ApiException:
-    # What depends on this VM would start without it: the rest waits.
-    return ApiException(409, "lab.stopped_at", f"{vm.name}: {getattr(exc, 'detail', exc)}")
+def _failed(name: str, exc: Exception) -> ApiException:
+    # What depends on it would start without it: the rest waits.
+    return ApiException(409, "lab.stopped_at", f"{name}: {getattr(exc, 'detail', exc)}")
+
+
+def _networks_off(backend: Backend, vms: Sequence[VmEntry]) -> list[str]:
+    """Those these VMs need to start: a VM does not start on a stopped network."""
+    needed = {nic.network for vm in vms for nic in backend.hardware.get(vm.uuid).nics}
+    return [n.name for n in backend.networks.all() if n.name in needed and not n.active]
 
 
 def _wait(task: Task, seconds: float, over: Callable[[], bool] = lambda: False) -> bool:
@@ -117,6 +123,12 @@ def prepare_start(backend: Backend, config: Config, folder: str) -> Job:
 
     def job(task: Task) -> dict[str, Any]:
         started: list[str] = []
+        for name in _networks_off(backend, off):
+            task.report(0, name)
+            try:
+                backend.networks.set_state(name, active=True, autostart=None)
+            except Exception as exc:
+                raise _failed(name, exc) from exc
         ranks, number = _ranks(vms), 0
         for position, rank in enumerate(ranks, 1):
             pause = 0
@@ -129,7 +141,7 @@ def prepare_start(backend: Backend, config: Config, folder: str) -> Job:
                 try:
                     backend.vms.power(item.vm.uuid, "start")
                 except Exception as exc:
-                    raise _failed(item.vm, exc) from exc
+                    raise _failed(item.vm.name, exc) from exc
                 started.append(item.vm.name)
                 pause = max(pause, item.place.pause)
             if position < len(ranks):
@@ -154,7 +166,7 @@ def prepare_stop(backend: Backend, config: Config, folder: str) -> Job:
                 try:
                     backend.vms.power(vm.uuid, "shutdown")
                 except Exception as exc:
-                    raise _failed(vm, exc) from exc
+                    raise _failed(vm.name, exc) from exc
 
             def left(vms: list[VmEntry] = running) -> list[str]:
                 now = _states(backend)

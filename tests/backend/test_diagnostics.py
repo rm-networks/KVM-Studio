@@ -88,7 +88,7 @@ def test_the_report_names_no_one(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(getpass, "getuser", lambda: "camille")
     monkeypatch.setenv("HOME", "/home/camille")
     text = diagnostics.anonymous(
-        "salle-7 camille /home/camille/KVM web web-2 10.0.0.8 fe80:0:0:1::8 52:54:00:aa:bb:cc"
+        "salle-7 camille /home/camille/KVM web web-2 10.9.8.7 fe80:0:0:1::8 52:54:00:aa:bb:cc"
         " 127.0.0.1 website",
         ["web", "web-2"],
     )

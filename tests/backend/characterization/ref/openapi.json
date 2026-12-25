@@ -538,6 +538,7 @@
      "author": {
       "default": "",
       "maxLength": 200,
+      "pattern": "^[^\\x00-\\x1f\\ufffe\\uffff]*$",
       "title": "Author",
       "type": "string"
      },
@@ -569,11 +570,13 @@
      "summary": {
       "default": "",
       "maxLength": 200,
+      "pattern": "^[^\\x00-\\x1f\\ufffe\\uffff]*$",
       "title": "Summary",
       "type": "string"
      },
      "title": {
       "maxLength": 200,
+      "pattern": "^[^\\x00-\\x1f\\ufffe\\uffff]*$",
       "title": "Title",
       "type": "string"
      },
@@ -3908,12 +3911,14 @@
      "author": {
       "default": "",
       "maxLength": 200,
+      "pattern": "^[^\\x00-\\x1f\\ufffe\\uffff]*$",
       "title": "Author",
       "type": "string"
      },
      "description": {
       "default": "",
       "maxLength": 8000,
+      "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\ufffe\\uffff]*$",
       "title": "Description",
       "type": "string"
      },
@@ -3953,6 +3958,7 @@
      "summary": {
       "default": "",
       "maxLength": 200,
+      "pattern": "^[^\\x00-\\x1f\\ufffe\\uffff]*$",
       "title": "Summary",
       "type": "string"
      },
@@ -4167,6 +4173,7 @@
      "role": {
       "default": "",
       "maxLength": 8000,
+      "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\ufffe\\uffff]*$",
       "title": "Role",
       "type": "string"
      },
@@ -4516,18 +4523,21 @@
      "description": {
       "default": "",
       "maxLength": 8000,
+      "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\ufffe\\uffff]*$",
       "title": "Description",
       "type": "string"
      },
      "summary": {
       "default": "",
       "maxLength": 200,
+      "pattern": "^[^\\x00-\\x1f\\ufffe\\uffff]*$",
       "title": "Summary",
       "type": "string"
      },
      "title": {
       "default": "",
       "maxLength": 200,
+      "pattern": "^[^\\x00-\\x1f\\ufffe\\uffff]*$",
       "title": "Title",
       "type": "string"
      }

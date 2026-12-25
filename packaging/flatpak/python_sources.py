@@ -66,7 +66,8 @@ def main() -> int:
         "name": "python-packages",
         "buildsystem": "simple",
         "build-commands": [
-            "pip3 install --no-index --no-deps --no-build-isolation --ignore-installed --prefix=/app *.whl *.tar.gz"
+            "pip3 install --no-index --no-deps --no-build-isolation --ignore-installed"
+            " --prefix=/app *.whl *.tar.gz"
         ],
         "sources": [{"type": "file", **file} for file in files],
     }

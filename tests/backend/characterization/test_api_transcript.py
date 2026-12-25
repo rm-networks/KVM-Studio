@@ -124,6 +124,8 @@ def scenario(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     deterministic(monkeypatch)
     # The computer's own address has no place in the references.
     monkeypatch.setattr(networks, "host_addresses", lambda: ["192.0.2.10"])
+    # Nor the bridges of whoever runs the tests.
+    monkeypatch.setattr(networks, "interface_names", lambda: {"lo"})
     data = tmp_path / "data"
     iso = tmp_path / "iso"
     iso.mkdir()

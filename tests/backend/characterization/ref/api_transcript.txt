@@ -3778,7 +3778,7 @@ status: 201
 answer: {
  "active": true,
  "autostart": true,
- "bridge": "kvmnet2",
+ "bridge": "kvmnet1",
  "dhcp": {
   "end": "192.168.150.200",
   "start": "192.168.150.100"
@@ -3798,7 +3798,7 @@ answer: {
 libvirt: virConnect.networkDefineXML[](
 <network>
   <name>LAN-1</name>
-  <bridge name="kvmnet2" stp="on" delay="0"/>
+  <bridge name="kvmnet1" stp="on" delay="0"/>
   <ip address="192.168.150.1" netmask="255.255.255.0">
     <dhcp>
       <range start="192.168.150.100" end="192.168.150.200"/>
@@ -3846,7 +3846,7 @@ answer: [
  {
   "active": true,
   "autostart": true,
-  "bridge": "kvmnet2",
+  "bridge": "kvmnet1",
   "dhcp": {
    "end": "192.168.150.200",
    "start": "192.168.150.100"
@@ -3964,7 +3964,7 @@ answer: {
    "host_ip": null,
    "kind": "host_only",
    "name": "LAN-1",
-   "number": 2,
+   "number": 1,
    "subnet": "192.168.150.0/24",
    "vlans": false
   },

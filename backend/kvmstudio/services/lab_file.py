@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from ..backend import Backend, BackendError
 from ..backend.common.network_rules import check_vlans
 from ..backend.profiles import PROFILES, NicModel, guess_profile
-from ..backend.types import MAX_NICS, MAX_VLANS, EditableKind, GatewayMode
+from ..backend.types import MAX_NICS, MAX_VLANS, EditableKind, GatewayMode, NetworkInfo
 from ..config import Config
 from ..errors import ApiException
 from . import labs
@@ -31,8 +31,12 @@ Name = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,4
 VmName = Annotated[
     str, StringConstraints(pattern=r"^[A-Za-z0-9]([A-Za-z0-9 ._-]{0,58}[A-Za-z0-9])?$")
 ]
-Line = Annotated[str, StringConstraints(max_length=200)]
-Text = Annotated[str, StringConstraints(max_length=8000)]
+# No control character: libvirt keeps these texts in XML, which has none.
+Line = Annotated[str, StringConstraints(max_length=200, pattern=r"^[^\x00-\x1f\ufffe\uffff]*$")]
+Text = Annotated[
+    str,
+    StringConstraints(max_length=8000, pattern=r"^[^\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]*$"),
+]
 Address = Annotated[str, StringConstraints(max_length=18)]
 
 
@@ -114,6 +118,7 @@ class LabFile(_Strict):
             raise ValueError("two virtual machines have the same name")
         for network in self.networks:
             _addresses(network)
+        kept: set[tuple[str, str]] = set()
         for vm in self.vms:
             if vm.profile not in PROFILES:
                 raise ValueError(f"{vm.name}: unknown system {vm.profile}")
@@ -129,6 +134,9 @@ class LabFile(_Strict):
                     raise ValueError(f"{vm.name}: VLANs are off on {nic.network}")
                 if nic.address and ipaddress.IPv4Address(nic.address) not in _subnet(joined):
                     raise ValueError(f"{vm.name}: {nic.address} is not in {nic.network}")
+                if nic.address and (nic.network, nic.address) in kept:
+                    raise ValueError(f"{vm.name}: {nic.address} is given twice")
+                kept.add((nic.network, nic.address or vm.name))
         return self
 
 
@@ -154,25 +162,28 @@ def export(backend: Backend, config: Config, folder: str, title: str) -> LabFile
     found = read(backend, config, folder)
     used = {nic.network for vm in found.vms for nic in vm.nics}
     places = layout()
-    networks = []
+    names = _Names(50)
+    # The file has stricter names than libvirt.
+    called = {n.name: names.of(n.name, "network") for n in found.networks if n.name in used}
+    networks: list[LabNetwork] = []
     for n in found.networks:
         if n.name not in used:
             continue
         x, y = places.get(f"n:{n.name}", (None, None))
         if n.kind == "bridged" or n.kind == "other":
             # Joins something of this computer only: the other one has its own.
-            networks.append(LabNetwork(name=n.name, kind="bridged", x=x, y=y))
+            networks.append(LabNetwork(name=called[n.name], kind="bridged", x=x, y=y))
             continue
         networks.append(
             LabNetwork(
-                name=n.name,
+                name=called[n.name],
                 kind=n.kind,
                 subnet=n.subnet,
                 host_adapter=n.host_ip is not None,
                 host_ip=n.host_ip,
                 dhcp=LabDhcp(start=n.dhcp.start, end=n.dhcp.end) if n.dhcp else None,
-                gateway=n.gateway,
-                gateway_ip=n.gateway_ip,
+                gateway=n.gateway if _inside(n.gateway_ip, n) else None,
+                gateway_ip=n.gateway_ip if _inside(n.gateway_ip, n) else None,
                 vlans=n.vlans,
                 x=x,
                 y=y,
@@ -180,27 +191,32 @@ def export(backend: Backend, config: Config, folder: str, title: str) -> LabFile
         )
     ranks = {v.vm.uuid: v.place for v in labs.lab(backend, config, folder)}
     records = {r.summary.uuid: r.metadata for r in backend.vms.records()}
-    kept = {n.name for n in networks}
+    on = {called[n.name]: n for n in found.networks if n.name in called}
+    with_vlans = {n.name for n in networks if n.vlans}
+    machines = _Names(60)
     vms = []
     for vm in found.vms:
         place = ranks.get(vm.uuid, labs.Place())
         x, y = places.get(f"v:{vm.uuid}", (None, None))
         vms.append(
             LabMachine(
-                name=_name(vm.name),
+                name=machines.of(vm.name, "vm"),
                 profile=_profile(records.get(vm.uuid, {}), vm),
-                memory_mib=vm.memory_mib,
+                memory_mib=max(64, vm.memory_mib),
                 vcpus=vm.vcpus,
                 disk_gib=_disk_gib(backend, config, vm.uuid),
                 nics=[
                     LabNic(
-                        network=nic.network,
+                        network=called[nic.network],
                         model=nic.model if nic.model in _MODELS else None,  # type: ignore[arg-type]
-                        vlans=list(nic.vlans),
-                        address=nic.reserved or None,
+                        # Tags that do nothing here are not passed on.
+                        vlans=list(nic.vlans) if called[nic.network] in with_vlans else [],
+                        address=nic.reserved
+                        if nic.reserved and _inside(nic.reserved, on[called[nic.network]])
+                        else None,
                     )
                     for nic in vm.nics
-                    if nic.network in kept
+                    if nic.network in called
                 ],
                 rank=place.rank,
                 pause=place.pause,
@@ -214,9 +230,35 @@ def export(backend: Backend, config: Config, folder: str, title: str) -> LabFile
 _MODELS = ("virtio", "e1000e", "rtl8139", "vmxnet3")
 
 
-def _name(name: str) -> str:
-    cleaned = re.sub(r"[^A-Za-z0-9 ._-]", "-", name)[:60].strip(" ._-")
-    return cleaned or "vm"
+class _Names:
+    """Names a file takes, each of them once."""
+
+    def __init__(self, most: int) -> None:
+        self._most = most
+        self._taken: set[str] = set()
+
+    def of(self, name: str, instead: str) -> str:
+        spaces = "" if self._most == 50 else " "
+        cleaned = re.sub(rf"[^A-Za-z0-9{spaces}._-]", "-", name)[: self._most].strip(" ._-")
+        return free_name(cleaned or instead, self._taken, self._most)
+
+
+def free_name(name: str, taken: set[str], most: int) -> str:
+    """name, or name-2, name-3... The one found is taken from then on."""
+    number, found = 1, name
+    while found.casefold() in taken:
+        number += 1
+        found = f"{name[: most - len(str(number)) - 1]}-{number}"
+    taken.add(found.casefold())
+    return found
+
+
+def _inside(address: str | None, network: NetworkInfo) -> bool:
+    if address is None:
+        return True
+    return bool(network.subnet) and ipaddress.IPv4Address(address) in ipaddress.IPv4Network(
+        network.subnet or "", strict=False
+    )
 
 
 def _profile(metadata: dict[str, str], vm: MapVm) -> str:

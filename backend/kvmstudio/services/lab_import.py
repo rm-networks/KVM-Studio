@@ -32,7 +32,7 @@ from ..paths import confine, library_root
 from . import easy_install, lab_map, labs
 from .answers import Answers
 from .deletion import delete_vm
-from .lab_file import LabFile, LabMachine, LabNetwork, places_of
+from .lab_file import LabFile, LabMachine, LabNetwork, free_name, places_of
 from .library import create_folder, remove_empty_dirs
 from .scripts import Scripts
 from .tasks import Task
@@ -62,16 +62,6 @@ class LabPlan:
     vms: list[PlannedVm]
 
 
-def _free(name: str, taken: set[str], most: int) -> str:
-    """name, or name-2, name-3... The one found is taken from then on."""
-    number, found = 1, name
-    while found.casefold() in taken:
-        number += 1
-        found = f"{name[: most - len(str(number)) - 1]}-{number}"
-    taken.add(found.casefold())
-    return found
-
-
 def _same(network: LabNetwork, here: NetworkInfo) -> bool:
     dhcp = (here.dhcp.start, here.dhcp.end) if here.dhcp else None
     return (
@@ -80,6 +70,8 @@ def _same(network: LabNetwork, here: NetworkInfo) -> bool:
         and (network.dhcp and (network.dhcp.start, network.dhcp.end)) == dhcp
         and (network.host_ip in (None, here.host_ip))
         and network.vlans == here.vlans
+        and network.gateway in (None, here.gateway)
+        and network.gateway_ip in (None, here.gateway_ip)
     )
 
 
@@ -104,7 +96,7 @@ def plan(backend: Backend, lab: LabFile) -> LabPlan:
         if twin is not None:
             networks.append(PlannedNetwork(network.name, "reuse", twin.name))
             continue
-        name = _free(network.name, taken, 50)
+        name = free_name(network.name, taken, 50)
         subnet = ipaddress.IPv4Network(network.subnet) if network.subnet else None
         clash = next((who for who, other in used if subnet and subnet.overlaps(other)), None)
         action = "subnet" if clash else "create"
@@ -112,7 +104,7 @@ def plan(backend: Backend, lab: LabFile) -> LabPlan:
         if subnet:
             used.append((name, subnet))
     names = {vm.name.casefold() for vm in backend.vms.summaries()}
-    return LabPlan(networks, [PlannedVm(vm.name, _free(vm.name, names, 60)) for vm in lab.vms])
+    return LabPlan(networks, [PlannedVm(vm.name, free_name(vm.name, names, 60)) for vm in lab.vms])
 
 
 @dataclass(frozen=True, slots=True)
@@ -185,9 +177,9 @@ def prepare(
             if made_folder is not None:
                 remove_empty_dirs(made_folder)
             raise
-        # Only a matter of display.
         boxes = places_of(lab, where, made)
-        lab_map.move(boxes, set(lab_map.layout()) | set(boxes))
+        with contextlib.suppress(OSError):  # only a matter of display: the lab is there
+            lab_map.move(boxes, set(lab_map.layout()) | set(boxes))
         return {"vms": list(made.values()), "networks": made_networks}
 
     return job

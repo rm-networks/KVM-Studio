@@ -308,3 +308,50 @@ def test_every_shared_lab_is_sound() -> None:
         assert joined == {n.name for n in shared.networks}, lab_id
     index = (LABS / "index.json").read_text(encoding="utf-8")
     assert index == lab_catalogue.index(found), "run labs/index.py"
+
+
+def test_a_lab_starts_its_networks_first(lab: Lab) -> None:
+    network(lab, "lan")
+    network(lab, "elsewhere", "10.10.2.0/24")
+    plug(lab, lab.add("Site", "web"), "lan")
+    for name in ("lan", "elsewhere"):
+        lab.http.patch(f"/api/networks/{name}", json={"active": False})
+    assert lab.run("start", "Site")["result"]["started"] == ["web"]
+    on = {n["name"]: n["active"] for n in lab.http.get("/api/networks").json()}
+    assert (on["lan"], on["elsewhere"]) == (True, False)
+
+
+def test_an_export_can_always_be_imported(lab: Lab) -> None:
+    """Names, tags and addresses libvirt takes, and a lab file does not."""
+    network(lab, "lan")
+    state = lab.backend.state
+    info = replace(state.networks["lan"].info, name="réseau 1", bridge="kvmnet77")
+    state.networks[info.name] = replace(state.networks["lan"], info=info)
+    first, second = lab.add("Site", "poste-1"), lab.add("Site", "poste-2")
+    plug(lab, first, "lan")
+    plug(lab, second, info.name)
+    state.vm(first).name, state.vm(second).name = "\u00e9t\u00e9", "\u00e0t\u00e8"
+    file = lab.http.get("/api/labs/file", params={"folder": "Site", "title": "Mine"})
+    assert file.status_code == 200, file.text
+    body = file.json()
+    assert len({vm["name"] for vm in body["vms"]}) == 2
+    names = {n["name"] for n in body["networks"]}
+    assert {nic["network"] for vm in body["vms"] for nic in vm["nics"]} == names
+    assert lab.http.post("/api/labs/plan", json=body).status_code == 200
+
+
+def test_texts_and_addresses_of_a_file(lab: Lab) -> None:
+    def said(body: dict[str, Any]) -> str:
+        answer = lab.http.post("/api/labs/plan", json=body)
+        assert answer.status_code == 422, answer.text
+        return str(answer.json()["error"]["detail"])
+
+    body = small()
+    body["vms"][0]["role"] = "a\u0001b"
+    assert "role" in said(body)
+    body = small()
+    for vm in body["vms"]:
+        vm["nics"][0]["address"] = "10.20.0.7"
+    assert "twice" in said(body)
+    body = small(description="Line one.\nLine two.\tEnd.")
+    assert lab.http.post("/api/labs/plan", json=body).status_code == 200
