@@ -39,6 +39,8 @@ en.Hypervisor=Turn on the hypervisor of Windows (without it, virtual machines ar
 fr.Hypervisor=Activer l'hyperviseur de Windows (sans lui, les machines virtuelles sont très lentes)
 en.HypervisorStatus=Turning on the hypervisor of Windows...
 fr.HypervisorStatus=Activation de l'hyperviseur de Windows...
+en.Preparing=Preparing the first start...
+fr.Preparing=Préparation du premier démarrage...
 en.StillRunning=%1 or a virtual machine is running. Shut the virtual machines down and close %1, then try again.
 fr.StillRunning=%1 ou une machine virtuelle est en cours d'exécution. Éteignez les machines virtuelles et fermez %1, puis réessayez.
 en.EraseData=Erase the data of %1
@@ -78,6 +80,9 @@ Name: "{group}\{cm:EraseData,{#AppName}}"; Filename: "{app}\python\pythonw.exe";
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m kvmstudio"; WorkingDir: "{app}"; IconFilename: "{app}\kvm-studio.ico"; AppUserModelID: "kvm-studio"; Tasks: desktopicon
 
 [Run]
+; Windows examines each new file when it is first read, which took minutes with no window
+; to show for it: done here, under the progress bar.
+Filename: "{app}\python\python.exe"; Parameters: "-c ""import kvmstudio.app, PyQt6.QtWebEngineWidgets"""; StatusMsg: "{cm:Preparing}"; Flags: runhidden
 Filename: "{sys}\dism.exe"; Parameters: "/online /enable-feature /featurename:HypervisorPlatform /all /norestart /quiet"; StatusMsg: "{cm:HypervisorStatus}"; Flags: runhidden; Tasks: hypervisor
 Filename: "{app}\python\pythonw.exe"; Parameters: "-m kvmstudio"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: postinstall nowait skipifsilent runasoriginaluser; Check: not NeedRestart
 

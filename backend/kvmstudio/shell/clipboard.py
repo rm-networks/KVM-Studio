@@ -36,12 +36,6 @@ FILE_TYPES = {
 }
 
 
-def _is_maximized(window: Any) -> bool:
-    if sys.platform == "win32":
-        return str(window.WindowState) == "Maximized"
-    return bool(window.isMaximized())
-
-
 class DesktopApi:
     """Object handed to pywebview as js_api: every public method is callable from JS."""
 
@@ -67,7 +61,7 @@ class DesktopApi:
         if self._window is None:
             return
         if not self._fullscreen:
-            self._maximized = _is_maximized(self._window.native)
+            self._maximized = bool(self._window.native.isMaximized())  # Qt everywhere
         self._window.toggle_fullscreen()
         self._fullscreen = not self._fullscreen
         if not self._fullscreen and self._maximized:

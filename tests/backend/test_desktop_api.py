@@ -111,7 +111,7 @@ def test_set_fullscreen_remembers_the_state() -> None:
     class Window:
         toggles = 0
         maximized = 0
-        native = SimpleNamespace(isMaximized=lambda: False, WindowState="Normal")
+        native = SimpleNamespace(isMaximized=lambda: False)
 
         def toggle_fullscreen(self) -> None:
             self.toggles += 1
@@ -130,7 +130,7 @@ def test_set_fullscreen_remembers_the_state() -> None:
     assert window.toggles == 2
     assert window.maximized == 0
     # It takes its whole screen again when it did before.
-    window.native = SimpleNamespace(isMaximized=lambda: True, WindowState="Maximized")
+    window.native = SimpleNamespace(isMaximized=lambda: True)
     api.toggle_fullscreen()
     api.toggle_fullscreen()
     assert window.maximized == 1

@@ -56,7 +56,7 @@
       "known": "Cette machine virtuelle est déjà dans la bibliothèque."
     },
     "kvm": {
-      "hypervisor_off": "Sans lui, les machines virtuelles sont très lentes. L'étape suivante l'active."
+      "hypervisor_off": "Sans lui, les machines virtuelles sont très lentes."
     }
   },
   "firstRun": {
@@ -97,5 +97,10 @@
     },
     "run": "Effacer",
     "finished": "C'est terminé. Pour retirer {{app}} lui-même, ouvrez les Paramètres de Windows, rubrique Applications."
+  },
+  "systemCheck": {
+    "repair": "Activer",
+    "repairing": "Activation…",
+    "repairHint": "Active l'hyperviseur de Windows, après l'accord d'un administrateur. L'ordinateur doit ensuite redémarrer."
   }
 }

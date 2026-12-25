@@ -49,6 +49,8 @@ export function FirstRunWizard({ onClose, onSaved }: Props) {
   const [vmLocation, setVmLocation] = useState("");
   const [isoPath, setIsoPath] = useState("");
   const [mode, setMode] = useState<"desktop" | "web">("desktop");
+  // Already in the group, for the next session: libvirt can answer this one too.
+  const unreachable = status?.checks.some((c) => c.id === "libvirt" && c.level === "fail");
   const [createNetworks, setCreateNetworks] = useState(true);
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<string[]>([]);
@@ -227,7 +229,7 @@ export function FirstRunWizard({ onClose, onSaved }: Props) {
           <p className={group === "member" || group === "not_needed" ? "note" : "note note-warn"}>
             {t(`firstRun.group.state.${group}`, { user: status?.user })}
           </p>
-          {(group === "not_member" || group === "relogin") && (
+          {(group === "not_member" || (group === "relogin" && unreachable)) && (
             <button
               type="button"
               className="button"

@@ -1,4 +1,4 @@
-# Tests of 1.2.5
+# Tests of 1.2.6
 
 What was tested, how, and what was not. Two kinds of tests are told apart:
 
@@ -15,9 +15,25 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Proxmox VE | 9.3.1, one node |
 | ESXi | 9.0.0, one host |
 | Windows 10 | with Npcap 1.90, and as a guest |
+| Windows 11 | 25H2, as a computer with KVM Studio |
+| Ubuntu 26.04.1 | new server installation, as a computer with KVM Studio |
 | Windows Server 2025 | the machine of the CI |
 | Guests | Debian 13 with Plasma, Ubuntu Server 26.04.1, Windows 11 24H2 and Windows Server 2025 (evaluation) |
 | Two computers with KVM Studio | Debian 13, system libvirt with AppArmor, as VMs of the Proxmox VE server |
+
+## Real tests of 1.2.6
+
+| Test | Result |
+| --- | --- |
+| New Ubuntu 26.04.1, 1.2.5 installed, session already open | "Permission denied" on the libvirt socket, as reported |
+| The same with 1.2.6, Repair pressed in the interface, administrator password given | libvirt answers at once in the same session; the account is in the group. After a restart, the access comes from the group alone |
+| The same with the libvirt service stopped and turned off | started, turned on, and it answers |
+| Setup of 1.2.6 on Windows 11 with 1.2.5 there | says which version is there and offers the upgrade or the removal |
+| Proxmox VE: display name, tags in the colours of the datacenter, names on the page of the VM | the same as in its web interface |
+| Proxmox VE: full clone of a VM, then of a template, with number, storage and pool | made where asked, in the pool. The new VM has its padlock until the end; the progress goes up in the Tasks tab |
+| Proxmox VE: clone cancelled | stopped on the server, no disk left there |
+| ESXi: display name, tasks | a snapshot taken and deleted there show with their name |
+| Window that fills the screen, full screen, and back (Fedora, X11) | fills the screen again |
 
 ## Real tests of 1.2.5
 
@@ -114,6 +130,8 @@ hardware. No graphics card was given to a VM.
 
 ## Not tested for real
 
+- In 1.2.6: the repair on Kubuntu itself, only on the Ubuntu server it shares its packages
+  with; the padlock during a migration, an import or a backup of Proxmox VE.
 - In 1.2.5, Shift+F10 in the real setup of Windows 11, and a network card without a link
   during that setup, which could not be reproduced.
 
@@ -121,7 +139,6 @@ hardware. No graphics card was given to a VM.
 - The title bar and the display through OpenGL on Windows, on a real screen with a real
   graphics card: only that the settings are passed on.
 - Npcap over a real network card.
-- KVM Studio on Windows 11: only Windows 10 and Windows Server 2025 were.
 - A copy from this computer to Proxmox VE: the disk of the test server was full.
 - Copy and paste out of Sway or another Wayland session than Plasma.
 - Clusters of Proxmox VE with several nodes, and versions older than 9.

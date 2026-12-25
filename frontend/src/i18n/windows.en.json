@@ -56,7 +56,7 @@
       "known": "This virtual machine is already in the library."
     },
     "kvm": {
-      "hypervisor_off": "Without it, virtual machines run very slowly. The next step turns it on."
+      "hypervisor_off": "Without it, virtual machines run very slowly."
     }
   },
   "firstRun": {
@@ -97,5 +97,10 @@
     },
     "run": "Erase",
     "finished": "Done. To remove {{app}} itself, open the Settings of Windows, under Apps."
+  },
+  "systemCheck": {
+    "repair": "Turn On",
+    "repairing": "Turning on…",
+    "repairHint": "Turns on the hypervisor of Windows, after the approval of an administrator. The computer then has to restart."
   }
 }

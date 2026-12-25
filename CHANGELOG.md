@@ -28,6 +28,9 @@ Fixed:
 - Without libvirt, the servers and the menus that do not need it work.
 - Cancelling the clone of a remote VM now stops it on the server too.
 - A window that filled the screen fills it again after full screen.
+- On Windows, the first start after an installation showed nothing for up to minutes while
+  the antivirus read the new files: the setup now does it.
+- Over SSH or as a service, a warning about /dev/kvm that did not concern the VMs.
 - Signing in to a server again no longer moves it to the end of the list.
 
 ## 1.2.5 (2026-12-25)
