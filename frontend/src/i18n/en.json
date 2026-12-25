@@ -506,7 +506,8 @@
       "bad_id": "This name has characters that Proxmox VE refuses.",
       "own_user": "Neither root nor the account you are signed in with can be changed from here.",
       "damaged": "A disk was damaged on the way: the copy was removed.",
-      "linked_storage": "A linked clone stays on the storage of its template. Choose a full clone to put it elsewhere."
+      "linked_storage": "A linked clone stays on the storage of its template. Choose a full clone to put it elsewhere.",
+      "same_node": "The virtual machine is already on this node."
     },
     "options": {
       "no_folder": "The folder of this virtual machine is missing.",
@@ -628,14 +629,15 @@
       "not_found": "This copy is over or already running."
     },
     "easy": {
-      "unknown_media": "This image cannot be installed automatically. Easy Install takes 64-bit Windows 11, Windows 10, Windows Server, and Ubuntu Server 22.04 or later.",
+      "unknown_media": "This image cannot be installed automatically. Easy Install takes 64-bit Windows 11, Windows 10 and Windows Server, Ubuntu Server 22.04 or later, Debian 12 or later (netinst), and Fedora Server 42 or later.",
       "bad_edition": "This edition is not in the image.",
       "needs_tpm": "Windows 11 needs UEFI and a TPM.",
-      "bad_user": "This account name is not accepted by the system. Ubuntu takes lowercase letters, digits, - and _.",
+      "bad_user": "This account name is not accepted by the system, or it already has one. Linux takes lowercase letters, digits, - and _.",
       "bad_password": "Enter a password, without special control characters.",
       "weak_password": "Windows Server asks for 8 characters or more, of three kinds (lowercase, uppercase, digits, symbols), without the account name.",
       "bad_region": "This region is not known.",
-      "bad_key": "A product key is five groups of five letters or digits."
+      "bad_key": "A product key is five groups of five letters or digits.",
+      "needs_network": "Fedora downloads its packages while it installs: choose a network with Internet access."
     },
     "repair": "Check and repair…"
   },
@@ -2071,7 +2073,21 @@
       "RemoveSnapshot": "Delete a snapshot",
       "RemoveAllSnapshots": "Delete all snapshots",
       "Rename": "Rename"
-    }
+    },
+    "migrate": "Move to Another Node…",
+    "migrateTitle": "Move {{name}} to Another Node",
+    "migrateButton": "Move",
+    "migrateNode": "Node",
+    "migrateStorage": "Disks",
+    "migrateSame": "In storages of the same name",
+    "migrateChoose": "Choose a storage",
+    "migrateLive": "The virtual machine is on {{node}}. It keeps running while it moves.",
+    "migrateOff": "The virtual machine is on {{node}}.",
+    "migrateHeld": "It cannot move while it uses what is only on this node: {{what}}.",
+    "migrateMissing": "{{node}} does not have these storages: {{storages}}.",
+    "migrateCopied": "{{size}} of disks are copied from one node to the other.",
+    "migrateTask": "Move of {{name}} to {{node}}",
+    "migrateDone": "{{name}} is now on {{node}}"
   },
   "guestFiles": {
     "title": "Copy Files, {{name}}",
@@ -2189,7 +2205,8 @@
         "scan": "Virtual machines imported",
         "import": "Virtual machine imported",
         "given": "Copied to another computer",
-        "taken": "Received from another computer"
+        "taken": "Received from another computer",
+        "migrate": "Virtual machine moved to another node"
       },
       "snapshot": {
         "take": "Snapshot taken",
@@ -2258,7 +2275,8 @@
       "backup_check": "Check of a backup",
       "peer_download": "Copy from another computer",
       "peer_upload": "Copy to another computer",
-      "handover": "Copy between computers"
+      "handover": "Copy between computers",
+      "pve_migrate": "Move to another node"
     },
     "taskDone": "{{label}}: done",
     "auto": "{{app}}"
@@ -2427,7 +2445,7 @@
   },
   "easy": {
     "title": "Easy Install",
-    "intro": "The system installs itself, without questions. For Windows 11, Windows Server and Ubuntu Server; Windows 10 images are accepted too.",
+    "intro": "The system installs itself, without questions. For Windows 11, Windows Server, Ubuntu Server, Debian (netinst image) and Fedora Server; Windows 10 images are accepted too.",
     "image": "Installation image",
     "reading": "Reading the image…",
     "found": "{{name}} found",
@@ -2448,9 +2466,15 @@
     "noTools": "The guest tools will not be installed: choose the virtio-win image in the Preferences to have them.",
     "language": "The display language is the one of the image; formats and keyboard follow the region.",
     "after": "The virtual machine turns off once at the end, then starts again ready to use. The password is written on a temporary CD, deleted at that moment.",
-    "ubuntuNetwork": "Ubuntu gets the guest agent from the Internet at its first start.",
     "install": "Install",
-    "installing": "Preparing…"
+    "installing": "Preparing…",
+    "system": {
+      "ubuntu": "Ubuntu",
+      "debian": "Debian",
+      "fedora": "Fedora"
+    },
+    "agentNetwork": "The guest agent comes from the Internet.",
+    "fedoraNetwork": "Fedora downloads its packages from the Internet while it installs."
   },
   "systemCheck": {
     "title": "Check This Computer",

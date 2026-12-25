@@ -90,6 +90,7 @@ export function remoteMenu(remote: RemoteVm, pve: PveActions, t: TFunction): Men
       : []),
     sub(t("menu.manage"), [
       ...(esxi ? [] : [item(t("menu.clone"), undefined, () => pve.clone(remote))]),
+      ...(vm.movable ? [item(t("pve.migrate"), undefined, () => pve.migrate(remote))] : []),
       ...(vm.template || esxi
         ? []
         : [item(t("menu.toTemplate"), undefined, off ? () => pve.toTemplate(remote) : undefined)]),

@@ -81,12 +81,17 @@ def windows_iso(path: Path, about: str) -> Path:
     return path
 
 
-def ubuntu_iso(folder: Path, label: str = "Ubuntu-Server 26.04.1 LTS amd64") -> Path:
-    casper = folder / "cd" / "casper"
-    casper.mkdir(parents=True)
-    (casper / "vmlinuz").write_bytes(b"kernel")
-    (casper / "initrd").write_bytes(b"initrd")
-    dest = folder / "iso" / "ubuntu.iso"
+def linux_iso(
+    folder: Path,
+    label: str = "Ubuntu-Server 26.04.1 LTS amd64",
+    boot: tuple[str, str] = ("casper/vmlinuz", "casper/initrd"),
+) -> Path:
+    for path, content in zip(boot, (b"kernel", b"initrd"), strict=True):
+        file = folder / "cd" / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(content)
+    dest = folder / "iso" / "linux.iso"
+    dest.parent.mkdir(exist_ok=True)
     args = ["xorriso", "-as", "mkisofs", "-quiet", "-V", label, "-r", "-o", str(dest)]
     subprocess.run([*args, str(folder / "cd")], check=True, capture_output=True)  # noqa: S603
     return dest
@@ -121,6 +126,10 @@ def given(**values: object) -> Answers:
         ("ubuntu", {"user": "root"}, "easy.bad_user"),
         ("ubuntu", {"user": "a\nb"}, "easy.bad_user"),
         ("ubuntu", {"user": "lab\n"}, "easy.bad_user"),
+        ("debian", {"user": "www-data"}, "easy.bad_user"),
+        ("debian", {"user": "a b"}, "easy.bad_user"),
+        ("fedora", {"user": "wheel"}, "easy.bad_user"),
+        ("fedora", {"password": "a\n%end"}, "easy.bad_password"),
         ("windows11", {"user": "a/b"}, "easy.bad_user"),
         ("windows11", {"user": "Administrator"}, "easy.bad_user"),
         ("windows11", {"user": "lab."}, "easy.bad_user"),
@@ -160,6 +169,49 @@ def test_ubuntu_gets_a_hash_and_not_the_password() -> None:
     assert install["identity"]["password"].startswith("$6$")
     assert install["keyboard"] == {"layout": "ch", "variant": "fr"}
     assert install["ssh"] == {"install-server": True, "allow-pw": True}
+
+
+def test_debian_is_asked_nothing() -> None:
+    made = answers.debian(given(ssh=True, region="nl-NL"), network=True)
+    assert PASSWORD not in made
+    asked = dict(line.split(" ", 2)[1:] for line in made.splitlines())
+    assert asked["debian-installer/locale"] == "string nl_NL.UTF-8"
+    assert asked["keyboard-configuration/xkb-keymap"] == "select us"
+    assert asked["passwd/user-password-crypted"].startswith("password $6$")
+    assert asked["debian-installer/exit/poweroff"] == "boolean true"
+    late = asked["preseed/late_command"]
+    assert "openssh-server" in late
+    assert "qemu-guest-agent" in late
+    assert late.count("|| true") == 3, "what fails there does not end the installation"
+    alone = answers.debian(given(region="fr-CH"), network=False)
+    assert "d-i netcfg/enable boolean false\n" in alone
+    assert "d-i apt-setup/use_mirror boolean false\n" in alone
+    assert "xkb-keymap select ch(fr)\n" in alone
+    assert "apt-get" not in alone
+
+
+def test_the_kickstart_of_fedora() -> None:
+    made = answers.fedora(given(region="nl-NL"))["ks.cfg"]
+    assert PASSWORD not in made
+    lines = made.splitlines()
+    assert lines[0] == "poweroff"
+    assert "keyboard --xlayouts='us (intl)'" in lines
+    assert "services --disabled=sshd" in lines
+    assert "rootpw --lock" in lines
+    assert "services --enabled=sshd" in answers.fedora(given(ssh=True))["ks.cfg"]
+
+
+@pytest.mark.skipif(shutil.which("cpio") is None, reason="needs cpio")
+@pytest.mark.parametrize("size", [0, 5, 4096])
+def test_a_file_added_to_the_memory_of_an_installer(tmp_path: Path, size: int) -> None:
+    initrd = tmp_path / "initrd"
+    initrd.write_bytes(b"x" * size)
+    answers.add_to_initrd(initrd, "preseed.cfg", "é: réponse\n")
+    assert initrd.stat().st_mode & 0o077 == 0
+    at = -(-size // 4) * 4
+    args = ["cpio", "-i", "--quiet", "--to-stdout", "preseed.cfg"]
+    found = subprocess.run(args, input=initrd.read_bytes()[at:], capture_output=True, check=True)  # noqa: S603
+    assert found.stdout.decode() == "é: réponse\n"
 
 
 @pytest.mark.skipif(shutil.which("openssl") is None, reason="needs openssl")
@@ -211,7 +263,7 @@ def asked(iso: Path, **values: object) -> dict[str, object]:
 def test_an_ubuntu_installation_from_start_to_end(
     app: TestClient, fake: FakeBackend, lib_config: Config, tmp_path: Path
 ) -> None:
-    iso = ubuntu_iso(tmp_path)
+    iso = linux_iso(tmp_path)
     media = app.get("/api/easy-install/media", params={"iso": str(iso)}).json()
     assert media["name"] == "Ubuntu-Server 26.04.1 LTS"
     made = app.post("/api/easy-install", json=asked(iso))
@@ -234,6 +286,53 @@ def test_an_ubuntu_installation_from_start_to_end(
     assert {v.uuid: v.state for v in fake.vms.summaries()}[uuid] == "running"
     easy_install.finish(fake, lib_config, told.append)
     assert told == [uuid]
+
+
+@needs_xorriso
+def test_a_debian_installation_from_start_to_end(
+    app: TestClient, fake: FakeBackend, lib_config: Config, tmp_path: Path
+) -> None:
+    iso = linux_iso(
+        tmp_path, "Debian 13.7.0 amd64 n", ("install.amd/vmlinuz", "install.amd/initrd.gz")
+    )
+    media = app.get("/api/easy-install/media", params={"iso": str(iso)}).json()
+    assert (media["system"], media["name"]) == ("debian", "Debian 13.7")
+    uuid = app.post("/api/easy-install", json=asked(iso)).json()["uuid"]
+    folder = tools_cd.tools_dir(lib_config)
+    initrd = folder / f"install-{uuid}.initrd"
+    assert initrd.stat().st_mode & 0o077 == 0
+    assert b"passwd/username string lab\n" in initrd.read_bytes()
+    assert [d.path for d in fake.isos.cdroms(uuid)] == [str(iso)]
+    fake.vms.power(uuid, "poweroff")
+    easy_install.finish(fake, lib_config, lambda _uuid: None)
+    assert list(folder.glob("install-*")) == []
+    assert [d.path for d in fake.isos.cdroms(uuid)] == [None]
+
+
+@needs_xorriso
+def test_fedora_needs_a_network(
+    app: TestClient, fake: FakeBackend, lib_config: Config, tmp_path: Path
+) -> None:
+    label = "Fedora-S-dvd-x86_64-44"
+    iso = linux_iso(tmp_path, label, ("images/pxeboot/vmlinuz", "images/pxeboot/initrd.img"))
+    refused = app.post("/api/easy-install", json=asked(iso))
+    assert refused.json()["error"]["code"] == "easy.needs_network"
+    assert fake.vms.summaries() == []
+    made = app.post("/api/easy-install", json=asked(iso, network="default"))
+    assert made.status_code == 201, made.text
+    cd = tools_cd.tools_dir(lib_config) / f"install-{made.json()['uuid']}.iso"
+    assert cd.read_bytes()[16 * 2048 + 40 :].startswith(b"OEMDRV ")
+    assert b"user --name=lab " in cd.read_bytes()
+
+
+@needs_xorriso
+@pytest.mark.parametrize(
+    "label", ["Debian 11.9.0 amd64 n", "Debian 13.7.0 arm64 n", "Fedora-WS-Live-44"]
+)
+def test_other_linux_images_are_refused(tmp_path: Path, label: str) -> None:
+    with pytest.raises(ApiException) as refused:
+        install_media.read_media(linux_iso(tmp_path, label))
+    assert refused.value.code == "easy.unknown_media"
 
 
 @needs_xorriso

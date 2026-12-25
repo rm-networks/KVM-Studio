@@ -17,7 +17,8 @@ from xml.etree import ElementTree
 
 from ..errors import ApiException
 
-System = Literal["windows11", "windows10", "windows-server", "ubuntu"]
+System = Literal["windows11", "windows10", "windows-server", "ubuntu", "debian", "fedora"]
+LINUX: tuple[System, ...] = ("ubuntu", "debian", "fedora")
 
 SECTOR = 2048
 # The first build of Windows 11.
@@ -25,6 +26,8 @@ _WINDOWS_11 = 22000
 # More than any Windows image says of itself.
 _MAX_TEXT = 8 << 20
 _UBUNTU = re.compile(r"^Ubuntu-Server (\d\d)\.(\d\d)\S*( LTS)? amd64$")
+_DEBIAN = re.compile(r"^Debian (\d\d)\.(\d+)\.\d+ amd64 n$")
+_FEDORA = re.compile(r"^Fedora-S-dvd-x86_64-(\d\d)$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +42,8 @@ class Media:
     system: System
     name: str
     editions: list[Edition] = field(default_factory=list)
+    # The name of the volume, which some installers are told to look for.
+    label: str = ""
 
 
 def read_media(iso: Path) -> Media:
@@ -53,7 +58,15 @@ def read_media(iso: Path) -> Media:
             if found := _UBUNTU.match(label):
                 if int(found[1]) < 22:
                     raise _unknown(iso)
-                return Media("ubuntu", label.removesuffix(" amd64"))
+                return Media("ubuntu", label.removesuffix(" amd64"), label=label)
+            if found := _DEBIAN.match(label):
+                if int(found[1]) < 12:
+                    raise _unknown(iso)
+                return Media("debian", f"Debian {found[1]}.{found[2]}", label=label)
+            if found := _FEDORA.match(label):
+                if int(found[1]) < 42:
+                    raise _unknown(iso)
+                return Media("fedora", f"Fedora Server {found[1]}", label=label)
             return _windows(file, iso)
     except (OSError, struct.error, ValueError, IndexError, ElementTree.ParseError) as exc:
         raise _unknown(iso) from exc

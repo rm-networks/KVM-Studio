@@ -101,6 +101,7 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
         ("POST", _REMOTE + r"/power", "vm.power"),
         ("POST", _REMOTE + r"/template", "vm.template"),
         ("POST", _REMOTE + r"/clone", "vm.clone"),
+        ("POST", _REMOTE + r"/migrate", "vm.migrate"),
         ("POST", _REMOTE + r"/(?:download|transfer)", "vm.copy"),
         ("POST", _SERVER + r"/upload", "vm.copy"),
         ("POST", _REMOTE + r"/snapshots", "snapshot.take"),

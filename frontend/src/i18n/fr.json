@@ -506,7 +506,8 @@
       "bad_id": "Ce nom contient des caractères que Proxmox VE refuse.",
       "own_user": "Ni root, ni le compte avec lequel vous êtes connecté ne peuvent être modifiés d'ici.",
       "damaged": "Un disque a été abîmé en chemin : la copie a été supprimée.",
-      "linked_storage": "Un clone lié reste sur le stockage de son modèle. Choisissez un clone complet pour le placer ailleurs."
+      "linked_storage": "Un clone lié reste sur le stockage de son modèle. Choisissez un clone complet pour le placer ailleurs.",
+      "same_node": "La machine virtuelle est déjà sur ce nœud."
     },
     "options": {
       "no_folder": "Le dossier de cette machine virtuelle est introuvable.",
@@ -628,14 +629,15 @@
       "not_found": "Cette copie est terminée ou déjà en cours."
     },
     "easy": {
-      "unknown_media": "Cette image ne peut pas être installée automatiquement. L'installation facile accepte Windows 11, Windows 10 et Windows Server en 64 bits, et Ubuntu Server 22.04 ou plus récent.",
+      "unknown_media": "Cette image ne peut pas être installée automatiquement. L'installation facile accepte Windows 11, Windows 10 et Windows Server en 64 bits, Ubuntu Server 22.04 ou plus récent, Debian 12 ou plus récent (netinst) et Fedora Server 42 ou plus récent.",
       "bad_edition": "Cette édition n'est pas dans l'image.",
       "needs_tpm": "Windows 11 a besoin de l'UEFI et d'un TPM.",
-      "bad_user": "Le système n'accepte pas ce nom de compte. Ubuntu prend des minuscules, des chiffres, - et _.",
+      "bad_user": "Le système n'accepte pas ce nom de compte, ou l'utilise déjà. Linux prend des minuscules, des chiffres, - et _.",
       "bad_password": "Entrez un mot de passe, sans caractère de contrôle.",
       "weak_password": "Windows Server demande 8 caractères au moins, de trois sortes (minuscules, majuscules, chiffres, symboles), sans le nom du compte.",
       "bad_region": "Cette région n'est pas connue.",
-      "bad_key": "Une clé de produit est faite de cinq groupes de cinq lettres ou chiffres."
+      "bad_key": "Une clé de produit est faite de cinq groupes de cinq lettres ou chiffres.",
+      "needs_network": "Fedora télécharge ses paquets pendant l'installation : choisissez un réseau qui donne accès à Internet."
     },
     "repair": "Vérifier et réparer…"
   },
@@ -2071,7 +2073,21 @@
       "RemoveSnapshot": "Supprimer un instantané",
       "RemoveAllSnapshots": "Supprimer tous les instantanés",
       "Rename": "Renommer"
-    }
+    },
+    "migrate": "Déplacer vers un autre nœud…",
+    "migrateTitle": "Déplacer {{name}} vers un autre nœud",
+    "migrateButton": "Déplacer",
+    "migrateNode": "Nœud",
+    "migrateStorage": "Disques",
+    "migrateSame": "Dans les stockages du même nom",
+    "migrateChoose": "Choisir un stockage",
+    "migrateLive": "La machine virtuelle est sur {{node}}. Elle reste en marche pendant le déplacement.",
+    "migrateOff": "La machine virtuelle est sur {{node}}.",
+    "migrateHeld": "Elle ne peut pas partir tant qu'elle utilise ce qui n'existe que sur ce nœud : {{what}}.",
+    "migrateMissing": "{{node}} n'a pas ces stockages : {{storages}}.",
+    "migrateCopied": "{{size}} de disques sont copiés d'un nœud à l'autre.",
+    "migrateTask": "Déplacement de {{name}} vers {{node}}",
+    "migrateDone": "{{name}} est maintenant sur {{node}}"
   },
   "guestFiles": {
     "title": "Copier des fichiers, {{name}}",
@@ -2189,7 +2205,8 @@
         "scan": "Machines virtuelles importées",
         "import": "Machine virtuelle importée",
         "given": "Copiée vers un autre ordinateur",
-        "taken": "Reçue d'un autre ordinateur"
+        "taken": "Reçue d'un autre ordinateur",
+        "migrate": "Machine virtuelle déplacée vers un autre nœud"
       },
       "snapshot": {
         "take": "Instantané pris",
@@ -2258,7 +2275,8 @@
       "backup_check": "Vérification d'une sauvegarde",
       "peer_download": "Copie depuis un autre ordinateur",
       "peer_upload": "Copie vers un autre ordinateur",
-      "handover": "Copie entre ordinateurs"
+      "handover": "Copie entre ordinateurs",
+      "pve_migrate": "Déplacement vers un autre nœud"
     },
     "taskDone": "{{label}} : terminé",
     "auto": "{{app}}"
@@ -2427,7 +2445,7 @@
   },
   "easy": {
     "title": "Installation facile",
-    "intro": "Le système s'installe tout seul, sans poser de questions. Pour Windows 11, Windows Server et Ubuntu Server ; les images de Windows 10 sont aussi acceptées.",
+    "intro": "Le système s'installe tout seul, sans poser de questions. Pour Windows 11, Windows Server, Ubuntu Server, Debian (image netinst) et Fedora Server ; les images de Windows 10 sont aussi acceptées.",
     "image": "Image d'installation",
     "reading": "Lecture de l'image…",
     "found": "{{name}} reconnu",
@@ -2448,9 +2466,15 @@
     "noTools": "Les outils invité ne seront pas installés : choisissez l'image virtio-win dans les Préférences pour les avoir.",
     "language": "La langue d'affichage est celle de l'image ; les formats et le clavier suivent la région.",
     "after": "La machine virtuelle s'éteint une fois à la fin, puis redémarre prête à l'emploi. Le mot de passe est écrit sur un CD temporaire, supprimé à ce moment-là.",
-    "ubuntuNetwork": "Ubuntu récupère l'agent invité sur Internet à son premier démarrage.",
     "install": "Installer",
-    "installing": "Préparation…"
+    "installing": "Préparation…",
+    "system": {
+      "ubuntu": "Ubuntu",
+      "debian": "Debian",
+      "fedora": "Fedora"
+    },
+    "agentNetwork": "L'agent invité vient d'Internet.",
+    "fedoraNetwork": "Fedora télécharge ses paquets sur Internet pendant l'installation."
   },
   "systemCheck": {
     "title": "Vérifier cet ordinateur",

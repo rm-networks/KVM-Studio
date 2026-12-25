@@ -26,6 +26,8 @@ interface Props {
   onClose: () => void;
 }
 
+const isWindows = (media: EasyMedia) => media.system.startsWith("windows");
+
 /** The region of this list closest to the language of the browser. */
 function ownRegion(regions: string[]): string {
   const own = navigator.language;
@@ -98,22 +100,22 @@ export function EasyInstallDialog({ library, vms, initialFolder = "", onCreated,
         // A server with a desktop, when there is a choice.
         const desktop = found.editions.find((e) => e.name.includes("Desktop Experience"));
         setEdition((desktop ?? found.editions[0])?.index ?? 1);
-        const profile = profiles.find(
-          (p) => p.id === (found.system === "ubuntu" ? "linux" : found.system),
-        );
+        const profile = profiles.find((p) => p.id === (isWindows(found) ? found.system : "linux"));
         if (profile) {
           setMemory(profile.memory_mib);
           setVcpus(profile.vcpus);
           setDisk(profile.disk_gib);
           setNetwork(defaultNics(profile, networks)[0]?.network ?? "");
         }
-        setName(uniqueName(found.system === "ubuntu" ? "Ubuntu" : found.name, taken));
+        setName(
+          uniqueName(isWindows(found) ? found.name : t(`easy.system.${found.system}`), taken),
+        );
       })
       .catch((err: unknown) => notifyError(t("easy.title"), err))
       .finally(() => setReading(false));
   };
 
-  const windows = media !== null && media.system !== "ubuntu";
+  const windows = media !== null && isWindows(media);
   const nameValid = isValidName(name) && !taken.has(name);
   const ready =
     media !== null &&
@@ -333,7 +335,9 @@ export function EasyInstallDialog({ library, vms, initialFolder = "", onCreated,
           <>
             {!media.guest_tools && <p className="note note-warn">{t("easy.noTools")}</p>}
             {!windows && network !== "" && (
-              <p className="dialog-muted">{t("easy.ubuntuNetwork")}</p>
+              <p className="dialog-muted">
+                {t(media.system === "fedora" ? "easy.fedoraNetwork" : "easy.agentNetwork")}
+              </p>
             )}
             <p className="dialog-muted">{t("easy.after")}</p>
           </>

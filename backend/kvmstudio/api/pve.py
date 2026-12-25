@@ -9,8 +9,8 @@ from pydantic import BaseModel, Field
 
 from ..context import Context
 from ..errors import ApiException
+from ..pve import migrate, transfer
 from ..pve import node as nodes
-from ..pve import transfer
 from ..pve import vms as remote
 from ..pve.servers import Connections, Server, Servers
 from ..services import activity
@@ -58,6 +58,8 @@ class PveVm(BaseModel):
     # Why the server holds it ("clone", "backup"...), empty when it does not.
     lock: str = ""
     tags: list[PveTag] = []
+    # Its cluster has another node it could go to.
+    movable: bool = False
 
 
 class PveDisk(BaseModel):
@@ -129,6 +131,27 @@ class PveCloneRequest(BaseModel):
     # None: where the disks are now. Only for a full copy.
     storage: str | None = None
     pool: str | None = None
+
+
+class PveTarget(BaseModel):
+    node: str
+    storages: list[PveStorage]
+    # Storages of the VM that this node lacks: one of its own is needed.
+    missing: list[str]
+
+
+class PveMigration(BaseModel):
+    targets: list[PveTarget]
+    # Bytes copied with it, from the storages of its node.
+    local_size: int
+    # What keeps it on its node: empty when it can go.
+    held_by: list[str]
+
+
+class MigrateRequest(BaseModel):
+    node: str = Field(max_length=64)
+    # Where its disks go; null: storages of the same name.
+    storage: str | None = Field(default=None, max_length=100)
 
 
 class CreateRequest(BaseModel):
@@ -387,6 +410,30 @@ def clone_vm(request: Request, server_id: str, vmid: int, body: PveCloneRequest)
 
     registry: TaskRegistry = request.app.state.tasks
     return task_info(registry.start("pve_clone", job))
+
+
+@router.get("/servers/{server_id}/vms/{vmid}/migration")
+def migration(request: Request, server_id: str, vmid: int) -> PveMigration:
+    """The nodes a VM can go to, and what stands in the way."""
+    client = _servers(request).client(server_id)
+    found = migrate.plan(client, remote.find(client, vmid))
+    return PveMigration.model_validate(found, from_attributes=True)
+
+
+@router.post("/servers/{server_id}/vms/{vmid}/migrate", status_code=202)
+def migrate_vm(request: Request, server_id: str, vmid: int, body: MigrateRequest) -> TaskInfo:
+    """To another node of the cluster, running or not: follow /tasks/{id}."""
+    client = _servers(request).client(server_id)
+    vm = remote.find(client, vmid)
+    activity.about(vm.name)
+    upid = migrate.start(client, vm, body.node, body.storage)
+
+    def job(task: Task) -> dict[str, object]:
+        nodes.follow(client, upid, task, vm.name)
+        return {"node": body.node, "name": vm.name}
+
+    registry: TaskRegistry = request.app.state.tasks
+    return task_info(registry.start("pve_migrate", job))
 
 
 @router.post("/servers/{server_id}/vms/{vmid}/console")

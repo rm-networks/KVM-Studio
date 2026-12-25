@@ -30,7 +30,7 @@ from ..errors import ApiException
 from ..paths import confine
 from . import answers as files
 from .answers import Answers
-from .install_media import Media, read_media
+from .install_media import LINUX, Media, read_media
 
 CHECK_S = 10
 _NAME = re.compile(r"^install-([0-9a-f-]{36})\.(iso|vmlinuz|initrd)$")
@@ -54,7 +54,9 @@ def create(backend: Backend, config: Config, vm: NewVm, answers: Answers) -> str
     if vm.iso is None:
         raise ApiException(422, "easy.unknown_media", "an installation image is needed")
     found = media(config, vm.iso)
-    windows = found.system != "ubuntu"
+    windows = found.system not in LINUX
+    if found.system == "fedora" and not vm.nics:
+        raise ApiException(422, "easy.needs_network", "Fedora is installed from its mirrors")
     answers = replace(answers, uefi=vm.uefi)
     if windows:
         edition = next((e for e in found.editions if e.index == answers.edition), None)
@@ -71,16 +73,22 @@ def create(backend: Backend, config: Config, vm: NewVm, answers: Answers) -> str
         uuid = backend.creation.create(config, replace(vm, start=False))
         _starting.add(uuid)
     try:
-        cd = folder / f"install-{uuid}.iso"
-        _write_cd(config, answers, found, cd)
-        backend.hardware.add_cdrom(uuid, str(cd))
+        if found.system != "debian":
+            cd = folder / f"install-{uuid}.iso"
+            _write_cd(config, answers, found, cd)
+            backend.hardware.add_cdrom(uuid, str(cd))
         if windows:
             backend.vms.power(uuid, "start")
             threading.Thread(
                 target=_press_enter, args=(backend, uuid), name="easy-install", daemon=True
             ).start()
         else:
-            backend.vms.first_start(uuid, _ubuntu_kernel(Path(vm.iso), folder, uuid))
+            boot = _linux_kernel(Path(vm.iso), found, folder, uuid)
+            if found.system == "debian":
+                # Its installer reads no other CD than its own: they go in its memory.
+                text = files.debian(answers, network=bool(vm.nics))
+                files.add_to_initrd(boot.initrd, "preseed.cfg", text)
+            backend.vms.first_start(uuid, boot)
     except BaseException:
         # The VM stays, as when the assistant cannot start one: it can be seen, and deleted.
         _clear(backend, uuid, folder)
@@ -96,6 +104,8 @@ def _write_cd(config: Config, answers: Answers, found: Media, dest: Path) -> Non
         content.mkdir()
         if found.system == "ubuntu":
             made, label = files.ubuntu(answers), "CIDATA"
+        elif found.system == "fedora":
+            made, label = files.fedora(answers), files.FEDORA_LABEL
         else:
             made = files.windows(answers, server=found.system == "windows-server")
             label = "KS_INSTALL"
@@ -115,12 +125,25 @@ def has_tools(config: Config) -> bool:
     return tools_cd.virtio_iso(config)[0] == "ok"
 
 
-def _ubuntu_kernel(iso: Path, folder: Path, uuid: str) -> DirectBoot:
-    """Its installer only starts without a question when its command line says so."""
+# Where the kernel and its memory are on the image, and what the kernel is told.
+_BOOT = {
+    "ubuntu": ("casper/vmlinuz", "casper/initrd", "autoinstall"),
+    "debian": ("install.amd/vmlinuz", "install.amd/initrd.gz", "auto=true priority=critical quiet"),
+    "fedora": (
+        "images/pxeboot/vmlinuz",
+        "images/pxeboot/initrd.img",
+        "inst.stage2=hd:LABEL={label} inst.ks=hd:LABEL=" + files.FEDORA_LABEL + ":/ks.cfg quiet",
+    ),
+}
+
+
+def _linux_kernel(iso: Path, found: Media, folder: Path, uuid: str) -> DirectBoot:
+    """Their installers only start without a question when their command line says so."""
     kernel, initrd = (folder / f"install-{uuid}.{kind}" for kind in ("vmlinuz", "initrd"))
-    tools_cd.extract(iso, "casper/vmlinuz", kernel)
-    tools_cd.extract(iso, "casper/initrd", initrd)
-    return DirectBoot(kernel, initrd, "autoinstall")
+    kernel_at, initrd_at, line = _BOOT[found.system]
+    tools_cd.extract(iso, kernel_at, kernel)
+    tools_cd.extract(iso, initrd_at, initrd)
+    return DirectBoot(kernel, initrd, line.format(label=found.label))
 
 
 def _press_enter(backend: Backend, uuid: str) -> None:
@@ -171,9 +194,10 @@ def _clear(backend: Backend, uuid: str, folder: Path) -> None:
     """Takes the CDs out, then deletes the answers and what came with them."""
     UUID(uuid)
     ours = str(folder / f"install-{uuid}.iso")
+    linux = (folder / f"install-{uuid}.initrd").exists()
     with contextlib.suppress(BackendError):
         drives = backend.isos.cdroms(uuid)
-        if any(d.path == ours for d in drives):
+        if linux or any(d.path == ours for d in drives):
             for drive in drives:
                 if drive.path == ours:
                     backend.hardware.remove_cdrom(uuid, drive.target)

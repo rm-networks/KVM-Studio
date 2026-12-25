@@ -565,3 +565,73 @@ def test_a_container_is_driven_like_a_vm_and_nothing_more(studio: Studio, pve: F
         studio.http.post(f"{base}/105/download", json={"name": "x"}),
     ]
     assert [code(r) for r in refused] == ["pve.container"] * len(refused)
+
+
+def test_a_vm_goes_to_another_node_while_it_runs(studio: Studio, pve: FakePve) -> None:
+    server = studio.connect()
+    pve.add(100, "running")
+    pve.add(101)
+    pve.containers[105] = ("web", "running")
+    base = f"{server}/vms"
+    assert not any(v["movable"] for v in studio.http.get(base).json())
+    pve.other_node = "pve2"
+    movable = {v["vmid"]: v["movable"] for v in studio.http.get(base).json()}
+    assert movable == {100: True, 101: True, 105: False}
+
+    pve.preconditions = {
+        "running": 1,
+        "local_disks": [{"volid": "local:100/d.qcow2", "size": 4096, "cdrom": 0}],
+        "not_allowed_nodes": {"pve2": {"unavailable_storages": ["local"]}},
+        "local_resources": [],
+    }
+    found = studio.http.get(f"{base}/100/migration").json()
+    [target] = found["targets"]
+    assert (target["node"], target["missing"]) == ("pve2", ["local"])
+    assert [s["name"] for s in target["storages"]] == ["fast"]
+    assert (found["local_size"], found["held_by"]) == (4096, [])
+
+    pve.log = ["mirror-scsi0: transferred 2 MiB of 4 MiB (50.00%) in 1s"]
+    done = studio.finish(
+        studio.http.post(f"{base}/100/migrate", json={"node": "pve2", "storage": "fast"})
+    )
+    assert (done["state"], done["result"]) == ("done", {"node": "pve2", "name": "vm100"})
+    assert (
+        studio.finish(studio.http.post(f"{base}/101/migrate", json={"node": "pve2"}))["state"]
+        == "done"
+    )
+    assert pve.called("POST", "/nodes/pve/qemu/100/migrate") == [
+        {"target": "pve2", "with-local-disks": "1", "online": "1", "targetstorage": "fast"}
+    ]
+    assert pve.called("POST", "/nodes/pve/qemu/101/migrate") == [
+        {"target": "pve2", "with-local-disks": "1"}
+    ]
+
+
+def test_what_keeps_a_vm_on_its_node_is_said(studio: Studio, pve: FakePve) -> None:
+    server = studio.connect()
+    pve.add(100, "running")
+    pve.containers[105] = ("web", "running")
+    pve.other_node = "pve2"
+    pve.preconditions = {
+        "local_disks": [{"volid": "local:iso/debian.iso", "cdrom": 1}],
+        "local_resources": ["hostpci0"],
+    }
+    url = f"{server}/vms/100"
+    assert studio.http.get(f"{url}/migration").json()["held_by"] == [
+        "hostpci0",
+        "local:iso/debian.iso",
+    ]
+    for body, expected in (
+        ({"node": "pve"}, "pve.same_node"),
+        ({"node": "pve2/../x"}, "pve.bad_value"),
+        ({"node": "pve2", "storage": "a,b=c"}, "pve.bad_value"),
+    ):
+        assert code(studio.http.post(f"{url}/migrate", json=body)) == expected
+    assert code(studio.http.post(f"{server}/vms/105/migrate", json={"node": "pve2"})) == (
+        "pve.container"
+    )
+    assert pve.called("POST", ".*/migrate") == []
+    # The server ends it badly: its reason comes through.
+    pve.task_result = "migration aborted"
+    ended = studio.finish(studio.http.post(f"{url}/migrate", json={"node": "pve2"}))
+    assert (ended["error_code"], ended["error_detail"]) == ("pve.task_failed", "migration aborted")

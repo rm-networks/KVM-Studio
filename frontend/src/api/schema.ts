@@ -1675,6 +1675,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/pve/servers/{server_id}/vms/{vmid}/migration": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Migration
+     * @description The nodes a VM can go to, and what stands in the way.
+     */
+    get: operations["migration_api_pve_servers__server_id__vms__vmid__migration_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/pve/servers/{server_id}/vms/{vmid}/migrate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Migrate Vm
+     * @description To another node of the cluster, running or not: follow /tasks/{id}.
+     */
+    post: operations["migrate_vm_api_pve_servers__server_id__vms__vmid__migrate_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/pve/servers/{server_id}/vms/{vmid}/console": {
     parameters: {
       query?: never;
@@ -5491,7 +5531,7 @@ export interface components {
        * System
        * @enum {string}
        */
-      system: "windows11" | "windows10" | "windows-server" | "ubuntu";
+      system: "windows11" | "windows10" | "windows-server" | "ubuntu" | "debian" | "fedora";
       /** Name */
       name: string;
       /** Editions */
@@ -5508,6 +5548,13 @@ export interface components {
     MemorySettings: {
       /** Limit Gb */
       limit_gb?: number | null;
+    };
+    /** MigrateRequest */
+    MigrateRequest: {
+      /** Node */
+      node: string;
+      /** Storage */
+      storage?: string | null;
     };
     /** MoveRequest */
     MoveRequest: {
@@ -6291,6 +6338,15 @@ export interface components {
       /** Member */
       member: boolean;
     };
+    /** PveMigration */
+    PveMigration: {
+      /** Targets */
+      targets: components["schemas"]["PveTarget"][];
+      /** Local Size */
+      local_size: number;
+      /** Held By */
+      held_by: string[];
+    };
     /** PveNetwork */
     PveNetwork: {
       /** Name */
@@ -6641,6 +6697,15 @@ export interface components {
       /** Text */
       text: string;
     };
+    /** PveTarget */
+    PveTarget: {
+      /** Node */
+      node: string;
+      /** Storages */
+      storages: components["schemas"]["PveStorage"][];
+      /** Missing */
+      missing: string[];
+    };
     /** PveTask */
     PveTask: {
       /** Id */
@@ -6733,6 +6798,11 @@ export interface components {
        * @default []
        */
       tags: components["schemas"]["PveTag"][];
+      /**
+       * Movable
+       * @default false
+       */
+      movable: boolean;
     };
     /** PveVmDetails */
     PveVmDetails: {
@@ -16294,6 +16364,182 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["PveCloneRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TaskInfo"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  migration_api_pve_servers__server_id__vms__vmid__migration_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        server_id: string;
+        vmid: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PveMigration"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  migrate_vm_api_pve_servers__server_id__vms__vmid__migrate_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        server_id: string;
+        vmid: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MigrateRequest"];
       };
     };
     responses: {

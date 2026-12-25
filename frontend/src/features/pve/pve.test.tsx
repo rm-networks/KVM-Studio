@@ -43,6 +43,7 @@ const vm = (values: Partial<PveVm> = {}): PveVm => ({
   vmid: 100,
   name: "web",
   container: false,
+  movable: false,
   node: "pve",
   state: "shutoff",
   template: false,
@@ -110,6 +111,11 @@ describe("the menu of a remote VM", () => {
     expect(enabled({ state: "paused" })).toContain("power.resume");
     expect(enabled({ state: "paused" })).not.toContain("power.pause");
     expect(enabled({ state: "suspended" })).toContain("power.start");
+  });
+
+  it("goes to another node when there is one", () => {
+    expect(enabled({ state: "running" })).not.toContain("pve.migrate");
+    expect(enabled({ state: "running", movable: true })).toContain("pve.migrate");
   });
 
   it("never starts a template", () => {

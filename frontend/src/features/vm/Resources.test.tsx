@@ -37,6 +37,7 @@ describe("resources of a VM", () => {
       vcpus: 1,
       memory_mib: 512,
       container: false,
+      movable: false,
       lock: "",
       tags: [],
     };

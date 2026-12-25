@@ -1,7 +1,8 @@
 """The files that answer the questions of an installer.
 
-autounattend.xml for Windows, autoinstall for Ubuntu. They hold the password
-the person chose, hashed for Ubuntu; Windows only takes it as it is.
+autounattend.xml for Windows, autoinstall for Ubuntu, a preseed for Debian, a
+kickstart for Fedora. They hold the password the person chose, hashed for Linux;
+Windows only takes it as it is.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from xml.etree import ElementTree
 from xml.etree.ElementTree import Element, SubElement
 
 from ..errors import ApiException
+from .install_media import LINUX
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,22 +59,29 @@ class Answers:
     media_language: str = "en-US"
     product_key: str = ""
     uefi: bool = True
-    # Ubuntu.
+    # Linux.
     ssh: bool = False
     time_zone: str = "Etc/UTC"
 
 
-_LINUX_USER = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
+_LINUX_USER = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 _WINDOWS_USER = re.compile(r"^[^\"/\\\[\]:;|=,+*?<>@%\x00-\x1f]{1,20}$")
 _KEY = re.compile(r"^[A-Z0-9]{5}(-[A-Z0-9]{5}){4}$")
-# Accounts these systems already have.
-_TAKEN = {"root", "daemon", "bin", "sys", "sync", "mail", "nobody", "admin", "sudo", "ubuntu"}
+# Accounts and groups these systems already have, or keep for themselves.
+_KEPT = """
+root daemon bin sys sync games man lp mail news uucp proxy www-data backup list irc nobody adm
+tty disk kmem dialout fax voice cdrom floppy tape sudo audio dip operator src shadow utmp video
+sasl plugdev staff users nogroup admin ubuntu bind crontab dhcp dnsmasq ftp fuse input kvm
+messagebus netdev render ssh sshd ssl-cert syslog wheel mem shutdown halt lock dbus tss polkitd
+chrony rpc sssd cockpit-ws avahi utempter
+"""
+_TAKEN = frozenset(_KEPT.split())
 _TAKEN_WINDOWS = {"administrator", "guest", "defaultaccount", "system", "none"}
 _SERVER_LENGTH = 8
 
 
 def check(answers: Answers, system: str) -> None:
-    windows = system != "ubuntu"
+    windows = system not in LINUX
     user = answers.user
     fine = _WINDOWS_USER.fullmatch(user) if windows else _LINUX_USER.fullmatch(user)
     taken = user.lower() in (_TAKEN_WINDOWS if windows else _TAKEN)
@@ -114,7 +123,11 @@ def host_time_zone() -> str:
     return zone if found and re.fullmatch(r"[A-Za-z0-9_+/-]+", zone) else "Etc/UTC"
 
 
-# Ubuntu
+# Linux
+
+
+def _locale(answers: Answers) -> str:
+    return f"{answers.region.replace('-', '_')}.UTF-8"
 
 
 def ubuntu(answers: Answers) -> dict[str, str]:
@@ -122,7 +135,7 @@ def ubuntu(answers: Answers) -> dict[str, str]:
     region = REGIONS[answers.region]
     install = {
         "version": 1,
-        "locale": f"{answers.region.replace('-', '_')}.UTF-8",
+        "locale": _locale(answers),
         "keyboard": {"layout": region.layout, "variant": region.variant},
         "timezone": answers.time_zone,
         "identity": {
@@ -138,6 +151,118 @@ def ubuntu(answers: Answers) -> dict[str, str]:
     }
     text = json.dumps({"autoinstall": install}, indent=2, ensure_ascii=False)
     return {"user-data": f"#cloud-config\n{text}\n", "meta-data": ""}
+
+
+def debian(answers: Answers, *, network: bool) -> str:
+    """The preseed. What is not on the CD is tried last: without it the system still starts."""
+    region = REGIONS[answers.region]
+    # The installer knows a few variants only: the others are set in the system it made.
+    keymap = "ch(fr)" if (region.layout, region.variant) == ("ch", "fr") else region.layout
+    late = [f"sed -i 's/^XKBVARIANT=.*/XKBVARIANT=\"{region.variant}\"/' /etc/default/keyboard"]
+    wanted = ["openssh-server"] * answers.ssh + ["qemu-guest-agent"] * network
+    late += [f"DEBIAN_FRONTEND=noninteractive apt-get install -y {name}" for name in wanted]
+    asked = {
+        "debian-installer/locale": ("string", _locale(answers)),
+        "keyboard-configuration/xkb-keymap": ("select", keymap),
+        "netcfg/enable": ("boolean", _yes(network)),
+        "netcfg/choose_interface": ("select", "auto"),
+        "netcfg/hostname": ("string", answers.computer.lower()),
+        "netcfg/get_hostname": ("string", answers.computer.lower()),
+        "netcfg/get_domain": ("string", ""),
+        # No answer from a DHCP server: it goes on with what the CD holds.
+        "netcfg/dhcp_failed": ("note", ""),
+        "netcfg/dhcp_options": ("select", "Do not configure the network at this time"),
+        "hw-detect/load_firmware": ("boolean", "false"),
+        "passwd/root-login": ("boolean", "false"),
+        "passwd/user-fullname": ("string", answers.user),
+        "passwd/username": ("string", answers.user),
+        "passwd/user-password-crypted": ("password", sha512_crypt(answers.password)),
+        "clock-setup/utc": ("boolean", "true"),
+        "time/zone": ("string", answers.time_zone),
+        "partman-auto/method": ("string", "regular"),
+        "partman-auto/choose_recipe": ("select", "atomic"),
+        "partman-partitioning/confirm_write_new_label": ("boolean", "true"),
+        "partman/choose_partition": ("select", "finish"),
+        "partman/confirm": ("boolean", "true"),
+        "partman/confirm_nooverwrite": ("boolean", "true"),
+        "apt-setup/cdrom/set-first": ("boolean", "false"),
+        "apt-setup/use_mirror": ("boolean", _yes(network)),
+        "apt-setup/no_mirror": ("boolean", "true"),
+        "mirror/country": ("string", "manual"),
+        "mirror/http/hostname": ("string", "deb.debian.org"),
+        "mirror/http/directory": ("string", "/debian"),
+        "mirror/http/proxy": ("string", ""),
+        "popularity-contest/participate": ("boolean", "false"),
+        "tasksel/first": ("multiselect", "standard"),
+        "grub-installer/only_debian": ("boolean", "true"),
+        "grub-installer/bootdev": ("string", "default"),
+        # Also where a firmware without its variables looks.
+        "grub-installer/force-efi-extra-removable": ("boolean", "true"),
+        "finish-install/reboot_in_progress": ("note", ""),
+        "debian-installer/exit/poweroff": ("boolean", "true"),
+        "preseed/late_command": (
+            "string",
+            "; ".join(f"in-target sh -c '{_quoted(command)}' || true" for command in late),
+        ),
+    }
+    owners = {"tasksel/first": "tasksel", "popularity-contest/participate": "popularity-contest"}
+    return "".join(
+        f"{owners.get(name, 'd-i')} {name} {kind} {value}\n"
+        for name, (kind, value) in asked.items()
+    )
+
+
+def _yes(value: bool) -> str:
+    return "true" if value else "false"
+
+
+def _quoted(command: str) -> str:
+    """For what stands between two single quotes."""
+    return command.replace("'", "'\\''")
+
+
+FEDORA_LABEL = "OEMDRV"
+
+
+def fedora(answers: Answers) -> dict[str, str]:
+    """The kickstart, on a CD whose name the installer knows."""
+    region = REGIONS[answers.region]
+    layout = f"{region.layout} ({region.variant})" if region.variant else region.layout
+    lines = [
+        "poweroff",
+        f"lang {_locale(answers)}",
+        f"keyboard --xlayouts='{layout}'",
+        f"timezone {answers.time_zone} --utc",
+        f"network --bootproto=dhcp --activate --hostname={answers.computer.lower()}",
+        "rootpw --lock",
+        f"user --name={answers.user} --groups=wheel --iscrypted"
+        f" --password={sha512_crypt(answers.password)}",
+        "zerombr",
+        "clearpart --all --initlabel",
+        "autopart",
+        "firstboot --disable",
+        "services --enabled=sshd" if answers.ssh else "services --disabled=sshd",
+        "%packages",
+        "@^server-product-environment",
+        "qemu-guest-agent",
+        "%end",
+    ]
+    return {"ks.cfg": "\n".join(lines) + "\n"}
+
+
+def add_to_initrd(initrd: Path, name: str, text: str) -> None:
+    """One more file at the top of the memory a kernel starts with: archives follow each other."""
+
+    def entry(name: str, data: bytes, mode: int) -> bytes:
+        named = name.encode() + b"\0"
+        numbers = (1, mode, 0, 0, 1, 0, len(data), 0, 0, 0, 0, len(named), 0)
+        head = b"070701" + "".join(f"{number:08X}" for number in numbers).encode() + named
+        return b"".join(part + bytes(-len(part) % 4) for part in (head, data))
+
+    archive = entry(name, text.encode(), 0o100600) + entry("TRAILER!!!", b"", 0)
+    initrd.chmod(0o600)
+    with initrd.open("ab") as file:
+        file.write(bytes(-initrd.stat().st_size % 4) + archive)
 
 
 _CRYPT = "./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"

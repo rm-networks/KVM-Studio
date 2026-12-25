@@ -9,7 +9,7 @@ from ..backend import types as model
 from ..backend.profiles import PROFILES
 from ..context import Context
 from ..services import activity, answers, easy_install
-from ..services.install_media import System
+from ..services.install_media import LINUX, System
 from .create import Created
 
 router = APIRouter(prefix="/easy-install", tags=["create"])
@@ -54,7 +54,7 @@ def regions() -> list[str]:
 def media(ctx: Context, iso: Annotated[str, Query()]) -> Media:
     """What an image installs; easy.unknown_media when it cannot be done unattended."""
     found = easy_install.media(ctx.config, iso)
-    tools = found.system == "ubuntu" or easy_install.has_tools(ctx.config)
+    tools = found.system in LINUX or easy_install.has_tools(ctx.config)
     editions = [Edition(index=e.index, name=e.name) for e in found.editions]
     return Media(system=found.system, name=found.name, editions=editions, guest_tools=tools)
 
@@ -63,7 +63,7 @@ def media(ctx: Context, iso: Annotated[str, Query()]) -> Media:
 def create(ctx: Context, body: EasyInstall) -> Created:
     activity.about(body.name)
     found = easy_install.media(ctx.config, body.iso)
-    profile = PROFILES["linux" if found.system == "ubuntu" else found.system]
+    profile = PROFILES["linux" if found.system in LINUX else found.system]
     vm = model.NewVm(
         name=body.name,
         folder=body.folder,

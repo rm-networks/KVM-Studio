@@ -41,6 +41,8 @@ export interface PveActions {
   snapshots: (remote: RemoteVm) => void;
   files: (remote: RemoteVm) => void;
   clone: (remote: RemoteVm) => void;
+  /** To another node of its cluster. */
+  migrate: (remote: RemoteVm) => void;
   toTemplate: (remote: RemoteVm) => void;
   remove: (remote: RemoteVm) => void;
   /** To this computer, in a folder of the library. */

@@ -64,6 +64,8 @@ class RemoteVm:
     # Why the server holds it ("clone", "backup"...), empty when it does not.
     lock: str = ""
     tags: tuple[Tag, ...] = ()
+    # Its cluster has another node it could go to.
+    movable: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,7 +185,8 @@ def properties(text: str) -> tuple[str, dict[str, str]]:
 def list_vms(client: PveClient) -> list[RemoteVm]:
     """Asked to each node: the list of the whole cluster is several seconds late."""
     rows: list[tuple[str, bool, dict[str, Any]]] = []
-    for node in nodes(client):
+    online = nodes(client)
+    for node in online:
         rows += [(node, False, row) for row in client.get(f"/nodes/{node}/qemu", full=1) or []]
         rows += [(node, True, row) for row in client.get(f"/nodes/{node}/lxc") or []]
     colors = chosen_colors(client) if any(row.get("tags") for _, _, row in rows) else {}
@@ -206,6 +209,7 @@ def list_vms(client: PveClient) -> list[RemoteVm]:
                 container=container,
                 lock=lock,
                 tags=read_tags(str(row.get("tags") or ""), colors),
+                movable=len(online) > 1 and not container and not row.get("template"),
             )
         )
     return sorted(found, key=lambda v: v.vmid)

@@ -17,6 +17,7 @@ import { GuestFilesDialog } from "../files/GuestFilesDialog";
 import { shownName } from "./address";
 import { useAway } from "./away";
 import { CloneDialog } from "./CloneDialog";
+import { MigrateDialog } from "./MigrateDialog";
 import { ConnectDialog } from "./ConnectDialog";
 import { CreateDialog } from "./CreateDialog";
 import { DownloadDialog } from "./DownloadDialog";
@@ -40,7 +41,7 @@ type Pending =
   | { kind: "forget" | "rename"; server: PveServer }
   | { kind: "power"; remote: RemoteVm; action: "poweroff" | "reset" }
   | {
-      kind: "settings" | "snapshots" | "files" | "clone" | "template" | "delete";
+      kind: "settings" | "snapshots" | "files" | "clone" | "migrate" | "template" | "delete";
       remote: RemoteVm;
     }
   | { kind: "download"; remote: RemoteVm; folder?: string }
@@ -159,6 +160,7 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
             snapshots: (remote) => setPending({ kind: "snapshots", remote }),
             files: (remote) => setPending({ kind: "files", remote }),
             clone: (remote) => setPending({ kind: "clone", remote }),
+            migrate: (remote) => setPending({ kind: "migrate", remote }),
             toTemplate: (remote) => setPending({ kind: "template", remote }),
             remove: (remote) => setPending({ kind: "delete", remote }),
             download: (remote, folder) => setPending({ kind: "download", remote, folder }),
@@ -232,6 +234,8 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
     );
   } else if (pending?.kind === "clone") {
     dialogs = <CloneDialog remote={pending.remote} onDone={refresh} onClose={close} />;
+  } else if (pending?.kind === "migrate") {
+    dialogs = <MigrateDialog remote={pending.remote} onDone={refresh} onClose={close} />;
   } else if (pending?.kind === "download") {
     dialogs = (
       <DownloadDialog

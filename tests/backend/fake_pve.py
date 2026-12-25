@@ -59,6 +59,9 @@ class FakePve:
         self.guest_files: dict[str, bytes] = {}
         self.tasks: list[dict[str, Any]] = []
         self.more_storages: list[str] = []
+        # Another node of its cluster, and what it says of the way there.
+        self.other_node = ""
+        self.preconditions: dict[str, Any] = {}
         self.snapshots: list[dict[str, Any]] = [{"name": "current"}]
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(self.cert, key)
@@ -93,7 +96,13 @@ class FakePve:
         if path == "/cluster/status":
             return 200, [{"type": "node", "name": "pve", "local": 1, "ip": "127.0.0.1"}]
         if path == "/nodes":
-            return 200, [{"node": "pve", "status": "online"}]
+            others = [{"node": self.other_node, "status": "online"}] if self.other_node else []
+            return 200, [{"node": "pve", "status": "online"}, *others]
+        if self.other_node and path.startswith(f"/nodes/{self.other_node}/"):
+            if path.endswith("/storage"):
+                return 200, [{"storage": "fast", "content": "images", "active": 1, "avail": GIB},
+                             {"storage": "nas", "content": "iso", "active": 1}]  # fmt: skip
+            return 200, []
         if path == "/nodes/pve/status":
             return 200, {
                 "cpuinfo": {"cpus": 8, "model": "Xeon"},
@@ -256,6 +265,8 @@ class FakePve:
             return 200, None
         if rest.startswith("/agent/"):
             return self._agent(rest.removeprefix("/agent/"), form)
+        if rest == "/migrate" and method == "GET":
+            return 200, self.preconditions
         if rest == "/pending":
             return 200, [{"key": "memory", "value": 1, "pending": 2}, {"key": "cores", "value": 1}]
         if rest == "/unlink":

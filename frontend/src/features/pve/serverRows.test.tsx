@@ -24,6 +24,7 @@ const vm: PveVm = {
   vmid: 100,
   name: "web",
   container: false,
+  movable: false,
   node: "pve",
   state: "shutoff",
   template: true,

@@ -109,6 +109,7 @@ export type PveCloneRequest = components["schemas"]["PveCloneRequest"];
 export type PveServer = components["schemas"]["PveServer"];
 export type PveVm = components["schemas"]["PveVm"];
 export type PveVmDetails = components["schemas"]["PveVmDetails"];
+export type PveMigration = components["schemas"]["PveMigration"];
 export type PveNode = components["schemas"]["PveNode"];
 export type PveConnect = components["schemas"]["ConnectRequest"];
 export type PveCreate = components["schemas"]["CreateRequest"];
@@ -614,6 +615,10 @@ export const api = {
     request<undefined>("POST", `${pveVmPath(server, vmid)}/template`),
   pveClone: (server: string, vmid: number, body: PveCloneRequest) =>
     request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/clone`, body),
+  pveMigration: (server: string, vmid: number) =>
+    request<PveMigration>("GET", `${pveVmPath(server, vmid)}/migration`),
+  pveMigrate: (server: string, vmid: number, body: { node: string; storage: string | null }) =>
+    request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/migrate`, body),
   pveConsole: (server: string, vmid: number) =>
     request<{ key: string; password: string }>("POST", `${pveVmPath(server, vmid)}/console`),
   pveDownload: (
