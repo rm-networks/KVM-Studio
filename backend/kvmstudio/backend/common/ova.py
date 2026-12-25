@@ -21,6 +21,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
 
+from ...private_files import sync_file, sync_folder
 from ...services.tasks import Task
 from ..errors import Conflict, Denied, Failed
 from ..types import ExportFormat, Keep, Kept
@@ -234,8 +235,13 @@ def _place(made: Path, dest: Path) -> None:
     if made.is_dir():
         if dest.exists():
             raise Conflict("export.exists", f"{dest} already exists")
+        for file in made.iterdir():
+            sync_file(file)
         made.rename(dest)
+        sync_folder(dest.parent)
         return
+    # It has its name once it is on the disk: a power cut leaves no half file under it.
+    sync_file(made)
     # link() refuses an existing name, where rename() would replace the file.
     try:
         os.link(made, dest)
@@ -245,6 +251,7 @@ def _place(made: Path, dest: Path) -> None:
         if dest.exists():
             raise Conflict("export.exists", f"{dest} already exists") from None
         os.replace(made, dest)
+    sync_folder(dest.parent)
 
 
 def _entry(name: str, size: int) -> tarfile.TarInfo:

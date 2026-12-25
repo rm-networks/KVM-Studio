@@ -17,6 +17,7 @@ from typing import IO, Any
 
 from ..backend import Backend, BackendError
 from ..config import Config, state_dir
+from ..private_files import write_private
 from . import auto_snapshots, backups, unfinished
 from .activity import Activity, Entry
 from .auto_snapshots import AutoSnapshots
@@ -144,7 +145,7 @@ class Scheduler:
         if now == self._known:
             return
         with contextlib.suppress(OSError):
-            self._path.write_text(json.dumps(now), encoding="utf-8")
+            write_private(self._path, json.dumps(now).encode())
         self._known = json.loads(json.dumps(now))
 
     @property

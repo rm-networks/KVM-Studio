@@ -167,6 +167,17 @@ class EventHub:
         self._subscribers.discard(queue)
 
     def broadcast(self, message: Message) -> None:
+        """To every socket; from any thread, the queues belonging to the loop."""
+        try:
+            here = asyncio.get_running_loop()
+        except RuntimeError:
+            here = None
+        if self._loop is None or here is self._loop:
+            self._tell(message)
+        else:
+            self._call_soon(self._tell, message)
+
+    def _tell(self, message: Message) -> None:
         for queue in list(self._subscribers):
             try:
                 queue.put_nowait(message)

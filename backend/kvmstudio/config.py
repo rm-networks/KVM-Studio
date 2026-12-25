@@ -11,6 +11,8 @@ from typing import Annotated, Literal
 import tomli_w
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, field_validator
 
+from .private_files import write_private
+
 ExpandedPath = Annotated[Path, AfterValidator(lambda p: p.expanduser())]
 
 
@@ -168,7 +170,7 @@ def load_config(path: Path | None = None) -> Config:
         return Config()
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
         raise ConfigError(f"{path}: {exc}") from exc
     # Dropped keys: ISO images come from [[iso_libraries]] only.
     storage = data.get("storage")
@@ -201,12 +203,7 @@ def save_config(config: Config, path: Path | None = None) -> Path:
     changed in a later version applies to everyone who never touched it.
     """
     path = path or default_config_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
     dumped = config.model_dump(mode="json", exclude_none=True, exclude_defaults=True)
     data = {key: value for key, value in dumped.items() if value not in ({}, [])}
-    tmp = path.with_suffix(".toml.tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(HEADER + "\n" + tomli_w.dumps(data))
-    os.replace(tmp, path)
+    write_private(path, (HEADER + "\n" + tomli_w.dumps(data)).encode())
     return path

@@ -13,6 +13,8 @@ import os
 import threading
 from pathlib import Path
 
+from ..private_files import write_private
+
 _lock = threading.Lock()
 MAX_ENTRIES = 2000
 
@@ -43,12 +45,8 @@ def load() -> dict[str, list[str]]:
 
 
 def _save(order: dict[str, list[str]]) -> None:
-    path = order_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
     kept = dict(list(order.items())[:MAX_ENTRIES])
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(kept, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(tmp, path)
+    write_private(order_path(), json.dumps(kept, ensure_ascii=False, indent=1).encode())
 
 
 def set_order(parent: str, names: list[str]) -> None:

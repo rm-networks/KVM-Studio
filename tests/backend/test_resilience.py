@@ -1,0 +1,217 @@
+"""What a power cut, a full disk or a wrong clock leaves behind: nothing lost, nothing stuck."""
+
+from __future__ import annotations
+
+import asyncio
+import errno
+import json
+import os
+import shutil
+import threading
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from kvmstudio import app, private_files
+from kvmstudio.backend.common import disk_files, ova
+from kvmstudio.config import Config, ConfigError, WebSettings, load_config, save_config
+from kvmstudio.errors import ApiException
+from kvmstudio.events import EventHub
+from kvmstudio.private_files import write_private
+from kvmstudio.services import backups
+from kvmstudio.services.tasks import Task
+
+from .fake_backend import FakeBackend
+
+
+def test_settings_are_on_the_disk_before_they_take_their_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    done: list[str] = []
+    fsync, replace = os.fsync, os.replace
+
+    def flushed(fd: int) -> None:
+        done.append("sync")
+        fsync(fd)
+
+    def named(old: Any, new: Any) -> None:
+        done.append("name")
+        replace(old, new)
+
+    monkeypatch.setattr(os, "fsync", flushed)
+    monkeypatch.setattr(os, "replace", named)
+    save_config(Config(web=WebSettings(port=50000)), tmp_path / "config.toml")
+    assert done[:2] == ["sync", "name"]
+    assert load_config(tmp_path / "config.toml").web.port == 50000
+
+
+def test_a_full_disk_leaves_the_former_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "config.toml"
+    save_config(Config(web=WebSettings(port=50000)), path)
+
+    def full(_fd: int) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(os, "fsync", full)
+    with pytest.raises(OSError, match="No space"):
+        save_config(Config(web=WebSettings(port=50001)), path)
+    assert load_config(path).web.port == 50000
+    assert [p.name for p in tmp_path.iterdir()] == ["config.toml"]
+
+
+def test_two_writers_do_not_mix(tmp_path: Path) -> None:
+    path = tmp_path / "servers.json"
+    texts = [json.dumps([letter] * 5000).encode() for letter in "ab"]
+
+    def write(text: bytes) -> None:
+        for _ in range(20):
+            write_private(path, text)
+
+    threads = [threading.Thread(target=write, args=(text,)) for text in texts]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert path.read_bytes() in texts
+
+
+@pytest.mark.parametrize("content", [b"\0" * 300, b"\xff\xfe\x00", b"[web"])
+def test_damaged_settings_are_named(tmp_path: Path, content: bytes) -> None:
+    path = tmp_path / "config.toml"
+    path.write_bytes(content)
+    with pytest.raises(ConfigError, match=r"config\.toml"):
+        load_config(path)
+
+
+def test_a_share_that_cannot_flush_still_takes_an_export(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refused(_fd: int) -> None:
+        raise OSError(errno.EINVAL, "Invalid argument")
+
+    monkeypatch.setattr(os, "fsync", refused)
+    (tmp_path / "made").write_bytes(b"x")
+    ova._place(tmp_path / "made", tmp_path / "vm.ova")
+    assert (tmp_path / "vm.ova").read_bytes() == b"x"
+
+
+def test_a_disk_moved_to_a_full_place_stays_where_it_was(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source, dest = tmp_path / "disk.qcow2", tmp_path / "there.qcow2"
+    source.write_bytes(b"data")
+
+    def another_device(_src: Any, _dest: Any) -> None:
+        raise OSError(errno.EXDEV, "Invalid cross-device link")
+
+    def full(_src: Any, target: Path) -> None:
+        target.write_bytes(b"da")
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(os, "rename", another_device)
+    with monkeypatch.context() as broken:
+        broken.setattr(shutil, "copy2", full)
+        with pytest.raises(OSError, match="No space"):
+            disk_files.move_file(source, dest)
+    assert (source.read_bytes(), dest.exists()) == (b"data", False)
+    disk_files.move_file(source, dest)
+    assert (source.exists(), dest.read_bytes()) == (False, b"data")
+
+
+class Backups:
+    def __init__(self, tmp_path: Path) -> None:
+        self.backend = FakeBackend()
+        self.uuid = self.backend.state.add_vm("web").uuid
+        self.folder = tmp_path / "saved"
+        self.folder.mkdir()
+        self.config = Config()
+        settings = backups.Settings(str(self.folder), "day", 2)
+        backups.set_settings(self.backend, self.config, self.uuid, settings)
+
+    def note(self, created: float) -> None:
+        """A backup as one of the schedule leaves it."""
+        place = self.folder / "web"
+        place.mkdir(exist_ok=True)
+        name = f"web-20260101-{int(created) % 1000000:06d}"
+        (place / f"{name}.ova").write_bytes(b"x")
+        note = {"uuid": self.uuid, "name": "web", "created": created, "scheduled": True}
+        (place / f"{name}.json").write_text(json.dumps(note))
+
+
+def test_a_backup_has_its_note_before_its_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    given = Backups(tmp_path)
+    seen: list[bool] = []
+
+    def export(_uuid: str, dest: Path, *, live: bool, keep: Any) -> Any:
+        def write(_task: Task) -> dict[str, Any]:
+            work = tmp_path / "work"
+            work.mkdir()
+            keep(work)
+            seen.append(dest.with_suffix(".json").exists() and not dest.exists())
+            raise ApiException(409, "export.failed", "the disk is full")
+
+        return write
+
+    monkeypatch.setattr(given.backend.creation, "prepare_export", export)
+    job = backups.prepare(given.backend, given.config, given.uuid)
+    with pytest.raises(ApiException):
+        job(Task("t", "backup"))
+    assert seen == [True]
+    assert list(given.folder.iterdir()) == [], "a failure leaves neither of them"
+
+
+def test_a_clock_that_was_ahead_does_not_stop_the_backups(tmp_path: Path) -> None:
+    from kvmstudio.services.activity import Activity
+    from kvmstudio.services.tasks import TaskRegistry
+
+    given, now = Backups(tmp_path), 1_800_000_000.0
+    log = Activity(tmp_path / "log")
+    due = backups.ScheduledBackups(given.backend, lambda: given.config, TaskRegistry(log), log)
+    given.note(now - 60)
+    assert due.run_due(now) is None
+    for note in given.folder.glob("web/*"):
+        note.unlink()
+    given.note(now + 400 * 86400)
+    due.tried[given.uuid] = now + 400 * 86400
+    assert due.run_due(now) == given.uuid
+
+
+def test_what_is_said_from_a_thread_is_heard_at_once() -> None:
+    async def listen() -> list[Any]:
+        hub = EventHub(FakeBackend(), lambda _uuid: None)
+        hub._loop = asyncio.get_running_loop()
+        queue = hub.subscribe()
+        getter = asyncio.create_task(queue.get())
+        await asyncio.sleep(0)
+        # Nothing else wakes the loop up here: a message put aside would wait for ever.
+        threading.Timer(0.05, hub.broadcast, args=({"type": "library.changed"},)).start()
+        first = await asyncio.wait_for(getter, 5)
+        hub.broadcast({"type": "connection", "state": "lost"})
+        return [first["type"], queue.get_nowait()["type"]]
+
+    assert asyncio.run(listen(), debug=True) == ["library.changed", "connection"]
+
+
+def test_the_work_done_on_the_side_goes_on_after_any_error() -> None:
+    turns: list[int] = []
+
+    def work() -> None:
+        turns.append(1)
+        raise ValueError("something nobody thought of")
+
+    async def run() -> None:
+        going = asyncio.create_task(app.again(work, 0.001))
+        while len(turns) < 3:
+            await asyncio.sleep(0.001)
+        going.cancel()
+
+    asyncio.run(asyncio.wait_for(run(), 10))
+
+
+def test_nothing_is_flushed_on_a_folder_that_is_gone(tmp_path: Path) -> None:
+    private_files.sync_folder(tmp_path / "gone")

@@ -153,14 +153,21 @@ def ubuntu(answers: Answers) -> dict[str, str]:
     return {"user-data": f"#cloud-config\n{text}\n", "meta-data": ""}
 
 
+# What its installer is told when it reaches the Internet: until then it makes do with its CD,
+# rather than ask what to do of a network that leads nowhere.
+_DEBIAN_ONLINE = (
+    "if wget -q -T 20 -O /dev/null http://deb.debian.org/debian/dists/stable/Release; then "
+    "debconf-set netcfg/dhcp_options 'Retry network autoconfiguration'; "
+    "debconf-set pkgsel/include qemu-guest-agent; fi"
+)
+
+
 def debian(answers: Answers, *, network: bool) -> str:
-    """The preseed. What is not on the CD is tried last: without it the system still starts."""
+    """The preseed."""
     region = REGIONS[answers.region]
-    # The installer knows a few variants only: the others are set in the system it made.
+    # Of the variants, the installer knows this one only: another is set in the system it made.
     keymap = "ch(fr)" if (region.layout, region.variant) == ("ch", "fr") else region.layout
-    late = [f"sed -i 's/^XKBVARIANT=.*/XKBVARIANT=\"{region.variant}\"/' /etc/default/keyboard"]
-    wanted = ["openssh-server"] * answers.ssh + ["qemu-guest-agent"] * network
-    late += [f"DEBIAN_FRONTEND=noninteractive apt-get install -y {name}" for name in wanted]
+    variant = f"sed -i 's/^XKBVARIANT=.*/XKBVARIANT={region.variant}/' /target/etc/default/keyboard"
     asked = {
         "debian-installer/locale": ("string", _locale(answers)),
         "keyboard-configuration/xkb-keymap": ("select", keymap),
@@ -171,6 +178,8 @@ def debian(answers: Answers, *, network: bool) -> str:
         "netcfg/get_domain": ("string", ""),
         # No answer from a DHCP server: it goes on with what the CD holds.
         "netcfg/dhcp_failed": ("note", ""),
+        "netcfg/no_default_route": ("boolean", "true"),
+        "netcfg/get_nameservers": ("string", ""),
         "netcfg/dhcp_options": ("select", "Do not configure the network at this time"),
         "hw-detect/load_firmware": ("boolean", "false"),
         "passwd/root-login": ("boolean", "false"),
@@ -193,17 +202,16 @@ def debian(answers: Answers, *, network: bool) -> str:
         "mirror/http/directory": ("string", "/debian"),
         "mirror/http/proxy": ("string", ""),
         "popularity-contest/participate": ("boolean", "false"),
-        "tasksel/first": ("multiselect", "standard"),
+        "partman/early_command": ("string", _DEBIAN_ONLINE if network else ""),
+        "pkgsel/include": ("string", ""),
+        "tasksel/first": ("multiselect", "standard" + ", ssh-server" * answers.ssh),
         "grub-installer/only_debian": ("boolean", "true"),
         "grub-installer/bootdev": ("string", "default"),
         # Also where a firmware without its variables looks.
         "grub-installer/force-efi-extra-removable": ("boolean", "true"),
         "finish-install/reboot_in_progress": ("note", ""),
         "debian-installer/exit/poweroff": ("boolean", "true"),
-        "preseed/late_command": (
-            "string",
-            "; ".join(f"in-target sh -c '{_quoted(command)}' || true" for command in late),
-        ),
+        "preseed/late_command": ("string", variant if region.variant else ""),
     }
     owners = {"tasksel/first": "tasksel", "popularity-contest/participate": "popularity-contest"}
     return "".join(
@@ -214,11 +222,6 @@ def debian(answers: Answers, *, network: bool) -> str:
 
 def _yes(value: bool) -> str:
     return "true" if value else "false"
-
-
-def _quoted(command: str) -> str:
-    """For what stands between two single quotes."""
-    return command.replace("'", "'\\''")
 
 
 FEDORA_LABEL = "OEMDRV"

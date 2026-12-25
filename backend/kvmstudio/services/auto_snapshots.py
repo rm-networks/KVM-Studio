@@ -65,7 +65,8 @@ def automatic(snaps: list[Snapshot]) -> list[Snapshot]:
 
 def _due(snaps: list[Snapshot], schedule: Schedule, now: float) -> bool:
     # A named one counts too: it was taken at that time all the same.
-    last = max((s.created for s in snaps if _NAME.match(s.name)), default=0)
+    # Not one taken while the clock was ahead, which would hold back the next ones.
+    last = max((s.created for s in snaps if _NAME.match(s.name) and s.created <= now), default=0)
     return now - last >= PERIODS[schedule.every]
 
 

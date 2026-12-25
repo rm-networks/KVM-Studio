@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import functools
+import logging
 import os
 import time
 from collections.abc import AsyncIterator, Callable
@@ -98,6 +98,7 @@ from .services.handover import Handovers
 from .services.scheduled import Scheduler
 from .services.tasks import TaskRegistry
 
+log = logging.getLogger(__name__)
 # Only loopback names are accepted, which defeats DNS rebinding.
 _ERROR_RESPONSES: dict[int | str, dict[str, object]] = {
     401: {"model": ApiError},
@@ -166,6 +167,23 @@ def _routes() -> list[BaseRoute]:
     return api.routes
 
 
+def attempt(work: Callable[[], object]) -> None:
+    """Something done on the side: what it runs into never stops the rest."""
+    try:
+        work()
+    except (BackendError, OSError):
+        pass  # a server or a disk that does not answer now
+    except Exception:
+        log.exception("in %s", getattr(work, "__name__", work))
+
+
+async def again(work: Callable[[], object], pause: float) -> None:
+    """Do it from time to time, for as long as the application is open."""
+    while True:
+        await asyncio.sleep(pause)
+        await run_in_threadpool(attempt, work)
+
+
 def create_app(
     config: Config,
     # The backend; anything select.as_backend takes (a libvirt connection, in tests).
@@ -193,64 +211,59 @@ def create_app(
     # A VM installed from a CD placed first comes up on its disk after the reboot.
     hub = EventHub(backend, describe, on_reboot=backend.options.after_reboot)
 
-    async def finish_installs() -> None:
-        while True:
-            with contextlib.suppress(ApiException, BackendError, OSError):
-                await run_in_threadpool(
-                    installs.finish,
-                    backend,
-                    app.state.context.config,
-                    lambda uuid: hub.vm_event(VmEvent(uuid, "changed")),
-                )
-            await asyncio.sleep(installs.CHECK_S)
+    def finish_installs() -> None:
+        installs.finish(
+            backend,
+            app.state.context.config,
+            lambda uuid: hub.vm_event(VmEvent(uuid, "changed")),
+        )
 
-    async def watch_memory() -> None:
-        watch = memory_watch.MemoryWatch()
-        while True:
-            await asyncio.sleep(memory_watch.CHECK_INTERVAL)
-            gb = app.state.context.config.memory.limit_gb
-            limit = memory_watch.gib_to_bytes(gb) if gb else None
-            if limit is None:
-                watch.check(0, None)
-                continue
-            try:
-                used = await run_in_threadpool(backend.host.memory_used_by_vms)
-            except BackendError:
-                continue
-            if watch.check(used, limit):
-                hub.broadcast({"type": "memory.over", "used": used, "limit": limit})
+    watch = memory_watch.MemoryWatch()
 
-    async def keep_schedules() -> None:
-        scheduler: Scheduler | None = None
-        await run_in_threadpool(scheduled.arrange, backend)
-        while True:
-            await asyncio.sleep(auto_snapshots.CHECK_S)
-            if await run_in_threadpool(scheduled.turn.take):
-                # Made once it is our turn: it reads what the one before knew.
-                scheduler = scheduler or Scheduler(
-                    backend,
-                    lambda: app.state.context.config,
-                    app.state.tasks,
-                    app.state.activity,
-                    lambda uuid: hub.broadcast({"type": "snapshots.changed", "uuid": uuid}),
-                )
-                await run_in_threadpool(scheduler.start_due)
-            await run_in_threadpool(app.state.handovers.purge)
+    def watch_memory() -> None:
+        gb = app.state.context.config.memory.limit_gb
+        limit = memory_watch.gib_to_bytes(gb) if gb else None
+        used = backend.host.memory_used_by_vms() if limit is not None else 0
+        if watch.check(used, limit):
+            hub.broadcast({"type": "memory.over", "used": used, "limit": limit})
+
+    scheduler: Scheduler | None = None
+
+    def keep_schedules() -> None:
+        nonlocal scheduler
+        if scheduled.turn.take():
+            # Made once it is our turn: it reads what the one before knew.
+            scheduler = scheduler or Scheduler(
+                backend,
+                lambda: app.state.context.config,
+                app.state.tasks,
+                app.state.activity,
+                lambda uuid: hub.broadcast({"type": "snapshots.changed", "uuid": uuid}),
+            )
+            scheduler.start_due()
+        app.state.handovers.purge()
 
     def clean_up() -> None:
-        with contextlib.suppress(BackendError, OSError):
-            for path in unfinished.clean_here(backend):
-                app.state.activity.add(Entry(time.time(), "cleanup", "auto", str(path)))
+        for path in unfinished.clean_here(backend):
+            app.state.activity.add(Entry(time.time(), "cleanup", "auto", str(path)))
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         await hub.start()
         watching = [
-            asyncio.create_task(run()) for run in (watch_memory, keep_schedules, finish_installs)
+            asyncio.create_task(again(work, pause))
+            for work, pause in (
+                (watch_memory, memory_watch.CHECK_INTERVAL),
+                (keep_schedules, auto_snapshots.CHECK_S),
+                (finish_installs, installs.CHECK_S),
+            )
         ]
-        cleaning = asyncio.create_task(run_in_threadpool(clean_up))
+        starting = [
+            asyncio.create_task(run_in_threadpool(attempt, work))
+            for work in (clean_up, functools.partial(scheduled.arrange, backend))
+        ]
         yield
-        await cleaning
+        await asyncio.gather(*starting)
         for task in watching:
             task.cancel()
         await asyncio.gather(*watching, return_exceptions=True)

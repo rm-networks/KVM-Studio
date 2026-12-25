@@ -26,6 +26,7 @@ from ..backend.types import Kept, StateKind, VmRecord
 from ..config import Config
 from ..errors import ApiException
 from ..paths import in_iso_library, resolve
+from ..private_files import write_private
 from . import activity
 from .auto_snapshots import PERIODS
 from .tasks import Task, TaskRegistry
@@ -197,20 +198,25 @@ def prepare(
     if file.exists():
         raise ApiException(409, "export.exists", f"{file} already exists")
     missing: list[str] = []
-    write = backend.creation.prepare_export(
-        uuid, file, live=True, keep=lambda work: _kept(backend, uuid, work, missing)
-    )
+
+    def keep(work: Path) -> Kept:
+        kept = _kept(backend, uuid, work, missing)
+        # Before the archive has its name: cut in between, no backup is left without its note.
+        note = {"uuid": uuid, "name": name, "created": created, "scheduled": scheduled,
+                "missing": missing}  # fmt: skip
+        write_private(_note(file), json.dumps(note, ensure_ascii=False).encode())
+        return kept
+
+    write = backend.creation.prepare_export(uuid, file, live=True, keep=keep)
 
     def job(task: Task) -> dict[str, Any]:
         task.source, task.destination = name, str(folder)
         folder.mkdir(exist_ok=True)
         try:
             write(task)
-            note = {"uuid": uuid, "name": name, "created": created, "scheduled": scheduled,
-                    "missing": missing}  # fmt: skip
-            _note(file).write_text(json.dumps(note, ensure_ascii=False), encoding="utf-8")
         except BaseException:
             with contextlib.suppress(OSError):
+                _note(file).unlink(missing_ok=True)
                 folder.rmdir()  # only if it is empty
             raise
         if scheduled:
@@ -266,9 +272,14 @@ class ScheduledBackups:
             return None
         for record in self.backend.vms.records():
             settings, uuid = settings_of(record.metadata), record.summary.uuid
-            if settings.every is None or now - self.tried.get(uuid, 0) < 3600:
+            if settings.every is None or 0 <= now - self.tried.get(uuid, 0) < 3600:
                 continue
-            made = [b.created for b in backups(settings.folder, uuid) if b.scheduled]
+            # One made while the clock was ahead does not hold back the next ones.
+            made = [
+                b.created
+                for b in backups(settings.folder, uuid)
+                if b.scheduled and b.created <= now
+            ]
             if now - max(made, default=0) < PERIODS[settings.every]:
                 continue
             try:

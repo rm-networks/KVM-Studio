@@ -179,15 +179,16 @@ def test_debian_is_asked_nothing() -> None:
     assert asked["keyboard-configuration/xkb-keymap"] == "select us"
     assert asked["passwd/user-password-crypted"].startswith("password $6$")
     assert asked["debian-installer/exit/poweroff"] == "boolean true"
-    late = asked["preseed/late_command"]
-    assert "openssh-server" in late
-    assert "qemu-guest-agent" in late
-    assert late.count("|| true") == 3, "what fails there does not end the installation"
+    assert "XKBVARIANT=intl" in asked["preseed/late_command"]
+    assert asked["tasksel/first"] == "multiselect standard, ssh-server"
+    # A network that leads nowhere is taken for none: no question then.
+    assert "Do not configure" in asked["netcfg/dhcp_options"]
+    assert "wget" in asked["partman/early_command"]
     alone = answers.debian(given(region="fr-CH"), network=False)
     assert "d-i netcfg/enable boolean false\n" in alone
     assert "d-i apt-setup/use_mirror boolean false\n" in alone
     assert "xkb-keymap select ch(fr)\n" in alone
-    assert "apt-get" not in alone
+    assert "wget" not in alone
 
 
 def test_the_kickstart_of_fedora() -> None:

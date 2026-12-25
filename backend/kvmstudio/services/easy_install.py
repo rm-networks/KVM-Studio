@@ -128,7 +128,7 @@ def has_tools(config: Config) -> bool:
 # Where the kernel and its memory are on the image, and what the kernel is told.
 _BOOT = {
     "ubuntu": ("casper/vmlinuz", "casper/initrd", "autoinstall"),
-    "debian": ("install.amd/vmlinuz", "install.amd/initrd.gz", "auto=true priority=critical quiet"),
+    "debian": ("install.amd/vmlinuz", "install.amd/initrd.gz", "priority=critical quiet"),
     "fedora": (
         "images/pxeboot/vmlinuz",
         "images/pxeboot/initrd.img",

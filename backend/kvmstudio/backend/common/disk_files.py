@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 from pathlib import Path
@@ -9,6 +10,7 @@ from pathlib import Path
 from ... import rules
 from ...config import Config
 from ...paths import in_iso_library, resolve
+from ...private_files import sync_file
 from ..errors import Conflict, Denied, Invalid, NotFound
 from ..types import ExistingMode
 
@@ -36,9 +38,18 @@ def existing_disk(path: str, config: Config, mode: ExistingMode, *, confined: bo
 
 
 def move_file(src: Path, dest: Path) -> None:
-    """rename(), or a copy then removal across file systems."""
+    """rename(), or a copy then removal across file systems.
+
+    The original only goes once the copy is on the disk; a copy that fails leaves nothing.
+    """
     try:
         os.rename(src, dest)
     except OSError:
-        shutil.copy2(src, dest)
+        try:
+            shutil.copy2(src, dest)
+            sync_file(dest)
+        except OSError:
+            with contextlib.suppress(OSError):
+                dest.unlink()
+            raise
         os.unlink(src)
