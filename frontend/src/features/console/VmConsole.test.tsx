@@ -38,6 +38,8 @@ const { FakeRfb, instances } = vi.hoisted(() => {
     pasted: string[] = [];
     keys: [number, string | null, boolean][] = [];
     disconnected = false;
+    keysUp = 0;
+    _keyboard = { _allKeysUp: () => (this.keysUp += 1) };
 
     constructor(_target: HTMLElement, url: string, options: { wsProtocols?: string[] }) {
       super();
@@ -117,6 +119,24 @@ async function connected(): Promise<InstanceType<typeof FakeRfb>> {
 }
 
 describe("VmConsole", () => {
+  it("has the keys the window keeps while it has the keyboard, and lets go of all", async () => {
+    const takeKeys = vi.fn(() => Promise.resolve());
+    window.pywebview = { api: { ...desktopApi, take_keys: takeKeys } };
+    const { unmount } = render(<VmConsole uuid="abc" />);
+    const rfb = await connected();
+    const screen = document.querySelector<HTMLElement>(".console-screen");
+    if (!screen) throw new Error("no screen");
+    screen.tabIndex = -1;
+    act(() => screen.focus());
+    expect(takeKeys).toHaveBeenLastCalledWith(true);
+    act(() => screen.blur());
+    expect(takeKeys).toHaveBeenLastCalledWith(false);
+    expect(rfb.keysUp).toBe(1);
+    act(() => screen.focus());
+    unmount();
+    expect(takeKeys).toHaveBeenLastCalledWith(false);
+  });
+
   it("lets go of the stream when out of sight for a while, and comes back", async () => {
     let seen: (entries: { isIntersecting: boolean }[]) => void = () => undefined;
     vi.stubGlobal(

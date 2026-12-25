@@ -113,7 +113,7 @@ while KVM Studio is open, in one libvirt call; it never stops or refuses a VM.
 ## [[hotkeys]]
 
 The combinations of Send Key (Preferences, Hotkeys), at most 50. Without any
-`[[hotkeys]]` table, the default list is used: Ctrl+Alt+Del, Ctrl+Shift+Esc,
+`[[hotkeys]]` table, the default list is used: Ctrl+Alt+Del, Ctrl+Shift+Esc, Shift+F10,
 Win, Win+R, Win+L, Win+D, Alt+Tab, Alt+F4, Ctrl+Alt+F1 to F7 and Print Screen.
 A LAN guest always gets the default list.
 

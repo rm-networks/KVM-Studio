@@ -313,12 +313,25 @@ function openScreen(
     const text = (e as CustomEvent<{ text: string }>).detail.text;
     void bridge.fromGuest(text);
   };
+  // The window gives the console the keys it keeps for itself (Windows).
+  let taken = false;
+  const takeKeys = (on: boolean) => {
+    if (on === taken) return;
+    taken = on;
+    void window.pywebview?.api?.take_keys?.(on);
+  };
   const onFocus = () => {
     updateConsole(uuid, { grabbed: true });
+    takeKeys(!rfb.viewOnly);
     void bridge.toGuest();
   };
   const onBlur = (e: FocusEvent) => {
-    if (!screen.contains(e.relatedTarget as Node | null)) updateConsole(uuid, { grabbed: false });
+    if (screen.contains(e.relatedTarget as Node | null)) return;
+    updateConsole(uuid, { grabbed: false });
+    takeKeys(false);
+    // noVNC lets the keys go when the window loses the focus, not when the rest
+    // of the page takes it: Alt stayed down in the guest after Ctrl+Alt.
+    (rfb as unknown as { _keyboard: { _allKeysUp(): void } })._keyboard._allKeysUp();
   };
   // Ctrl+Alt pressed and released alone gives the keyboard back to the host.
   let releasePending = false;
@@ -363,6 +376,7 @@ function openScreen(
     stopAutofit();
     stopViewers();
     unregisterConsole(uuid);
+    takeKeys(false);
     screen.removeEventListener("focusin", onFocus);
     screen.removeEventListener("focusout", onBlur);
     screen.removeEventListener("keydown", onKeyDown, { capture: true });

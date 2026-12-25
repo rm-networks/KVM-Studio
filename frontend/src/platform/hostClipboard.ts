@@ -13,6 +13,7 @@ interface DesktopApi {
   close_window(): Promise<void>;
   set_dark(dark: boolean): Promise<void>;
   guard_close(on: boolean): Promise<void>;
+  take_keys?(on: boolean): Promise<void>;
   close_answered(): Promise<void>;
   open_link(url: string): Promise<void>;
 }

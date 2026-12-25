@@ -67,3 +67,47 @@ def _runs(pid: str) -> bool:
         capture_output=True, text=True, check=True,
     )  # fmt: skip
     return f'"{pid}"' in listed.stdout
+
+
+def test_a_console_gets_the_keys_the_window_keeps() -> None:
+    import ctypes
+    from ctypes import wintypes
+    from typing import Any
+
+    from kvmstudio.shell.keys_windows import F4, F10, KeyTaker
+
+    system: Any = ctypes
+    user32 = system.windll.user32
+    user32.CreateWindowExW.restype = ctypes.c_void_p
+    window = ctypes.c_void_p(
+        user32.CreateWindowExW(0, "STATIC", "keys", 0, 0, 0, 9, 9, None, None, None, None)
+    )
+    got: list[tuple[int, int, bool, bool]] = []
+    taker = KeyTaker(lambda *key: got.append(key))
+    message = wintypes.MSG()
+
+    def press(key: int, scan: int, *, alt: bool = False) -> int:
+        """How many of its two messages the window still gets."""
+        for up in (False, True):
+            state = 1 | scan << 16 | alt << 29 | (0b11 << 30 if up else 0)
+            user32.PostMessageW(window, 0x105 if up else 0x104, key, ctypes.c_ssize_t(state))
+        left = 0
+        while user32.PeekMessageW(ctypes.byref(message), window, 0x100, 0x109, 1):
+            left += 1
+        return left
+
+    try:
+        assert press(F10, 68) == 2  # the console does not have the keyboard
+        taker.on = True
+        assert press(F10, 68) == 0
+        assert press(F4, 62, alt=True) == 0
+        assert press(F4, 62) == 2  # without Alt it reaches the page by itself
+        assert got == [
+            (F10, 68, True, False),
+            (F10, 68, False, False),
+            (F4, 62, True, False),
+            (F4, 62, False, False),
+        ]
+    finally:
+        taker.close()
+        user32.DestroyWindow(window)

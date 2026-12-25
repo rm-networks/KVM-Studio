@@ -34,6 +34,8 @@ window.
 - Menus: File, Edit, View, VM, Tabs, Help.
 - Toolbar under the menus. Send Key lists the combinations of Preferences >
   Hotkeys; the full screen bar has the same list.
+- On Windows, a console that has the keyboard also gets F10, Shift+F10, Alt+F4 and
+  Alt+Space. Alt+Tab, Ctrl+Esc and the Windows key stay with Windows: use Send Key.
 - Library tree on the left (folders and VMs), then the servers and the other
   computers, with their VMs. A disconnected one asks for its password when it
   is opened. A VM dropped on a server is copied there; a VM of a

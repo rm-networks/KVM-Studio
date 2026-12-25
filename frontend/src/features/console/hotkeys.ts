@@ -81,6 +81,8 @@ export const DEFAULT_HOTKEYS: Hotkey[] = [
   combo("Win", "D"),
   combo("Alt", "Tab"),
   combo("Alt", "F4"),
+  // The command prompt while Windows installs itself.
+  combo("Shift", "F10"),
   ...Array.from({ length: 7 }, (_v, i) => combo("Ctrl", "Alt", `F${i + 1}`)),
   combo("PrintScreen"),
 ];

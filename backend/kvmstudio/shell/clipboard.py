@@ -48,6 +48,8 @@ class DesktopApi:
         self._close_guarded = False
         self._close_allowed = False
         self._close_pending = False
+        # What takes the keys the window would keep (Windows).
+        self._keys: Any = None
 
     def _attach(self, window: Any) -> None:
         self._window = window
@@ -71,6 +73,11 @@ class DesktopApi:
             from ..winapi import set_title_bars
 
             set_title_bars(dark)
+
+    def take_keys(self, on: bool) -> None:
+        """A console has the keyboard: it gets Shift+F10 and Alt+F4 too (Windows)."""
+        if self._keys is not None and isinstance(on, bool):
+            self._keys.on = on
 
     def close_window(self) -> None:
         """Close for good (the uninstall assistant, Quit, or after the reminder)."""

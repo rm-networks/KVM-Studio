@@ -120,6 +120,10 @@ def run(config: Config, config_path: Path | None = None, page: str | None = None
 
     _set_app_id()
     api = DesktopApi(make_clipboard())
+    if sys.platform == "win32":
+        from .keys_windows import make_taker
+
+        api._keys = make_taker()
     frontend_dir = find_frontend_dir()
     icon = frontend_dir / "logo.png" if frontend_dir else None
 

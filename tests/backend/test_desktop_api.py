@@ -47,6 +47,7 @@ def test_only_intended_methods_are_public() -> None:
         "save_file",
         "set_dark",
         "set_fullscreen",
+        "take_keys",
         "toggle_fullscreen",
         "write_clipboard",
     ]
