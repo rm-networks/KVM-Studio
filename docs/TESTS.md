@@ -28,8 +28,12 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | New Ubuntu 26.04.1, 1.2.5 installed, session already open | "Permission denied" on the libvirt socket, as reported |
 | The same with 1.2.6, Repair pressed in the interface, administrator password given | libvirt answers at once in the same session; the account is in the group. After a restart, the access comes from the group alone |
 | The same with the libvirt service stopped and turned off | started, turned on, and it answers |
-| Setup of 1.2.6 on Windows 11 with 1.2.5 there | says which version is there and offers the upgrade or the removal |
-| Proxmox VE: display name, tags in the colours of the datacenter, names on the page of the VM | the same as in its web interface |
+| On that Ubuntu, a VM created, started, stopped, then cloned | works; the source is locked until the end of the clone |
+| Setup of 1.2.6 on Windows 11 with 1.2.5 there | offers the upgrade or the removal; upgraded, and it starts |
+| The same setup again, a file of the application deleted | offers the repair; the file is back |
+| The same over a newer version (its number changed for the test) | refuses to replace it, offers the removal; removed |
+| Window that fills the screen, full screen, and back (Windows 11) | a first version of the correction broke full screen there: fixed, fills the screen again |
+| Proxmox VE: display name, three tags, two of them with a colour set in the datacenter | shown with these colours in the library, and with their names on the page of the VM |
 | Proxmox VE: full clone of a VM, then of a template, with number, storage and pool | made where asked, in the pool. The new VM has its padlock until the end; the progress goes up in the Tasks tab |
 | Proxmox VE: clone cancelled | stopped on the server, no disk left there |
 | ESXi: display name, tasks | a snapshot taken and deleted there show with their name |
