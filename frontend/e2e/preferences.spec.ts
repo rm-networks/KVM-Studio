@@ -1,5 +1,8 @@
 import { type Page, expect, test } from "@playwright/test";
 
+// The page may ask for /api/info again just as a test ends.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
 const SIZES = [
   { width: 1280, height: 800 },
   { width: 900, height: 600 },

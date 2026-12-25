@@ -70,39 +70,28 @@ def _runs(pid: str) -> bool:
 
 
 def test_a_console_gets_the_keys_the_window_keeps() -> None:
-    import ctypes
     import importlib
-    from ctypes import wintypes
     from typing import Any
 
     keys: Any = importlib.import_module("kvmstudio.shell.keys_windows")
-
-    system: Any = ctypes
-    user32 = system.windll.user32
-    user32.CreateWindowExW.restype = ctypes.c_void_p
-    window = ctypes.c_void_p(
-        user32.CreateWindowExW(0, "STATIC", "keys", 0, 0, 0, 9, 9, None, None, None, None)
-    )
     got: list[tuple[int, int, bool, bool]] = []
     taker = keys.KeyTaker(lambda *key: got.append(key))
-    message = wintypes.MSG()
 
-    def press(key: int, scan: int, *, alt: bool = False) -> int:
-        """How many of its two messages the window still gets."""
-        for up in (False, True):
-            state = 1 | scan << 16 | alt << 29 | (0b11 << 30 if up else 0)
-            user32.PostMessageW(window, 0x105 if up else 0x104, key, ctypes.c_ssize_t(state))
-        left = 0
-        while user32.PeekMessageW(ctypes.byref(message), window, 0x100, 0x109, 1):
-            left += 1
-        return left
+    def press(key: int, scan: int, *, alt: bool = False) -> bool:
+        """What Windows asks for a key pressed then let go: whether the window loses both.
+
+        Windows only calls the hook for keys of a real keyboard, not for posted messages.
+        """
+        down = 1 | scan << 16 | alt << 29
+        return [taker._key(0, key, down), taker._key(0, key, down | 0b11 << 30)] == [1, 1]
 
     try:
-        assert press(keys.F10, 68) == 2  # the console does not have the keyboard
+        assert taker._hook
+        assert not press(keys.F10, 68)  # the console does not have the keyboard
         taker.on = True
-        assert press(keys.F10, 68) == 0
-        assert press(keys.F4, 62, alt=True) == 0
-        assert press(keys.F4, 62) == 2  # without Alt it reaches the page by itself
+        assert press(keys.F10, 68)
+        assert press(keys.F4, 62, alt=True)
+        assert not press(keys.F4, 62)  # without Alt it reaches the page by itself
         assert got == [
             (keys.F10, 68, True, False),
             (keys.F10, 68, False, False),
@@ -111,4 +100,3 @@ def test_a_console_gets_the_keys_the_window_keeps() -> None:
         ]
     finally:
         taker.close()
-        user32.DestroyWindow(window)
