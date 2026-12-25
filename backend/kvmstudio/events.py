@@ -135,8 +135,8 @@ class EventHub:
                 try:
                     await run_in_threadpool(self._events.ping)
                 except Exception as exc:
-                    if from_native(exc) is None:
-                        raise
+                    if from_native(exc) is None:  # not told by the hypervisor: a fault of ours
+                        log.exception("while reaching the hypervisor")
                 else:
                     self._connected = True
                     if self._was_connected:

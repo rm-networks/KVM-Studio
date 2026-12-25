@@ -14,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from kvmstudio.app import create_app
+from kvmstudio.backend import Failed
 from kvmstudio.backend.common import tools_cd
 from kvmstudio.config import Config
 from kvmstudio.errors import ApiException
@@ -291,7 +292,11 @@ def test_an_ubuntu_installation_from_start_to_end(
 
 @needs_xorriso
 def test_a_debian_installation_from_start_to_end(
-    app: TestClient, fake: FakeBackend, lib_config: Config, tmp_path: Path
+    app: TestClient,
+    fake: FakeBackend,
+    lib_config: Config,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     iso = linux_iso(
         tmp_path, "Debian 13.7.0 amd64 n", ("install.amd/vmlinuz", "install.amd/initrd.gz")
@@ -305,6 +310,14 @@ def test_a_debian_installation_from_start_to_end(
     assert b"passwd/username string lab\n" in initrd.read_bytes()
     assert [d.path for d in fake.isos.cdroms(uuid)] == [str(iso)]
     fake.vms.power(uuid, "poweroff")
+
+    def away(_uuid: str) -> None:
+        raise Failed("libvirt.unreachable", "the connection was cut")
+
+    with monkeypatch.context() as cut:
+        cut.setattr(fake.isos, "cdroms", away)
+        easy_install.finish(fake, lib_config, lambda _uuid: None)
+    assert initrd.exists(), "the CD is still in: it is for the next time"
     easy_install.finish(fake, lib_config, lambda _uuid: None)
     assert list(folder.glob("install-*")) == []
     assert [d.path for d in fake.isos.cdroms(uuid)] == [None]

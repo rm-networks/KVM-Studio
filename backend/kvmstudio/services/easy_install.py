@@ -22,7 +22,7 @@ from pathlib import Path
 from uuid import UUID
 
 from .. import rules
-from ..backend import Backend, BackendError
+from ..backend import Backend, BackendError, NotFound
 from ..backend.common import tools_cd
 from ..backend.types import WINDOWS_INSTALLER, DirectBoot, NewVm
 from ..config import Config
@@ -91,7 +91,9 @@ def create(backend: Backend, config: Config, vm: NewVm, answers: Answers) -> str
             backend.vms.first_start(uuid, boot)
     except BaseException:
         # The VM stays, as when the assistant cannot start one: it can be seen, and deleted.
-        _clear(backend, uuid, folder)
+        with contextlib.suppress(BackendError):
+            _eject(backend, uuid, folder)
+        _forget(uuid, folder)
         raise
     finally:
         _starting.discard(uuid)
@@ -181,8 +183,16 @@ def finish(backend: Backend, config: Config, tell: Callable[[str], None]) -> Non
         with _lock:
             if uuid in _starting or states.get(uuid, "shutoff") != "shutoff":
                 continue
-        done = uuid in states and backend.vms.ended_by_itself(uuid)
-        _clear(backend, uuid, folder)
+        done = False
+        if uuid in states:
+            try:
+                done = backend.vms.ended_by_itself(uuid)
+                _eject(backend, uuid, folder)
+            except NotFound:
+                pass  # deleted meanwhile
+            except BackendError:
+                continue  # its CD would be missing at its next start: later, then
+        _forget(uuid, folder)
         # Stopped from outside: whoever did it starts it again.
         if done:
             with contextlib.suppress(BackendError):
@@ -190,18 +200,21 @@ def finish(backend: Backend, config: Config, tell: Callable[[str], None]) -> Non
         tell(uuid)
 
 
-def _clear(backend: Backend, uuid: str, folder: Path) -> None:
-    """Takes the CDs out, then deletes the answers and what came with them."""
-    UUID(uuid)
+def _eject(backend: Backend, uuid: str, folder: Path) -> None:
+    """Takes out the CDs of the installation."""
     ours = str(folder / f"install-{uuid}.iso")
     linux = (folder / f"install-{uuid}.initrd").exists()
-    with contextlib.suppress(BackendError):
-        drives = backend.isos.cdroms(uuid)
-        if linux or any(d.path == ours for d in drives):
-            for drive in drives:
-                if drive.path == ours:
-                    backend.hardware.remove_cdrom(uuid, drive.target)
-                elif drive.path:
-                    backend.hardware.set_media(uuid, drive.target, None)
+    drives = backend.isos.cdroms(uuid)
+    if linux or any(d.path == ours for d in drives):
+        for drive in drives:
+            if drive.path == ours:
+                backend.hardware.remove_cdrom(uuid, drive.target)
+            elif drive.path:
+                backend.hardware.set_media(uuid, drive.target, None)
+
+
+def _forget(uuid: str, folder: Path) -> None:
+    """Deletes the answers, and what came with them."""
+    UUID(uuid)
     for kind in ("vmlinuz", "initrd", "iso"):
         (folder / f"install-{uuid}.{kind}").unlink(missing_ok=True)

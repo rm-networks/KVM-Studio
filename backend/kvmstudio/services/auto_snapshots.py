@@ -29,6 +29,7 @@ PERIODS: dict[Every, int] = {"hour": 3600, "day": 86400, "week": 604800}
 MAX_KEPT = 50
 # How often it is checked whether one is due.
 CHECK_S = 60
+RETRY_S = 600
 # Room that must stay on the disk once the memory is written.
 MARGIN = 2 * 1024**3
 _NAME = re.compile(r"^auto-\d{8}-\d{6}$")
@@ -78,6 +79,8 @@ class AutoSnapshots:
     changed: Callable[[str], None]
     # Why the last one of a VM was not taken: said once, not every minute.
     refused: dict[str, str] = field(default_factory=dict)
+    # After a failure, the next try waits: when each VM was last tried.
+    tried: dict[str, float] = field(default_factory=dict)
 
     def run_due(self, now: float | None = None) -> str | None:
         """Start the one snapshot that is due, if any; the UUID of its VM.
@@ -97,6 +100,8 @@ class AutoSnapshots:
             if is_template(record.metadata):
                 continue
             uuid = record.summary.uuid
+            if 0 <= now - self.tried.get(uuid, 0) < RETRY_S:
+                continue
             try:
                 if not _due(self.backend.snapshots.all(uuid), schedule, now):
                     continue
@@ -105,6 +110,7 @@ class AutoSnapshots:
                 self._refuse(record, exc)
                 continue
             self.refused.pop(uuid, None)
+            self.tried[uuid] = now
             self._start(record, schedule, now)
             return uuid
         return None
@@ -134,10 +140,11 @@ class AutoSnapshots:
 
         def work(task: Task) -> dict[str, Any]:
             task.result = {"vm": uuid}
-            error: BackendError | None = None
+            error: BackendError | None = ApiException(500, "task.failed", "")
             try:
                 self.backend.snapshots.take(uuid, name, "", task)
                 self._forget_old(record, schedule)
+                error = None
             except BackendError as exc:
                 error = exc
                 raise

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import threading
+import time
 from collections.abc import Callable
 from typing import TypeVar
 
@@ -46,7 +47,10 @@ def start_event_loop() -> None:
 
         def loop() -> None:
             while True:
-                libvirt.virEventRunDefaultImpl()
+                try:
+                    libvirt.virEventRunDefaultImpl()
+                except libvirt.libvirtError:
+                    time.sleep(1)  # without this thread nothing is heard of the VMs any more
 
         threading.Thread(target=loop, name="libvirt-events", daemon=True).start()
         _event_loop_started = True

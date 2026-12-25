@@ -158,6 +158,22 @@ def test_no_automatic_snapshot_fills_the_disk(lab: Lab, monkeypatch: pytest.Monk
     assert [e.error for e in lab.log.latest(9)] == ["snapshot.no_space"]  # said once
 
 
+def test_a_snapshot_that_fails_is_told_and_waits(lab: Lab, monkeypatch: pytest.MonkeyPatch) -> None:
+    uuid = lab.backend.state.add_vm("Web", state="running").uuid
+    auto_snapshots.set_schedule(lab.backend, uuid, Schedule("day", 1))
+
+    def broken(*_args: Any) -> None:
+        raise ValueError("something nobody thought of")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(lab.backend.snapshots, "take", broken)
+        assert (lab.run(), lab.run()) == (uuid, None)
+    assert [e.error for e in lab.log.latest(9)] == ["task.failed"]
+    lab.now += auto_snapshots.RETRY_S
+    assert lab.run() == uuid
+    assert len(lab.snaps(uuid)) == 1
+
+
 def test_the_choice_is_kept_with_the_vm(
     lib_client: TestClient, conn: LibvirtConnection, define: list[libvirt.virDomain], library: Path
 ) -> None:
