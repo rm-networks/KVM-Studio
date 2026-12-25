@@ -62,12 +62,17 @@ class LabPlan:
     vms: list[PlannedVm]
 
 
-def _same(network: LabNetwork, here: NetworkInfo) -> bool:
+def _same(network: LabNetwork, here: NetworkInfo, *, addressing: bool) -> bool:
+    """addressing: the backend keeps every address asked for. Windows gives fewer of them,
+    and none at all without a DHCP server."""
     dhcp = (here.dhcp.start, here.dhcp.end) if here.dhcp else None
+    wanted = (network.dhcp.start, network.dhcp.end) if network.dhcp else None
+    if not addressing and wanted and dhcp:
+        wanted, dhcp = (wanted[0], ""), (dhcp[0], "")
     return (
         network.kind == here.kind
-        and network.subnet == here.subnet
-        and (network.dhcp and (network.dhcp.start, network.dhcp.end)) == dhcp
+        and (network.subnet == here.subnet or not (addressing or wanted))
+        and wanted == dhcp
         and (network.host_ip in (None, here.host_ip))
         and network.vlans == here.vlans
         and network.gateway in (None, here.gateway)
@@ -97,7 +102,14 @@ def plan(backend: Backend, lab: LabFile) -> LabPlan:
         if (network.vlans and not vlans) or (network.kind == "routed" and not able.routed_network):
             networks.append(PlannedNetwork(network.name, "not_here", ""))
             continue
-        twin = next((n for n in here if n.name == network.name and _same(network, n)), None)
+        twin = next(
+            (
+                n
+                for n in here
+                if n.name == network.name and _same(network, n, addressing=able.network_addressing)
+            ),
+            None,
+        )
         if twin is not None:
             networks.append(PlannedNetwork(network.name, "reuse", twin.name))
             continue

@@ -209,6 +209,17 @@ def test_a_failed_import_leaves_nothing(lab: Lab, monkeypatch: pytest.MonkeyPatc
     assert lab.http.get("/api/scripts").json() == []
 
 
+def test_a_network_with_fewer_addresses_is_still_the_same(lab: Lab) -> None:
+    """Windows shortens the range of the DHCP server: the lab is imported twice all the same."""
+    file = small()
+    file["networks"][0]["vlans"] = False
+    for vm in file["vms"]:
+        vm["nics"][0].pop("vlans")
+    network(lab, "lan", "10.20.0.0/24", dhcp={"start": "10.20.0.100", "end": "10.20.0.115"})
+    plan = lab.http.post("/api/labs/plan", json=file).json()
+    assert plan["networks"][0]["action"] == "reuse"
+
+
 def test_addresses_already_taken_are_said_before(lab: Lab) -> None:
     network(lab, "office", "10.20.0.0/16", dhcp=None)
     plan = lab.http.post("/api/labs/plan", json=small()).json()
