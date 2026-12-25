@@ -7,6 +7,7 @@ import json
 import shutil
 import socket
 from collections.abc import Iterator
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -16,7 +17,7 @@ import pytest
 from kvmstudio.backend import Conflict, Invalid, NotFound, Unsupported
 from kvmstudio.backend.types import DhcpRange, NetworkSpec, default_dhcp
 from kvmstudio.backend.windows.networks import Networks
-from kvmstudio.backend.windows.store import Card, Machine, Store
+from kvmstudio.backend.windows.store import Card, Machine, SavedSnapshot, Store
 
 from .test_switch import Cable
 
@@ -131,6 +132,32 @@ def test_a_network_in_use_stays(lab: Lab) -> None:
     lab.nets.delete("office")
     with pytest.raises(NotFound):
         lab.nets.delete("office")
+
+
+def test_a_rename_reaches_the_snapshots(lab: Lab) -> None:
+    lab.nets.create("lab", 2, nat())
+    vm = lab.vm(A)
+    with lab.store.edit(vm.uuid) as edited:
+        kept = {"nics": [asdict(A), asdict(Card("52:54:00:00:00:0c", "other", "virtio"))]}
+        edited.nics.clear()
+        edited.snapshots.append(SavedSnapshot("one", "", 0, "shutoff", None, kept))
+    lab.nets.rename("lab", "office")
+    [snapshot] = lab.store.get(vm.uuid).snapshots
+    assert [n["network"] for n in snapshot.machine["nics"]] == ["office", "other"]
+
+
+def test_a_rename_that_fails_changes_nothing(lab: Lab, monkeypatch: pytest.MonkeyPatch) -> None:
+    lab.nets.create("lab", 2, nat())
+    vms = [lab.vm(A), lab.vm(B, name="db")]
+
+    def full(_networks: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(lab.nets, "_save", full)
+    with pytest.raises(OSError, match="disk full"):
+        lab.nets.rename("lab", "office")
+    assert [n.name for n in lab.nets.all()] == ["lab"]
+    assert {lab.store.get(vm.uuid).nics[0].network for vm in vms} == {"lab"}
 
 
 def test_a_stopped_or_absent_network_takes_no_card(lab: Lab) -> None:

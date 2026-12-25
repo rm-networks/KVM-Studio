@@ -16,7 +16,9 @@ import ipaddress
 import socket
 import struct
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Literal
 
@@ -658,33 +660,99 @@ def rename_network(conn: LibvirtConnection, name: str, new_name: str) -> None:
             raise Conflict("net.exists", f"{new_name} already exists")
         if running := _running_users(c, name):
             raise Conflict("net.in_use", "Running VMs use it: " + ", ".join(running))
-        net = c.networkLookupByName(name)
-        active, autostart = bool(net.isActive()), bool(net.autostart())
-        root = etree.fromstring(_config_xml(net).encode(), parser=_PARSER)
+        former = _config_xml(c.networkLookupByName(name))
+        root = etree.fromstring(former.encode(), parser=_PARSER)
         root.find("name").text = new_name  # type: ignore[union-attr]
         for uuid in root.findall("uuid"):
             root.remove(uuid)
-        if active:
-            net.destroy()
-        net.undefine()
-        renamed = c.networkDefineXML(etree.tostring(root).decode())
-        renamed.setAutostart(int(autostart))
-        if active:
-            renamed.create()
-        # VMs refer to networks by name: follow the rename in their config.
-        for dom in c.listAllDomains(libvirt.VIR_CONNECT_LIST_DOMAINS_PERSISTENT):
-            dom_root = etree.fromstring(
-                dom.XMLDesc(libvirt.VIR_DOMAIN_XML_INACTIVE).encode(), parser=_PARSER
-            )
-            changed = False
-            for src in dom_root.iterfind("devices/interface[@type='network']/source"):
-                if src.get("network") == name:
-                    src.set("network", new_name)
-                    changed = True
-            if changed:
-                c.defineXML(etree.tostring(dom_root).decode())
+        followers = _references(c, name, new_name)
+        _replace_network(c, name, former, etree.tostring(root).decode())
+        done: list[_Reference] = []
+        try:
+            for reference in followers:
+                reference.write(reference.new)
+                done.append(reference)
+        except libvirt.libvirtError:
+            # The network and everything that names it, or nothing.
+            for reference in reversed(done):
+                with contextlib.suppress(libvirt.libvirtError):
+                    reference.write(reference.former)
+            _replace_network(c, new_name, former, former)
+            raise
 
     conn.run(op)
+
+
+@dataclass(frozen=True, slots=True)
+class _Reference:
+    """A definition that names a network, and how libvirt takes it back."""
+
+    write: Callable[[str], object]
+    former: str
+    new: str
+
+
+def _references(c: libvirt.virConnect, name: str, new_name: str) -> list[_Reference]:
+    """Where VMs name the network: their definition, their snapshots, their saved state."""
+    found: list[_Reference] = []
+
+    def add(write: Callable[[str], object], xml: str) -> None:
+        root = etree.fromstring(xml.encode(), parser=_PARSER)
+        cards = [
+            source
+            for source in root.iterfind(".//interface[@type='network']/source")
+            if source.get("network") == name
+        ]
+        for source in cards:
+            source.set("network", new_name)
+        if cards:
+            found.append(_Reference(write, xml, etree.tostring(root).decode()))
+
+    for dom in c.listAllDomains(libvirt.VIR_CONNECT_LIST_DOMAINS_PERSISTENT):
+        add(
+            c.defineXML,
+            dom.XMLDesc(libvirt.VIR_DOMAIN_XML_INACTIVE | libvirt.VIR_DOMAIN_XML_SECURE),
+        )
+        for snapshot in dom.listAllSnapshots(0):
+            flags = libvirt.VIR_DOMAIN_SNAPSHOT_CREATE_REDEFINE
+            if snapshot.isCurrent(0):
+                flags |= libvirt.VIR_DOMAIN_SNAPSHOT_CREATE_CURRENT
+            add(
+                partial(dom.snapshotCreateXML, flags=flags),
+                snapshot.getXMLDesc(libvirt.VIR_DOMAIN_SNAPSHOT_XML_SECURE),
+            )
+        if dom.hasManagedSaveImage(0):
+            add(
+                dom.managedSaveDefineXML,
+                dom.managedSaveGetXMLDesc(libvirt.VIR_DOMAIN_SAVE_IMAGE_XML_SECURE),
+            )
+    return found
+
+
+def _replace_network(c: libvirt.virConnect, name: str, former: str, xml: str) -> None:
+    """Another definition instead of this network, in the same state; former is put back
+    when libvirt refuses."""
+    net = c.networkLookupByName(name)
+    active, autostart = bool(net.isActive()), bool(net.autostart())
+
+    def make(definition: str) -> None:
+        made = c.networkDefineXML(definition)
+        try:
+            made.setAutostart(int(autostart))
+            if active:
+                made.create()
+        except libvirt.libvirtError:
+            made.undefine()
+            raise
+
+    if active:
+        net.destroy()
+    net.undefine()
+    try:
+        make(xml)
+    except libvirt.libvirtError:
+        make(former)
+        raise
 
 
 def delete_network(conn: LibvirtConnection, name: str) -> None:

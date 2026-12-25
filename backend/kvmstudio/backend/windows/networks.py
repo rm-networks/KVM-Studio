@@ -191,6 +191,10 @@ class Networks:
     def bridges(self) -> dict[str, str]:
         return {n.name: n.bridge for n in self._load() if n.kind != "bridged"}
 
+    def check_known(self, name: str) -> None:
+        """Raise when a card cannot be plugged there: no such network."""
+        _named(self._load(), name)
+
     def free_number(self) -> int:
         used = {n.number for n in self._load()} | RESERVED_NUMBERS
         for number in range(1, MAX_NUMBER + 1):
@@ -316,13 +320,20 @@ class Networks:
             if running := self._running_users(name):
                 raise Conflict("net.in_use", "Running VMs use it: " + ", ".join(running))
             network.name = new_name
-            self._save(networks)
-            for machine in self._store.all():
-                if any(c.network == name for c in machine.nics):
-                    with self._store.edit(machine.uuid) as edited:
-                        for card in edited.nics:
-                            if card.network == name:
-                                card.network = new_name
+            changed: list[str] = []
+            try:
+                for machine in self._store.all():
+                    if _follow(machine, name, new_name):
+                        with self._store.edit(machine.uuid) as edited:
+                            _follow(edited, name, new_name)
+                        changed.append(machine.uuid)
+                self._save(networks)
+            except Exception:
+                # The network and everything that names it, or nothing.
+                for uuid in changed:
+                    with self._store.edit(uuid) as edited:
+                        _follow(edited, new_name, name)
+                raise
 
     def set_state(self, name: str, *, active: bool | None, autostart: bool | None) -> None:
         with self._edit(name) as network:
@@ -431,9 +442,7 @@ class Networks:
 
     def plug(self, card: Card) -> None:
         with self._lock:
-            network = next((n for n in self._load() if n.name == card.network), None)
-            if network is None:
-                raise NotFound("libvirt.no_network", f"network {card.network} not found")
+            network = _named(self._load(), card.network)
             if not network.active:
                 raise Conflict("libvirt.invalid_state", f"network {network.name} is not active")
             self._switch(network).plug(card.mac)
@@ -510,6 +519,19 @@ def _named(networks: list[Network], name: str) -> Network:
         if network.name == name:
             return network
     raise NotFound("libvirt.no_network", f"network {name} not found")
+
+
+def _follow(machine: Machine, name: str, new_name: str) -> bool:
+    """The new name of a network, in a VM and in its snapshots; whether it was used there."""
+    used = False
+    for card in machine.nics:
+        if card.network == name:
+            card.network, used = new_name, True
+    for snapshot in machine.snapshots:
+        for kept in snapshot.machine.get("nics", []):
+            if kept["network"] == name:
+                kept["network"], used = new_name, True
+    return used
 
 
 def _editable(network: Network) -> None:

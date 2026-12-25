@@ -145,10 +145,8 @@ class Creation:
         if vm.secure_boot or vm.tpm:
             raise Unsupported("vm.no_secure_boot", "Secure Boot and TPM are not available here")
         vm_dir, folder = new_vm_dir(config, self._store, vm.name, vm.folder)
-        known = self._networks.bridges()
         for nic in vm.nics:
-            if nic.network not in known:
-                raise NotFound("libvirt.no_network", f"network {nic.network} not found")
+            self._networks.check_known(nic.network)
         in_place = vm.existing_disk is not None and vm.existing_mode == "in_place"
         if not in_place and vm_dir.exists():
             raise Conflict("library.exists", f"{vm_dir} already exists")

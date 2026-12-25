@@ -201,6 +201,69 @@ def test_rename_follows_vm_configs(client: TestClient, conn: LibvirtConnection) 
     assert "network='LAN-DMZ'" in xml or 'network="LAN-DMZ"' in xml
 
 
+def test_a_rename_reaches_the_snapshots(client: TestClient, conn: LibvirtConnection) -> None:
+    client.post("/api/networks", headers=AUTH, json={**host_only(), "number": 3})
+    vm = add_vm(conn, "kvmnet3", start=False)
+    for name in ("one", "two"):
+        vm.snapshotCreateXML(f"<domainsnapshot><name>{name}</name></domainsnapshot>", 0)
+    client.post("/api/networks/kvmnet3/rename", headers=AUTH, json={"name": "LAN-DMZ"})
+    assert vm.snapshotCurrent(0).getName() == "two"
+    vm.revertToSnapshot(vm.snapshotLookupByName("one", 0), 0)
+    found = etree.fromstring(vm.XMLDesc(libvirt.VIR_DOMAIN_XML_INACTIVE).encode())
+    assert found.find("devices/interface/source").get("network") == "LAN-DMZ"  # type: ignore[union-attr]
+    for snapshot in vm.listAllSnapshots(0):
+        snapshot.delete(0)
+
+
+def test_a_rename_that_fails_changes_nothing(
+    client: TestClient, conn: LibvirtConnection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client.post("/api/networks", headers=AUTH, json={**host_only(), "number": 3})
+    vm = add_vm(conn, "kvmnet3", start=False)
+    before = networks(client)["kvmnet3"]
+    real = net._references
+
+    def last_refused(*args: Any) -> list[net._Reference]:
+        def refuse(_xml: str) -> None:
+            raise libvirt.libvirtError("no")
+
+        return [*real(*args), net._Reference(refuse, "", "")]
+
+    monkeypatch.setattr(net, "_references", last_refused)
+    response = client.post("/api/networks/kvmnet3/rename", headers=AUTH, json={"name": "LAN-DMZ"})
+    assert response.status_code >= 400
+    assert networks(client)["kvmnet3"] == before
+    assert "LAN-DMZ" not in networks(client)
+    found = etree.fromstring(vm.XMLDesc(libvirt.VIR_DOMAIN_XML_INACTIVE).encode())
+    assert found.find("devices/interface/source").get("network") == "kvmnet3"  # type: ignore[union-attr]
+
+
+def test_port_forwards_follow_a_rename(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from kvmstudio.backend import Failed
+    from kvmstudio.backend.linux import helper_client
+
+    rules = [{"proto": "tcp", "host_port": 2222}]
+    kept: dict[str, Any] = {"kvmnet3": rules}
+    refused = True
+
+    def fake(operation: str, params: dict[str, Any]) -> dict[str, Any]:
+        if operation == "list_port_forwards":
+            return {"networks": {k: v for k, v in kept.items() if v}}
+        if refused:
+            raise Failed("helper.failed", "")
+        kept[params["network"]] = params["rules"]
+        return {}
+
+    monkeypatch.setattr(helper_client, "call", fake)
+    client.post("/api/networks", headers=AUTH, json={**host_only(), "number": 3})
+    body = {"name": "LAN-DMZ"}
+    assert client.post("/api/networks/kvmnet3/rename", headers=AUTH, json=body).status_code >= 400
+    assert "kvmnet3" in networks(client), "a network without its rules is not left behind"
+    refused = False
+    assert client.post("/api/networks/kvmnet3/rename", headers=AUTH, json=body).status_code == 204
+    assert kept == {"kvmnet3": [], "LAN-DMZ": rules}
+
+
 def test_rename_refuses_running_users(client: TestClient, conn: LibvirtConnection) -> None:
     client.post("/api/networks", headers=AUTH, json={**host_only(), "number": 3})
     add_vm(conn, "kvmnet3", start=True)

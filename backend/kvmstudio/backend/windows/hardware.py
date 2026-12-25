@@ -109,12 +109,8 @@ class HardwareOf:
 
     # Network cards
 
-    def _known(self, network: str) -> None:
-        if network not in self._networks.bridges():
-            raise NotFound("libvirt.no_network", f"network {network} not found")
-
     def add_nic(self, uuid: str, network: str, model: NicModel) -> Nic:
-        self._known(network)
+        self._networks.check_known(network)
         with self._store.edit(uuid) as machine:
             if len(machine.nics) >= MAX_NICS:
                 raise Invalid("vm.too_many_nics", f"at most {MAX_NICS} network cards")
@@ -155,7 +151,7 @@ class HardwareOf:
         connected: bool | None = None,
     ) -> bool:
         if network is not None:
-            self._known(network)
+            self._networks.check_known(network)
         restart = False
         with self._store.edit(uuid) as machine:
             card = _card(machine, mac)

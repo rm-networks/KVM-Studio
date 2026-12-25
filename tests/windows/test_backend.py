@@ -11,11 +11,12 @@ from typing import Any
 import pytest
 
 from kvmstudio.backend.common import live_space
-from kvmstudio.backend.errors import Conflict, Unsupported
+from kvmstudio.backend.errors import Conflict, NotFound, Unsupported
 from kvmstudio.backend.types import NewVm, NicChoice, OptionsChange, ScanChoice
-from kvmstudio.backend.windows import WindowsBackend, live_copy
+from kvmstudio.backend.windows import WindowsBackend, live_copy, wire
 from kvmstudio.backend.windows.command import device_id
 from kvmstudio.backend.windows.runtime import Runtime
+from kvmstudio.backend.windows.system import Adapter
 from kvmstudio.config import Config
 from kvmstudio.services.tasks import Cancelled, Task
 
@@ -248,3 +249,22 @@ def test_the_hypervisor_is_asked_for_once(backend: WindowsBackend, system: FakeS
     assert backend.setup.grant_account_access() == "relogin"
     assert backend.setup.account_access() == "relogin"
     assert system.enabled == 1
+
+
+def test_a_vm_uses_the_bridged_network(
+    backend: WindowsBackend, system: FakeSystem, config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(wire, "available", lambda: None)
+    monkeypatch.setattr(wire, "check", lambda _device, _own: None)
+    system.cards = [Adapter("{1}", "Ethernet 2", "Gigabit", b"\2\0\0\0\0\1", False, True, True)]
+    backend.networks.set_bridged("kvmnet0", "Ethernet 2")
+    first = backend.creation.create(config, new_vm("one", nics=[NicChoice("kvmnet0", "e1000e")]))
+    second = backend.creation.create(config, new_vm("two"))
+    backend.networks.rename("kvmnet0", "Bridged0")
+    card = backend.hardware.get(second).nics[0]
+    backend.hardware.update_nic(second, card.mac, network="Bridged0")
+    backend.hardware.add_nic(second, "Bridged0", "e1000e")
+    for uuid, count in ((first, 1), (second, 2)):
+        assert [n.network for n in backend.hardware.get(uuid).nics] == ["Bridged0"] * count
+    with pytest.raises(NotFound):
+        backend.hardware.add_nic(second, "kvmnet0", "e1000e")

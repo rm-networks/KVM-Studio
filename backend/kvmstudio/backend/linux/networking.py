@@ -13,6 +13,7 @@ import libvirt
 
 from ...config import Config
 from ..common.ping import ping
+from ..errors import BackendError
 from ..types import (
     EnvironmentCheck,
     HostCard,
@@ -79,6 +80,18 @@ class Networks:
 
     def rename(self, name: str, new_name: str) -> None:
         net.rename_network(self._conn, name, new_name)
+        try:
+            rules = self.port_forwards().get(name)
+            if not rules:
+                return
+        except BackendError:
+            return  # no helper: nothing was forwarded through it
+        try:
+            self.set_port_forwards(new_name, rules)
+        except BackendError:
+            net.rename_network(self._conn, new_name, name)
+            raise
+        self.set_port_forwards(name, [])
 
     def set_state(self, name: str, *, active: bool | None, autostart: bool | None) -> None:
         net.set_state(self._conn, name, active=active, autostart=autostart)
