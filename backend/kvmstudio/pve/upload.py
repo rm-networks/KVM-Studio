@@ -15,7 +15,7 @@ from ..services.tasks import Task
 from . import vms as remote
 from .client import PveClient
 
-Content = Literal["iso", "import"]
+Content = Literal["iso", "import", "vztmpl"]
 # The server hangs up after five seconds without data: a busy disk, here or
 # there, is enough. Seconds waited before each new attempt.
 UPLOAD_PAUSES = [5, 15, 30, 60]

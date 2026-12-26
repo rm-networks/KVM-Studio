@@ -108,3 +108,8 @@
   width: 120px;
   accent-color: var(--accent);
 }
+
+.server-tab.drop-target {
+  outline: 1px dashed var(--accent-fg);
+  outline-offset: -1px;
+}

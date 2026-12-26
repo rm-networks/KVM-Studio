@@ -14,10 +14,10 @@ import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { useNotifier } from "../../components/notifier";
 import { useTasks } from "../../components/taskContext";
-import { baseName } from "../../platform/paths";
 import { BrowseButton } from "../files/BrowseButton";
 import { formatSize } from "../../i18n/units";
 import { shownName } from "./address";
+import { usePve } from "./pveContext";
 import { asError } from "./useNode";
 
 interface Props {
@@ -30,16 +30,19 @@ const nameIn = (url: string) =>
   /([A-Za-z0-9_][A-Za-z0-9_.-]*\.(iso|img))(?:$|[?#])/i.exec(url)?.[1] ?? "";
 
 function FetchDialog({
+  storages,
   onFetch,
   onClose,
 }: {
-  onFetch: (body: { url: string; name: string; sha256: string }) => void;
+  storages: string[];
+  onFetch: (body: { storage: string; url: string; name: string; sha256: string }) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const [url, setUrl] = useState("");
   const [name, setName] = useState<string | null>(null);
   const [sha256, setSha256] = useState("");
+  const [storage, setStorage] = useState(storages[0] ?? "");
   const file = name ?? nameIn(url);
   return (
     <Dialog
@@ -53,7 +56,7 @@ function FetchDialog({
             type="button"
             className="button button-primary"
             disabled={!/^https?:\/\/./.test(url) || !file}
-            onClick={() => onFetch({ url: url.trim(), name: file, sha256: sha256.trim() })}
+            onClick={() => onFetch({ storage, url: url.trim(), name: file, sha256: sha256.trim() })}
           >
             {t("pve.fetch")}
           </button>
@@ -82,12 +85,26 @@ function FetchDialog({
           value={sha256}
           onChange={(e) => setSha256(e.target.value)}
         />
+        {storages.length > 1 && (
+          <>
+            <label htmlFor="pve-url-storage">{t("pve.storage")}</label>
+            <select
+              id="pve-url-storage"
+              value={storage}
+              onChange={(e) => setStorage(e.target.value)}
+            >
+              {storages.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </>
+        )}
       </div>
     </Dialog>
   );
 }
 
-/** The disc images of a server: sent from this computer, or downloaded by the server. */
+/** The files a server keeps for its VMs, disc images first: sent from this computer, or downloaded by the server. */
 export function ImagesPanel({ server, node }: Props) {
   const { t } = useTranslation();
   const { notifyError } = useNotifier();
@@ -95,7 +112,6 @@ export function ImagesPanel({ server, node }: Props) {
   const [images, setImages] = useState<PveImage[] | null>(null);
   const [resources, setResources] = useState<PveNode | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
-  const [chosen, setChosen] = useState("");
   const [fetching, setFetching] = useState(false);
   const [deleting, setDeleting] = useState<PveImage | null>(null);
 
@@ -103,14 +119,15 @@ export function ImagesPanel({ server, node }: Props) {
     () => api.pveImages(server.id, node).then(setImages, (err: unknown) => setError(asError(err))),
     [server.id, node],
   );
+  const pve = usePve();
+  const sent = pve?.sent;
+  useEffect(() => void load(), [load, sent]);
   useEffect(() => {
-    void load();
     api.pveNode(server.id, node).then(setResources, () => undefined);
-  }, [server.id, node, load]);
+  }, [server.id, node]);
 
   const storages = (resources?.storages ?? []).filter((s) => s.content.includes("iso"));
-  const storage = storages.find((s) => s.name === chosen)?.name ?? storages[0]?.name ?? "";
-  const follow = (name: string, work: ReturnType<typeof api.pveSendImage>) =>
+  const follow = (name: string, work: ReturnType<typeof api.pveFetchImage>) =>
     work.then(
       (task) =>
         track(
@@ -126,43 +143,30 @@ export function ImagesPanel({ server, node }: Props) {
     <>
       {error && <ErrorMessage error={error} />}
       <div className="server-buttons">
-        {storages.length > 1 && (
-          <select
-            aria-label={t("pve.storage")}
-            value={storage}
-            onChange={(e) => setChosen(e.target.value)}
-          >
-            {storages.map((s) => (
-              <option key={s.name}>{s.name}</option>
-            ))}
-          </select>
-        )}
         <BrowseButton
-          kind="image"
+          kind="file"
           start={null}
           title={t("pve.sendImage")}
           label={t("pve.sendImage")}
-          disabled={!storage}
-          onPick={(path) =>
-            void follow(baseName(path), api.pveSendImage(server.id, node, storage, path))
-          }
+          onPick={(path) => pve?.sendFiles(server, [path])}
         />
         {!isEsxiId(server.id) && (
           <button
             type="button"
             className="button"
-            disabled={!storage}
+            disabled={storages.length === 0}
             onClick={() => setFetching(true)}
           >
             {t("pve.fetchImage")}
           </button>
         )}
       </div>
-      {resources && !storage && <p className="muted">{t("pve.noIsoStorage")}</p>}
+      {resources && storages.length === 0 && <p className="muted">{t("pve.noIsoStorage")}</p>}
       <table className="table">
         <thead>
           <tr>
             <th>{t("pve.name")}</th>
+            <th>{t("pve.kind")}</th>
             <th>{t("pve.storage")}</th>
             <th>{t("pve.size")}</th>
             <th />
@@ -172,6 +176,7 @@ export function ImagesPanel({ server, node }: Props) {
           {images?.map((image) => (
             <tr key={image.volume}>
               <td>{image.name}</td>
+              <td>{t(`pve.content.${image.content}`)}</td>
               <td>{image.storage}</td>
               <td>{formatSize(image.size)}</td>
               <td>
@@ -183,18 +188,20 @@ export function ImagesPanel({ server, node }: Props) {
           ))}
           {images?.length === 0 && (
             <tr>
-              <td colSpan={4} className="muted">
+              <td colSpan={5} className="muted">
                 {t("pve.noImages")}
               </td>
             </tr>
           )}
         </tbody>
       </table>
+      <p className="muted">{t(isEsxiId(server.id) ? "esxi.dropHint" : "pve.dropHint")}</p>
       {fetching && (
         <FetchDialog
+          storages={storages.map((s) => s.name)}
           onFetch={(body) => {
             setFetching(false);
-            void follow(body.name, api.pveFetchImage(server.id, node, { storage, ...body }));
+            void follow(body.name, api.pveFetchImage(server.id, node, body));
           }}
           onClose={() => setFetching(false)}
         />

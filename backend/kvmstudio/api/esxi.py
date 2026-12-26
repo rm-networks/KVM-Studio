@@ -175,21 +175,21 @@ def node_power(request: Request, server_id: str, node: str, body: NodePowerReque
 
 @router.get(NODE + "/images")
 def images(request: Request, server_id: str, node: str) -> list[PveImage]:
-    found = host.images(_client(request, server_id))
+    found = host.files_there(_client(request, server_id))
     return [PveImage.model_validate(i, from_attributes=True) for i in found]
 
 
 @router.post(NODE + "/images", status_code=202)
 def send_image(request: Request, server_id: str, node: str, body: ImageUpload) -> TaskInfo:
-    """Send an image of this computer to the server: follow /tasks/{id}."""
+    """Send a file of this computer to the server: follow /tasks/{id}."""
     file = Path(body.path).expanduser()
-    job = host.prepare_image(_client(request, server_id), body.storage, file)
+    job = host.prepare_file(_client(request, server_id), body.storage, file)
     return _task(request, "pve_image", job)
 
 
 @router.delete(NODE + "/images", status_code=NO_CONTENT)
 def delete_image(request: Request, server_id: str, node: str, volume: str) -> Response:
-    host.delete_image(_client(request, server_id), volume)
+    host.delete_file(_client(request, server_id), volume)
     return Response(status_code=NO_CONTENT)
 
 

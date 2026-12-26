@@ -6,6 +6,7 @@ import { ApiError, type TaskInfo } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { useTasks } from "../../components/taskContext";
+import { takesFiles, usePastedFiles } from "../../platform/hostFiles";
 import { baseName, folderOf, isAbsolutePath } from "../../platform/paths";
 import { BrowseButton } from "./BrowseButton";
 import "./GuestFilesDialog.css";
@@ -19,18 +20,20 @@ export interface GuestFilesAccess {
 interface Props {
   name: string;
   access: GuestFilesAccess;
+  /** Files to send, dropped on the VM. */
+  initial?: string[];
   onClose: () => void;
 }
 
 const FOLDERS = ["/tmp", "C:\\Users\\Public\\Desktop"];
 
 /** Copies files between this computer and a running VM, through its guest agent. */
-export function GuestFilesDialog({ name, access, onClose }: Props) {
+export function GuestFilesDialog({ name, access, initial = [], onClose }: Props) {
   const { t } = useTranslation();
   const { track } = useTasks();
   const [way, setWay] = useState<"send" | "fetch">("send");
   // To send: files and folders of this computer. To fetch: where they go.
-  const [chosen, setChosen] = useState<string[]>([]);
+  const [chosen, setChosen] = useState<string[]>(initial);
   const [here, setHere] = useState("");
   const [there, setThere] = useState("");
   const [error, setError] = useState<ApiError | null>(null);
@@ -48,6 +51,13 @@ export function GuestFilesDialog({ name, access, onClose }: Props) {
     setError(null);
     setChosen((all) => (all.includes(path) ? all : [...all, path]));
   };
+
+  const addAll = (paths: string[] | null) => {
+    if (way !== "send" || !paths) return;
+    setError(null);
+    setChosen((all) => [...new Set([...all, ...paths])]);
+  };
+  usePastedFiles(true, addAll, true);
 
   const start = (replace: boolean) => {
     setBusy(true);
@@ -87,7 +97,7 @@ export function GuestFilesDialog({ name, access, onClose }: Props) {
   const sendFields = (
     <>
       <span>{t("guestFiles.chosen")}</span>
-      <div>
+      <div {...takesFiles(addAll)}>
         <ul className="list guest-files-list" aria-label={t("guestFiles.chosen")}>
           {chosen.map((path) => (
             <li key={path}>

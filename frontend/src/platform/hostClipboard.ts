@@ -7,6 +7,8 @@ export type FileKind = "disk" | "image" | "appliance" | "file";
 interface DesktopApi {
   read_clipboard(): Promise<string>;
   write_clipboard(text: string): Promise<void>;
+  clipboard_files(): Promise<string[]>;
+  dropped_files(): Promise<string[]>;
   choose_folder(start: string | null): Promise<string | null>;
   choose_file(kind: FileKind, start: string | null): Promise<string | null>;
   save_file(name: string, text: string): Promise<boolean>;

@@ -2,8 +2,9 @@ import { Box, ChevronDown, ChevronRight, LayoutTemplate, Monitor, Server } from 
 import { type DragEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { PveServer, VmSummary } from "../../api/client";
+import { isPluginId, type PveServer, type VmSummary } from "../../api/client";
 import type { MenuEntry } from "../../components/menuModel";
+import { carriesFiles, takesFiles } from "../../platform/hostFiles";
 import { DRAG_TYPE, REMOTE_TYPE, SERVER_TYPE } from "../library/drag";
 import { StateDot } from "../library/StateDot";
 import { onRowKey } from "../library/treeKeys";
@@ -40,10 +41,19 @@ export function PveTree({ localVms, active, query, runningOnly, only, depth, men
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const shown = pve?.servers.filter((server) => only.has(server.id)) ?? [];
   if (!pve || shown.length === 0) return null;
-  // A VM dropped on a server is copied there.
+  const files = (server: PveServer) =>
+    takesFiles(
+      (paths) => pve.sendFiles(server, paths),
+      (over) => setDropOn(over ? server.id : null),
+    );
+  // A VM dropped on a server is copied there; a file goes to its storage, or into a VM.
   const dropProps = (server: PveServer) => ({
     onDragOver: (e: DragEvent) => {
       const { types } = e.dataTransfer;
+      if (carriesFiles(e) && !isPluginId(server.id)) {
+        files(server).onDragOver(e);
+        return;
+      }
       if (!types.includes(DRAG_TYPE) && !types.includes(REMOTE_TYPE)) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = "copy";
@@ -51,6 +61,10 @@ export function PveTree({ localVms, active, query, runningOnly, only, depth, men
     },
     onDragLeave: () => setDropOn((id) => (id === server.id ? null : id)),
     onDrop: (e: DragEvent) => {
+      if (carriesFiles(e)) {
+        files(server).onDrop(e);
+        return;
+      }
       e.preventDefault();
       setDropOn(null);
       const remote = findRemote(pve, e.dataTransfer.getData(REMOTE_TYPE));
@@ -138,7 +152,19 @@ export function PveTree({ localVms, active, query, runningOnly, only, depth, men
                     <li key={vm.vmid} role="none">
                       <RowMenu entries={remoteMenu(remote, pve, t)}>
                         <div
-                          className={id === active ? "tree-row selected" : "tree-row"}
+                          className={[
+                            "tree-row",
+                            id === active && "selected",
+                            dropOn === id && "drop-target",
+                          ]
+                            .filter(Boolean)
+                            .join(" ")}
+                          {...(vm.state === "running" && !vm.container
+                            ? takesFiles(
+                                (paths) => pve.files(remote, paths ?? []),
+                                (over) => setDropOn(over ? id : null),
+                              )
+                            : {})}
                           role="treeitem"
                           aria-level={depth + 2}
                           aria-selected={id === active}

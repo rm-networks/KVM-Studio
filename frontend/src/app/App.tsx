@@ -19,6 +19,7 @@ import { TaskTrackerProvider } from "../components/TaskTracker";
 import { ExportDialog } from "../features/export/ExportDialog";
 import { HomeTab } from "../features/home/HomeTab";
 import { LibraryActionsProvider } from "../features/library/LibraryActions";
+import { refuseOtherFiles } from "../platform/hostFiles";
 import { followTheme } from "../platform/titleBar";
 import { LibraryPanel } from "../features/library/LibraryPanel";
 import { ROOT_ID } from "../features/library/tree";
@@ -173,6 +174,7 @@ function MainWindow() {
   const browserNoticeShown = useRef(false);
   const kvmNoticeShown = useRef(false);
 
+  useEffect(refuseOtherFiles, []);
   useEffect(() => {
     if (!info) return;
     // A guest keeps the language of their own browser.

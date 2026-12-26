@@ -7524,6 +7524,16 @@
    },
    "PveImage": {
     "properties": {
+     "content": {
+      "enum": [
+       "iso",
+       "import",
+       "vztmpl",
+       "file"
+      ],
+      "title": "Content",
+      "type": "string"
+     },
      "name": {
       "title": "Name",
       "type": "string"
@@ -7545,7 +7555,8 @@
      "volume",
      "name",
      "storage",
-     "size"
+     "size",
+     "content"
     ],
     "title": "PveImage",
     "type": "object"
@@ -13253,7 +13264,7 @@
     ]
    },
    "post": {
-    "description": "Send an image of this computer to the server: follow /tasks/{id}.",
+    "description": "Send a file of this computer to the server: follow /tasks/{id}.",
     "operationId": "send_image_api_esxi_servers__server_id__nodes__node__images_post",
     "parameters": [
      {
@@ -27075,7 +27086,7 @@
     ]
    },
    "post": {
-    "description": "Send an image of this computer to the server: follow /tasks/{id}.",
+    "description": "Send a file of this computer to the server: follow /tasks/{id}.",
     "operationId": "send_image_api_pve_servers__server_id__nodes__node__images_post",
     "parameters": [
      {

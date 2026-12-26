@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
@@ -44,6 +45,7 @@ class PveImage(BaseModel):
     name: str
     storage: str
     size: int
+    content: Literal["iso", "import", "vztmpl", "file"]
 
 
 class PveNetwork(BaseModel):
@@ -99,7 +101,7 @@ class PveTask(BaseModel):
 
 class ImageUpload(BaseModel):
     storage: str
-    # An image of this computer.
+    # A file of this computer.
     path: str = Field(max_length=4096)
 
 
@@ -136,14 +138,14 @@ def usage(request: Request, server_id: str, node: str) -> PveUsage:
 
 @router.get("/nodes/{node}/images")
 def images(request: Request, server_id: str, node: str) -> list[PveImage]:
-    found = nodes.images(_client(request, server_id), node)
+    found = nodes.files(_client(request, server_id), node)
     return [PveImage.model_validate(i, from_attributes=True) for i in found]
 
 
 @router.post("/nodes/{node}/images", status_code=202)
 def send_image(request: Request, server_id: str, node: str, body: ImageUpload) -> TaskInfo:
-    """Send an image of this computer to the server: follow /tasks/{id}."""
-    job = nodes.prepare_image(
+    """Send a file of this computer to the server: follow /tasks/{id}."""
+    job = nodes.prepare_file(
         _client(request, server_id), node, body.storage, Path(body.path).expanduser()
     )
     registry: TaskRegistry = request.app.state.tasks
@@ -162,7 +164,7 @@ def fetch_image(request: Request, server_id: str, node: str, body: ImageDownload
 
 @router.delete("/nodes/{node}/images", status_code=204)
 def delete_image(request: Request, server_id: str, node: str, volume: str) -> Response:
-    nodes.delete_image(_client(request, server_id), node, volume)
+    nodes.delete_file(_client(request, server_id), node, volume)
     return Response(status_code=204)
 
 

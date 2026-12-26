@@ -18,6 +18,7 @@ import { socketUrl } from "../console/socketUrl";
 import { TerminalView } from "../console/SerialConsole";
 import { AccessPanel } from "./AccessPanel";
 import { PluginServerTab } from "../plugins/PluginServerTab";
+import { takesFiles, usePastedFiles } from "../../platform/hostFiles";
 import { shownName } from "./address";
 import { EsxiNetworks } from "./EsxiNetworks";
 import { ImagesPanel } from "./ImagesPanel";
@@ -259,6 +260,7 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
   const [chosen, setChosen] = useState("");
   const [panel, setPanel] = useState<Panel>("summary");
   // Kept once opened: leaving the tab must not end what runs in the shell.
+  const [dropping, setDropping] = useState(false);
   const [shell, setShell] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [confirming, setConfirming] = useState<"reboot" | "shutdown" | null>(null);
@@ -280,6 +282,9 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
     };
   }, [id]);
 
+  const takes = id !== null && panel !== "shell";
+  usePastedFiles(active && takes, (paths) => server && pve?.sendFiles(server, paths));
+
   if (!server || !pve) return <div className="vm-tab-note">{t("pve.serverGone")}</div>;
   if (!server.connected) {
     return (
@@ -297,7 +302,10 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
   const shown = { server, node };
   const esxi = isEsxiId(server.id);
   return (
-    <div className="server-tab">
+    <div
+      className={dropping ? "server-tab drop-target" : "server-tab"}
+      {...(takes ? takesFiles((paths) => pve.sendFiles(server, paths), setDropping) : {})}
+    >
       <div className="server-head">
         <h1 title={server.host}>{shownName(server)}</h1>
         {nodes.length > 1 ? (

@@ -25,8 +25,11 @@ LATEST_EVENTS = 300
 # The server talks to itself under this name every few minutes.
 _ITSELF = "vpxuser"
 NETWORKS = ("HostNetworkSystem", "networkSystem")
-# Where images sent from this computer go.
+# Where files sent from this computer go.
 IMAGE_FOLDER = "ISO"
+_SENT_RE = re.compile(
+    rf"^\[[^\[\]/\x00-\x1f]{{1,80}}\] {IMAGE_FOLDER}/[A-Za-z0-9_-][A-Za-z0-9_.-]{{0,250}}$"
+)
 _NET_RE = re.compile(r"^[^\x00-\x1f/\\%]{1,47}$")
 
 
@@ -105,41 +108,63 @@ def resources(client: EsxiClient) -> NodeResources:
 # Images
 
 
+def files_there(client: EsxiClient) -> list[Image]:
+    """The disc images of the datastores, and what else was sent from here."""
+    sent = []
+    for key, use in _datastores(client):
+        with contextlib.suppress(ApiException):  # nothing was sent to this one yet
+            sent += _search(client, key, use.name, f"[{use.name}] {IMAGE_FOLDER}", "*")
+    # Only what can be deleted from here too.
+    sent = [i for i in sent if _SENT_RE.match(i.volume)]
+    found = {i.volume: i for i in [*sent, *images(client)]}
+    return sorted(found.values(), key=lambda i: (i.name.lower(), i.volume))
+
+
 def images(client: EsxiClient) -> list[Image]:
     found = []
     for key, use in _datastores(client):
-        browser = client.value(key, "browser").text or ""
-        result = client.run(
-            "SearchDatastoreSubFolders_Task",
-            ("HostDatastoreBrowser", browser),
-            el("datastorePath", f"[{use.name}]"),
-            el(
-                "searchSpec",
-                el(
-                    "details",
-                    el("fileType", False),
-                    el("fileSize", True),
-                    el("modification", False),
-                    el("fileOwner", False),
-                ),
-                el("matchPattern", "*.iso"),
-            ),
-        )
-        for folder in result if result is not None else []:
-            at = text(folder, "folderPath")
-            at += "" if at.endswith(("/", " ")) else "/" if not at.endswith("]") else " "
-            for file in folder.iterfind("file"):
-                name = text(file, "path")
-                found.append(Image(f"{at}{name}", name, use.name, number(file, "fileSize")))
+        found += _search(client, key, use.name, f"[{use.name}]", "*.iso")
     return sorted(found, key=lambda i: (i.name.lower(), i.volume))
 
 
-def prepare_image(
+def _search(
+    client: EsxiClient, datastore: Ref, storage: str, top: str, pattern: str
+) -> list[Image]:
+    found = []
+    browser = client.value(datastore, "browser").text or ""
+    result = client.run(
+        "SearchDatastoreSubFolders_Task",
+        ("HostDatastoreBrowser", browser),
+        el("datastorePath", top),
+        el(
+            "searchSpec",
+            el(
+                "details",
+                el("fileType", False),
+                el("fileSize", True),
+                el("modification", False),
+                el("fileOwner", False),
+            ),
+            el("matchPattern", pattern),
+        ),
+    )
+    for folder in result if result is not None else []:
+        at = text(folder, "folderPath")
+        at += "" if at.endswith(("/", " ")) else "/" if not at.endswith("]") else " "
+        for file in folder.iterfind("file"):
+            name = text(file, "path")
+            content = "iso" if name.lower().endswith(".iso") else "file"
+            size = number(file, "fileSize")
+            found.append(Image(f"{at}{name}", name, storage, size, content))
+    return found
+
+
+def prepare_file(
     client: EsxiClient, storage: str, file: Path
 ) -> Callable[[Task], dict[str, object]]:
-    """Check an image of this computer now; the returned job sends it."""
-    if file.suffix.lower() != ".iso" or not file.is_file():
-        raise ApiException(422, "pve.bad_image", f"{file} is not a disc image")
+    """Check a file of this computer now; the returned job sends it."""
+    if not file.is_file():
+        raise ApiException(422, "esxi.bad_file", str(file))
     use = next((s for _k, s in _datastores(client) if s.name == storage), None)
     if use is None:
         raise ApiException(422, "pve.bad_value", f"no datastore {storage}")
@@ -147,7 +172,7 @@ def prepare_image(
     if size > use.total - use.used:
         raise ApiException(409, "pve.no_space_there", storage)
     volume = f"[{storage}] {IMAGE_FOLDER}/{name}"
-    if any(i.volume == volume for i in images(client)):
+    if any(i.volume == volume for i in files_there(client)):
         raise ApiException(409, "esxi.image_exists", name)
 
     def job(task: Task) -> dict[str, object]:
@@ -165,15 +190,18 @@ def prepare_image(
             client.put(storage, f"{IMAGE_FOLDER}/{name}", file, on_sent)
         except BaseException:
             with contextlib.suppress(ApiException):  # cancelled: nothing half sent stays
-                delete_image(client, volume)
+                delete_file(client, volume)
             raise
         return {"volume": volume}
 
     return job
 
 
-def delete_image(client: EsxiClient, volume: str) -> None:
-    files.delete(client, check_iso(volume))
+def delete_file(client: EsxiClient, volume: str) -> None:
+    """A disc image, or a file of the folder they are sent to: never the disk of a VM."""
+    if not _SENT_RE.match(volume):
+        check_iso(volume)
+    files.delete(client, volume)
 
 
 # Networks

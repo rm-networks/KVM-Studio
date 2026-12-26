@@ -2133,7 +2133,7 @@ export interface paths {
     put?: never;
     /**
      * Send Image
-     * @description Send an image of this computer to the server: follow /tasks/{id}.
+     * @description Send a file of this computer to the server: follow /tasks/{id}.
      */
     post: operations["send_image_api_esxi_servers__server_id__nodes__node__images_post"];
     /** Delete Image */
@@ -2530,7 +2530,7 @@ export interface paths {
     put?: never;
     /**
      * Send Image
-     * @description Send an image of this computer to the server: follow /tasks/{id}.
+     * @description Send a file of this computer to the server: follow /tasks/{id}.
      */
     post: operations["send_image_api_pve_servers__server_id__nodes__node__images_post"];
     /** Delete Image */
@@ -7340,6 +7340,11 @@ export interface components {
       storage: string;
       /** Size */
       size: number;
+      /**
+       * Content
+       * @enum {string}
+       */
+      content: "iso" | "import" | "vztmpl" | "file";
     };
     /** PveLogRow */
     PveLogRow: {

@@ -259,7 +259,18 @@ def test_images(http: TestClient, esxi: FakeEsxi, server: str, tmp_path: Path) -
     assert volume == "[ds 1] ISO/debian_13.iso"
     assert code(http.post(url, json=body)) == "esxi.image_exists"
     assert code(http.delete(url, params={"volume": "[ds 1] web/web.vmdk"})) == "pve.bad_value"
-    assert http.delete(url, params={"volume": volume}).status_code == 204
+    other = tmp_path / "drivers.zip"
+    other.write_bytes(b"zip")
+    assert finish(http, http.post(url, json=body | {"path": str(other)}))["state"] == "done"
+    assert [(i["name"], i["content"]) for i in http.get(url).json()] == [
+        ("debian_13.iso", "iso"),
+        ("drivers.zip", "file"),
+    ]
+    assert code(http.post(url, json=body | {"path": str(tmp_path)})) == "esxi.bad_file"
+    for wrong in ("[ds 1] ISO/../web/web.vmdk", "[ds 1] ISO/a/b.vmdk", "[ds 1] ISO/..", "ISO/a"):
+        assert code(http.delete(url, params={"volume": wrong})) == "pve.bad_value"
+    for sent in (volume, "[ds 1] ISO/drivers.zip"):
+        assert http.delete(url, params={"volume": sent}).status_code == 204
     assert esxi.files == {}
 
 

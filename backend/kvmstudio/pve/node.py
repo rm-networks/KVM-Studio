@@ -16,10 +16,15 @@ from ..errors import ApiException
 from ..services.tasks import Cancelled, Task
 from . import vms as remote
 from .client import PveClient
-from .upload import check_room, send_file
+from .upload import Content, check_room, send_file, stored_name
 
 NodePower = Literal["reboot", "shutdown"]
-IMAGE_SUFFIXES = (".iso", ".img")
+# What a storage takes from a file, by the end of its name.
+FILE_CONTENT: dict[Content, tuple[str, ...]] = {
+    "iso": (".iso", ".img"),
+    "import": (".ova", ".qcow2", ".raw", ".vmdk"),
+    "vztmpl": (".tar.gz", ".tar.xz", ".tar.zst"),
+}
 # Names of interfaces ifupdown2 takes; vmbrN is what Proxmox VE itself proposes.
 _IFACE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{1,14}$")
 _PORTS_RE = re.compile(r"^[A-Za-z0-9_.\-]+( [A-Za-z0-9_.\-]+)*$")
@@ -66,6 +71,8 @@ class Image:
     name: str
     storage: str
     size: int
+    # "iso", "import" (disk images), "vztmpl" (container templates), "file".
+    content: str = "iso"
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,35 +158,51 @@ def usage(client: PveClient, node: str) -> NodeUse:
 # Images
 
 
-def images(client: PveClient, node: str) -> list[Image]:
-    found = []
+def files(client: PveClient, node: str) -> list[Image]:
+    found: list[Image] = []
     for storage in remote.storages(client, node):
-        if "iso" not in storage.content:
-            continue
-        path = f"{_base(node)}/storage/{storage.name}/content"
-        for row in client.get(path, content="iso") or []:
-            volume = str(row["volid"])
-            found.append(
-                Image(volume, volume.rpartition("/")[2], storage.name, int(row.get("size") or 0))
-            )
+        for content in FILE_CONTENT:
+            if content in storage.content:
+                found += _files(client, node, storage.name, content)
     return sorted(found, key=lambda i: (i.name.lower(), i.volume))
 
 
-def prepare_image(
+def _files(client: PveClient, node: str, storage: str, content: Content) -> list[Image]:
+    rows = client.get(f"{_base(node)}/storage/{storage}/content", content=content) or []
+    return [
+        Image(str(r["volid"]), str(r["volid"]).rpartition("/")[2], storage,
+              int(r.get("size") or 0), content)
+        for r in rows
+    ]  # fmt: skip
+
+
+def content_of(name: str) -> Content | None:
+    return next((c for c, ends in FILE_CONTENT.items() if name.lower().endswith(ends)), None)
+
+
+def prepare_file(
     client: PveClient, node: str, storage: str, file: Path
 ) -> Callable[[Task], dict[str, Any]]:
-    """Check an image of this computer now; the returned job sends it."""
+    """Check a file of this computer now; the returned job sends it."""
     remote.check_id(node)
     remote.check_id(storage)
-    if file.suffix.lower() not in IMAGE_SUFFIXES or not file.is_file():
-        raise ApiException(422, "pve.bad_image", f"{file} is not a disc image")
+    content = content_of(file.name)
+    if content is None or not file.is_file():
+        raise ApiException(422, "pve.bad_file", str(file))
+    into = next((s for s in remote.storages(client, node) if s.name == storage), None)
+    if into is not None and content not in into.content:
+        raise ApiException(409, "pve.storage_refuses", storage)
+    # Sent under a name it has, a file would replace the other, in use or not.
+    name = stored_name(file.name)
+    if any(f.name == name for f in _files(client, node, storage, content)):
+        raise ApiException(409, "pve.file_exists", name)
     check_room(client, node, storage, file.stat().st_size)
 
     def job(task: Task) -> dict[str, Any]:
         def tell(part: float) -> None:
             task.report(0.98 * part, file.name)
 
-        return {"volume": send_file(client, task, node, storage, "iso", file, tell)}
+        return {"volume": send_file(client, task, node, storage, content, file, tell)}
 
     return job
 
@@ -207,10 +230,10 @@ def prepare_image_url(
     return job
 
 
-def delete_image(client: PveClient, node: str, volume: str) -> None:
+def delete_file(client: PveClient, node: str, volume: str) -> None:
     storage, _, rest = volume.partition(":")
-    if not rest.startswith("iso/"):
-        raise ApiException(422, "pve.bad_value", f"not a disc image: {volume}")
+    if rest.partition("/")[0] not in FILE_CONTENT:
+        raise ApiException(422, "pve.bad_value", f"not a file sent there: {volume}")
     path = f"{_base(node)}/storage/{remote.check_id(storage)}/content/{quote(volume, safe='')}"
     client.wait(client.delete(path))
 

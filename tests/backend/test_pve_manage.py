@@ -151,12 +151,16 @@ def test_an_image_is_sent(studio: Studio, pve: FakePve, tmp_path: Path) -> None:
     assert pve.uploads == {"local:iso/my_image.iso": b"disc"}
     for path in (tmp_path / "missing.iso", tmp_path):
         refused = studio.http.post(url, json={"storage": "local", "path": str(path)})
-        assert code(refused) == "pve.bad_image"
+        assert code(refused) == "pve.bad_file"
     secret = tmp_path / "id_ed25519"
     secret.write_text("key")
     refused = studio.http.post(url, json={"storage": "local", "path": str(secret)})
-    assert code(refused) == "pve.bad_image"
+    assert code(refused) == "pve.bad_file"
+    # The disc a VM may be using is not replaced.
+    refused = studio.http.post(url, json={"storage": "local", "path": str(image)})
+    assert code(refused) == "pve.file_exists"
 
+    image = image.rename(tmp_path / "other.iso")
     # The server holds it twice: where it receives it, then in its storage.
     pve.free = 7
     refused = studio.http.post(url, json={"storage": "local", "path": str(image)})
@@ -165,6 +169,21 @@ def test_an_image_is_sent(studio: Studio, pve: FakePve, tmp_path: Path) -> None:
     volume = {"volume": "local:iso/my_image.iso"}
     assert studio.http.delete(url, params=volume).status_code == 204
     assert code(studio.http.delete(url, params={"volume": "local:vm-1-disk-0"})) == "pve.bad_value"
+
+
+def test_each_file_goes_where_its_kind_does(studio: Studio, pve: FakePve, tmp_path: Path) -> None:  # noqa: F811
+    url = f"{studio.connect()}{NODE}/images"
+
+    def send(name: str) -> Any:
+        (tmp_path / name).write_bytes(b"x")
+        return studio.http.post(url, json={"storage": "local", "path": str(tmp_path / name)})
+
+    assert studio.finish(send("vm.OVA"))["result"] == {"volume": "local:import/vm.OVA"}
+    assert code(send("alpine.tar.zst")) == "pve.storage_refuses"
+    pve.content += ",vztmpl"
+    done = studio.finish(send("alpine.tar.zst"))
+    assert done["result"] == {"volume": "local:vztmpl/alpine.tar.zst"}
+    assert studio.http.delete(url, params=done["result"]).status_code == 204
 
 
 @pytest.mark.parametrize(

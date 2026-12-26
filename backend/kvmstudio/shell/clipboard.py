@@ -22,6 +22,9 @@ MAX_SAVED_TEXT = 4 * 1024 * 1024
 class HostClipboard(Protocol):
     def read(self) -> str: ...
     def write(self, text: str) -> None: ...
+    def files(self) -> list[str]: ...
+    def watch_drops(self, view: Any) -> None: ...
+    def dropped(self) -> list[str]: ...
 
 
 # Same suffixes as services.browse.DISK_SUFFIXES.
@@ -174,6 +177,22 @@ class DesktopApi:
         if isinstance(text, str):
             self._clipboard.write(text)
 
+    def clipboard_files(self) -> list[str]:
+        """The files copied in the file manager of the computer."""
+        return self._clipboard.files()
+
+    def dropped_files(self) -> list[str]:
+        """Where the files of the last drop are: the page only gets their names."""
+        return self._clipboard.dropped()
+
+    def _watch_drops(self) -> None:
+        if self._window is not None:
+            self._clipboard.watch_drops(self._window.native.webview)
+
+
+def _local_files(mime: Any) -> list[str]:
+    return [str(Path(url.toLocalFile())) for url in mime.urls() if url.isLocalFile()]
+
 
 def _qt_clipboard() -> HostClipboard:
     # Imported by name: Qt is optional and its stubs differ between machines.
@@ -183,6 +202,9 @@ def _qt_clipboard() -> HostClipboard:
     base: Any = core.QObject
 
     class Bridge(base):  # type: ignore[misc]
+        view: Any = None
+        drop: tuple[str, ...] = ()
+
         @core.Slot(result=str)  # type: ignore[untyped-decorator]
         def read(self) -> str:
             return str(widgets.QApplication.clipboard().text())
@@ -190,6 +212,19 @@ def _qt_clipboard() -> HostClipboard:
         @core.Slot(str)  # type: ignore[untyped-decorator]
         def write(self, text: str) -> None:
             widgets.QApplication.clipboard().setText(text)
+
+        @core.Slot(result="QStringList")  # type: ignore[untyped-decorator]
+        def files(self) -> list[str]:
+            return _local_files(widgets.QApplication.clipboard().mimeData())
+
+        @core.Slot()  # type: ignore[untyped-decorator]
+        def watch(self) -> None:
+            self.view.installEventFilter(self)
+
+        def eventFilter(self, _view: Any, event: Any) -> bool:
+            if event.type() == core.QEvent.Type.Drop:
+                self.drop = tuple(_local_files(event.mimeData()))
+            return False
 
     # Created here, in the main thread, which is where pywebview runs the Qt loop.
     bridge = Bridge()
@@ -211,6 +246,22 @@ def _qt_clipboard() -> HostClipboard:
                 bridge.write(text)
             else:
                 core.QMetaObject.invokeMethod(bridge, "write", blocking, core.Q_ARG(str, text))
+
+        def files(self) -> list[str]:
+            if in_gui_thread():
+                return list(bridge.files())
+            answer = core.Q_RETURN_ARG("QStringList")
+            return list(core.QMetaObject.invokeMethod(bridge, "files", blocking, answer))
+
+        def watch_drops(self, view: Any) -> None:
+            bridge.view = view
+            if in_gui_thread():
+                bridge.watch()
+            else:
+                core.QMetaObject.invokeMethod(bridge, "watch", blocking)
+
+        def dropped(self) -> list[str]:
+            return list(bridge.drop)
 
     return QtClipboard()
 

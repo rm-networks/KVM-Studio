@@ -537,7 +537,10 @@
       "own_user": "Ni root, ni le compte avec lequel vous êtes connecté ne peuvent être modifiés d'ici.",
       "damaged": "Un disque a été abîmé en chemin : la copie a été supprimée.",
       "linked_storage": "Un clone lié reste sur le stockage de son modèle. Choisissez un clone complet pour le placer ailleurs.",
-      "same_node": "La machine virtuelle est déjà sur ce nœud."
+      "same_node": "La machine virtuelle est déjà sur ce nœud.",
+      "bad_file": "Proxmox VE n'a pas de stockage pour ce type de fichier. Il accepte ISO, IMG, OVA, QCOW2, RAW, VMDK et TAR (modèles de conteneur).",
+      "file_exists": "Le serveur a déjà un fichier de ce nom.",
+      "storage_refuses": "Ce stockage n'accepte pas ce type de fichier. Ses types de contenu se choisissent sur le serveur (Centre de données > Stockage)."
     },
     "options": {
       "no_folder": "Le dossier de cette machine virtuelle est introuvable.",
@@ -575,12 +578,13 @@
       "nic_model": "Le modèle d'une carte existante ne change pas : supprimez-la et ajoutez-en une autre.",
       "no_snapshot": "Cet instantané n'existe plus.",
       "same_name": "Plusieurs instantanés portent ce nom : utilisez l'interface web du serveur.",
-      "image_exists": "Le serveur a déjà une image de ce nom.",
+      "image_exists": "Le serveur a déjà un fichier de ce nom.",
       "network_exists": "Un réseau porte déjà ce nom.",
       "no_network": "Ce réseau n'existe plus.",
       "management_network": "Le serveur lui-même utilise ce réseau : il ne se modifie pas d'ici.",
       "damaged": "Un disque est arrivé abîmé : la copie a été supprimée. Réessayez.",
-      "no_datastore": "Cette banque de données n'existe plus."
+      "no_datastore": "Cette banque de données n'existe plus.",
+      "bad_file": "Seuls les fichiers peuvent être envoyés : celui-ci est un dossier, ou n'est plus là."
     },
     "import": {
       "no_file": "Ce fichier n'existe plus.",
@@ -1966,7 +1970,7 @@
     "panel": {
       "summary": "Résumé",
       "networks": "Réseaux",
-      "images": "Images disque",
+      "images": "Fichiers",
       "tasks": "Tâches",
       "shell": "Shell",
       "log": "Journal",
@@ -1998,10 +2002,10 @@
     "url": "Adresse",
     "fileName": "Nom du fichier",
     "checksum": "SHA-256 (facultatif)",
-    "imageTask": "Image disque {{name}}",
+    "imageTask": "Fichier {{name}}",
     "imageDone": "{{name}} est sur {{host}}",
     "noIsoStorage": "Aucun stockage de ce nœud n'accepte les images disque.",
-    "noImages": "Aucune image disque sur ce serveur.",
+    "noImages": "Aucun fichier sur ce serveur.",
     "size": "Taille",
     "deleteImage": "Supprimer",
     "deleteImageConfirm": "Supprimer {{name}} de {{host}} ? C'est définitif.",
@@ -2088,7 +2092,7 @@
     "snapshotDeleted": "Instantané {{name}} supprimé",
     "versionValue": "Proxmox VE {{version}}",
     "displayHint": "Avec VirtIO-GPU, le pointeur suit la souris sans délai (Linux, ou Windows avec les pilotes virtio).",
-    "kind": "Serveur Proxmox VE",
+    "kind": "Type",
     "transfer": "Copier vers un autre serveur…",
     "transferIntro": "La copie passe par cet ordinateur. La machine virtuelle reste sur son serveur.",
     "intro": "Utilisez les machines virtuelles de ce serveur depuis ici.",
@@ -2170,7 +2174,19 @@
     "migrateMissing": "{{node}} n'a pas ces stockages : {{storages}}.",
     "migrateCopied": "{{size}} de disques sont copiés d'un nœud à l'autre.",
     "migrateTask": "Déplacement de {{name}} vers {{node}}",
-    "migrateDone": "{{name}} est maintenant sur {{node}}"
+    "migrateDone": "{{name}} est maintenant sur {{node}}",
+    "content": {
+      "iso": "Image CD/DVD",
+      "import": "Image de disque",
+      "vztmpl": "Modèle de conteneur",
+      "file": "Fichier"
+    },
+    "sendFiles": "Envoyer des fichiers vers {{host}}",
+    "send": "Envoyer",
+    "storageOf": "Stockage de {{name}}",
+    "noStorageFor": "Aucun stockage ne l'accepte ({{content}}).",
+    "dropInWindow": "Un navigateur ne dit pas où sont les fichiers déposés. Utilisez la fenêtre de KVM Studio, ou Envoyer depuis cet ordinateur dans l'onglet Fichiers du serveur.",
+    "dropHint": "Vous pouvez aussi déposer ou coller des fichiers sur cette page : images CD/DVD, images de disque (OVA, QCOW2, VMDK, RAW) et modèles de conteneur."
   },
   "guestFiles": {
     "title": "Copier des fichiers, {{name}}",
@@ -2230,7 +2246,8 @@
     "deleteNetworkConfirm": "Supprimer le réseau {{name}} de {{host}} ?",
     "certificateHint": "Comparez cette empreinte SHA-256 avec celle du certificat que montre un navigateur sur l'interface web du serveur, depuis un ordinateur de confiance. Elle est retenue une fois acceptée.",
     "downloadIntro": "Les disques sont lus sur {{host}} par HTTPS. La machine virtuelle reste sur le serveur.",
-    "copyHint": "Les disques sont placés sur un contrôleur SATA, que tous les systèmes savent lire. Les entrées de démarrage UEFI et le TPM ne sont pas copiés."
+    "copyHint": "Les disques sont placés sur un contrôleur SATA, que tous les systèmes savent lire. Les entrées de démarrage UEFI et le TPM ne sont pas copiés.",
+    "dropHint": "Vous pouvez aussi déposer ou coller des fichiers sur cette page. Ils vont dans le dossier ISO de la banque de données."
   },
   "activity": {
     "title": "Activité",

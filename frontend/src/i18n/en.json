@@ -537,7 +537,10 @@
       "own_user": "Neither root nor the account you are signed in with can be changed from here.",
       "damaged": "A disk was damaged on the way: the copy was removed.",
       "linked_storage": "A linked clone stays on the storage of its template. Choose a full clone to put it elsewhere.",
-      "same_node": "The virtual machine is already on this node."
+      "same_node": "The virtual machine is already on this node.",
+      "bad_file": "Proxmox VE has no storage for this kind of file. It takes ISO, IMG, OVA, QCOW2, RAW, VMDK and TAR (container templates).",
+      "file_exists": "The server already has a file with this name.",
+      "storage_refuses": "This storage does not accept this kind of file. Its content types are chosen on the server (Datacenter > Storage)."
     },
     "options": {
       "no_folder": "The folder of this virtual machine is missing.",
@@ -575,12 +578,13 @@
       "nic_model": "The model of an existing card cannot change: remove it and add another.",
       "no_snapshot": "This snapshot no longer exists.",
       "same_name": "Several snapshots have this name: use the web interface of the server.",
-      "image_exists": "The server already has an image with this name.",
+      "image_exists": "The server already has a file with this name.",
       "network_exists": "A network already has this name.",
       "no_network": "This network no longer exists.",
       "management_network": "The server itself uses this network: it cannot be changed from here.",
       "damaged": "A disk arrived damaged: the copy was removed. Try again.",
-      "no_datastore": "This datastore no longer exists."
+      "no_datastore": "This datastore no longer exists.",
+      "bad_file": "Only files can be sent: this one is a folder, or is no longer there."
     },
     "import": {
       "no_file": "This file does not exist any more.",
@@ -1966,7 +1970,7 @@
     "panel": {
       "summary": "Summary",
       "networks": "Networks",
-      "images": "Disc Images",
+      "images": "Files",
       "tasks": "Tasks",
       "shell": "Shell",
       "log": "Log",
@@ -1998,10 +2002,10 @@
     "url": "Address",
     "fileName": "File name",
     "checksum": "SHA-256 (optional)",
-    "imageTask": "Disc image {{name}}",
+    "imageTask": "File {{name}}",
     "imageDone": "{{name}} is on {{host}}",
     "noIsoStorage": "No storage of this node accepts disc images.",
-    "noImages": "No disc image on this server.",
+    "noImages": "No file on this server.",
     "size": "Size",
     "deleteImage": "Delete",
     "deleteImageConfirm": "Delete {{name}} from {{host}}? This cannot be undone.",
@@ -2088,7 +2092,7 @@
     "snapshotDeleted": "Snapshot {{name}} deleted",
     "versionValue": "Proxmox VE {{version}}",
     "displayHint": "With VirtIO-GPU, the pointer follows the mouse without delay (Linux, or Windows with the virtio drivers).",
-    "kind": "Proxmox VE server",
+    "kind": "Type",
     "transfer": "Copy to Another Server…",
     "transferIntro": "The copy goes through this computer. The virtual machine stays on its server.",
     "intro": "Use the virtual machines of this server from here.",
@@ -2170,7 +2174,19 @@
     "migrateMissing": "{{node}} does not have these storages: {{storages}}.",
     "migrateCopied": "{{size}} of disks are copied from one node to the other.",
     "migrateTask": "Move of {{name}} to {{node}}",
-    "migrateDone": "{{name}} is now on {{node}}"
+    "migrateDone": "{{name}} is now on {{node}}",
+    "content": {
+      "iso": "Disc image",
+      "import": "Disk image",
+      "vztmpl": "Container template",
+      "file": "File"
+    },
+    "sendFiles": "Send Files to {{host}}",
+    "send": "Send",
+    "storageOf": "Storage of {{name}}",
+    "noStorageFor": "No storage takes this ({{content}}).",
+    "dropInWindow": "A browser does not say where dropped files are. Use the KVM Studio window, or Send from This Computer in the Files tab of the server.",
+    "dropHint": "Files can also be dropped on this page, or pasted: disc images, disk images (OVA, QCOW2, VMDK, RAW) and container templates."
   },
   "guestFiles": {
     "title": "Copy Files, {{name}}",
@@ -2230,7 +2246,8 @@
     "deleteNetworkConfirm": "Delete the network {{name}} of {{host}}?",
     "certificateHint": "Compare this SHA-256 fingerprint with that of the certificate a browser shows on the web interface of the server, from a computer you trust. It is remembered once accepted.",
     "downloadIntro": "The disks are read from {{host}} over HTTPS. The virtual machine stays on the server.",
-    "copyHint": "The disks are placed on a SATA controller, which every system can read. UEFI boot entries and the TPM are not copied."
+    "copyHint": "The disks are placed on a SATA controller, which every system can read. UEFI boot entries and the TPM are not copied.",
+    "dropHint": "Files can also be dropped on this page, or pasted. They go to the ISO folder of the datastore."
   },
   "activity": {
     "title": "Activity",

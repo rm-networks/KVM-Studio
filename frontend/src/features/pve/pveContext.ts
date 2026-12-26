@@ -40,7 +40,12 @@ export interface PveActions {
   power: (remote: RemoteVm, action: PvePower) => void;
   settings: (remote: RemoteVm) => void;
   snapshots: (remote: RemoteVm) => void;
-  files: (remote: RemoteVm) => void;
+  /** Copies files with a VM; those given are ready to be sent. */
+  files: (remote: RemoteVm, paths?: string[]) => void;
+  /** Sends files of this computer to the server itself. */
+  sendFiles: (server: PveServer, paths: string[] | null) => void;
+  /** Changes each time a file has arrived on a server. */
+  sent: number;
   clone: (remote: RemoteVm) => void;
   /** To another node of its cluster. */
   migrate: (remote: RemoteVm) => void;

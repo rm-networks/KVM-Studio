@@ -12,12 +12,22 @@ from kvmstudio.shell.clipboard import DesktopApi
 class FakeClipboard:
     def __init__(self) -> None:
         self.text = ""
+        self.view: object = None
 
     def read(self) -> str:
         return self.text
 
     def write(self, text: str) -> None:
         self.text = text
+
+    def files(self) -> list[str]:
+        return ["/copied.iso"]
+
+    def watch_drops(self, view: object) -> None:
+        self.view = view
+
+    def dropped(self) -> list[str]:
+        return ["/dropped.iso"]
 
 
 def test_desktop_api_reads_and_writes_the_clipboard() -> None:
@@ -40,8 +50,10 @@ def test_only_intended_methods_are_public() -> None:
     assert public == [
         "choose_file",
         "choose_folder",
+        "clipboard_files",
         "close_answered",
         "close_window",
+        "dropped_files",
         "guard_close",
         "open_link",
         "read_clipboard",
@@ -52,6 +64,17 @@ def test_only_intended_methods_are_public() -> None:
         "toggle_fullscreen",
         "write_clipboard",
     ]
+
+
+def test_the_files_dropped_and_copied() -> None:
+    board = FakeClipboard()
+    api = DesktopApi(board)
+    api._watch_drops()
+    assert board.view is None
+    api._attach(SimpleNamespace(native=SimpleNamespace(webview="view")))
+    api._watch_drops()
+    assert board.view == "view"
+    assert (api.dropped_files(), api.clipboard_files()) == (["/dropped.iso"], ["/copied.iso"])
 
 
 def test_folder_picker_without_window() -> None:

@@ -31,6 +31,7 @@ import {
   serverTab,
 } from "./pveContext";
 import { RemoteSnapshots } from "./RemoteSnapshots";
+import { SendFilesDialog } from "./SendFilesDialog";
 import { ServerNameDialog } from "./ServerNameDialog";
 import { SettingsDialog } from "./SettingsDialog";
 import { UploadDialog } from "./UploadDialog";
@@ -43,9 +44,11 @@ type Pending =
   | { kind: "forget" | "rename"; server: PveServer }
   | { kind: "power"; remote: RemoteVm; action: "poweroff" | "reset" }
   | {
-      kind: "settings" | "snapshots" | "files" | "clone" | "migrate" | "template" | "delete";
+      kind: "settings" | "snapshots" | "clone" | "migrate" | "template" | "delete";
       remote: RemoteVm;
     }
+  | { kind: "files"; remote: RemoteVm; paths?: string[] }
+  | { kind: "send"; server: PveServer; paths: string[] }
   | { kind: "download"; remote: RemoteVm; folder?: string }
   | { kind: "copy"; source: CopySource; server?: PveServer }
   | null;
@@ -72,6 +75,7 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
   const [servers, setServers] = useState<PveServer[]>([]);
   const [vms, setVms] = useState<ReadonlyMap<string, PveVm[]>>(new Map());
   const [pending, setPending] = useState<Pending>(null);
+  const [sent, setSent] = useState(0);
   const { away, answered, failed, reset } = useAway();
   const openTabRef = useRef(openTab);
   useEffect(() => {
@@ -166,7 +170,12 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
             },
             settings: (remote) => setPending({ kind: "settings", remote }),
             snapshots: (remote) => setPending({ kind: "snapshots", remote }),
-            files: (remote) => setPending({ kind: "files", remote }),
+            files: (remote, paths) => setPending({ kind: "files", remote, paths }),
+            sendFiles: (server, paths) => {
+              if (paths === null) notify(t("pve.dropInWindow"));
+              else if (paths.length) setPending({ kind: "send", server, paths });
+            },
+            sent,
             clone: (remote) => setPending({ kind: "clone", remote }),
             migrate: (remote) => setPending({ kind: "migrate", remote }),
             toTemplate: (remote) => setPending({ kind: "template", remote }),
@@ -176,7 +185,7 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
             refresh,
           }
         : null,
-    [enabled, servers, vms, away, readServers, runPower, refresh],
+    [enabled, servers, vms, away, readServers, runPower, refresh, sent, notify, t],
   );
 
   const close = () => setPending(null);
@@ -232,11 +241,21 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
     dialogs = (
       <GuestFilesDialog
         name={vm.name}
+        initial={pending.paths}
         access={{
           send: (paths, folder, replace) =>
             api.pveSendFile(server.id, vm.vmid, { paths, folder, replace }),
           fetch: (paths, folder) => api.pveFetchFile(server.id, vm.vmid, { paths, folder }),
         }}
+        onClose={close}
+      />
+    );
+  } else if (pending?.kind === "send") {
+    dialogs = (
+      <SendFilesDialog
+        server={pending.server}
+        paths={pending.paths}
+        onSent={() => setSent((n) => n + 1)}
         onClose={close}
       />
     );

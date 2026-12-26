@@ -154,6 +154,7 @@ def run(config: Config, config_path: Path | None = None, page: str | None = None
             return 1
         api._attach(window)
         window.events.closing += api._on_closing
+        window.events.shown += api._watch_drops
         window.events.shown += lambda: api.set_dark(_starts_dark(config.ui.theme))
         if seconds := os.environ.get(SMOKE_ENV):
             api._close_allowed = True

@@ -230,8 +230,9 @@ class FakePve:
         if method == "DELETE":
             self.uploads.pop(unquote(path.rpartition("/content/")[2]))
             return 200, UPID
-        if form.get("content") == "iso":
-            return 200, [{"volid": "local:iso/debian.iso"}]
+        if content := form.get("content"):
+            sent = [{"volid": v} for v in self.uploads if v.startswith(f"local:{content}/")]
+            return 200, [{"volid": "local:iso/debian.iso"}, *sent] if content == "iso" else sent
         volumes = [
             str(v).split(",")[0]
             for v in self.vms[int(form["vmid"])].values()
