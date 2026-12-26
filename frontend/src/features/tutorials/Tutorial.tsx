@@ -9,6 +9,13 @@ export function Tutorial({ id }: { id: TutorialId }) {
   const { t } = useTranslation();
   const { wanted, shown } = useTutorials();
   const [step, setStep] = useState(() => (wanted(id) ? 0 : -1));
+  // Asked again from the Help menu while its tab is open.
+  const asked = wanted(id);
+  const [was, setWas] = useState(asked);
+  if (asked !== was) {
+    setWas(asked);
+    if (asked) setStep(0);
+  }
   const bar = useRef<HTMLElement>(null);
   const steps: readonly Step[] = TUTORIALS[id];
   const current = steps[step];
@@ -19,7 +26,7 @@ export function Tutorial({ id }: { id: TutorialId }) {
   }, [started, shown, id]);
 
   useEffect(() => {
-    const dialog = bar.current?.closest(".dialog");
+    const dialog = bar.current?.closest(".dialog, .lab-tab");
     if (!current || !dialog) return;
     const next = () => setStep((now) => now + 1);
     const count = () => (current.grows ? dialog.querySelectorAll(current.grows).length : 0);

@@ -38,7 +38,7 @@ import { TutorialProvider } from "../features/tutorials/TutorialProvider";
 import { TutorialsDialog } from "../features/tutorials/TutorialsDialog";
 import type { TutorialId } from "../features/tutorials/tutorials";
 import { ToolWindows } from "./ToolWindows";
-import type { Tool } from "./tools";
+import { DESIGNER_TAB, type Tool } from "./tools";
 import { DiagnosticsDialog } from "../features/diagnostics/DiagnosticsDialog";
 import { UpdateDialog } from "../features/updates/UpdateDialog";
 import { useUpdate } from "../features/updates/useUpdate";
@@ -78,6 +78,7 @@ import { PeerTab } from "../features/peers/PeerTab";
 import { usePeers } from "../features/peers/usePeers";
 import { type PowerTarget, vmAllows } from "../features/vm/power";
 import { useVmActions } from "../features/vm/vmActionsContext";
+import { LabDesigner } from "../features/lab-designer/LabDesigner";
 import { VmTab } from "../features/vm/VmTab";
 import { storeGuestLanguage } from "../i18n";
 import { formatSize, nameUnits } from "../i18n/units";
@@ -162,7 +163,7 @@ function MainWindow() {
   const [syncedTab, setSyncedTab] = useState<string>(HOME_TAB);
   if (activeTab !== syncedTab) {
     setSyncedTab(activeTab);
-    const elsewhere = isRemoteTab(activeTab) || isPeerId(activeTab);
+    const elsewhere = isRemoteTab(activeTab) || isPeerId(activeTab) || activeTab === DESIGNER_TAB;
     setSelectedNode(activeTab === HOME_TAB || elsewhere ? null : `v:${activeTab}`);
   }
   // Quitting asks first what to do with the VMs still running.
@@ -227,7 +228,13 @@ function MainWindow() {
   // its tab keeps the last known name, and the list is fetched again.
   const missingTab =
     vms !== null &&
-    openVms.some((id) => !isRemoteTab(id) && !isPeerId(id) && !vms.some((vm) => vm.uuid === id));
+    openVms.some(
+      (id) =>
+        id !== DESIGNER_TAB &&
+        !isRemoteTab(id) &&
+        !isPeerId(id) &&
+        !vms.some((vm) => vm.uuid === id),
+    );
   useEffect(() => {
     if (missingTab) refresh();
   }, [missingTab, refresh]);
@@ -298,6 +305,9 @@ function MainWindow() {
     setActiveTab(uuid);
   };
 
+  const openTool = (id: Tool) =>
+    id === "designer" ? openVm(DESIGNER_TAB, t("labs.title")) : setTool(id);
+
   const closeTab = (uuid: string) => {
     const index = openVms.indexOf(uuid);
     const rest = openVms.filter((id) => id !== uuid);
@@ -331,6 +341,7 @@ function MainWindow() {
   const tabs = openVms.map((uuid) => ({
     id: uuid,
     label:
+      (uuid === DESIGNER_TAB ? t("labs.title") : undefined) ??
       vmByUuid.get(uuid)?.name ??
       findRemote(pve, uuid)?.vm.name ??
       knownNames.get(uuid) ??
@@ -357,6 +368,8 @@ function MainWindow() {
   const { devices: usb, reload: reloadUsb } = useUsb(currentVm);
   const vmConsole = useConsole(currentRemote ? activeTab : currentVm?.uuid);
   const allTabs = [HOME_TAB, ...openVms];
+  // The designer is not in the library: the bar is then the way back to it.
+  const tabBar = info?.ui.vm_tabs || openVms.includes(DESIGNER_TAB);
   const cycleTab = (delta: number) => {
     const at = allTabs.indexOf(activeTab);
     setActiveTab(allTabs[(at + delta + allTabs.length) % allTabs.length] ?? HOME_TAB);
@@ -545,7 +558,7 @@ function MainWindow() {
                       onTutorials={guest ? undefined : () => setTutorialsOpen(true)}
                       onSystemCheck={guest ? undefined : () => setCheckOpen(true)}
                       onDiagnostics={guest ? undefined : () => setDiagnosticsOpen(true)}
-                      onTool={guest ? undefined : setTool}
+                      onTool={guest ? undefined : openTool}
                       onUpdate={guest ? undefined : () => setUpdateOpen(true)}
                       newVersion={update?.newer ? update.latest : undefined}
                       version={info?.version}
@@ -617,7 +630,7 @@ function MainWindow() {
                           onSelect={(id) => {
                             setSelectedNode(id);
                             // Without a tab bar, My Computer is the way back to Home.
-                            if (id === ROOT_ID && !info?.ui.vm_tabs) setActiveTab(HOME_TAB);
+                            if (id === ROOT_ID && !tabBar) setActiveTab(HOME_TAB);
                           }}
                           onOpen={(uuid) => openVm(uuid, vmByUuid.get(uuid)?.name)}
                           onRepair={guest ? undefined : () => setCheckOpen(true)}
@@ -630,7 +643,7 @@ function MainWindow() {
                         />
                       )}
                       <main className="workspace">
-                        {info?.ui.vm_tabs && (
+                        {tabBar && (
                           <TabBar
                             tabs={tabs}
                             active={activeTab}
@@ -667,6 +680,16 @@ function MainWindow() {
                               <PveVmTab remote={findRemote(pve, uuid)} />
                             ) : isPeerTab(uuid) ? (
                               <PeerTab peer={findPeer(peers, uuid)} active={uuid === activeTab} />
+                            ) : uuid === DESIGNER_TAB ? (
+                              <LabDesigner
+                                active={uuid === activeTab}
+                                folders={library?.folders ?? []}
+                                onNewVm={(folder) => {
+                                  setWizardFolder(folder);
+                                  setWizardOpen(true);
+                                }}
+                                onOpenVm={openVm}
+                              />
                             ) : (
                               <VmTab
                                 vm={vmByUuid.get(uuid)}
@@ -692,7 +715,7 @@ function MainWindow() {
                           setTutorialsOpen(false);
                           setTutorial(id);
                           if (id === "diagnostics") setDiagnosticsOpen(true);
-                          else setTool(id);
+                          else openTool(id);
                         }}
                         onClose={() => setTutorialsOpen(false)}
                       />
@@ -700,19 +723,7 @@ function MainWindow() {
                     {diagnosticsOpen && (
                       <DiagnosticsDialog onClose={() => setDiagnosticsOpen(false)} />
                     )}
-                    <ToolWindows
-                      tool={tool}
-                      folders={library?.folders ?? []}
-                      onNewVm={(folder) => {
-                        setWizardFolder(folder);
-                        setWizardOpen(true);
-                      }}
-                      onOpenVm={(uuid, name) => {
-                        setTool(null);
-                        openVm(uuid, name);
-                      }}
-                      onClose={() => setTool(null)}
-                    />
+                    <ToolWindows tool={tool} onClose={() => setTool(null)} />
                     {updateOpen && (
                       <UpdateDialog
                         known={update}

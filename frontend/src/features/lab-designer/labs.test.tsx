@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { api, ApiError, type LabMap, type LabPlan, type Network } from "../../api/client";
 import { NotificationProvider } from "../../components/Notifications";
 import i18n from "../../i18n";
-import { arranged, BOX, boxAt, fitting, parseVlans, placed } from "./geometry";
+import { arranged, BOX, boxAt, cables, fitting, heights, parseVlans, placed } from "./geometry";
 import { LabDesigner } from "./LabDesigner";
 import { LabImportDialog } from "./LabImportDialog";
 import { LabLibraryDialog } from "./LabLibraryDialog";
@@ -65,7 +65,7 @@ afterEach(() => vi.restoreAllMocks());
 
 const show = (node: React.ReactNode) => render(<NotificationProvider>{node}</NotificationProvider>);
 const designer = () =>
-  show(<LabDesigner folders={["Site"]} onNewVm={vi.fn()} onOpenVm={vi.fn()} onClose={vi.fn()} />);
+  show(<LabDesigner folders={["Site"]} onNewVm={vi.fn()} onOpenVm={vi.fn()} active />);
 
 it("puts every box somewhere, and never one on another", () => {
   const router = vm("router", [nic, { ...nic, mac: "52:54:00:00:00:02", network: "dmz" }]);
@@ -81,8 +81,38 @@ it("puts every box somewhere, and never one on another", () => {
       expect(apart).toBe(true);
     }
   }
-  expect(boxAt({ a: { x: 0, y: 0 } }, { x: 5, y: 5 })).toBe("a");
-  expect(boxAt({ a: { x: 0, y: 0 } }, { x: 5, y: 500 })).toBeNull();
+  expect(boxAt({ a: { x: 0, y: 0 } }, {}, { x: 5, y: 5 })).toBe("a");
+  expect(boxAt({ a: { x: 0, y: 0 } }, {}, { x: 5, y: 500 })).toBeNull();
+});
+
+it("gives each end of a cable a port of its own", () => {
+  const cards = [1, 2, 3, 4, 5, 6].map((n) => ({ ...nic, mac: `52:54:00:00:00:0${n}` }));
+  const map = { ...MAP, vms: [vm("router", cards), vm("web", [nic])] };
+  const places = placed(map);
+  const drawn = [...cables(map, places).values()];
+  expect(drawn).toHaveLength(7);
+  const ports = drawn.flatMap(({ from, to }) => [from, to]).map(({ x, y }) => `${x} ${y}`);
+  expect(new Set(ports).size).toBe(14);
+  // All on the edge of a box that is tall enough for them.
+  const lan = places["n:lan"] ?? { x: 0, y: 0 };
+  const tall = heights(map)["n:lan"] ?? 0;
+  for (const { to } of drawn) {
+    expect([lan.x, lan.x + BOX.width]).toContain(to.x);
+    expect(to.y).toBeGreaterThan(lan.y);
+    expect(to.y).toBeLessThan(lan.y + tall);
+  }
+});
+
+it("says on one line which networks have no DHCP server", async () => {
+  vi.spyOn(api, "checkLab").mockResolvedValue([
+    { status: "info", code: "no_dhcp", about: "lan", detail: "" },
+    { status: "info", code: "no_dhcp", about: "dmz", detail: "" },
+  ]);
+  designer();
+  expect(await screen.findByText("No DHCP server: lan, dmz.")).toBeTruthy();
+  expect(
+    within(screen.getByRole("list", { name: /Consistency/ })).getAllByRole("listitem"),
+  ).toHaveLength(1);
 });
 
 it("reads VLANs as people write them", () => {

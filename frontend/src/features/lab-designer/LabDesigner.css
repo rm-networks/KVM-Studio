@@ -1,3 +1,10 @@
+.lab-tab {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: var(--space-3);
+}
+
 .lab-bar {
   display: flex;
   flex-wrap: wrap;
@@ -31,7 +38,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 270px;
   gap: var(--space-3);
-  height: min(56vh, 560px);
+  flex: 1;
+  min-height: 220px;
 }
 
 .lab-frame {
@@ -102,6 +110,12 @@
   fill: var(--surface);
   stroke: var(--text-muted);
   cursor: crosshair;
+}
+
+.lab-plug {
+  fill: var(--text-muted);
+  stroke: var(--surface);
+  pointer-events: none;
 }
 
 .lab-port:hover {

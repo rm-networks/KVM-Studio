@@ -1,9 +1,10 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ChevronsRight, House, Monitor, Server, X } from "lucide-react";
+import { ChevronsRight, House, Monitor, Network, Server, X } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { isServerTab } from "../features/pve/pveContext";
+import { DESIGNER_TAB } from "./tools";
 import { useOverflow } from "./useOverflow";
 import "./TabBar.css";
 
@@ -39,6 +40,7 @@ export function TabBar({ tabs, active, onActivate, onClose }: Props) {
 
   const icon = (id: string) => {
     if (id === HOME_TAB) return <House aria-hidden />;
+    if (id === DESIGNER_TAB) return <Network aria-hidden />;
     return isServerTab(id) ? <Server aria-hidden /> : <Monitor aria-hidden />;
   };
 

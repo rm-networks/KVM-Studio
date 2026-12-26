@@ -11,7 +11,6 @@ import {
   type Network,
   type NetworkSettings,
 } from "../../api/client";
-import { Dialog } from "../../components/Dialog";
 import { useNotifier } from "../../components/notifier";
 import { useTasks } from "../../components/taskContext";
 import { features } from "../../platform/features";
@@ -19,6 +18,7 @@ import { saveTextFile } from "../../platform/files";
 import { BridgedDialog } from "../network-editor/BridgedDialog";
 import { NetworkEditor } from "../network-editor/NetworkEditor";
 import { ReservationsDialog } from "../network-editor/ReservationsDialog";
+import { Tutorial } from "../tutorials/Tutorial";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { connect } from "./connect";
 import { Findings } from "./Findings";
@@ -50,13 +50,13 @@ export interface DesignerActions {
   onOpenVm: (uuid: string, name: string) => void;
 }
 
-/** Networks and VMs drawn, moved and joined: a lab, built by hand. */
+/** Networks and VMs drawn, moved and joined, in a tab: a lab, built by hand. */
 export function LabDesigner({
   folders,
   onNewVm,
   onOpenVm,
-  onClose,
-}: DesignerActions & { onClose: () => void }) {
+  active,
+}: DesignerActions & { active: boolean }) {
   const { t } = useTranslation();
   const { notifyError } = useNotifier();
   const { track } = useTasks();
@@ -79,6 +79,7 @@ export function LabDesigner({
   }, [folder]);
 
   useEffect(() => {
+    if (!active) return;
     let failed = false;
     const again = () =>
       load().then(
@@ -96,7 +97,7 @@ export function LabDesigner({
       window.clearInterval(timer);
       questions.current++;
     };
-  }, [load, notifyError, t]);
+  }, [active, load, notifyError, t]);
 
   const run = async (title: string, work: () => Promise<unknown>) => {
     setBusy(true);
@@ -171,33 +172,8 @@ export function LabDesigner({
 
   return (
     <>
-      <Dialog
-        open
-        width={1400}
-        onOpenChange={(now) => !now && onClose()}
-        title={t("labs.title")}
-        tutorial="designer"
-        extraButtons={
-          <>
-            <button type="button" className="button" onClick={() => file.current?.click()}>
-              {t("labs.import")}
-            </button>
-            <button
-              type="button"
-              className="button"
-              disabled={busy || !map?.vms.length}
-              onClick={save}
-            >
-              {t("labs.export")}
-            </button>
-          </>
-        }
-        buttons={
-          <button type="button" className="button button-primary" onClick={onClose}>
-            {t("common.close")}
-          </button>
-        }
-      >
+      <section className="lab-tab" aria-label={t("labs.title")}>
+        <Tutorial id="designer" />
         <input
           ref={file}
           type="file"
@@ -272,6 +248,17 @@ export function LabDesigner({
                 {t(`labs.${action}`)}
               </button>
             ))}
+            <button type="button" className="button" onClick={() => file.current?.click()}>
+              {t("labs.import")}
+            </button>
+            <button
+              type="button"
+              className="button"
+              disabled={busy || !map?.vms.length}
+              onClick={save}
+            >
+              {t("labs.export")}
+            </button>
           </span>
         </div>
         {map && (
@@ -308,7 +295,7 @@ export function LabDesigner({
           </div>
         )}
         <Findings found={found} />
-      </Dialog>
+      </section>
 
       {pending?.kind === "edit" && <NetworkEditor initial={pending.name} onClose={close} />}
       {pending?.kind === "reservations" && (

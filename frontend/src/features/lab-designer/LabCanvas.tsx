@@ -12,9 +12,13 @@ import type { LabMap, LabMapNic, Network } from "../../api/client";
 import {
   BOX,
   boxAt,
+  type Cable,
+  cableKey,
+  cables,
   extent,
   fitting,
-  middle,
+  freePort,
+  heights,
   networkBox,
   type Places,
   type Point,
@@ -47,19 +51,26 @@ export function LabCanvas(props: Props) {
   const { t } = useTranslation();
   const svg = useRef<SVGSVGElement>(null);
   const frame = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState<number | null>(null);
+  const [room, setRoom] = useState<{ width: number; height: number } | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [over, setOver] = useState<string | null>(null);
 
   const shown: Places = drag?.kind === "move" ? { ...places, [drag.box]: drag.at } : places;
-  const size = extent(shown);
+  const tall = heights(map);
+  const height = (id: string) => tall[id] ?? BOX.height;
   // From the places before the drag: the drawing must not change size under the pointer.
-  const scale = fitting(extent(places).width, room);
+  const scale = fitting(extent(places, tall).width, room?.width ?? null);
+  const needed = extent(shown, tall);
+  const size = {
+    width: Math.max(needed.width, (room?.width ?? 0) / scale),
+    height: Math.max(needed.height, (room?.height ?? 0) / scale),
+  };
+  const joined = cables(map, shown);
   const networks = new Map(map.networks.map((n) => [n.name, n]));
 
   useEffect(() => {
     if (!frame.current || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => entry && setRoom(entry.contentRect.width));
+    const observer = new ResizeObserver(([entry]) => entry && setRoom(entry.contentRect));
     observer.observe(frame.current);
     return () => observer.disconnect();
   }, []);
@@ -110,7 +121,7 @@ export function LabCanvas(props: Props) {
       if (drag.moved) onMove(drag.box, drag.at);
       return;
     }
-    const target = boxAt(places, point(e));
+    const target = boxAt(places, tall, point(e));
     const ends = [drag.box, target ?? ""];
     const vm = ends.find((box) => box.startsWith("v:"));
     const network = ends.find((box) => box.startsWith("n:"));
@@ -169,7 +180,7 @@ export function LabCanvas(props: Props) {
         onMouseLeave={() => setOver(null)}
       >
         <title>{`${look.title}, ${look.detail}`}</title>
-        <rect width={BOX.width} height={BOX.height} rx={3} />
+        <rect width={BOX.width} height={height(id)} rx={3} />
         {look.on !== undefined && (
           <circle className={look.on ? "lab-on" : "lab-off"} cx={14} cy={16} r={4} />
         )}
@@ -181,9 +192,9 @@ export function LabCanvas(props: Props) {
         </text>
         <circle
           className="lab-port"
-          cx={id.startsWith("n:") ? 0 : BOX.width}
-          cy={BOX.height / 2}
-          r={6}
+          cx={BOX.width / 2}
+          cy={height(id)}
+          r={5}
           onPointerDown={pull(id)}
         >
           <title>{t("labs.pull")}</title>
@@ -192,17 +203,9 @@ export function LabCanvas(props: Props) {
     );
   };
 
-  const cable = (vm: LabMap["vms"][number], nic: LabMapNic, index: number, same: number) => {
+  const cable = (vm: LabMap["vms"][number], nic: LabMapNic, { path, middle }: Cable) => {
     const network = networks.get(nic.network ?? "");
-    const from = shown[vmBox(vm.uuid)];
-    const to = shown[networkBox(nic.network ?? "")];
-    if (!network || !from || !to) return null;
-    const a = middle(from);
-    const b = middle(to);
-    // Two cards on the same network: two cables, side by side.
-    const shift = (index - (same - 1) / 2) * 26;
-    const half = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + shift };
-    const path = `M${a.x} ${a.y} Q${half.x} ${half.y + shift} ${b.x} ${b.y}`;
+    if (!network) return null;
     const selection: Selection = { kind: "nic", uuid: vm.uuid, mac: nic.mac };
     const chosen = selected !== null && sameSelection(selected, selection);
     const near = over === null || over === vmBox(vm.uuid) || over === networkBox(network.name);
@@ -237,7 +240,7 @@ export function LabCanvas(props: Props) {
           <title>{[`${vm.name}, ${network.name}`, nic.mac, ...label].join("\n")}</title>
         </path>
         {label.length > 0 && (
-          <text x={half.x} y={half.y - 5} textAnchor="middle" className="lab-label">
+          <text x={middle.x} y={middle.y - 5} textAnchor="middle" className="lab-label">
             {label.join(", ")}
           </text>
         )}
@@ -255,7 +258,8 @@ export function LabCanvas(props: Props) {
     const where = n.kind === "bridged" ? n.interface : n.subnet;
     return [n.active ? null : t("networks.stopped"), kind, where].filter(Boolean).join(", ");
   };
-  const pulled = drag?.kind === "cable" ? places[drag.box] : undefined;
+  const pulledBox = drag?.kind === "cable" ? places[drag.box] : undefined;
+  const pulled = drag && pulledBox && freePort(pulledBox, height(drag.box));
 
   return (
     <div ref={frame} className="list lab-frame" onDragOver={paletteOver} onDrop={paletteDrop}>
@@ -273,18 +277,12 @@ export function LabCanvas(props: Props) {
       >
         {map.vms.flatMap((vm) =>
           vm.nics.map((nic) => {
-            const same = vm.nics.filter((other) => other.network === nic.network);
-            return cable(vm, nic, same.indexOf(nic), same.length);
+            const drawn = joined.get(cableKey(vm.uuid, nic.mac));
+            return drawn ? cable(vm, nic, drawn) : null;
           }),
         )}
         {pulled && drag?.kind === "cable" && (
-          <line
-            className="lab-pulled"
-            x1={middle(pulled).x}
-            y1={middle(pulled).y}
-            x2={drag.at.x}
-            y2={drag.at.y}
-          />
+          <line className="lab-pulled" x1={pulled.x} y1={pulled.y} x2={drag.at.x} y2={drag.at.y} />
         )}
         {map.networks.map((n) =>
           box(
@@ -309,6 +307,13 @@ export function LabCanvas(props: Props) {
             },
           ),
         )}
+        {/* Over the boxes, to be seen whole. */}
+        {[...joined].map(([key, { from, to }]) => (
+          <g key={key} className="lab-plug">
+            <circle cx={from.x} cy={from.y} r={4} />
+            <circle cx={to.x} cy={to.y} r={4} />
+          </g>
+        ))}
       </svg>
     </div>
   );

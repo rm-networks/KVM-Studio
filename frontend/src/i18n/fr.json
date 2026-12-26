@@ -75,7 +75,7 @@
     "tool": {
       "scripts": "Scripts…",
       "plugins": "Plugins…",
-      "designer": "Concepteur de labo réseau…",
+      "designer": "Concepteur de labo réseau",
       "labs": "Bibliothèque de labos…"
     },
     "plugins": "Plugins",
@@ -2185,7 +2185,7 @@
     "send": "Envoyer",
     "storageOf": "Stockage de {{name}}",
     "noStorageFor": "Aucun stockage ne l'accepte ({{content}}).",
-    "dropInWindow": "Un navigateur ne dit pas où sont les fichiers déposés. Utilisez la fenêtre de KVM Studio, ou Envoyer depuis cet ordinateur dans l'onglet Fichiers du serveur.",
+    "dropInWindow": "Un navigateur ne dit pas où sont les fichiers déposés. Utilisez la fenêtre de {{app}}, ou Envoyer depuis cet ordinateur dans l'onglet Fichiers du serveur.",
     "dropHint": "Vous pouvez aussi déposer ou coller des fichiers sur cette page : images CD/DVD, images de disque (OVA, QCOW2, VMDK, RAW) et modèles de conteneur."
   },
   "guestFiles": {
@@ -2899,7 +2899,7 @@
       "same_mac": "{{about}} : plusieurs cartes ont la même adresse ({{detail}}).",
       "vlan_alone": "{{about}} : une seule carte est dans le VLAN {{detail}}.",
       "vlan_closed": "{{about}} : rien ne mène hors du VLAN {{detail}}.",
-      "no_dhcp": "{{about}} n'a pas de serveur DHCP.",
+      "no_dhcp": "Pas de serveur DHCP : {{about}}.",
       "route_back": "{{about}} est routé ({{detail}}).",
       "reserved_outside": "{{about}} : l'adresse réservée {{detail}} n'est pas dans le sous-réseau.",
       "gateway": "{{about}} annonce {{detail}} comme passerelle."

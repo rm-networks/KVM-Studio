@@ -34,8 +34,9 @@ test("a lab is imported, then a cable is pulled with the mouse", async ({ page }
   const { vlans } = ((await info.json()) as { features: { vlans: boolean } }).features;
   const lab = vlans ? LAB : withoutVlans(LAB);
   await page.getByRole("menuitem", { name: "Tools" }).click();
-  await page.getByRole("menuitem", { name: "Network Lab Designer…" }).click();
-  const designer = page.getByRole("dialog", { name: "Network Lab Designer" });
+  await page.getByRole("menuitem", { name: "Network Lab Designer" }).click();
+  const designer = page.getByRole("region", { name: "Network Lab Designer" });
+  await expect(page.getByRole("tab", { name: "Network Lab Designer" })).toBeVisible();
   // Its tutorial, the first time only; the steps are done along the way.
   await expect(designer.getByText("Step 1 of 5.")).toBeVisible();
   await designer.locator('input[type="file"]').setInputFiles({
@@ -68,7 +69,7 @@ test("a lab is imported, then a cable is pulled with the mouse", async ({ page }
   const alone = await box(/^pc-20, Powered/);
   const lan = await box(/^lan, /);
   await drag(
-    { x: alone.x + alone.width, y: alone.y + alone.height / 2 },
+    { x: alone.x + alone.width / 2, y: alone.y + alone.height },
     { x: lan.x + 60, y: lan.y + 20 },
   );
   await expect(designer.getByRole("button", { name: /^pc-20, lan, / })).toBeAttached();
@@ -98,5 +99,7 @@ test("a lab is imported, then a cable is pulled with the mouse", async ({ page }
     });
   await expect(designer.getByRole("heading", { name: /^kvmnet/ })).toBeVisible();
   await expect(designer.getByText("Step 2 of 5.")).toBeVisible();
+  await page.getByRole("tab", { name: "Network Lab Designer" }).getByRole("button").click();
+  await expect(designer).toBeHidden();
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 });

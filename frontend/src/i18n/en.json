@@ -75,7 +75,7 @@
     "tool": {
       "scripts": "Scripts…",
       "plugins": "Plugins…",
-      "designer": "Network Lab Designer…",
+      "designer": "Network Lab Designer",
       "labs": "Lab Library…"
     },
     "plugins": "Plugins",
@@ -2185,7 +2185,7 @@
     "send": "Send",
     "storageOf": "Storage of {{name}}",
     "noStorageFor": "No storage takes this ({{content}}).",
-    "dropInWindow": "A browser does not say where dropped files are. Use the KVM Studio window, or Send from This Computer in the Files tab of the server.",
+    "dropInWindow": "A browser does not say where dropped files are. Use the {{app}} window, or Send from This Computer in the Files tab of the server.",
     "dropHint": "Files can also be dropped on this page, or pasted: disc images, disk images (OVA, QCOW2, VMDK, RAW) and container templates."
   },
   "guestFiles": {
@@ -2899,7 +2899,7 @@
       "same_mac": "{{about}}: several cards have the same address ({{detail}}).",
       "vlan_alone": "{{about}}: a single card is in VLAN {{detail}}.",
       "vlan_closed": "{{about}}: nothing leads out of VLAN {{detail}}.",
-      "no_dhcp": "{{about}} has no DHCP server.",
+      "no_dhcp": "No DHCP server: {{about}}.",
       "route_back": "{{about}} is routed ({{detail}}).",
       "reserved_outside": "{{about}}: the reserved address {{detail}} is not in the subnet.",
       "gateway": "{{about}} announces {{detail}} as its gateway."
