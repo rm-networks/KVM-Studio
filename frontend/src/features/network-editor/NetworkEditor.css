@@ -50,17 +50,7 @@
   margin-left: auto;
 }
 
-.net-label-help {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
 
-.net-label-help svg {
-  width: 14px;
-  height: 14px;
-  color: var(--text-muted);
-}
 
 .net-forwards {
   height: 150px;

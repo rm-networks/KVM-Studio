@@ -1,4 +1,3 @@
-import { Info } from "lucide-react";
 import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -237,6 +236,14 @@ export function NetworkEditor({
     ? !addressing || draft.kind !== "host_only" || draft.hostAdapter
     : false;
 
+  const hostIpHint = t(
+    !addressing
+      ? "networks.hostIpQemu"
+      : draft?.kind === "host_only"
+        ? "networks.hostIpHint"
+        : "networks.hostIpNat",
+  );
+
   return (
     <>
       <Dialog
@@ -320,6 +327,11 @@ export function NetworkEditor({
                 const d = drafts[n.name] ?? draftFrom(n);
                 const adapter =
                   !addressing || (d ? d.kind !== "host_only" || d.hostAdapter : n.host_ip !== null);
+                const hostAddress = !d
+                  ? n.host_ip
+                  : adapter && (addressing || d.dhcpEnabled)
+                    ? d.hostIp || firstHost(joinCidr(d.ip, d.mask) ?? "") || null
+                    : null;
                 const subnet = d ? (joinCidr(d.ip, d.mask) ?? (adapter ? "?" : "-")) : n.subnet;
                 return (
                   <tr
@@ -344,7 +356,7 @@ export function NetworkEditor({
                               ? t("networks.kind.routed")
                               : "-"}
                     </td>
-                    <td>{adapter && addressing ? t("networks.connected") : "-"}</td>
+                    <td>{hostAddress ?? "-"}</td>
                     <td>
                       {(d ? d.dhcpEnabled && adapter : n.dhcp !== null)
                         ? t("networks.enabled")
@@ -474,10 +486,23 @@ export function NetworkEditor({
                     {t("networks.hostAdapter")}
                   </label>
                 )}
-                {addressing && network.bridge && (
-                  <p className="check-hint">
-                    {t("networks.bridgeName", { bridge: network.bridge })}
-                  </p>
+                {effectiveAdapter && cidr !== null && (addressing || draft.dhcpEnabled) && (
+                  <div className={addressing ? "net-grid net-indent" : "net-grid"}>
+                    <label title={hostIpHint}>
+                      {t("networks.hostIp")}
+                      <input
+                        type="text"
+                        value={draft.hostIp}
+                        placeholder={firstHost(cidr)}
+                        onChange={(e) => edit({ hostIp: e.target.value })}
+                      />
+                    </label>
+                    {addressing && network.bridge && (
+                      <span className="muted net-host-card">
+                        {t("networks.bridgeName", { bridge: network.bridge })}
+                      </span>
+                    )}
+                  </div>
                 )}
                 <label className="check">
                   <input
@@ -572,37 +597,6 @@ export function NetworkEditor({
                 </div>
                 {effectiveAdapter && cidr === null && (
                   <p className="field-error">{t("networks.invalid.subnet")}</p>
-                )}
-                {addressing && effectiveAdapter && cidr !== null && (
-                  <div className="net-grid">
-                    <label>
-                      <span className="net-label-help">
-                        {t("networks.hostIp")}
-                        <Info
-                          aria-label={t(
-                            draft.kind === "host_only"
-                              ? "networks.hostIpHint"
-                              : "networks.hostIpNat",
-                          )}
-                          role="img"
-                        >
-                          <title>
-                            {t(
-                              draft.kind === "host_only"
-                                ? "networks.hostIpHint"
-                                : "networks.hostIpNat",
-                            )}
-                          </title>
-                        </Info>
-                      </span>
-                      <input
-                        type="text"
-                        value={draft.hostIp}
-                        placeholder={firstHost(cidr)}
-                        onChange={(e) => edit({ hostIp: e.target.value })}
-                      />
-                    </label>
-                  </div>
                 )}
                 {effectiveAdapter &&
                   cidr !== null &&

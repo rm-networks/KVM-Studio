@@ -56,7 +56,7 @@ describe("on Windows", () => {
     expect(take).toHaveProperty("disabled", true);
   });
 
-  it("shows no address of the host on a network, and a NAT keeps its DHCP", async () => {
+  it("shows the address of the host on a network, and a NAT keeps its DHCP", async () => {
     const network = {
       name: "kvmnet8",
       kind: "nat",
@@ -81,7 +81,7 @@ describe("on Windows", () => {
       </NotificationProvider>,
     );
     expect(await screen.findByLabelText(/DHCP/)).toHaveProperty("disabled", true);
-    expect(screen.queryByText("Adresse de l'hôte")).toBeNull();
+    expect(screen.getByText("Adresse de l'hôte")).toBeTruthy();
     expect(screen.queryByLabelText(/carte virtuelle de l'hôte/)).toBeNull();
   });
 });

@@ -7,7 +7,7 @@ import json
 import shutil
 import socket
 from collections.abc import Iterator
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -85,6 +85,18 @@ def test_the_default_networks(lab: Lab) -> None:
     assert nat8.active
     lab.nets.restore_defaults()
     assert len(lab.nets.all()) == 2
+
+
+def test_the_address_of_this_computer_is_chosen(lab: Lab) -> None:
+    lab.nets.create("lab", 2, nat())
+    spec = NetworkSpec("nat", SUBNET, True, DhcpRange("192.168.50.128", "192.168.50.254"),
+                       host_ip="192.168.50.254")  # fmt: skip
+    lab.nets.update("lab", spec)
+    [found] = lab.nets.all()
+    assert found.host_ip == "192.168.50.254"
+    assert found.dhcp == DhcpRange("192.168.50.128", "192.168.50.143")
+    with pytest.raises(Invalid):
+        lab.nets.update("lab", replace(spec, host_ip="10.0.0.1"))
 
 
 def test_what_this_backend_cannot_do_is_said(lab: Lab) -> None:
