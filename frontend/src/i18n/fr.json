@@ -855,7 +855,7 @@
       "name": "Nom",
       "type": "Type",
       "external": "Connexion externe",
-      "host": "Connexion hôte",
+      "host": "Adresse de l'hôte",
       "dhcp": "DHCP",
       "subnet": "Sous-réseau"
     },
@@ -877,7 +877,7 @@
     "natLabel": "NAT (partage l'adresse IP de l'hôte avec les machines virtuelles)",
     "hostOnlyLabel": "Host-only (réseau privé entre les machines virtuelles)",
     "hostAdapter": "Connecter une carte virtuelle de l'hôte à ce réseau",
-    "bridgeName": "Nom de la carte hôte : {{bridge}}",
+    "bridgeName": "Carte de l'hôte : {{bridge}}",
     "dhcp": "Utiliser le service DHCP local pour distribuer des adresses IP",
     "dhcpNeedsAdapter": "Le service DHCP de libvirt a besoin de la carte virtuelle de l'hôte.",
     "dhcpStart": "Première adresse",
@@ -888,7 +888,7 @@
     "autostart": "Démarrage automatique avec l'hôte",
     "notEditable": "Réseau libvirt de type « {{mode}} » : ses réglages se modifient dans virt-manager. Il peut être démarré, arrêté, renommé ou supprimé ici.",
     "restore": "Restaurer les valeurs par défaut",
-    "confirmRestore": "kvmnet1 (Host-only) et kvmnet8 (NAT) seront créés s'ils n'existent pas, ou remis à leurs réglages par défaut. Les autres réseaux ne changent pas.",
+    "confirmRestore": "kvmnet0 (Pont), kvmnet1 (Host-only) et kvmnet8 (NAT) seront créés s'ils n'existent pas. kvmnet1 et kvmnet8 reprennent leurs réglages par défaut, kvmnet0 garde sa carte. Les autres réseaux ne changent pas.",
     "confirmRemove": "Supprimer le réseau « {{name}} » ? Aucune machine virtuelle ne l'utilise.",
     "import": "Importer…",
     "export": "Exporter…",
@@ -912,9 +912,9 @@
     "gatewayNone": "Aucune passerelle (par défaut de libvirt sur un réseau host-only)",
     "gatewayHint": "Utile quand une VM pare-feu route ce réseau : son adresse est donnée aux autres VMs comme passerelle.",
     "gatewayNat": "Sur un réseau NAT, libvirt fait de l'adresse de l'hôte la passerelle et le serveur DNS des VMs.",
-    "hostIp": "Adresse de l'hôte",
-    "hostIpHint": "L'adresse de l'hôte lui-même sur ce réseau, n'importe où dans le sous-réseau (par exemple .254 au lieu de .1).",
-    "hostIpNat": "L'adresse de l'hôte lui-même sur ce réseau, n'importe où dans le sous-réseau. Avec libvirt, c'est aussi la passerelle et le serveur DNS des VMs d'un réseau NAT.",
+    "hostIp": "Adresse IP de l'hôte",
+    "hostIpHint": "L'adresse de cet ordinateur sur ce réseau, n'importe où dans le sous-réseau (par exemple .254 au lieu de .1).",
+    "hostIpNat": "L'adresse de cet ordinateur sur ce réseau, n'importe où dans le sous-réseau. C'est aussi la passerelle et le serveur DNS des machines virtuelles.",
     "rangeMoved": "La plage DHCP sera {{start}} à {{end}}, pour laisser de côté l'adresse de l'hôte.",
     "restartTitle": "Redémarrer le réseau {{name}} ?",
     "restartStop": "Ce changement redémarre le réseau {{name}}, et libvirt n'y reconnecte pas ensuite les VMs allumées. Ces VMs sont éteintes, le réseau redémarre, puis elles redémarrent : {{names}}.",
@@ -949,7 +949,8 @@
       "none": "Aucune carte réseau filaire trouvée.",
       "hostHint": "Les réglages de cet ordinateur ne changent pas. Cet ordinateur lui-même ne peut pas joindre les machines virtuelles par ce réseau : ajoutez-leur pour cela une deuxième carte, privée (host-only).",
       "joins": "Les machines virtuelles rejoignent le réseau par {{card}}.",
-      "change": "Changer…"
+      "change": "Changer…",
+      "wifiOnly": "Cet ordinateur n'a que le Wi-Fi. Un point d'accès refuse les cartes supplémentaires qu'apporte un pont : aucun réseau ponté ne peut fonctionner ici. Utilisez le NAT : les machines virtuelles joignent votre réseau par cet ordinateur, et la redirection de ports permet aux autres de les joindre. Avec un câble réseau ou un adaptateur réseau USB, un pont devient possible."
     },
     "stillUsed": "Le réseau « {{name}} » ne peut pas être supprimé : ces machines virtuelles l'utilisent. Changez d'abord le réseau de leur carte.",
     "reservations": {
@@ -1071,7 +1072,8 @@
     "routedLabel": "Routé (les VM gardent leurs propres adresses dehors)",
     "routedHint": "Cet ordinateur fait suivre le trafic sans changer les adresses. Les autres ordinateurs et votre routeur ont besoin d'une route vers ce sous-réseau par cet ordinateur.",
     "vlans": "VLAN (802.1Q) sur ce réseau",
-    "vlansHint": "Chaque carte peut alors être mise dans un VLAN, ou en porter plusieurs. Le réseau ne laisse passer que les adresses des cartes elles-mêmes : laissez décoché pour un hyperviseur imbriqué dont les machines virtuelles utilisent ce réseau. Demande libvirt 11.0 ou plus récent."
+    "vlansHint": "Chaque carte peut alors être mise dans un VLAN, ou en porter plusieurs. Le réseau ne laisse passer que les adresses des cartes elles-mêmes : laissez décoché pour un hyperviseur imbriqué dont les machines virtuelles utilisent ce réseau. Demande libvirt 11.0 ou plus récent.",
+    "hostIpQemu": "L'adresse sous laquelle les machines virtuelles connaissent cet ordinateur, n'importe où dans le sous-réseau. C'est aussi elle qui distribue les adresses."
   },
   "prefs": {
     "title": "Préférences",
@@ -1447,7 +1449,13 @@
     "networks": {
       "intro": "Réseaux virtuels de base, sur des plages qui ne chevauchent pas votre réseau local :",
       "exists": "déjà présent",
-      "create": "Créer les réseaux manquants"
+      "create": "Créer les réseaux manquants",
+      "card": "sur {{card}}",
+      "problem": {
+        "wifi": "pas en Wi-Fi : utilisez le NAT",
+        "no_card": "aucune carte réseau filaire",
+        "npcap": "demande Npcap (voir docs/WINDOWS.md)"
+      }
     },
     "done": {
       "saved": "{{app}} est prêt.",

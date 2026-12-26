@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import functools
+import logging
 import os
 import shutil
 from collections.abc import Callable
@@ -13,7 +14,7 @@ from ...config import Config
 from ...i18n import t
 from ..common.meters import CpuMeter, NetworkMeter
 from ..common.ping import ping
-from ..errors import Unsupported
+from ..errors import BackendError, Unsupported
 from ..types import (
     DEFAULTS,
     Check,
@@ -44,6 +45,7 @@ if TYPE_CHECKING:
     from ...services.tasks import Task
 
 MIB = 1024 * 1024
+log = logging.getLogger(__name__)
 
 
 class Host:
@@ -284,7 +286,7 @@ class Setup:
         from ..types import DEFAULT_SUBNET_STARTS
 
         known = {n.name: n for n in self._networks.all()}
-        plan = []
+        plan = [self._networks.bridged_default()]
         for name, (kind, _number) in DEFAULTS.items():
             if name in known:
                 plan.append(DefaultNetwork(name, kind, known[name].subnet, True))
@@ -294,7 +296,13 @@ class Setup:
         return plan
 
     def create_default_networks(self) -> list[str]:
-        missing = [n.name for n in self.default_networks() if not n.exists]
-        for name in missing:
-            self._networks.create_default(name)
-        return missing
+        missing = [n for n in self.default_networks() if not n.exists and n.kind != "bridged"]
+        for network in missing:
+            self._networks.create_default(network.name)
+        made = [n.name for n in missing]
+        try:
+            return [*self._networks.add_bridged_default(), *made]
+        except BackendError as exc:
+            # The first start goes on: the network editor says why when asked.
+            log.warning("no bridged network: %s", exc)
+            return made

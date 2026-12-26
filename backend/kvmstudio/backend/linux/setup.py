@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import grp
 import ipaddress
+import logging
 import os
 import pwd
 from collections.abc import Iterable
@@ -11,6 +12,8 @@ from pathlib import Path
 
 import libvirt
 
+from ..common.network_rules import bridged_default
+from ..errors import BackendError
 from ..types import Check, DefaultNetwork, GroupState
 from . import helper_client
 from . import networks as net
@@ -20,6 +23,7 @@ from .host_kvm import kvm_state
 from .sandbox import host_group, in_flatpak
 
 LIBVIRT_GROUP = "libvirt"
+log = logging.getLogger(__name__)
 
 
 def host_checks(conn: LibvirtConnection, root: Path = Path("/")) -> list[Check]:
@@ -68,10 +72,10 @@ def _existing(networks: list[net.NetworkInfo], name: str) -> net.NetworkInfo | N
 def default_networks(
     conn: LibvirtConnection, host: Iterable[tuple[str, ipaddress.IPv4Network]] | None = None
 ) -> list[DefaultNetwork]:
-    """kvmnet1 and kvmnet8: present, or the subnet they would get."""
+    """The bridged, the host-only and the NAT networks: present, or as they would be."""
     host = list(net.host_subnets() if host is None else host)
     networks = net.list_networks(conn)
-    plan = []
+    plan = [bridged_default(networks, net.host_cards())]
     for name, (kind, _number) in net.DEFAULTS.items():
         found = _existing(networks, name)
         if found is not None:
@@ -95,7 +99,12 @@ def create_default_networks(
         spec = net.NetworkSpec(kind, subnet, True, net.default_dhcp(subnet))
         net.create_network(conn, name, number, spec, host=host)
         created.append(name)
-    return created
+    try:
+        return [*net.add_bridged_default(conn), *created]
+    except (BackendError, libvirt.libvirtError) as exc:
+        # The first start goes on: the network editor says why when asked.
+        log.warning("no bridged network: %s", exc)
+        return created
 
 
 @facet
@@ -133,7 +142,7 @@ class Setup:
         return self.account_access()
 
     def default_networks(self) -> list[DefaultNetwork]:
-        """kvmnet1 and kvmnet8: present, or the subnet they would get."""
+        """The usual networks: present, or as they would be made."""
         return default_networks(self._conn)
 
     def create_default_networks(self) -> list[str]:

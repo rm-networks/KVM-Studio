@@ -855,7 +855,7 @@
       "name": "Name",
       "type": "Type",
       "external": "External Connection",
-      "host": "Host Connection",
+      "host": "Host Address",
       "dhcp": "DHCP",
       "subnet": "Subnet Address"
     },
@@ -877,7 +877,7 @@
     "natLabel": "NAT (shares the host's IP address with the VMs)",
     "hostOnlyLabel": "Host-only (private network between the VMs)",
     "hostAdapter": "Connect a host virtual adapter to this network",
-    "bridgeName": "Host adapter name: {{bridge}}",
+    "bridgeName": "Host adapter: {{bridge}}",
     "dhcp": "Use the local DHCP service to give IP addresses to VMs",
     "dhcpNeedsAdapter": "libvirt's DHCP service needs the host virtual adapter.",
     "dhcpStart": "First address",
@@ -888,7 +888,7 @@
     "autostart": "Start with the host",
     "notEditable": "libvirt network of type \"{{mode}}\": edit its settings in virt-manager. It can be started, stopped, renamed or removed here.",
     "restore": "Restore Defaults",
-    "confirmRestore": "kvmnet1 (Host-only) and kvmnet8 (NAT) will be created if missing, or reset to their default settings. Other networks are left alone.",
+    "confirmRestore": "kvmnet0 (Bridged), kvmnet1 (Host-only) and kvmnet8 (NAT) will be created if they do not exist. kvmnet1 and kvmnet8 go back to their default settings, kvmnet0 keeps its card. The other networks do not change.",
     "confirmRemove": "Remove the network \"{{name}}\"? No virtual machine uses it.",
     "import": "Import…",
     "export": "Export…",
@@ -912,9 +912,9 @@
     "gatewayNone": "No gateway (libvirt's default on a host-only network)",
     "gatewayHint": "Useful when a firewall VM routes this network: its address is given to the other VMs as their gateway.",
     "gatewayNat": "On a NAT network, libvirt makes the host address the gateway and the DNS server of the VMs.",
-    "hostIp": "Host address",
-    "hostIpHint": "The host's own address on this network, anywhere in the subnet (for instance .254 instead of .1).",
-    "hostIpNat": "The host's own address on this network, anywhere in the subnet. With libvirt it is also the gateway and the DNS server of the VMs on a NAT network.",
+    "hostIp": "Host IP address",
+    "hostIpHint": "The address this computer has on this network, anywhere in the subnet (.254 rather than .1, for example).",
+    "hostIpNat": "The address this computer has on this network, anywhere in the subnet. It is also the gateway and the DNS server of the virtual machines.",
     "rangeMoved": "The DHCP range will be {{start}} to {{end}}, so that it leaves the host address out.",
     "restartTitle": "Restart the network {{name}}?",
     "restartStop": "This change restarts the network {{name}}, and libvirt does not reconnect running VMs to it afterwards. These VMs are shut down, the network restarts, then they start again: {{names}}.",
@@ -949,7 +949,8 @@
       "none": "No wired network card was found.",
       "hostHint": "The settings of this computer do not change. This computer itself cannot reach the virtual machines through this network: add them a second, host-only card for that.",
       "joins": "The virtual machines join the network through {{card}}.",
-      "change": "Change…"
+      "change": "Change…",
+      "wifiOnly": "This computer only has Wi-Fi. An access point refuses the additional cards a bridge brings, so no bridged network can work here. Use NAT: the virtual machines reach your network through this computer, and port forwarding lets other computers reach them. With a network cable or a USB network adapter, a bridge becomes possible."
     },
     "stillUsed": "The network \"{{name}}\" cannot be removed: these virtual machines use it. Change the network of their card first.",
     "reservations": {
@@ -1071,7 +1072,8 @@
     "routedLabel": "Routed (the VMs keep their own addresses outside)",
     "routedHint": "This computer passes the traffic on without changing addresses. The other computers and your router need a route to this subnet through this computer.",
     "vlans": "VLANs (802.1Q) on this network",
-    "vlansHint": "Each card can then be put in a VLAN, or carry several. The network only lets through the addresses of the cards themselves: leave this off for a nested hypervisor whose virtual machines use this network. Needs libvirt 11.0 or later."
+    "vlansHint": "Each card can then be put in a VLAN, or carry several. The network only lets through the addresses of the cards themselves: leave this off for a nested hypervisor whose virtual machines use this network. Needs libvirt 11.0 or later.",
+    "hostIpQemu": "The address the virtual machines know this computer by, anywhere in the subnet. It also gives them their addresses."
   },
   "prefs": {
     "title": "Preferences",
@@ -1447,7 +1449,13 @@
     "networks": {
       "intro": "Basic virtual networks, on ranges that do not overlap your local network:",
       "exists": "already there",
-      "create": "Create the missing networks"
+      "create": "Create the missing networks",
+      "card": "on {{card}}",
+      "problem": {
+        "wifi": "not on Wi-Fi: use NAT",
+        "no_card": "no wired network card",
+        "npcap": "needs Npcap (see docs/WINDOWS.md)"
+      }
     },
     "done": {
       "saved": "{{app}} is ready.",

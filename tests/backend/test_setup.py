@@ -9,8 +9,13 @@ from fastapi.testclient import TestClient
 from kvmstudio.backend.linux import helper_client, setup
 from kvmstudio.backend.linux import networks as net
 from kvmstudio.backend.linux.connection import LibvirtConnection
+from kvmstudio.backend.types import HostCard
 
 from .helpers import AUTH, touch
+
+WIFI = HostCard("wlan0", "", wireless=True, connected=True, default=True)
+CABLE = HostCard("enp3s0", "", wireless=False, connected=False, default=False)
+WIRED = HostCard("enp4s0", "", wireless=False, connected=True, default=False)
 
 
 @pytest.fixture(autouse=True)
@@ -18,6 +23,7 @@ def quiet_host(monkeypatch: pytest.MonkeyPatch) -> None:
     """Do not read the interfaces of the machine running the tests."""
     monkeypatch.setattr(net, "host_subnets", lambda: [])
     monkeypatch.setattr(net, "interface_names", lambda: {"lo", "virbr0"})
+    monkeypatch.setattr(net, "host_cards", lambda: [WIFI, CABLE, WIRED])
 
 
 def fake_host(root: Path, *, vmx: bool, nested: str | None) -> Path:
@@ -56,14 +62,30 @@ def test_status_and_default_networks(client: TestClient) -> None:
     status = client.get("/api/setup", headers=AUTH).json()
     assert status["needed"] is True
     assert {n["name"]: n["exists"] for n in status["networks"]} == {
+        "kvmnet0": False,
         "kvmnet1": False,
         "kvmnet8": False,
     }
-    assert client.post("/api/setup/networks", headers=AUTH).json() == ["kvmnet1", "kvmnet8"]
+    # The wired card in use, even when this computer goes out by Wi-Fi.
+    assert status["networks"][0]["card"] == "enp4s0"
+    created = client.post("/api/setup/networks", headers=AUTH).json()
+    assert created == ["kvmnet0", "kvmnet1", "kvmnet8"]
     # Existing networks are never touched again.
     assert client.post("/api/setup/networks", headers=AUTH).json() == []
     status = client.get("/api/setup", headers=AUTH).json()
     assert all(n["exists"] for n in status["networks"])
+    for name in ("kvmnet0", "kvmnet1", "kvmnet8"):
+        assert client.delete(f"/api/networks/{name}", headers=AUTH).status_code == 204
+
+
+@pytest.mark.parametrize(("cards", "problem"), [([WIFI], "wifi"), ([], "no_card")])
+def test_no_bridge_without_a_wired_card(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, cards: list[HostCard], problem: str
+) -> None:
+    monkeypatch.setattr(net, "host_cards", lambda: cards)
+    bridged = client.get("/api/setup", headers=AUTH).json()["networks"][0]
+    assert (bridged["name"], bridged["exists"], bridged["problem"]) == ("kvmnet0", False, problem)
+    assert client.post("/api/setup/networks", headers=AUTH).json() == ["kvmnet1", "kvmnet8"]
     for name in ("kvmnet1", "kvmnet8"):
         assert client.delete(f"/api/networks/{name}", headers=AUTH).status_code == 204
 

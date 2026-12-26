@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from kvmstudio.backend.capabilities import Capabilities
+from kvmstudio.backend.common.network_rules import bridged_default
 from kvmstudio.backend.errors import Conflict, Failed, Invalid, NotFound, Unsupported
 from kvmstudio.backend.events import EventSink, VmEvent
 from kvmstudio.backend.profiles import DiskBus, NicModel
@@ -1134,6 +1135,7 @@ class FakeSetup:
     def default_networks(self) -> list[DefaultNetwork]:
         names = self._state.networks
         return [
+            bridged_default(FakeNetworks(self._state).all(), self._state.cards),
             DefaultNetwork("kvmnet1", "host_only", None, "kvmnet1" in names),
             DefaultNetwork("kvmnet8", "nat", None, "kvmnet8" in names),
         ]

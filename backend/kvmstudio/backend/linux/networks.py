@@ -28,6 +28,7 @@ from lxml import etree
 from ..common.network_rules import (
     NAME_RE,
     RESERVED_NUMBERS,
+    bridged_default,
     check_card,
     check_reservations,
     check_spec,
@@ -857,10 +858,22 @@ def set_state(
     conn.run(op)
 
 
+def add_bridged_default(conn: LibvirtConnection) -> list[str]:
+    """The bridged network where there is none and a wired card to join."""
+    wanted = bridged_default(list_networks(conn), host_cards())
+    if wanted.exists or wanted.card is None:
+        return []
+    set_bridged(conn, wanted.name, wanted.card)
+    return [wanted.name]
+
+
 def restore_defaults(
     conn: LibvirtConnection, host: Iterable[tuple[str, ipaddress.IPv4Network]] | None = None
 ) -> list[str]:
-    """Create kvmnet1 and kvmnet8 if missing, or reset their settings; returns names touched."""
+    """Create the usual networks if missing, or reset their settings; returns names touched.
+
+    A bridged network that is there keeps its card.
+    """
     host = list(host_subnets() if host is None else host)
     touched = []
     for name, (kind, number) in DEFAULTS.items():
@@ -877,4 +890,4 @@ def restore_defaults(
         else:
             continue
         touched.append(name)
-    return touched
+    return [*add_bridged_default(conn), *touched]

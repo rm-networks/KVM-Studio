@@ -7,10 +7,14 @@ import re
 
 from ..errors import Invalid
 from ..types import (
+    BRIDGED_NAME,
     MAX_VLAN,
     MAX_VLANS,
+    BridgeProblem,
+    DefaultNetwork,
     DhcpRange,
     HostCard,
+    NetworkInfo,
     NetworkSpec,
     Reservation,
     default_gateway,
@@ -29,6 +33,24 @@ def check_card(name: str, cards: list[HostCard]) -> None:
         raise Invalid("net.no_card", f"no network card {name}")
     if card.wireless:
         raise Invalid("net.wireless_card", f"{name} is a Wi-Fi card")
+
+
+def bridged_default(networks: list[NetworkInfo], cards: list[HostCard] | None) -> DefaultNetwork:
+    """The bridged network of the first start, on the wired card in use.
+
+    cards: None when this computer cannot be asked (no Npcap on Windows).
+    """
+    found = next((n for n in networks if n.kind == "bridged" or n.name == BRIDGED_NAME), None)
+    if found is not None:
+        return DefaultNetwork(found.name, "bridged", None, True, found.interface)
+    wired = [c for c in cards or [] if not c.wireless]
+    if wired:
+        card = min(wired, key=lambda c: (not c.connected, not c.default)).name
+        return DefaultNetwork(BRIDGED_NAME, "bridged", None, False, card)
+    # An access point only takes the address of its own station: the cards of the
+    # VMs would get no answer. They have the NAT network there.
+    problem: BridgeProblem = "npcap" if cards is None else "wifi" if cards else "no_card"
+    return DefaultNetwork(BRIDGED_NAME, "bridged", None, False, problem=problem)
 
 
 def check_reservations(wanted: list[Reservation], subnet: str | None, host: str | None) -> None:

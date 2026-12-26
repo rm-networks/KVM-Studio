@@ -86,7 +86,10 @@ def _library() -> ctypes.CDLL:
         with os.add_dll_directory(str(folder)):
             library = ctypes.CDLL(str(folder / "wpcap.dll"))
     else:  # the tests
-        library = ctypes.CDLL("libpcap.so.1")
+        try:
+            library = ctypes.CDLL("libpcap.so.1")
+        except OSError as exc:
+            raise Unsupported("net.needs_npcap", str(exc)) from exc
     library.pcap_create.restype = c_void_p
     library.pcap_create.argtypes = [c_char_p, c_char_p]
     for name in ("set_snaplen", "set_promisc", "set_timeout", "set_immediate_mode",

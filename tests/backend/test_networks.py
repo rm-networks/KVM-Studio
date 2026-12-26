@@ -297,9 +297,19 @@ def test_unknown_network_is_a_404(client: TestClient) -> None:
     assert response.json()["error"]["code"] == "libvirt.no_network"
 
 
-def test_default_networks(client: TestClient, conn: LibvirtConnection) -> None:
-    assert client.post("/api/networks/defaults", headers=AUTH).json() == ["kvmnet1", "kvmnet8"]
+def test_default_networks(
+    client: TestClient, conn: LibvirtConnection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cards = [_card("enp3s0", default=True), _card("enp4s0")]
+    monkeypatch.setattr(net, "host_cards", lambda: cards)
+    restored = client.post("/api/networks/defaults", headers=AUTH).json()
+    assert restored == ["kvmnet0", "kvmnet1", "kvmnet8"]
     found = networks(client)
+    assert (found["kvmnet0"]["kind"], found["kvmnet0"]["interface"]) == ("bridged", "enp3s0")
+    # The card chosen since is kept.
+    client.put("/api/networks/kvmnet0/bridged", json={"interface": "enp4s0"}, headers=AUTH)
+    assert client.post("/api/networks/defaults", headers=AUTH).json() == ["kvmnet1", "kvmnet8"]
+    assert networks(client)["kvmnet0"]["interface"] == "enp4s0"
     assert found["kvmnet1"]["kind"] == "host_only"
     assert found["kvmnet1"]["subnet"] == "192.168.101.0/24"
     assert found["kvmnet1"]["dhcp"] is not None

@@ -718,12 +718,18 @@ class Check:
     detail: str
 
 
+BridgeProblem = Literal["wifi", "no_card", "npcap"]
+
+
 @dataclass(frozen=True, slots=True)
 class DefaultNetwork:
     name: str
-    kind: EditableKind
+    kind: EditableKind | Literal["bridged"]
     subnet: str | None
     exists: bool
+    # The bridged network: the card it joins, or why there is none to join.
+    card: str | None = None
+    problem: BridgeProblem | None = None
 
 
 @dataclass(frozen=True, slots=True)

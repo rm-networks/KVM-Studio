@@ -1135,22 +1135,57 @@
    },
    "DefaultNetwork": {
     "properties": {
+     "card": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Card"
+     },
      "exists": {
       "title": "Exists",
       "type": "boolean"
      },
      "kind": {
-      "enum": [
-       "host_only",
-       "nat",
-       "routed"
+      "anyOf": [
+       {
+        "enum": [
+         "host_only",
+         "nat",
+         "routed"
+        ],
+        "type": "string"
+       },
+       {
+        "const": "bridged",
+        "type": "string"
+       }
       ],
-      "title": "Kind",
-      "type": "string"
+      "title": "Kind"
      },
      "name": {
       "title": "Name",
       "type": "string"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "enum": [
+         "wifi",
+         "no_card",
+         "npcap"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Problem"
      },
      "subnet": {
       "anyOf": [

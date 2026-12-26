@@ -23,13 +23,21 @@ from pathlib import Path
 from typing import Any, Literal
 from uuid import uuid4
 
-from ..common.network_rules import NAME_RE, RESERVED_NUMBERS, check_card, check_spec, fit_range
+from ..common.network_rules import (
+    NAME_RE,
+    RESERVED_NUMBERS,
+    bridged_default,
+    check_card,
+    check_spec,
+    fit_range,
+)
 from ..errors import BackendError, Conflict, Invalid, NotFound, Unsupported
 from ..types import (
     BRIDGE_PREFIX,
     DEFAULT_SUBNET_STARTS,
     DEFAULTS,
     MAX_NUMBER,
+    DefaultNetwork,
     DhcpRange,
     EditableKind,
     HostCard,
@@ -367,6 +375,21 @@ class Networks:
         subnet = self.free_subnet(DEFAULT_SUBNET_STARTS[name])
         self.create(name, number, NetworkSpec(kind, subnet, True, default_dhcp(subnet)))
 
+    def bridged_default(self) -> DefaultNetwork:
+        try:
+            cards: list[HostCard] | None = self.host_cards()
+        except Unsupported:
+            cards = None  # Npcap is not there: nothing can join a card
+        return bridged_default(self.all(), cards)
+
+    def add_bridged_default(self) -> list[str]:
+        """The bridged network where there is none and a wired card to join."""
+        wanted = self.bridged_default()
+        if wanted.exists or wanted.card is None:
+            return []
+        self.set_bridged(wanted.name, wanted.card)
+        return [wanted.name]
+
     def leases(self, name: str) -> dict[str, str] | None:
         del name  # QEMU keeps no list of them
         return None
@@ -383,7 +406,7 @@ class Networks:
                 else self.free_subnet(DEFAULT_SUBNET_STARTS[name])
             )
             self.update(name, NetworkSpec(kind, subnet, True, default_dhcp(subnet)))
-        return list(DEFAULTS)
+        return [*self.add_bridged_default(), *DEFAULTS]
 
     # Port forwarding
 

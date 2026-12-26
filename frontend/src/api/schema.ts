@@ -4980,15 +4980,16 @@ export interface components {
     DefaultNetwork: {
       /** Name */
       name: string;
-      /**
-       * Kind
-       * @enum {string}
-       */
-      kind: "host_only" | "nat" | "routed";
+      /** Kind */
+      kind: ("host_only" | "nat" | "routed") | "bridged";
       /** Subnet */
       subnet: string | null;
       /** Exists */
       exists: boolean;
+      /** Card */
+      card?: string | null;
+      /** Problem */
+      problem?: ("wifi" | "no_card" | "npcap") | null;
     };
     /** DefaultsSettings */
     DefaultsSettings: {

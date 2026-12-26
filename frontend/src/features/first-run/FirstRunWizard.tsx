@@ -11,6 +11,9 @@ import { RestartPrompt } from "../preferences/PreferencesDialog";
 import { HostChecks } from "./HostChecks";
 import "./FirstRunWizard.css";
 
+/** What "Create" would add: a bridge needs a card to join. */
+const missing = (n: SetupStatus["networks"][number]) => !n.exists && !n.problem;
+
 const STEPS = ["welcome", "checks", "group", "locations", "mode", "networks", "done"] as const;
 type Step = (typeof STEPS)[number];
 
@@ -69,7 +72,7 @@ export function FirstRunWizard({ onClose, onSaved }: Props) {
         setLanguage(prefs.config.ui.language);
         setVmLocation(prefs.config.storage.vm_default_location ?? "");
         setMode(prefs.config.interface.mode);
-        setCreateNetworks(s.networks.some((n) => !n.exists));
+        setCreateNetworks(s.networks.some(missing));
       })
       .catch((err: unknown) => !cancelled && notifyError(t("firstRun.title"), err));
     return () => {
@@ -97,7 +100,7 @@ export function FirstRunWizard({ onClose, onSaved }: Props) {
       // Now that libvirt answers, it tells which networks are there.
       const found = await api.setup();
       setStatus(found);
-      setCreateNetworks(found.networks.some((n) => !n.exists));
+      setCreateNetworks(found.networks.some(missing));
     } catch (err) {
       notifyError(t("firstRun.group.failed"), err);
     } finally {
@@ -281,13 +284,19 @@ export function FirstRunWizard({ onClose, onSaved }: Props) {
                 <tr key={n.name}>
                   <td>{n.name}</td>
                   <td>{t(`networks.kind.${n.kind}`)}</td>
-                  <td>{n.subnet}</td>
+                  <td>
+                    {n.problem
+                      ? t(`firstRun.networks.problem.${n.problem}`)
+                      : n.card
+                        ? t("firstRun.networks.card", { card: n.card })
+                        : n.subnet}
+                  </td>
                   <td>{n.exists ? t("firstRun.networks.exists") : ""}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          {status.networks.some((n) => !n.exists) && (
+          {status.networks.some(missing) && (
             <label className="check">
               <input
                 type="checkbox"

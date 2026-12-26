@@ -42,6 +42,7 @@ export function BridgedDialog({ name, card, onDone, onClose }: Props) {
       if (err instanceof ApiError) setError(err);
     });
   };
+  const wifiOnly = cards !== null && cards.length > 0 && cards.every((c) => c.wireless);
   const details = (c: HostCard) =>
     c.wireless
       ? t("networks.bridged.wireless")
@@ -89,7 +90,9 @@ export function BridgedDialog({ name, card, onDone, onClose }: Props) {
         ))}
         {cards?.length === 0 && <p className="muted">{t("networks.bridged.none")}</p>}
       </fieldset>
-      <p className="muted">{t("networks.bridged.hostHint")}</p>
+      <p className="muted">
+        {t(wifiOnly ? "networks.bridged.wifiOnly" : "networks.bridged.hostHint")}
+      </p>
       {error && <ErrorMessage error={error} />}
     </Dialog>
   );

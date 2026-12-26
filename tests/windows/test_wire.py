@@ -206,3 +206,12 @@ def test_without_npcap(networks: Networks, monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setattr(wire, "available", missing)
     with pytest.raises(Unsupported):
         networks.host_cards()
+    assert networks.bridged_default().problem == "npcap"
+    assert networks.add_bridged_default() == []
+
+
+def test_the_default_bridge(networks: Networks, opened: list[str]) -> None:
+    assert networks.restore_defaults() == ["kvmnet0", "kvmnet1", "kvmnet8"]
+    assert opened == [r"\Device\NPF_{1}"]
+    assert networks.bridged_default().card == "Ethernet"
+    assert networks.restore_defaults() == ["kvmnet1", "kvmnet8"], "it keeps its card"

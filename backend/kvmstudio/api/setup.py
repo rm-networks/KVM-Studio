@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 from ..backend import BackendError
-from ..backend.types import CheckId, CheckLevel, EditableKind, GroupState
+from ..backend.types import BridgeProblem, CheckId, CheckLevel, EditableKind, GroupState
 from ..context import Context
 
 router = APIRouter(prefix="/setup", tags=["setup"])
@@ -19,9 +21,12 @@ class HostCheck(BaseModel):
 
 class DefaultNetwork(BaseModel):
     name: str
-    kind: EditableKind
+    kind: EditableKind | Literal["bridged"]
     subnet: str | None
     exists: bool
+    # The bridged network: the card it joins, or why there is none to join.
+    card: str | None = None
+    problem: BridgeProblem | None = None
 
 
 class SetupStatus(BaseModel):
@@ -40,7 +45,7 @@ class GroupResult(BaseModel):
 def _status(ctx: Context) -> SetupStatus:
     try:
         plan = [
-            DefaultNetwork(name=n.name, kind=n.kind, subnet=n.subnet, exists=n.exists)
+            DefaultNetwork.model_validate(n, from_attributes=True)
             for n in ctx.backend.setup.default_networks()
         ]
     except BackendError:  # shown by the libvirt check
