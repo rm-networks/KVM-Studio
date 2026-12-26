@@ -5,49 +5,36 @@ import type { AppInfo, VmSummary } from "../api/client";
 import { useTasks } from "../components/taskContext";
 import { progressText } from "../features/activity/progress";
 import type { ConsoleHandle } from "../features/console/consoleRegistry";
+import type { Connection } from "./connection";
 import "./StatusBar.css";
 
 interface Props {
   info: AppInfo | null;
   vms: VmSummary[] | null;
   libvirtLost: boolean;
+  /** The server the active tab is about; null for this computer. */
+  connection?: Connection | null;
   vmConsole: ConsoleHandle | null;
   /** Opens the details of what is under way. */
   onActivity?: () => void;
 }
 
-export function StatusBar({ info, vms, libvirtLost, vmConsole, onActivity }: Props) {
+export function StatusBar({
+  info,
+  vms: localVms,
+  libvirtLost,
+  connection = null,
+  vmConsole,
+  onActivity,
+}: Props) {
   const { t } = useTranslation();
   const { tasks, cancel } = useTasks();
+  const vms = connection ? connection.vms : localVms;
   const running = vms?.filter((vm) => vm.state === "running").length ?? 0;
 
   return (
     <footer className="statusbar">
-      <span
-        className={
-          libvirtLost
-            ? "statusbar-dot statusbar-dot-lost"
-            : info?.libvirt
-              ? "statusbar-dot"
-              : "statusbar-dot statusbar-dot-off"
-        }
-      />
-      <span>
-        {libvirtLost
-          ? t("status.lost")
-          : info?.libvirt
-            ? t("status.connected", { uri: info.libvirt.uri })
-            : t("status.disconnected")}
-      </span>
-      {info?.libvirt && (
-        <span className="statusbar-muted">
-          {t("status.versions", {
-            libvirt: info.libvirt.libvirt_version,
-            driver: info.libvirt.driver,
-            hypervisor: info.libvirt.hypervisor_version,
-          })}
-        </span>
-      )}
+      {connection ? <ServerPart {...connection} /> : <LocalPart info={info} lost={libvirtLost} />}
       <span className="statusbar-spacer" />
       {vmConsole && (
         <span className={vmConsole.grabbed ? "statusbar-grab active" : "statusbar-grab"}>
@@ -105,5 +92,49 @@ export function StatusBar({ info, vms, libvirtLost, vmConsole, onActivity }: Pro
         </span>
       )}
     </footer>
+  );
+}
+
+type State = "connected" | "away" | "off";
+const DOTS: Record<State, string> = {
+  connected: "statusbar-dot",
+  away: "statusbar-dot statusbar-dot-lost",
+  off: "statusbar-dot statusbar-dot-off",
+};
+
+function LocalPart({ info, lost }: { info: AppInfo | null; lost: boolean }) {
+  const { t } = useTranslation();
+  const libvirt = info?.libvirt;
+  return (
+    <>
+      <span className={DOTS[lost ? "away" : libvirt ? "connected" : "off"]} />
+      <span>
+        {lost
+          ? t("status.lost")
+          : libvirt
+            ? t("status.connected", { uri: libvirt.uri })
+            : t("status.disconnected")}
+      </span>
+      {libvirt && (
+        <span className="statusbar-muted">
+          {t("status.versions", {
+            libvirt: libvirt.libvirt_version,
+            driver: libvirt.driver,
+            hypervisor: libvirt.hypervisor_version,
+          })}
+        </span>
+      )}
+    </>
+  );
+}
+
+function ServerPart({ name, account, product, state }: Connection) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <span className={DOTS[state]} />
+      <span>{t(`status.server.${state}`, { name })}</span>
+      <span className="statusbar-muted">{[product, account].filter(Boolean).join(", ")}</span>
+    </>
   );
 }

@@ -195,7 +195,12 @@
     "disconnected": "Non connecté",
     "lost": "Connexion à libvirt perdue, nouvelle tentative…",
     "release": "Appuyez sur Ctrl+Alt pour libérer le clavier et la souris",
-    "grabHint": "Cliquez dans la console ou appuyez sur Ctrl+G pour diriger la saisie vers la VM"
+    "grabHint": "Cliquez dans la console ou appuyez sur Ctrl+G pour diriger la saisie vers la VM",
+    "server": {
+      "connected": "Connecté à {{name}}",
+      "away": "{{name}} ne répond pas, nouvelle tentative…",
+      "off": "Non connecté à {{name}}"
+    }
   },
   "errors": {
     "usb": {

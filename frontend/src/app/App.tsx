@@ -89,6 +89,7 @@ import { ImportDialog } from "../features/import/ImportDialog";
 import { AboutDialog } from "./AboutDialog";
 import { MenuBar } from "./MenuBar";
 import { onlyLooks, onlySomeVms } from "../platform/viewer";
+import { connectionOf } from "./connection";
 import { StatusBar } from "./StatusBar";
 import { HOME_TAB, TabBar } from "./TabBar";
 import { Toolbar } from "./Toolbar";
@@ -705,6 +706,7 @@ function MainWindow() {
                         info={info}
                         vms={vms}
                         libvirtLost={libvirtLost}
+                        connection={connectionOf(activeTab, pve, peers)}
                         vmConsole={activeTab !== HOME_TAB ? vmConsole : null}
                         onActivity={guest ? undefined : () => setActivityOpen(true)}
                       />
