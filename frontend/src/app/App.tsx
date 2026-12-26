@@ -15,6 +15,7 @@ import { NotificationProvider } from "../components/Notifications";
 import { useTasks } from "../components/taskContext";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useNotifier } from "../components/notifier";
+import { keepEscapeForLists } from "../components/openList";
 import { TaskTrackerProvider } from "../components/TaskTracker";
 import { ExportDialog } from "../features/export/ExportDialog";
 import { HomeTab } from "../features/home/HomeTab";
@@ -177,6 +178,7 @@ function MainWindow() {
   const kvmNoticeShown = useRef(false);
 
   useEffect(refuseOtherFiles, []);
+  useEffect(keepEscapeForLists, []);
   useEffect(() => {
     if (!info) return;
     // A guest keeps the language of their own browser.

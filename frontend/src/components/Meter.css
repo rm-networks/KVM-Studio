@@ -77,6 +77,9 @@
 }
 
 .usage-detail {
+  /* Smaller, but on the line of the value beside it. */
+  padding-top: 1px;
+  line-height: 1;
   color: var(--text-muted);
   font-size: var(--font-size-small);
   font-variant-numeric: tabular-nums;

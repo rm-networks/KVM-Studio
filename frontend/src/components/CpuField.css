@@ -17,4 +17,5 @@
 
 .cpu-field select {
   width: 60px;
+  min-width: 0;
 }

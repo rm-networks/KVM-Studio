@@ -25,7 +25,7 @@
 .settings-device {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  align-items: start;
+  align-items: baseline;
   gap: var(--space-2);
 }
 
@@ -43,11 +43,12 @@
 
 .settings-device-name {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   gap: var(--space-2);
 }
 
 .settings-device-name > svg {
+  align-self: flex-start;
   margin-top: 1px;
 }
 

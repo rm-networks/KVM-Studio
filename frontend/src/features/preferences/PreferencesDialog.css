@@ -55,6 +55,11 @@
   max-width: 100%;
 }
 
+/* Lists under each other share one width. */
+.prefs-inline > select {
+  min-width: 150px;
+}
+
 .prefs-path {
   display: flex;
   gap: var(--space-2);
