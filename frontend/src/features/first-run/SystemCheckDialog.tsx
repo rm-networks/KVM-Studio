@@ -70,7 +70,11 @@ export function SystemCheckDialog({ onRepaired, onClose }: Props) {
               {t(busy ? "systemCheck.repairing" : "systemCheck.repair")}
             </button>
           )}
-          <button type="button" className="button" onClick={onClose}>
+          <button
+            type="button"
+            className={repairable ? "button" : "button button-primary"}
+            onClick={onClose}
+          >
             {t("firstRun.close")}
           </button>
         </>

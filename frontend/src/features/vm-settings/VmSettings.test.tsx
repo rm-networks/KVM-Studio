@@ -110,7 +110,7 @@ describe("VmSettings", () => {
     expect(screen.getByText("2 cœurs, 4 threads")).toBeTruthy();
     fireEvent.click(screen.getByText("Carte réseau 1"));
     fireEvent.change(screen.getByDisplayValue("kvmnet8 (NAT)"), { target: { value: "LAN-1" } });
-    fireEvent.click(screen.getByLabelText("Connectée (câble branché)"));
+    fireEvent.click(screen.getByLabelText("Connectée"));
     fireEvent.click(screen.getByRole("button", { name: "Appliquer" }));
 
     await waitFor(() => expect(calls).toHaveLength(2));

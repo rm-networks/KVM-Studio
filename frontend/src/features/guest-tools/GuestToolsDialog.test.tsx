@@ -60,7 +60,7 @@ describe("GuestToolsDialog", () => {
     vi.stubGlobal("pywebview", { api: { write_clipboard: write } });
     const onClose = vi.fn();
     show(onClose);
-    const insert = await screen.findByRole("button", { name: "Insérer le CD des outils" });
+    const insert = await screen.findByRole("button", { name: "Insérer le CD des outils invités" });
     await vi.waitFor(() => expect((insert as HTMLButtonElement).disabled).toBe(false));
     vi.useFakeTimers({ shouldAdvanceTime: true });
     fireEvent.click(insert);
@@ -92,8 +92,11 @@ describe("GuestToolsDialog", () => {
     show();
     expect(await screen.findByText(message)).toBeTruthy();
     expect(
-      (screen.getByRole("button", { name: "Insérer le CD des outils" }) as HTMLButtonElement)
-        .disabled,
+      (
+        screen.getByRole("button", {
+          name: "Insérer le CD des outils invités",
+        }) as HTMLButtonElement
+      ).disabled,
     ).toBe(true);
     const add = screen.queryByRole("button", {
       name: "Ajouter son dossier comme bibliothèque ISO…",
@@ -118,7 +121,7 @@ describe("GuestToolsDialog", () => {
       },
     );
     show();
-    const insert = await screen.findByRole("button", { name: "Insérer le CD des outils" });
+    const insert = await screen.findByRole("button", { name: "Insérer le CD des outils invités" });
     await vi.waitFor(() => expect((insert as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(insert);
     expect(

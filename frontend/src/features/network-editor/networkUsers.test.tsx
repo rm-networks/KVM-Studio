@@ -106,8 +106,8 @@ describe("networks and the machines on them", () => {
   it("keeps an address for the card of a machine", async () => {
     mockApi(used);
     show();
-    fireEvent.click(await screen.findByText("Réservations…"));
-    fireEvent.change(await screen.findByLabelText("Carte"), { target: { value: MAC } });
+    fireEvent.click(await screen.findByText("Réservations DHCP…"));
+    fireEvent.change(await screen.findByLabelText("Carte réseau"), { target: { value: MAC } });
     fireEvent.change(screen.getByLabelText("Adresse IP"), { target: { value: "192.168.108.10" } });
     fireEvent.click(screen.getByText("Ajouter"));
     expect(await screen.findByLabelText("Retirer 192.168.108.10")).toBeTruthy();

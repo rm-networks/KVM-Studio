@@ -709,7 +709,11 @@ export function PreferencesDialog({ onClose, onSaved, onScan }: Props) {
           onOpenChange={(open) => !open && setVirtioHelp(false)}
           title={t("prefs.virtioHelpTitle")}
           buttons={
-            <button type="button" className="button" onClick={() => setVirtioHelp(false)}>
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={() => setVirtioHelp(false)}
+            >
               {t("common.close")}
             </button>
           }

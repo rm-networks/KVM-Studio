@@ -103,7 +103,7 @@ Tools > Network Lab Designer draws the networks and the VMs of a folder, or all 
 - Under the drawing, what does not hold together: subnets that overlap, two machines with
   the same address, a reservation outside the subnet, a VLAN with a single card, a network
   that is off, a VM without a card.
-- Start the Lab and Shut the Lab Down take the VMs of the folder in their
+- Start Lab and Shut Down Lab take the VMs of the folder in their
   [start order](GUIDES.md#a-lab-that-starts-in-order), and start the networks first.
 - Export writes the networks, the description of the VMs, the VLANs, the reservations and
   the start order to one file, without the disks. Import reads it, says what is there

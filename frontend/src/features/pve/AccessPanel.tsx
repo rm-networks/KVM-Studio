@@ -361,7 +361,11 @@ export function AccessPanel({ server }: { server: PveServer }) {
           onOpenChange={(open) => !open && setFilling(null)}
           title={t("access.membersTitle", { pool: filling })}
           buttons={
-            <button type="button" className="button" onClick={() => setFilling(null)}>
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={() => setFilling(null)}
+            >
               {t("common.close")}
             </button>
           }

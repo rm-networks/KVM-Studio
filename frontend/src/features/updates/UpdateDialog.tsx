@@ -96,7 +96,11 @@ export function UpdateDialog({ known, onState, onClose }: Props) {
       buttons={
         <>
           {action}
-          <button type="button" className="button" onClick={onClose}>
+          <button
+            type="button"
+            className={action ? "button" : "button button-primary"}
+            onClick={onClose}
+          >
             {t("common.close")}
           </button>
         </>

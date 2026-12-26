@@ -29,7 +29,7 @@ function open(plan: PveMigration) {
   return migrate;
 }
 
-const move = () => screen.getByRole<HTMLButtonElement>("button", { name: "Déplacer" });
+const move = () => screen.getByRole<HTMLButtonElement>("button", { name: "Migrer" });
 
 it("asks for a storage only where those of the VM are missing", async () => {
   const migrate = open({

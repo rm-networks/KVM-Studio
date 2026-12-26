@@ -149,7 +149,7 @@ export function ScriptsDialog({ onClose }: { onClose: () => void }) {
                 </button>
               </li>
             ))}
-            {scripts.length === 0 && <li className="dialog-muted">{t("scripts.empty")}</li>}
+            {scripts.length === 0 && <li className="list-empty">{t("scripts.empty")}</li>}
           </ul>
           <button type="button" className="button" onClick={() => leave(() => open(null))}>
             {t("scripts.new")}

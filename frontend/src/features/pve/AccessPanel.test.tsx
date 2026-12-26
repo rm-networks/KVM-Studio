@@ -54,7 +54,7 @@ describe("AccessPanel", () => {
     render(<AccessPanel server={server} />);
     fireEvent.click(await screen.findByRole("button", { name: "Retirer…" }));
     expect(set).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Retirer le rôle" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retirer la permission" }));
     await waitFor(() => expect(set).toHaveBeenCalledWith("s1", access.permissions[0], false));
   });
 
@@ -62,7 +62,7 @@ describe("AccessPanel", () => {
     vi.spyOn(api, "pveAccess").mockResolvedValue(access);
     const set = vi.spyOn(api, "pveSetPermission").mockResolvedValue(undefined);
     render(<AccessPanel server={server} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Donner un rôle…" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ajouter une permission…" }));
     fireEvent.change(screen.getByLabelText("Utilisateur"), { target: { value: "lea@pve" } });
     fireEvent.click(screen.getByRole("button", { name: "OK" }));
     await waitFor(() =>

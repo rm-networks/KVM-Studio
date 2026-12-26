@@ -166,7 +166,7 @@ export function ImagesPanel({ server, node }: Props) {
         <thead>
           <tr>
             <th>{t("pve.name")}</th>
-            <th>{t("pve.kind")}</th>
+            <th>{t("pve.fileKind")}</th>
             <th>{t("pve.storage")}</th>
             <th>{t("pve.size")}</th>
             <th />

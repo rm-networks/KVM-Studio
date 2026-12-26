@@ -252,6 +252,7 @@ describe("ConnectDialog", () => {
       .mockResolvedValueOnce(server);
     const done = vi.fn();
     render(<ConnectDialog onPeer={() => undefined} onConnected={done} onClose={() => {}} />);
+    expect(screen.getByRole("radio", { name: "Serveur Proxmox VE" })).toBeTruthy();
     fill();
     await screen.findByText(FINGERPRINT);
     expect(connect.mock.calls[0]?.[0].accepted_fingerprint).toBeNull();
@@ -289,7 +290,9 @@ describe("CreateDialog", () => {
     render(<CreateDialog server={server} onCreated={done} onClose={() => {}} />);
     await screen.findByText("win.iso");
     fireEvent.change(screen.getByLabelText("Nom"), { target: { value: "win" } });
-    fireEvent.change(screen.getByLabelText("Système invité"), { target: { value: "win11" } });
+    fireEvent.change(screen.getByLabelText("Système d'exploitation invité"), {
+      target: { value: "win11" },
+    });
     fireEvent.change(screen.getByLabelText("Numéro de VM (VMID)"), { target: { value: "300" } });
     fireEvent.change(screen.getByLabelText("Pool"), { target: { value: "lab" } });
     fireEvent.click(screen.getByRole("button", { name: "Créer" }));
@@ -355,7 +358,7 @@ describe("SettingsDialog", () => {
     });
     const saved = vi.fn();
     render(<SettingsDialog remote={{ server, vm: vm() }} onSaved={saved} onClose={() => {}} />);
-    await screen.findByText("Disque scsi0");
+    await screen.findByText("Disque dur scsi0");
     return saved;
   };
 
@@ -377,7 +380,7 @@ describe("SettingsDialog", () => {
     const remove = vi.spyOn(api, "pveRemoveDrive").mockResolvedValue(undefined);
     await open();
     for (const erase of [false, true]) {
-      fireEvent.click(screen.getByText("Disque scsi0"));
+      fireEvent.click(screen.getByText("Disque dur scsi0"));
       const button = screen.getByRole("button", { name: "Retirer" });
       await waitFor(() => expect(button).toHaveProperty("disabled", false));
       fireEvent.click(button);

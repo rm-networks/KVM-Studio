@@ -111,7 +111,7 @@ it("says on one line which networks have no DHCP server", async () => {
   designer();
   expect(await screen.findByText("No DHCP server: lan, dmz.")).toBeTruthy();
   expect(
-    within(screen.getByRole("list", { name: /Consistency/ })).getAllByRole("listitem"),
+    within(screen.getByRole("list", { name: /Lab check/ })).getAllByRole("listitem"),
   ).toHaveLength(1);
 });
 
@@ -132,7 +132,7 @@ it("joins a machine to a network by pulling a cable", async () => {
   const add = vi.spyOn(api, "addNic").mockResolvedValue({} as never);
   designer();
   const port = within(await screen.findByRole("button", { name: /^alone,/ })).getByText(
-    "Drag to join",
+    "Drag to connect",
   ).parentElement as Element;
   const places = placed(MAP);
   const to = places["n:dmz"] ?? { x: 0, y: 0 };
@@ -167,7 +167,7 @@ it("changes the VLAN and the address of a card", async () => {
   const apply = screen.getByRole<HTMLButtonElement>("button", { name: "Apply" });
   expect(apply.disabled).toBe(true);
   fireEvent.change(screen.getByLabelText("VLAN"), { target: { value: "20, 10" } });
-  fireEvent.change(screen.getByLabelText("Address always given by DHCP"), {
+  fireEvent.change(screen.getByLabelText("DHCP reservation"), {
     target: { value: "10.1.0.5" },
   });
   fireEvent.click(apply);
@@ -180,12 +180,12 @@ it("changes the VLAN and the address of a card", async () => {
 it("asks before a card is removed, and says what does not hold together", async () => {
   const remove = vi.spyOn(api, "removeNic").mockResolvedValue(undefined);
   designer();
-  expect(await screen.findByText(/a single card is in VLAN 10/)).toBeTruthy();
+  expect(await screen.findByText(/a single adapter is in VLAN 10/)).toBeTruthy();
   fireEvent.pointerDown(await screen.findByRole("button", { name: /^web, lan/ }));
-  fireEvent.click(await screen.findByRole("button", { name: "Remove the Card" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Remove Network Adapter" }));
   expect(remove).not.toHaveBeenCalled();
   fireEvent.click(
-    (await screen.findAllByRole("button", { name: "Remove the Card" })).at(-1) as Element,
+    (await screen.findAllByRole("button", { name: "Remove Network Adapter" })).at(-1) as Element,
   );
   await waitFor(() => expect(remove).toHaveBeenCalledWith("u-web", nic.mac));
 });

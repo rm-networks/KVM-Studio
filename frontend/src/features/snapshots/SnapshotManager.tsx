@@ -98,7 +98,7 @@ export function SnapshotManager({ vm, onClose }: { vm: VmSummary; onClose: () =>
         onOpenChange={(open) => !open && onClose()}
         title={t("snapshots.title", { name: vm.name })}
         buttons={
-          <button type="button" className="button" onClick={onClose}>
+          <button type="button" className="button button-primary" onClick={onClose}>
             {t("common.close")}
           </button>
         }

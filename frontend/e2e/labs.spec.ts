@@ -50,7 +50,7 @@ test("a lab is imported, then a cable is pulled with the mouse", async ({ page }
   await designer.getByRole("combobox", { name: "Lab" }).selectOption({ label: "Two sites" });
   const router = designer.getByRole("button", { name: "router, Powered off" });
   await expect(router).toBeVisible();
-  await expect(designer.getByText("pc-20 has no network card.")).toBeVisible();
+  await expect(designer.getByText("pc-20 has no network adapter.")).toBeVisible();
 
   const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
     await page.mouse.move(from.x, from.y);
@@ -73,7 +73,7 @@ test("a lab is imported, then a cable is pulled with the mouse", async ({ page }
     { x: lan.x + 60, y: lan.y + 20 },
   );
   await expect(designer.getByRole("button", { name: /^pc-20, lan, / })).toBeAttached();
-  if (vlans) await expect(designer.getByText(/a single card is in VLAN 20/)).toBeVisible();
+  if (vlans) await expect(designer.getByText(/a single adapter is in VLAN 20/)).toBeVisible();
 
   // The tutorial followed: a cable was pulled, but no network was added yet.
   await expect(designer.getByText("Step 1 of 5.")).toBeVisible();
@@ -83,7 +83,7 @@ test("a lab is imported, then a cable is pulled with the mouse", async ({ page }
     await designer.getByRole("button", { name: /^pc-20, lan, / }).focus();
     await designer.getByRole("textbox", { name: "VLAN" }).fill("20");
     await designer.getByRole("button", { name: "Apply" }).click();
-    await expect(designer.getByText(/a single card is in VLAN/)).toBeHidden();
+    await expect(designer.getByText(/a single adapter is in VLAN/)).toBeHidden();
   }
 
   // Moved, and still there once the window is opened again.

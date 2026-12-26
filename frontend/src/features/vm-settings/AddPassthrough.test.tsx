@@ -29,7 +29,7 @@ describe("devices and folders of this computer", () => {
         <AddFolderDialog uuid="u1" onAdded={added} onCancel={() => undefined} />
       </NotificationProvider>,
     );
-    const share = screen.getByRole<HTMLButtonElement>("button", { name: "Partager" });
+    const share = screen.getByRole<HTMLButtonElement>("button", { name: "Ajouter" });
     expect(share.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Dossier de cet ordinateur"), {
       target: { value: "/home/me/Été notes" },

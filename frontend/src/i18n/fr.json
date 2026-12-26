@@ -93,7 +93,7 @@
   },
   "serverFolders": {
     "move": "Ranger dans un dossier",
-    "out": "Sortir du dossier",
+    "out": "Retirer du dossier",
     "empty": "Retirer le dossier"
   },
   "library": {
@@ -837,7 +837,7 @@
     "memory": "Mémoire",
     "processors": "CPU",
     "settings": "Modifier les paramètres de la machine virtuelle",
-    "disk": "Disque ({{name}})",
+    "disk": "Disque dur ({{name}})",
     "sizeUnknown": "Taille inconnue",
     "resources": "{{vcpus}} CPU, {{memory}} de mémoire"
   },
@@ -950,9 +950,9 @@
     "forwardRemove": "Retirer",
     "addBridged": "Ajouter un pont…",
     "bridged": {
-      "title": "Réseau ponté, {{name}}",
+      "title": "Réseau ponté : {{name}}",
       "intro": "Les machines virtuelles rejoignent le même réseau que cet ordinateur : elles reçoivent leur adresse de votre routeur et les autres machines peuvent les joindre.",
-      "card": "Carte réseau de cet ordinateur",
+      "card": "Carte réseau de l'hôte",
       "wireless": "(Wi-Fi : les points d'accès refusent les machines pontées)",
       "unplugged": "(non connectée)",
       "usual": "(utilisée par cet ordinateur)",
@@ -964,15 +964,15 @@
     },
     "stillUsed": "Le réseau « {{name}} » ne peut pas être supprimé : ces machines virtuelles l'utilisent. Changez d'abord le réseau de leur carte.",
     "reservations": {
-      "open": "Réservations…",
-      "title": "Adresses réservées : {{name}}",
+      "open": "Réservations DHCP…",
+      "title": "Réservations DHCP : {{name}}",
       "hint": "Le DHCP donne toujours la même adresse à ces cartes. La machine virtuelle la reçoit à sa prochaine demande, par exemple à son redémarrage.",
       "vm": "Machine virtuelle",
       "mac": "Adresse MAC",
       "ip": "Adresse IP",
       "name": "Nom d'hôte",
       "add": "Nouvelle réservation",
-      "card": "Carte",
+      "card": "Carte réseau",
       "other": "Autre carte",
       "optional": "facultatif",
       "removeOf": "Retirer {{ip}}",
@@ -1188,13 +1188,13 @@
     "memoryNoLimit": "aucune",
     "memoryHint": "Un avis s'affiche une fois quand les machines virtuelles allumées, ici ou ailleurs, occupent plus de mémoire sur l'hôte que cette valeur. C'est la mémoire réellement utilisée qui compte, elle monte à mesure que les invités tournent, pas la mémoire qui leur est attribuée. Rien n'est arrêté ni refusé. Vide : aucun avertissement.",
     "clipboardNotice": "Afficher un bandeau quand le copier-coller est désactivé dans une machine virtuelle",
-    "rendering": "Affichage de la fenêtre",
+    "rendering": "Rendu de la fenêtre",
     "renderingAuto": "Automatique",
-    "renderingSoftware": "Sans la carte graphique",
+    "renderingSoftware": "Logiciel",
     "renderingHint": "À changer si des carrés noirs apparaissent quand quelque chose bouge dans une console.",
     "renderingOpengl": "OpenGL",
     "updates": "Mises à jour",
-    "updatesCheck": "Chercher une nouvelle version une fois par jour",
+    "updatesCheck": "Rechercher les mises à jour une fois par jour",
     "updatesHint": "Lit le numéro de version sur la page du projet sur GitHub. Rien n'est envoyé sur cet ordinateur, et rien ne s'installe tout seul.",
     "tutorials": "Afficher un court tutoriel à la première ouverture d'une fonction récente"
   },
@@ -1232,7 +1232,7 @@
     "failed": "Impossible de créer {{name}}",
     "step": {
       "source": "Installation",
-      "os": "Système invité",
+      "os": "Système d'exploitation invité",
       "name": "Nom et emplacement",
       "disk": "Disque",
       "summary": "Récapitulatif"
@@ -1286,8 +1286,8 @@
     "network": "Cartes réseau",
     "firmware": "Firmware",
     "customize": "Personnaliser le matériel…",
-    "addNic": "Ajouter une carte",
-    "removeNic": "Retirer la carte",
+    "addNic": "Ajouter une carte réseau",
+    "removeNic": "Retirer la carte réseau",
     "startAfter": "Démarrer la machine virtuelle après sa création",
     "stepOf": "Étape {{step}} sur {{count}}",
     "hardware": "Matériel",
@@ -1306,7 +1306,7 @@
     }
   },
   "settings": {
-    "title": "Paramètres de {{name}}",
+    "title": "Paramètres de la machine virtuelle : {{name}}",
     "device": "Périphérique",
     "summary": "Résumé",
     "add": "Ajouter…",
@@ -1329,15 +1329,15 @@
     "disk": "Disque {{bus}} ({{target}})",
     "cdrom": "CD/DVD ({{target}})",
     "nic": "Carte réseau {{index}}",
-    "unplugged": "débranchée",
+    "unplugged": "déconnectée",
     "memoryExact": "Valeur exacte",
     "memoryIntro": "Mémoire allouée à cette machine virtuelle. La valeur doit être un multiple de 4 $t(units.mb).",
     "memoryLabel": "Mémoire de la machine virtuelle",
     "memoryMultiple": "Utilisez un multiple de 4 $t(units.mb).",
     "hostMemory": "Mémoire de l'hôte : {{value}}",
-    "diskTitle": "Disque",
+    "diskTitle": "Disque dur",
     "nicTitle": "Carte réseau",
-    "connected": "Connectée (câble branché)",
+    "connected": "Connectée",
     "network": "Réseau",
     "model": "Modèle",
     "mac": "Adresse MAC :",
@@ -1356,8 +1356,8 @@
   },
   "guestTools": {
     "title": "Installer les outils invités : {{name}}",
-    "family": "Système invité",
-    "insert": "Insérer le CD des outils",
+    "family": "Système d'exploitation invité",
+    "insert": "Insérer le CD des outils invités",
     "eject": "Éjecter le CD",
     "intro": "{{app}} insère un petit CD dans la machine virtuelle. Vous lancez l'installation depuis la VM : rien n'est tapé à votre place.",
     "step": {
@@ -1599,7 +1599,7 @@
     "needsOff": "Éteignez la machine virtuelle pour modifier ces réglages.",
     "nextStart": "La machine virtuelle est allumée : ce changement s'applique à son prochain démarrage.",
     "name": "Nom",
-    "os": "Système invité",
+    "os": "Système d'exploitation invité",
     "osHint": "Sert aux valeurs que {{app}} propose ; le matériel n'est pas modifié.",
     "video": "Carte graphique",
     "videoModel": {
@@ -1666,7 +1666,7 @@
     "failed": "Impossible d'agir sur les machines virtuelles"
   },
   "snapshots": {
-    "title": "Instantanés de {{name}}",
+    "title": "Gestionnaire d'instantanés : {{name}}",
     "list": "Instantanés",
     "youAreHere": "Vous êtes ici",
     "none": "Aucun instantané pour l'instant.",
@@ -1682,7 +1682,7 @@
     "confirmRevert": "Restaurer {{name}} à l'instantané {{snapshot}} ? Tout ce qui a changé depuis, sur ses disques et dans sa mémoire, est perdu.",
     "confirmDelete": "Supprimer l'instantané {{snapshot}} ? L'état qu'il contient ne pourra plus être restauré ; les autres instantanés restent.",
     "defaultName": "Snapshot-{{n}}",
-    "takeTitle": "Prendre un instantané de {{name}}",
+    "takeTitle": "Prendre un instantané : {{name}}",
     "takeButton": "Prendre l'instantané",
     "name": "Nom",
     "description": "Description",
@@ -1935,8 +1935,8 @@
     "createTitle": "Nouvelle machine virtuelle sur {{host}}",
     "create": "Créer",
     "creating": "Création…",
-    "system": "Système invité",
-    "iso": "Image du disque d'installation",
+    "system": "Système d'exploitation invité",
+    "iso": "Image ISO",
     "noIso": "Aucune",
     "diskSize": "Taille du disque ($t(units.gb))",
     "uefi": "Micrologiciel UEFI",
@@ -1949,8 +1949,8 @@
       "win7": "Windows 7, Server 2008 R2",
       "other": "Autre"
     },
-    "settingsTitle": "Paramètres de {{name}}",
-    "disk": "Disque {{key}}",
+    "settingsTitle": "Paramètres de la machine virtuelle : {{name}}",
+    "disk": "Disque dur {{key}}",
     "networkCard": "Carte réseau {{index}}",
     "firmware": "Micrologiciel",
     "clone": "Cloner",
@@ -2086,7 +2086,7 @@
     "waiting": "En attente du prochain démarrage : {{what}}",
     "newSize": "Taille ($t(units.gb))",
     "grow": "Agrandir",
-    "attach": "Rebrancher",
+    "attach": "Rattacher",
     "removeTitle": "Retirer {{name}}",
     "removeConfirm": "Retirer {{name}} de la machine virtuelle ?",
     "eraseConfirm": "Effacer {{name}} et toutes ses données ? C'est définitif.",
@@ -2097,7 +2097,7 @@
     "snapshotDeleted": "Instantané {{name}} supprimé",
     "versionValue": "Proxmox VE {{version}}",
     "displayHint": "Avec VirtIO-GPU, le pointeur suit la souris sans délai (Linux, ou Windows avec les pilotes virtio).",
-    "kind": "Type",
+    "kind": "Serveur Proxmox VE",
     "transfer": "Copier vers un autre serveur…",
     "transferIntro": "La copie passe par cet ordinateur. La machine virtuelle reste sur son serveur.",
     "intro": "Utilisez les machines virtuelles de ce serveur depuis ici.",
@@ -2166,9 +2166,9 @@
       "RemoveAllSnapshots": "Supprimer tous les instantanés",
       "Rename": "Renommer"
     },
-    "migrate": "Déplacer vers un autre nœud…",
-    "migrateTitle": "Déplacer {{name}} vers un autre nœud",
-    "migrateButton": "Déplacer",
+    "migrate": "Migrer…",
+    "migrateTitle": "Migrer {{name}}",
+    "migrateButton": "Migrer",
     "migrateNode": "Nœud",
     "migrateStorage": "Disques",
     "migrateSame": "Dans les stockages du même nom",
@@ -2178,10 +2178,10 @@
     "migrateHeld": "Elle ne peut pas partir tant qu'elle utilise ce qui n'existe que sur ce nœud : {{what}}.",
     "migrateMissing": "{{node}} n'a pas ces stockages : {{storages}}.",
     "migrateCopied": "{{size}} de disques sont copiés d'un nœud à l'autre.",
-    "migrateTask": "Déplacement de {{name}} vers {{node}}",
+    "migrateTask": "Migration de {{name}} vers {{node}}",
     "migrateDone": "{{name}} est maintenant sur {{node}}",
     "content": {
-      "iso": "Image CD/DVD",
+      "iso": "Image ISO",
       "import": "Image de disque",
       "vztmpl": "Modèle de conteneur",
       "file": "Fichier"
@@ -2191,10 +2191,11 @@
     "storageOf": "Stockage de {{name}}",
     "noStorageFor": "Aucun stockage ne l'accepte ({{content}}).",
     "dropInWindow": "Un navigateur ne dit pas où sont les fichiers déposés. Utilisez la fenêtre de {{app}}, ou Envoyer depuis cet ordinateur dans l'onglet Fichiers du serveur.",
-    "dropHint": "Vous pouvez aussi déposer ou coller des fichiers sur cette page : images CD/DVD, images de disque (OVA, QCOW2, VMDK, RAW) et modèles de conteneur."
+    "dropHint": "Vous pouvez aussi déposer ou coller des fichiers sur cette page : images CD/DVD, images de disque (OVA, QCOW2, VMDK, RAW) et modèles de conteneur.",
+    "fileKind": "Type"
   },
   "guestFiles": {
-    "title": "Copier des fichiers, {{name}}",
+    "title": "Copier des fichiers : {{name}}",
     "send": "De cet ordinateur vers la machine virtuelle",
     "fetch": "De la machine virtuelle vers cet ordinateur",
     "folder": "Dossier de cet ordinateur",
@@ -2311,7 +2312,7 @@
         "import": "Machine virtuelle importée",
         "given": "Copiée vers un autre ordinateur",
         "taken": "Reçue d'un autre ordinateur",
-        "migrate": "Machine virtuelle déplacée vers un autre nœud"
+        "migrate": "Machine virtuelle migrée"
       },
       "snapshot": {
         "take": "Instantané pris",
@@ -2387,7 +2388,7 @@
       "peer_download": "Copie depuis un autre ordinateur",
       "peer_upload": "Copie vers un autre ordinateur",
       "handover": "Copie entre ordinateurs",
-      "pve_migrate": "Déplacement vers un autre nœud",
+      "pve_migrate": "Migration",
       "script": "Script",
       "update": "Mise à jour",
       "diagnostics": "Vérification des disques",
@@ -2408,7 +2409,7 @@
     "disks": "Disques",
     "disk": "{{name}} ({{size}}, {{capacity}} pour le système)",
     "nic": "Carte réseau {{n}}",
-    "noCard": "Aucune carte",
+    "noCard": "Aucune carte réseau",
     "was": "était sur {{network}}",
     "ignored": "Sans équivalent ici, laissé de côté : {{devices}}.",
     "hint": "Le fichier est seulement lu. SATA convient à un système venu d'un autre hyperviseur : aucun pilote à ajouter.",
@@ -2422,8 +2423,8 @@
     "backupHint": "Cette sauvegarde de {{app}} ramène la machine telle qu'elle était, réglages UEFI et TPM compris. Le fichier est seulement lu."
   },
   "lab": {
-    "start": "Démarrer les machines",
-    "stop": "Éteindre les machines",
+    "start": "Tout démarrer",
+    "stop": "Tout arrêter",
     "order": "Ordre de démarrage…",
     "title": "Ordre de démarrage : {{name}}",
     "hint": "Les machines de rang 1 démarrent d'abord, puis celles de rang 2 et ainsi de suite. L'arrêt suit l'ordre inverse. La pause laisse à une machine le temps de démarrer avant le rang suivant.",
@@ -2441,7 +2442,7 @@
     "stopConfirm": "Éteindre"
   },
   "backups": {
-    "title": "Sauvegardes de {{name}}",
+    "title": "Sauvegardes : {{name}}",
     "settings": "Réglages",
     "folder": "Dossier",
     "noFolder": "Aucun dossier choisi",
@@ -2483,7 +2484,7 @@
     "permissions": "Permissions",
     "newPool": "Nouveau pool…",
     "newUser": "Nouvel utilisateur…",
-    "newPermission": "Donner un rôle…",
+    "newPermission": "Ajouter une permission…",
     "comment": "Commentaire",
     "user": "Utilisateur",
     "path": "Sur",
@@ -2500,18 +2501,18 @@
     "remove": {
       "pool": "Supprimer le pool",
       "user": "Supprimer l'utilisateur",
-      "permission": "Retirer le rôle"
+      "permission": "Retirer la permission"
     },
     "removeConfirm": {
       "pool": "Supprimer le pool {{name}} de {{host}} ? Aucune machine virtuelle n'est supprimée.",
       "user": "Supprimer l'utilisateur {{name}} de {{host}} ? Ses permissions et ses jetons d'API partent avec lui.",
-      "permission": "Retirer ce rôle sur {{host}} : {{name}} ?"
+      "permission": "Retirer cette permission sur {{host}} : {{name}} ?"
     }
   },
   "folders": {
     "title": "Dossier partagé",
-    "add": "Partager un dossier",
-    "share": "Partager",
+    "add": "Ajouter un dossier partagé",
+    "share": "Ajouter",
     "intro": "La machine virtuelle lit et écrit dans ce dossier de l'ordinateur, sans passer par le réseau.",
     "path": "Dossier de cet ordinateur",
     "name": "Nom dans la machine virtuelle",
@@ -2525,11 +2526,11 @@
   },
   "pci": {
     "title": "Périphérique PCI",
-    "add": "Donner un périphérique PCI",
+    "add": "Ajouter un périphérique PCI",
     "intro": "La machine virtuelle utilise le périphérique directement, avec son propre pilote. Cet ordinateur ne peut plus s'en servir pendant qu'elle tourne.",
     "hint": "Les périphériques affichés ensemble ne sont pas isolés les uns des autres : ils vont ensemble.",
     "inUse": "Utilisé par cet ordinateur : {{by}}",
-    "inVms": "Donné à : {{names}}",
+    "inVms": "Attribué à : {{names}}",
     "use": {
       "screen": "écran de cet ordinateur",
       "system": "partie de l'ordinateur lui-même",
@@ -2857,8 +2858,8 @@
     "start": "Démarrer le labo",
     "stop": "Arrêter le labo",
     "chooseFolder": "Choisissez d'abord un dossier de la bibliothèque : un labo est un dossier.",
-    "pull": "Glissez pour relier",
-    "hint": "Glissez un réseau sur le schéma, puis tirez depuis le point d'une machine virtuelle jusqu'à un réseau pour les relier. Choisissez une boîte ou un câble pour le modifier.",
+    "pull": "Glissez pour connecter",
+    "hint": "Glissez un réseau sur le schéma, puis tirez depuis le point sous une machine virtuelle jusqu'à un réseau pour les connecter. Sélectionnez une boîte ou un câble pour le modifier.",
     "kind": {
       "nat": "NAT",
       "host_only": "Privé hôte",
@@ -2882,17 +2883,17 @@
     "editNetwork": "Réglages du réseau…",
     "startNetwork": "Démarrer le réseau",
     "stopNetwork": "Arrêter le réseau",
-    "stillJoined": "Des machines virtuelles y sont encore reliées.",
+    "stillJoined": "Des machines virtuelles y sont encore connectées.",
     "openVm": "Ouvrir",
-    "connectTo": "Relier à",
+    "connectTo": "Réseau",
     "addCard": "Ajouter une carte réseau",
-    "cardOf": "Carte de {{name}}",
-    "reserved": "Adresse toujours donnée par le DHCP",
-    "anyAddress": "N'importe laquelle",
-    "plugged": "Câble branché",
-    "removeCard": "Retirer la carte",
-    "confirmRemoveCard": "Retirer cette carte de « {{name}} » du réseau {{network}} ? Son adresse et sa place dans le système de la machine sont perdues.",
-    "checkTitle": "Cohérence du labo",
+    "cardOf": "Carte réseau : {{name}}",
+    "reserved": "Réservation DHCP",
+    "anyAddress": "Aucune",
+    "plugged": "Connectée",
+    "removeCard": "Retirer la carte réseau",
+    "confirmRemoveCard": "Retirer cette carte réseau de « {{name}} » du réseau {{network}} ? Son adresse et sa place dans le système invité sont perdues.",
+    "checkTitle": "Vérification du labo",
     "check": {
       "fine": "Les réseaux de ce labo se tiennent.",
       "vm_alone": "{{about}} n'a pas de carte réseau.",
@@ -2938,7 +2939,7 @@
       "subnet": "Adresses déjà utilisées par {{detail}} : choisissez un réseau",
       "bridged": "Votre réseau ponté {{name}}",
       "no_bridged": "Pas de réseau ponté ici : choisissez un réseau",
-      "join": "Relié à {{name}}",
+      "join": "Connecté à {{name}}",
       "not_here": "Indisponible ici (VLAN ou réseau routé) : choisissez un réseau"
     },
     "total": "{{memory}} de mémoire si toutes tournent, et jusqu'à {{disk}} Go de disque.",
@@ -2973,7 +2974,7 @@
       "title": "Dessiner un laboratoire réseau",
       "about": "Ajouter des réseaux, y relier les machines virtuelles, vérifier l'ensemble et le démarrer.",
       "network": "Faites glisser un de ces réseaux sur le dessin, ou cliquez dessus.",
-      "cable": "Tirez depuis le point d'une machine virtuelle jusqu'à un réseau : elle y reçoit une carte réseau.",
+      "cable": "Tirez depuis le point sous une machine virtuelle jusqu'à un réseau : elle y reçoit une carte réseau.",
       "change": "Cliquez sur une boîte ou un câble : ses réglages apparaissent à droite.",
       "check": "Ce qui n'est pas cohérent est signalé ici, au fur et à mesure.",
       "start": "Gardez les machines virtuelles d'un laboratoire dans un même dossier de la bibliothèque : elles démarrent et s'arrêtent ensemble, dans l'ordre."
