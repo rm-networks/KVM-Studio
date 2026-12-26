@@ -71,6 +71,8 @@ class Machine:
     video: str = "bochs"
     serial: bool = False
     nvram: str | None = None  # None: BIOS
+    secure_boot: bool = False
+    tpm: str | None = None  # the file that keeps its state
     disks: list[Disk] = field(default_factory=list)
     nics: list[Card] = field(default_factory=list)
     # Boot order: (kind, id) of the enabled devices.

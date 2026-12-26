@@ -17,6 +17,8 @@ FIRMWARE = [
     Path("/usr/share/edk2/ovmf/OVMF_CODE.fd"),
     Path("/usr/share/OVMF/OVMF_CODE_4M.fd"),
 ]
+# Fedora only.
+SECURE = Path("/usr/share/edk2/ovmf")
 
 
 class FakeSystem:
@@ -83,7 +85,13 @@ def programs() -> Programs:
     if sys.platform == "win32":
         return find_programs()
     qemu, qemu_img = shutil.which("qemu-system-x86_64"), shutil.which("qemu-img")
-    return Programs(Path(str(qemu)), Path(str(qemu_img)), next(f for f in FIRMWARE if f.exists()))
+    return Programs(
+        Path(str(qemu)),
+        Path(str(qemu_img)),
+        next((f for f in FIRMWARE if f.exists()), FIRMWARE[0]),
+        SECURE / "OVMF.qemuvars.fd",
+        SECURE / "vars.secboot.json",
+    )
 
 
 def open_backend(folder: Path, system: FakeSystem | None = None) -> WindowsBackend:

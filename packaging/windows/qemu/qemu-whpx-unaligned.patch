@@ -1,0 +1,17 @@
+--- a/accel/whpx/whpx-common.c
++++ b/accel/whpx/whpx-common.c
+@@ -308,8 +308,12 @@
+ 
+     if (!QEMU_IS_ALIGNED(size, page_size) ||
+         !QEMU_IS_ALIGNED(gva, page_size)) {
+-        /* Not page aligned, so we can not map as RAM */
+-        add = false;
++        /*
++         * Not page aligned: never mapped as RAM, so there is nothing to
++         * unmap either, and WHvUnmapGpaRange refuses such a range. The
++         * accesses exit and are emulated. The TPM has regions like this.
++         */
++        return;
+     }
+ 
+     if (!add) {

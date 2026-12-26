@@ -1,0 +1,39 @@
+diff --git a/src/tpm2/TpmProfile_Common.h b/src/tpm2/TpmProfile_Common.h
+index 15fb8f6..b50ffb7 100644
+--- a/src/tpm2/TpmProfile_Common.h
++++ b/src/tpm2/TpmProfile_Common.h
+@@ -104,7 +104,7 @@
+  #if _BYTE_ORDER == _BIG_ENDIAN
+   #define  BIG_ENDIAN_TPM       YES
+  #endif
+-#elif defined __APPLE__
++#elif defined __APPLE__ || defined _WIN32
+  #define  BIG_ENDIAN_TPM       NO
+ #else
+  #error Unsupported OS
+diff --git a/src/tpm2/crypto/openssl/tpm_radix.h b/src/tpm2/crypto/openssl/tpm_radix.h
+index 047a13a..726301b 100644
+--- a/src/tpm2/crypto/openssl/tpm_radix.h
++++ b/src/tpm2/crypto/openssl/tpm_radix.h
+@@ -67,7 +67,7 @@
+ # ifdef THIRTY_TWO_BIT
+ #  define RADIX_BITS                     32
+ # endif
+-# ifdef SIXTY_FOUR_BIT_LONG
++# if defined(SIXTY_FOUR_BIT_LONG) || defined(SIXTY_FOUR_BIT) /* Windows */
+ #  define RADIX_BITS                     64
+ # endif
+ # ifndef RADIX_BITS
+diff --git a/src/tpm2/simulator_sysheaders.h b/src/tpm2/simulator_sysheaders.h
+index 1b2064c..0bf33f2 100644
+--- a/src/tpm2/simulator_sysheaders.h
++++ b/src/tpm2/simulator_sysheaders.h
+@@ -87,7 +87,7 @@
+ #  pragma warning(pop)
+ #endif
+ typedef int socklen_t;
+-#elif defined(__unix__) || defined(__APPLE__)
++#elif defined(__unix__) || defined(__APPLE__) || defined(_WIN32)
+ #  include <unistd.h>
+ #  include <errno.h>
+ #  include <netinet/in.h>

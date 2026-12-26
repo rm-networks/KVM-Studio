@@ -25,10 +25,22 @@ from typing import Any
 from websockets.sync.client import ClientConnection, connect
 
 from kvmstudio.auth.token import new_token
+from kvmstudio.backend.windows.programs import find_programs
 from kvmstudio.shell.backend_process import BackendProcess
 
 ALPINE = "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86_64/alpine-virt-3.25.1-x86_64.iso"
 ALPINE_SHA256 = "898a1dbca84095f8d154feb34c190d2e7d0c158057bf4013b41b666212d57352"
+# Asks the TPM for eight random bytes, without the driver this small Linux has not.
+# The answer says its length: 20 bytes, or 10 when it is only an error.
+ASK_TPM = r"""cat > tpm.py << EOT
+import ctypes, mmap, os, time
+m = mmap.mmap(os.open('/dev/mem', os.O_RDWR | os.O_SYNC), 4096, offset=0xFED40000)
+r = lambda at: ctypes.c_uint32.from_buffer(m, at)
+r(8).value = 1; r(0x40).value = 1
+for at, word in ((0x80, 0x180), (0x84, 0xC00), (0x88, 0x08007B01), (0x4C, 1)): r(at).value = word
+time.sleep(1); print('TPM answers', r(0x84).value >> 8)
+EOT
+apk add -q --no-cache -X http://dl-cdn.alpinelinux.org/alpine/v3.25/main python3; python3 tpm.py"""
 # Emulated, a guest takes several minutes to start.
 BOOT_SECONDS = 600
 
@@ -155,7 +167,7 @@ def virtual_machine(server: Server, folder: Path) -> None:
     step(f"networks: {server.ask('POST', '/setup/networks')}")
     vm = {
         "name": "Été 1", "profile": "firewall", "disk_gib": 4, "disk_bus": "virtio",
-        "memory_mib": 512, "vcpus": 2, "uefi": True, "iso": str(image),
+        "memory_mib": 512, "vcpus": 4, "threads": 2, "uefi": True, "tpm": True, "iso": str(image),
         "nics": [{"network": "kvmnet8", "model": "virtio"}],
     }  # fmt: skip
     uuid = server.ask("POST", "/vms", vm)["uuid"]
@@ -168,6 +180,14 @@ def virtual_machine(server: Server, folder: Path) -> None:
     print(said)
     if "192.168.108." not in said or "Example Domain" not in said:
         raise SystemExit("no network in the guest")
+    said = guest.run("ls /sys/firmware/acpi/tables; nproc")
+    print(said, guest.run("cat /sys/devices/system/cpu/cpu0/topology/thread_siblings_list"))
+    if "TPM2" not in said or "4" not in said:
+        raise SystemExit("no TPM, or not all the CPUs, in the guest")
+    said = guest.run(ASK_TPM)
+    print(said)
+    if "TPM answers 20" not in said:
+        raise SystemExit("the TPM does not work in the guest")
     guest.run("echo first-text | dd of=/dev/vda conv=sync,fsync")
     guest.off()
     step("snapshot, change, clone, go back")
@@ -183,6 +203,20 @@ def virtual_machine(server: Server, folder: Path) -> None:
             raise SystemExit(f"the disk does not hold {text}")
         guest.off()
         print(server.ask("DELETE", f"/vms/{which}?files=true"))
+    step("Secure Boot")
+    uuid = server.ask("POST", "/vms", {**vm, "name": "Secure", "secure_boot": True})["uuid"]
+    server.ask("POST", f"/vms/{uuid}/power/start")
+    [variables] = (folder / "KVM-Studio" / "VM").rglob("*_VARS*")
+    empty = find_programs().secure_variables.read_bytes()
+    deadline = time.monotonic() + 120
+    while variables.read_bytes() == empty:  # the firmware writes to them as it starts
+        if time.monotonic() > deadline:
+            raise SystemExit("the firmware of Secure Boot does not start")
+        time.sleep(1)
+    if server.state(uuid) != "running":
+        raise SystemExit("the VM with Secure Boot stopped")
+    server.ask("POST", f"/vms/{uuid}/power/poweroff")
+    server.ask("DELETE", f"/vms/{uuid}?files=true")
     left = [str(f) for f in (folder / "KVM-Studio" / "VM").rglob("*")]
     if left or server.ask("GET", "/vms"):
         raise SystemExit(f"left behind: {left}")

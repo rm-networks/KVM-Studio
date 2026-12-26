@@ -52,8 +52,7 @@ def used_elsewhere(
                 if chain := storage.backing_files(Path(disk.path), disk.format):
                     used.update(chain)
             used.update(str(resolve(p)) for p in disk.backing_paths)
-        if other.nvram:
-            used.add(str(resolve(other.nvram)))
+        used.update(str(resolve(f)) for f in (other.nvram, other.tpm) if f)
     # Images inside the library that are not ours may be overlays of our files.
     root = library_root(config)
     if root is not None and root.is_dir():
@@ -116,9 +115,10 @@ def plan_files(
             for backing in chain:
                 keep(str(resolve(backing)), "backing")
 
-    nvram = record.nvram
-    if nvram:
-        path = str(resolve(nvram))
+    for file in (record.nvram, record.tpm):
+        if not file:
+            continue
+        path = str(resolve(file))
         if not in_library(path, config):
             keep(path, "no_library" if not has_library else "outside_library")
         elif path in used:

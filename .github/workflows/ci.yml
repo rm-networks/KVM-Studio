@@ -272,9 +272,37 @@ jobs:
           test ! -e /etc/kvm-studio
           test ! -e /var/lib/kvm-studio
 
+  windows-qemu:
+    # QEMU for Windows with a TPM, built from its sources; again only when its folder changes.
+    runs-on: ubuntu-latest
+    container: fedora@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e # fedora:44
+    timeout-minutes: 90
+    steps:
+      - name: Install what the actions need
+        run: dnf install -y --setopt=install_weak_deps=False git tar zstd
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        id: built
+        with:
+          path: build/qemu
+          key: windows-qemu-${{ hashFiles('packaging/windows/qemu/**') }}
+
+      - name: Build
+        if: steps.built.outputs.cache-hit != 'true'
+        run: packaging/windows/qemu/build.sh build/qemu
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-qemu
+          path: build/qemu
+          retention-days: 7
+
   windows:
     # The backend against real QEMU processes, then the installer: built,
     # installed, used and removed.
+    needs: windows-qemu
     runs-on: windows-2025
     env:
       INNO_VERSION: 7.1.1
@@ -307,6 +335,11 @@ jobs:
           Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/is-$($env:INNO_VERSION -replace '\.', '_')/innosetup-$env:INNO_VERSION-x64.exe" -OutFile $setup
           if ((Get-FileHash $setup).Hash -ne $env:INNO_SHA256) { throw "not the expected Inno Setup" }
           Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: windows-qemu
+          path: build/qemu
 
       - name: Build the installer
         run: python packaging/windows/build.py --installer

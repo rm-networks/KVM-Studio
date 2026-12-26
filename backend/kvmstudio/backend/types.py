@@ -93,6 +93,8 @@ class VmFiles:
     nvram: str | None
     # KVM Studio's own fields kept with the VM (folder, profile, library...).
     metadata: dict[str, str]
+    # State of the TPM, where it is a file of the VM like the others.
+    tpm: str | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)

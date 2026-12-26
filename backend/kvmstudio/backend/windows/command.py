@@ -77,6 +77,8 @@ class Engine:
     accelerator: str  # "whpx", "tcg", or "kvm" for the tests on Linux
     cpu: str
     firmware: Path
+    secure_firmware: Path
+    secure_variables: Path
 
 
 def node_name(target: str) -> str:
@@ -201,7 +203,14 @@ def build(machine: Machine, engine: Engine, sockets: Sockets) -> list[str]:
     b.add("-action", _actions(machine))
     b.add("-boot", f"menu={'on' if machine.boot_menu else 'off'},splash-time=3000,strict=on")
 
-    if machine.nvram is not None:
+    if machine.nvram is not None and machine.secure_boot:
+        b.json("-blockdev", {"driver": "raw", "node-name": "firmware", "read-only": True,
+               "file": {"driver": "file", "filename": str(engine.secure_firmware)}})  # fmt: skip
+        b.add("-machine", "pflash0=firmware")
+        # The guest asks QEMU to change a variable, and QEMU checks the signature:
+        # the firmware could not do it alone without a mode Windows does not offer.
+        b.json("-device", {"driver": "uefi-vars-x64", "jsonfile": machine.nvram})
+    elif machine.nvram is not None:
         for node in (
             {"driver": "raw", "node-name": "firmware", "read-only": True,
              "file": {"driver": "file", "filename": str(engine.firmware)}},
@@ -210,6 +219,10 @@ def build(machine: Machine, engine: Engine, sockets: Sockets) -> list[str]:
         ):  # fmt: skip
             b.json("-blockdev", node)
         b.add("-machine", f"pflash0=firmware,pflash1={VARIABLES}")
+
+    if machine.tpm is not None:
+        b.add("-tpmdev", f"libtpms,id=tpm,path={machine.tpm.replace(',', ',,')}")
+        b.json("-device", {"driver": "tpm-crb", "tpmdev": "tpm"})
 
     ranks = {ident: rank for rank, ident in enumerate(machine.boot, 1)}
     if any(d.bus == "scsi" for d in machine.disks):

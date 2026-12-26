@@ -118,8 +118,16 @@ class WindowsBackend:
         def engine() -> Engine:
             accelerator = system.accelerator()
             if accelerator is None:
-                return Engine("tcg", "max", programs.firmware)
-            return Engine(accelerator, cpu or HOST_CPU, programs.firmware)
+                accelerator, model = "tcg", "max"
+            else:
+                model = cpu or HOST_CPU
+            return Engine(
+                accelerator,
+                model,
+                programs.firmware,
+                programs.secure_firmware,
+                programs.secure_variables,
+            )
 
         def subnets() -> list[tuple[str, ipaddress.IPv4Network]]:
             return [(name, interface.network) for name, interface in system.addresses()]
@@ -139,7 +147,7 @@ class WindowsBackend:
         store.on_change = self._changed
         self._networks = networks
         self.store = store
-        self.host = Host(system, runtime, version)
+        self.host = Host(system, runtime, version, secure=programs.secure_firmware.is_file())
         self.vms = Vms(store, runtime)
         self.storage = Storage()
         self.creation = Creation(

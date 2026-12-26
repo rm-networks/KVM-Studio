@@ -65,7 +65,7 @@ class Lab:
         self.runtime.subscribe(self.heard)
 
     def open(self) -> Runtime:
-        engine = Engine("tcg", "max", Path("/nowhere.fd"))
+        engine = Engine("tcg", "max", Path("/nowhere.fd"), Path("/secure.fd"), Path("/secure.json"))
         (self.folder / "r").mkdir(exist_ok=True)
         return Runtime(self.store, self.folder / "r", str(QEMU), lambda: engine, self.wires)
 

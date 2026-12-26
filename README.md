@@ -135,7 +135,7 @@ Other distributions: a Flatpak drives the libvirt of the computer, with fewer fu
 the packages above ([docs/INSTALL.md](docs/INSTALL.md#flatpak)).
 
 Windows: run `kvm-studio-<version>-x64-setup.exe`. A few features do not exist
-there (TPM and Secure Boot, USB devices, snapshots of the memory):
+there (USB devices, snapshots of the memory):
 [docs/WINDOWS.md](docs/WINDOWS.md) lists them.
 
 Details, removal and building from the sources: [docs/INSTALL.md](docs/INSTALL.md).

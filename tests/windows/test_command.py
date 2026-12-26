@@ -19,7 +19,7 @@ from kvmstudio.backend.windows.store import Card, Disk, Machine, Store
 
 QEMU = shutil.which("qemu-system-x86_64")
 needs_qemu = pytest.mark.skipif(QEMU is None, reason="QEMU is not installed")
-ENGINE = Engine("tcg", "max", Path("/firmware.fd"))
+ENGINE = Engine("tcg", "max", Path("/firmware.fd"), Path("/secure.fd"), Path("/secure.json"))
 
 
 def machine(**values: object) -> Machine:
@@ -152,3 +152,14 @@ def test_a_broken_file_does_not_hide_the_others(tmp_path: Path) -> None:
     store.add(vm)
     (tmp_path / "broken.json").write_text("{")
     assert [m.uuid for m in store.all()] == [vm.uuid]
+
+
+def test_secure_boot_leaves_the_variables_to_qemu(tmp_path: Path) -> None:
+    vm = machine(nvram="/vm/a_VARS.json", secure_boot=True, tpm="/vm/a,b_TPM.bin")
+    args = command.build(vm, ENGINE, Sockets(tmp_path, vm.uuid))
+    assert blockdevs(args)["firmware"]["file"]["filename"] == "/secure.fd"  # type: ignore[index]
+    assert "pflash0=firmware" in args
+    devices = [json.loads(args[i + 1]) for i, a in enumerate(args) if a == "-device"]
+    assert {"driver": "uefi-vars-x64", "jsonfile": "/vm/a_VARS.json"} in devices
+    assert {"driver": "tpm-crb", "tpmdev": "tpm"} in devices
+    assert args[args.index("-tpmdev") + 1] == "libtpms,id=tpm,path=/vm/a,,b_TPM.bin"

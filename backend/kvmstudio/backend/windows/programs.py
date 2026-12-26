@@ -20,6 +20,9 @@ class Programs:
     qemu: Path
     qemu_img: Path
     firmware: Path
+    # For Secure Boot: another build, whose variables QEMU guards, and their first content.
+    secure_firmware: Path
+    secure_variables: Path
 
 
 def _folders() -> list[Path]:
@@ -35,6 +38,8 @@ def find_programs() -> Programs:
             folder / f"qemu-system-x86_64{SUFFIX}",
             folder / f"qemu-img{SUFFIX}",
             folder / "share" / "edk2-x86_64-code.fd",
+            folder / "share" / "edk2-x86_64-secure-vars.fd",
+            folder / "share" / "edk2-x86_64-secure-vars.json",
         )
         if found.qemu.is_file() and found.qemu_img.is_file():
             return found

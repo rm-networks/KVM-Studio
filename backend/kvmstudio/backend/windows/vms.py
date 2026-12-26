@@ -10,6 +10,7 @@ from ...paths import rebased, resolve
 from ..common import qemu_img
 from ..errors import BackendError, Conflict, Unsupported
 from ..types import CloseAction, DirectBoot, DiskRef, DomainSummary, PowerAction, VmFiles, VmRecord
+from . import kept_state
 from .runtime import Runtime
 from .store import Disk, Machine, Store
 
@@ -60,6 +61,7 @@ class Vms:
             active=self._runtime.active(machine.uuid),
             disks=tuple(disk_ref(d) for d in seen.disks),
             nvram=seen.nvram,
+            tpm=seen.tpm,
             metadata=dict(machine.metadata),
             summary=self._summary(machine),
             notes=machine.notes,
@@ -95,6 +97,8 @@ class Vms:
                 disk.backing = [(rebased(p, old_dir, new_dir), fmt) for p, fmt in disk.backing]
             if machine.nvram:
                 machine.nvram = rebased(machine.nvram, old_dir, new_dir)
+            if machine.tpm:
+                machine.tpm = rebased(machine.tpm, old_dir, new_dir)
 
     def repoint_disks(self, uuid: str, moves: Mapping[str, str]) -> None:
         with self._store.edit(uuid) as machine:
@@ -116,9 +120,8 @@ class Vms:
             raise Conflict("libvirt.invalid_state", "The virtual machine is running")
         self._store.remove(uuid)
         self._runtime.forget(uuid)
-        if delete_nvram and machine.nvram:
-            with contextlib.suppress(OSError):
-                Path(machine.nvram).unlink()
+        if delete_nvram:
+            kept_state.remove(machine)
 
     def snapshot_count(self, uuid: str) -> int:
         return len(self._store.get(uuid).snapshots)
@@ -135,33 +138,16 @@ class Vms:
         return sorted(clones)
 
     def firmware_variables(self, uuid: str, dest: Path) -> bool | None:
-        nvram = self._store.get(uuid).nvram
-        if nvram is None or not Path(nvram).exists():
-            return None
-        try:
-            qemu_img.convert(Path(nvram), "qcow2", dest, "raw")
-        except (qemu_img.QemuImgError, OSError):
-            return False
-        return True
+        return kept_state.export_variables(self._store.get(uuid), dest)
 
     def set_firmware_variables(self, uuid: str, source: Path) -> bool:
-        from .firmware import SIZE
-
-        nvram = self._store.get(uuid).nvram
-        # Another size belongs to another build of the firmware, which would refuse it.
-        if nvram is None or source.stat().st_size != SIZE:
-            return False
-        try:
-            qemu_img.convert(source, "raw", Path(nvram), "qcow2")
-        except (qemu_img.QemuImgError, OSError):
-            return False
-        return True
+        return kept_state.import_variables(self._store.get(uuid), source)
 
     def tpm_state(self, uuid: str, dest: Path) -> bool | None:
-        return None  # no VM has a TPM here
+        return kept_state.export_tpm(self._store.get(uuid), dest)
 
     def set_tpm_state(self, uuid: str, source: Path) -> bool:
-        return False
+        return kept_state.import_tpm(self._store.get(uuid), source)
 
     def set_template(self, uuid: str, template: bool) -> None:
         not_running(self._runtime, uuid)

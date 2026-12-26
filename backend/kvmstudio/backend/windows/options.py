@@ -6,9 +6,10 @@ import os
 import threading
 from pathlib import Path
 
-from ..errors import Conflict, Invalid, Unsupported
+from ..errors import Conflict, Invalid
 from ..profiles import PROFILES
 from ..types import BootDevice, BootKind, Options, OptionsChange
+from . import kept_state
 from .runtime import Runtime
 from .store import Machine, Store
 
@@ -60,8 +61,8 @@ class OptionsOf:
             on_reboot=machine.on_reboot,
             on_crash=machine.on_crash,
             firmware="uefi" if machine.nvram is not None else "bios",
-            secure_boot=False,
-            tpm=False,
+            secure_boot=machine.secure_boot,
+            tpm=machine.tpm is not None,
             boot_menu=machine.boot_menu,
             boot=boot_devices(machine),
             clipboard=machine.clipboard,
@@ -71,24 +72,32 @@ class OptionsOf:
 
     def update(self, uuid: str, change: OptionsChange) -> bool:
         now = self.get(uuid)
-        if change.secure_boot or change.tpm:
-            raise Unsupported("vm.no_secure_boot", "Secure Boot and TPM are not available here")
         if change.profile is not None and change.profile not in PROFILES:
             raise Invalid("options.unknown_profile", "Unknown guest system")
         firmware = change.firmware or now.firmware
+        secure = change.secure_boot if change.secure_boot is not None else now.secure_boot
+        secure = secure and firmware == "uefi"
+        variables_change = (firmware, secure) != (now.firmware, now.secure_boot)
+        tpm = change.tpm if change.tpm is not None else now.tpm
         video = change.video or now.video
-        if firmware != now.firmware or video != now.video:
+        if variables_change or tpm != now.tpm or video != now.video:
             if now.active:
                 raise Conflict(
                     "options.must_be_off", "Power off the virtual machine to change this"
                 )
-            if firmware != now.firmware and now.installed and not change.confirmed:
+            risky = firmware != now.firmware or (now.tpm and not tpm)
+            if risky and now.installed and not change.confirmed:
                 raise Conflict(
                     "options.confirm", "This change may stop the installed system from starting"
                 )
         with self._store.edit(uuid) as machine:
-            if firmware != now.firmware:
-                machine.nvram = _new_variables(machine) if firmware == "uefi" else None
+            if variables_change:
+                machine.secure_boot = secure
+                name = kept_state.variables_name(machine.name, secure_boot=secure)
+                machine.nvram = _beside_disk(machine, name) if firmware == "uefi" else None
+            if tpm != now.tpm:
+                name = kept_state.tpm_name(machine.name)
+                machine.tpm = _beside_disk(machine, name) if tpm else None
             machine.video = video
             if change.boot is not None:
                 known = {(d.kind, d.id) for d in boot_devices(machine)}
@@ -140,8 +149,10 @@ def _disk_first(machine: Machine) -> list[tuple[BootKind, str]] | None:
     return [("disk", disk.id), *rest]
 
 
-def _new_variables(machine: Machine) -> str:
+def _beside_disk(machine: Machine, name: str) -> str:
     disk = next((d for d in machine.drives("disk") if d.path), None)
     if disk is None or disk.path is None:
-        raise Conflict("options.no_folder", "Add a disk first: UEFI keeps its settings beside it")
-    return str(Path(disk.path).parent / f"{machine.name}_VARS.fd")
+        raise Conflict(
+            "options.no_folder", "Add a disk first: UEFI and the TPM keep their state beside it"
+        )
+    return str(Path(disk.path).parent / name)

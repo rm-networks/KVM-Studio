@@ -7,6 +7,7 @@ import random
 import shutil
 from collections.abc import Callable
 from copy import deepcopy
+from functools import partial
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -19,10 +20,10 @@ from ...services.library import check_folder
 from ...services.tasks import Task
 from ..common import ova, ovf, qemu_img
 from ..common.disk_files import existing_disk, move_file
-from ..errors import Conflict, Denied, Failed, Invalid, NotFound, Unsupported
+from ..errors import Conflict, Denied, Failed, Invalid, NotFound
 from ..profiles import PROFILES, DiskBus
 from ..types import MAX_NICS, CloneKind, ExportFormat, Keep, Kept, NewVm
-from . import disk_images, live_copy
+from . import disk_images, kept_state, live_copy
 from .networks import Networks
 from .runtime import Runtime, not_running_elsewhere
 from .store import Card, Disk, Machine, Store
@@ -111,7 +112,13 @@ class Creation:
             elif vm.disk_gib > 0:
                 self._new_disk(vm, machine, vm_dir)
             if vm.uefi:
-                machine.nvram = str(_variables_file(vm, vm_dir, config, in_place=in_place))
+                machine.secure_boot = vm.secure_boot
+                variables = partial(kept_state.variables_name, secure_boot=vm.secure_boot)
+                machine.nvram = str(_state_file(variables, vm, vm_dir, config, in_place=in_place))
+            if vm.tpm:
+                machine.tpm = str(
+                    _state_file(kept_state.tpm_name, vm, vm_dir, config, in_place=in_place)
+                )
             machine.disks.append(
                 Disk(
                     free_target("sata", machine), "sata", str(iso) if iso else None, "raw", "cdrom"
@@ -142,8 +149,8 @@ class Creation:
             raise Invalid("vm.too_many_nics", f"at most {MAX_NICS} network cards")
         if vm.disk_format not in ("qcow2", "raw"):
             raise Invalid("vm.bad_format", "disk format must be qcow2 or raw")
-        if vm.secure_boot or vm.tpm:
-            raise Unsupported("vm.no_secure_boot", "Secure Boot and TPM are not available here")
+        if vm.secure_boot and not vm.uefi:
+            raise Invalid("vm.secure_boot_needs_uefi", "Secure Boot needs UEFI")
         vm_dir, folder = new_vm_dir(config, self._store, vm.name, vm.folder)
         for nic in vm.nics:
             self._networks.check_known(nic.network)
@@ -239,18 +246,21 @@ class Creation:
             old, card.mac = card.mac, new_mac(self._store, clone)
             macs[old] = card.mac
         clone.boot = [(kind, macs.get(name, name)) for kind, name in clone.boot]
-        nvram = Path(source.nvram) if source.nvram else None
-        if nvram is not None:
-            clone.nvram = str(vm_dir / f"{name}_VARS.fd")
-        return lambda task: self._clone(task, clone, vm_dir, copies, nvram, kind)
+        if source.nvram is not None:
+            clone.nvram = str(
+                vm_dir / kept_state.variables_name(name, secure_boot=clone.secure_boot)
+            )
+        if source.tpm is not None:
+            clone.tpm = str(vm_dir / kept_state.tpm_name(name))
+        return lambda task: self._clone(task, source, clone, vm_dir, copies, kind)
 
     def _clone(
         self,
         task: Task,
+        source: Machine,
         clone: Machine,
         vm_dir: Path,
         copies: list[tuple[Path, str, Disk, int]],
-        nvram: Path | None,
         kind: CloneKind,
     ) -> dict[str, Any]:
         total = sum(size for *_rest, size in copies) or 1
@@ -274,9 +284,13 @@ class Creation:
 
                     qemu_img.convert_progress(path, fmt, dest, disk.format, progress)
                 done += size
-            if nvram is not None and nvram.exists() and clone.nvram:
-                # A plain copy would bring the snapshots of the source along.
-                qemu_img.convert(nvram, "qcow2", Path(clone.nvram), "qcow2")
+            if source.nvram and clone.nvram and Path(source.nvram).exists():
+                kept_state.copy_variables(
+                    Path(source.nvram), Path(clone.nvram), secure_boot=source.secure_boot
+                )
+            if source.tpm and clone.tpm and Path(source.tpm).exists():
+                # Without its keys, a disk under BitLocker would not open.
+                shutil.copyfile(source.tpm, clone.tpm)
             task.report(0.95, clone.name)
             self._store.add(clone)
         except qemu_img.QemuImgError as exc:
@@ -325,7 +339,7 @@ class Creation:
                     vcpus=machine.vcpus,
                     memory_mib=machine.memory_mib,
                     uefi=machine.nvram is not None,
-                    secure_boot=False,
+                    secure_boot=machine.secure_boot,
                     disks=disks,
                     networks=[card.network for card in machine.nics],
                     notes=machine.notes,
@@ -347,23 +361,25 @@ class Creation:
         return job
 
 
-def _variables_file(vm: NewVm, vm_dir: Path, config: Config, *, in_place: bool) -> Path:
-    """Where the UEFI variables of a new VM go.
+def _state_file(
+    named: Callable[[str], str], vm: NewVm, vm_dir: Path, config: Config, *, in_place: bool
+) -> Path:
+    """Where the UEFI variables, or the TPM, of a new VM go.
 
     A disk used where it is may have brought its own, with its boot entries.
-    Nothing is written beside someone else's files: outside the library, the
-    variables go to the folder the VM would have had.
+    Nothing is written beside someone else's files: outside the library, they
+    go to the folder the VM would have had.
     """
     if not in_place or vm.existing_disk is None:
-        return vm_dir / f"{vm.name}_VARS.fd"
+        return vm_dir / named(vm.name)
     disk = Path(vm.existing_disk)
     for name in (vm.name, disk.stem):
-        candidate = disk.parent / f"{name}_VARS.fd"
-        if candidate.is_file() and qemu_img.image_info(candidate, "qcow2") is not None:
+        candidate = disk.parent / named(name)
+        if candidate.is_file() and kept_state.is_ours(candidate):
             return candidate
     folder = disk.parent if in_library(disk.parent, config) else vm_dir
     try:
         folder.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
         raise Failed("vm.nvram_failed", str(exc)) from exc
-    return folder / f"{vm.name}_VARS.fd"
+    return folder / named(vm.name)

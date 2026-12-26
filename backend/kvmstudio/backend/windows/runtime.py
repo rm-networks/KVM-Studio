@@ -9,19 +9,17 @@ from __future__ import annotations
 
 import contextlib
 import json
-import tempfile
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
-from ..common import qemu_img
 from ..common.causes import failure
 from ..errors import BackendError, Conflict, Failed
 from ..events import EventSink, VmEvent, VmEventKind
 from ..types import DirectBoot, DomainState, PowerAction
-from . import command, firmware, live_copy, process
+from . import command, kept_state, live_copy, process
 from .command import Engine, Sockets
 from .qmp import Qmp, QmpBusy, QmpClosed, QmpError
 from .store import Card, Machine, Store, from_json, to_json, write_json
@@ -263,7 +261,8 @@ class Runtime:
                 raise Conflict("libvirt.invalid_state", "The virtual machine is running")
             sockets = self.sockets(uuid)
             not_running_elsewhere(sockets.control)
-            _variables(machine)
+            engine = self._engine()
+            kept_state.make_variables(machine, engine)
             plugged: list[Card] = []
             try:
                 for card in machine.nics:
@@ -272,7 +271,7 @@ class Runtime:
                 for path in (sockets.display, sockets.serial, sockets.agent):
                     path.unlink(missing_ok=True)
                 # Paused until it is known here: no event of its start is lost.
-                args = [self._program, *command.build(machine, self._engine(), sockets), "-S"]
+                args = [self._program, *command.build(machine, engine, sockets), "-S"]
                 if boot is not None:
                     args += command.direct_boot(boot)
                 qmp = process.launch(args, sockets.control, self._log(uuid), *self._hooks(uuid))
@@ -346,17 +345,3 @@ def not_running_elsewhere(control: Path) -> None:
     if other is not None:
         other.close()
         raise Conflict("libvirt.invalid_state", "The virtual machine is running")
-
-
-def _variables(machine: Machine) -> None:
-    """The UEFI variables of a VM that starts for the first time."""
-    if machine.nvram is None or Path(machine.nvram).exists():
-        return
-    with tempfile.TemporaryDirectory(prefix="kvmstudio-") as tmp:
-        blank = Path(tmp) / "blank.fd"
-        blank.write_bytes(firmware.blank_variables())
-        try:
-            # qcow2, so that snapshots keep them with the disks.
-            qemu_img.convert(blank, "raw", Path(machine.nvram), "qcow2")
-        except (qemu_img.QemuImgError, OSError) as exc:
-            raise Failed("vm.nvram_failed", str(exc)) from exc

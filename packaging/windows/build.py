@@ -6,7 +6,8 @@ Run from the repository root after building the frontend:
     python packaging/windows/build.py --installer   and the .exe (Windows, Inno Setup 7)
 
 The folder holds everything: CPython, the Python packages, QEMU and the
-application. Each download is checked against the hash written here.
+application. Each download is checked against the hash written here. QEMU comes
+from qemu/build.sh, in build/qemu.
 """
 
 from __future__ import annotations
@@ -30,21 +31,21 @@ STAGE = ROOT / "build" / "windows"
 
 PYTHON = "3.14.11"
 PYTHON_SHA256 = "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964"
-QEMU = "11.2.0"
-QEMU_SETUP = "qemu-w64-setup-20261218.exe"
-QEMU_SHA512 = (
-    "ce9e978ccf715a9cb987c7097ce7e99eb60567af771672eb215895943e89e3e0"
-    "fa86dafa21394cd4dcfcb9b3f796515c43daa3dd1bef8983917bcc0466a6d2c8"
-)
-
 NOTICES = """{app} itself is free software under the MIT license: see LICENSE.txt. This
-installer also carries, unchanged and each under its own license:
+installer also carries, each under its own license:
 
-- QEMU {qemu}, under the GNU General Public License, version 2, and the
-  libraries it loads, under their own licenses: see qemu\\COPYING,
-  qemu\\COPYING.LIB and qemu\\share\\edk2-licenses.txt. Built by Stefan Weil:
-  https://qemu.weilnetz.de/. Source code: https://download.qemu.org/qemu-{qemu}.tar.xz
-  and https://qemu.weilnetz.de/w64/.
+- QEMU, under the GNU General Public License, version 2, changed to hold a
+  TPM: see qemu\\COPYING and qemu\\COPYING.LIB. It includes libtpms, under a
+  BSD license (qemu\\COPYING.libtpms), and libslirp, under a BSD license
+  (qemu\\COPYING.libslirp). The folder qemu\\source holds the changes and the
+  script that builds the programs, with the address of each source.
+- The libraries QEMU loads, built by the Fedora Project, under their own
+  licenses (GNU LGPL for GLib, GnuTLS, GMP, Nettle, libtasn1, gettext and
+  win-iconv, Apache 2.0 for OpenSSL, BSD, MIT or similar for the others).
+  qemu\\libraries.txt names their source packages, kept at
+  https://koji.fedoraproject.org/.
+- The UEFI firmware EDK II: see qemu\\share\\edk2-licenses.txt and
+  qemu\\share\\edk2-secure-licenses.txt.
 - Python {python}, under the PSF license: see python\\LICENSE.txt.
 - Qt and PyQt6, under the GNU Lesser General Public License, version 3, and
   the GNU General Public License, version 3. Source code: https://download.qt.io/
@@ -125,23 +126,13 @@ def add_packages(packages: Path) -> None:
             path.unlink(missing_ok=True)
 
 
-def add_qemu() -> None:
-    setup = download(f"https://qemu.weilnetz.de/w64/{QEMU_SETUP}", "sha512", QEMU_SHA512)
-    seven = shutil.which("7z")
-    if seven is None:
-        raise SystemExit("7z is needed to unpack QEMU")
-    wanted = [
-        line
-        for line in (HERE / "qemu-files.txt").read_text(encoding="ascii").splitlines()
-        if line and not line.startswith("#")
-    ]
+def add_qemu(built: Path) -> None:
+    """The output of qemu/build.sh, and what it was made from: the licence of QEMU asks for it."""
     target = STAGE / "qemu"
-    subprocess.run(  # noqa: S603
-        [seven, "x", "-y", "-bso0", "-bsp0", f"-o{target}", str(setup), *wanted], check=True
-    )
-    missing = [name for name in wanted if not any(target.glob(name))]
-    if missing:
-        raise SystemExit(f"not in {QEMU_SETUP}: {', '.join(missing)}")
+    if not (built / "qemu-system-x86_64.exe").is_file():
+        raise SystemExit(f"Build QEMU first: packaging/windows/qemu/build.sh {built}")
+    shutil.copytree(built, target)
+    shutil.copytree(HERE / "qemu", target / "source")
     # Without it, QEMU reads "C:\Users\Rémi" in the regional encoding and finds nothing.
     for program in target.glob("*.exe"):
         shutil.copy(HERE / "utf-8.manifest", f"{program}.manifest")
@@ -166,7 +157,7 @@ def add_notices(app: str) -> None:
         pinned += re.findall(
             r"^([\w.-]+==[\w.]+)", source.read_text(encoding="utf-8"), re.MULTILINE
         )
-    text = NOTICES.format(app=app, qemu=QEMU, python=PYTHON, packages="\n".join(sorted(pinned)))
+    text = NOTICES.format(app=app, python=PYTHON, packages="\n".join(sorted(pinned)))
     (STAGE / "NOTICES.txt").write_text(text, encoding="utf-8", newline="\r\n")
     license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
     (STAGE / "LICENSE.txt").write_text(license_text, encoding="utf-8", newline="\r\n")
@@ -214,13 +205,14 @@ def build_installer(app: str, version: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--installer", action="store_true")
+    parser.add_argument("--qemu", type=Path, default=ROOT / "build" / "qemu", help="built QEMU")
     args = parser.parse_args()
     app, version = constant("APP_NAME"), constant("__version__")
     shutil.rmtree(STAGE, ignore_errors=True)
     STAGE.mkdir(parents=True)
     packages = add_python()
     add_packages(packages)
-    add_qemu()
+    add_qemu(args.qemu)
     add_application(packages)
     add_notices(app)
     compile_modules(packages)

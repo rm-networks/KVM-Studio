@@ -19,7 +19,7 @@ from ..common import lost as lost_snapshots
 from ..common import qemu_img
 from ..errors import Conflict, Failed, Invalid, NotFound, Unsupported
 from ..types import MAX_DESCRIPTION, Limits, LostSnapshot, Snapshot
-from . import command
+from . import command, kept_state
 from .runtime import Runtime
 from .store import Machine, SavedSnapshot, Store, from_json, to_json
 from .vms import Vms
@@ -30,9 +30,16 @@ NAME_RE = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}$")
 def _images(machine: Machine) -> list[Path]:
     """Every file a snapshot is written to."""
     files = [Path(d.path) for d in machine.drives("disk") if d.path]
-    if machine.nvram and Path(machine.nvram).exists():
+    if machine.nvram and not machine.secure_boot and Path(machine.nvram).exists():
         files.append(Path(machine.nvram))
     return files
+
+
+def _there(file: str | None, machine: Machine) -> str | None:
+    """A file of a snapshot, in the folder the VM has now."""
+    beside = machine.nvram or machine.tpm
+    beside = beside or next((d.path for d in machine.drives("disk") if d.path), None)
+    return str(Path(beside).parent / Path(file).name) if file and beside else file
 
 
 def _find(machine: Machine, name: str) -> SavedSnapshot:
@@ -90,7 +97,7 @@ class Snapshots:
         if limits.raw_disks:
             raise Conflict("snapshot.raw_disk", "Only qcow2 disks keep snapshots")
         if limits.running:
-            if not self._with_memory():
+            if not self._with_memory() or kept_state.plain_files(self._store.get(uuid)):
                 raise Unsupported(
                     "snapshot.power_off_first", "Power the virtual machine off to take a snapshot"
                 )
@@ -138,15 +145,17 @@ class Snapshots:
             for path in _images(machine):
                 qemu_img.snapshot(path, "create", name)
                 done.append(path)
-        except qemu_img.QemuImgError as exc:
+            kept_state.keep(machine, name)
+        except (qemu_img.QemuImgError, OSError) as exc:
             for path in done:  # all the disks or none
                 qemu_img.snapshot(path, "delete", name)
+            kept_state.drop(machine, name)
             raise Failed("snapshot.failed", str(exc)) from exc
 
     def _job(self, uuid: str, kind: str, name: str, machine: Machine) -> None:
         """A snapshot job of the running QEMU, waited for."""
         nodes = [command.node_name(d.target) for d in machine.drives("disk") if d.path]
-        if machine.nvram:
+        if machine.nvram and not machine.secure_boot:
             nodes.append(command.VARIABLES)
         job = f"{kind}-{time.monotonic_ns()}"
         arguments: dict[str, Any] = {"job-id": job, "tag": name, "devices": nodes}
@@ -174,7 +183,8 @@ class Snapshots:
                 for path in _images(back):
                     if name in qemu_img.snapshot_names(path):
                         qemu_img.snapshot(path, "apply", name)
-            except qemu_img.QemuImgError as exc:
+                kept_state.give_back(back, name)
+            except (qemu_img.QemuImgError, OSError) as exc:
                 raise Failed("snapshot.failed", str(exc)) from exc
         with self._store.edit(uuid) as edited:
             for field in Machine.__dataclass_fields__:
@@ -194,7 +204,9 @@ class Snapshots:
         back = from_json(snapshot.machine)
         back.name, back.notes = machine.name, machine.notes
         back.metadata, back.autostart = machine.metadata, machine.autostart
-        back.snapshots, back.nvram = machine.snapshots, machine.nvram
+        back.snapshots = machine.snapshots
+        back.nvram = _there(back.nvram, machine)
+        back.tpm = _there(back.tpm, machine)
         # A folder moved since: the disks are where the VM has them now.
         now = {d.target: d for d in machine.disks}
         for disk in back.drives("disk"):
@@ -216,6 +228,8 @@ class Snapshots:
                         qemu_img.snapshot(path, "delete", name)
             except qemu_img.QemuImgError as exc:
                 raise Failed("snapshot.failed", str(exc)) from exc
+        kept_state.drop(from_json(gone.machine), name)
+        kept_state.drop(machine, name)
         with self._store.edit(uuid) as edited:
             edited.snapshots = [s for s in edited.snapshots if s.name != name]
             for child in edited.snapshots:

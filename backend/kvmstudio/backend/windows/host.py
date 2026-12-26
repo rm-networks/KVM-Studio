@@ -47,10 +47,12 @@ MIB = 1024 * 1024
 
 
 class Host:
-    def __init__(self, system: System, runtime: Runtime, version: str) -> None:
+    def __init__(self, system: System, runtime: Runtime, version: str, *, secure: bool) -> None:
+        """secure: this QEMU has a TPM and the firmware of Secure Boot."""
         self._system = system
         self._runtime = runtime
         self._version = version
+        self._secure = secure
 
     def info(self) -> HostInfo:
         return HostInfo(
@@ -68,8 +70,8 @@ class Host:
             disk_buses=["virtio", "scsi", "sata", "nvme"],
             nic_models=["virtio", "e1000e", "rtl8139", "vmxnet3"],
             uefi=True,
-            secure_boot=False,
-            tpm=False,
+            secure_boot=self._secure,
+            tpm=self._secure,
         )
 
     def kvm(self) -> KvmState | None:

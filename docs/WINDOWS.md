@@ -43,7 +43,6 @@ use.
 
 | | On Windows |
 | --- | --- |
-| Secure Boot and TPM 2.0 | Not available. The Windows 11 installer stops on this, unless the image was prepared to do without. Windows 10, Windows Server and Linux are not concerned. |
 | Snapshots | Of a VM that is off: disks, UEFI variables and settings. The memory is not saved. |
 | Suspending VMs on close | Not available: they keep running, or are shut down. |
 | USB devices of the host | Not available. |
@@ -119,14 +118,23 @@ The hypervisor of Windows is left on, because other programs may use it. It is
 
 ## Building the installer
 
-With Python 3.14, Node.js and Inno Setup 7 on Windows:
+QEMU first, on Fedora 44 or in a container of it: no QEMU for Windows has a TPM, so KVM
+Studio builds its own from the official sources, with the small changes kept in
+`packaging/windows/qemu`. It takes about twenty minutes on eight threads.
+
+```bash
+podman run --rm --security-opt label=disable -v "$PWD":/src -w /src \
+    registry.fedoraproject.org/fedora:44 packaging/windows/qemu/build.sh build/qemu
+```
+
+Then, with that `build/qemu` folder, Python 3.14, Node.js and Inno Setup 7 on Windows:
 
 ```powershell
 cd frontend; npm ci; npm run build; cd ..
 python packaging\windows\build.py --installer
 ```
 
-The script downloads CPython, QEMU and the Python packages, checks each one
+The script downloads CPython and the Python packages, checks each one
 against a pinned SHA-256, and writes the installer in `dist`. The CI does the
 same, then runs the tests against real QEMU processes, installs the result,
 opens the window, creates and starts a VM, and uninstalls.

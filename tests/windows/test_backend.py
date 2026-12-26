@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -112,6 +113,42 @@ def test_the_files_of_a_vm_go_as_soon_as_it_is_off(backend: WindowsBackend, conf
         machine = backend.store.get(uuid)
         Path(str(machine.drives("disk")[0].path)).unlink()
         Path(str(machine.nvram)).unlink()
+
+
+def _has_our_tpm() -> bool:
+    """The QEMU of the Windows installer alone has one inside itself."""
+    qemu = shutil.which("qemu-system-x86_64")
+    if qemu is None or not programs().secure_firmware.is_file():
+        return False
+    known = subprocess.run(  # noqa: S603
+        [qemu, "-tpmdev", "help"], capture_output=True, text=True, check=False
+    )
+    return "libtpms" in known.stdout + known.stderr
+
+
+@pytest.mark.skipif(not _has_our_tpm(), reason="needs the QEMU of the Windows installer")
+def test_secure_boot_and_the_tpm_last(backend: WindowsBackend, config: Config) -> None:
+    uuid = backend.creation.create(config, new_vm("safe", secure_boot=True, tpm=True))
+    machine = backend.store.get(uuid)
+    variables, tpm = Path(str(machine.nvram)), Path(str(machine.tpm))
+    empty = programs().secure_variables.read_bytes()
+    backend.vms.power(uuid, "start")
+    found = backend._runtime.execute(uuid, "query-tpm")
+    assert [t["model"] for t in found] == ["tpm-crb"]
+    # The firmware writes to both as it starts.
+    deadline = time.monotonic() + 100
+    while (variables.read_bytes() == empty or not (tpm.exists() and tpm.stat().st_size)) and (
+        time.monotonic() < deadline
+    ):
+        time.sleep(0.5)
+    backend.vms.power(uuid, "poweroff")
+    assert variables.read_bytes() != empty
+    kept = tpm.read_bytes()
+    assert kept
+    backend.vms.power(uuid, "start")
+    assert backend.vms.record(uuid).active
+    backend.vms.power(uuid, "poweroff")
+    assert len(tpm.read_bytes()) == len(kept)
 
 
 def test_the_current_folder_does_not_matter(
