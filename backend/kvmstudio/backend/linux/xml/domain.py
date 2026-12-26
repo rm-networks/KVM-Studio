@@ -68,6 +68,7 @@ class DomainSpec:
     cpu_vendor: str | None = None
     extra_cdroms: list[Path] = field(default_factory=list)
     # Library root the folder is relative to (metadata.LIBRARY_KEY).
+    threads: int = 1  # of each core; vcpus counts them all
     library: str = ""
 
 
@@ -83,6 +84,23 @@ def _targets(bus: str) -> list[str]:
     if bus == "nvme":
         return [f"nvme{i}n1" for i in range(16)]
     return [f"{prefix}{chr(ord('a') + i)}" for i in range(26)]
+
+
+def topology(vcpus: int, threads: int, sockets: int = 1) -> etree._Element:
+    """One socket: without this, each CPU is one, and Windows 10 and 11 use two at most."""
+    return etree.Element(
+        "topology", sockets=str(sockets), cores=str(vcpus // sockets // threads),
+        threads=str(threads),
+    )  # fmt: skip
+
+
+def smt_on_amd(cpu: etree._Element, threads: int, vendor: str | None) -> None:
+    """An AMD CPU only tells its threads to the guest with this function."""
+    old = cpu.find("feature[@name='topoext']")
+    if threads > 1 and vendor == "amd" and old is None:
+        _sub(cpu, "feature", policy="require", name="topoext")
+    elif threads == 1 and old is not None:
+        cpu.remove(old)
 
 
 def build_domain(spec: DomainSpec) -> str:
@@ -123,6 +141,8 @@ def build_domain(spec: DomainSpec) -> str:
     _sub(features, "vmport", state="off")
 
     cpu = _sub(root, "cpu", mode="host-passthrough", check="none", migratable="on")
+    cpu.append(topology(spec.vcpus, spec.threads))
+    smt_on_amd(cpu, spec.threads, spec.cpu_vendor)
     if p.nested and spec.cpu_vendor in ("intel", "amd"):
         flag = "vmx" if spec.cpu_vendor == "intel" else "svm"
         _sub(cpu, "feature", policy="require", name=flag)

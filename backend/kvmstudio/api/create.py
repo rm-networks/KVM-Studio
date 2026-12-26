@@ -35,7 +35,8 @@ class ProfileInfo(BaseModel):
 
 
 class HostInfo(BaseModel):
-    cpus: int
+    cpus: int  # threads: what runs at the same time
+    cores: int | None
     memory_mib: int
     disk_buses: list[DiskBus]
     nic_models: list[NicModel]
@@ -66,6 +67,7 @@ class NewVmRequest(BaseModel):
     preallocate: bool = False
     memory_mib: int = Field(ge=64, le=4 * 1024 * 1024)
     vcpus: int = Field(ge=1, le=512)
+    threads: int = Field(default=1, ge=1, le=8)
     nics: list[NicChoice] = []
     uefi: bool = True
     secure_boot: bool = False
@@ -109,6 +111,7 @@ async def host(ctx: Context) -> HostInfo:
     hw = await run_in_threadpool(ctx.backend.host.hardware)
     return HostInfo(
         cpus=hw.cpus,
+        cores=hw.cores,
         memory_mib=hw.memory_mib,
         disk_buses=hw.disk_buses,
         nic_models=hw.nic_models,
@@ -204,6 +207,7 @@ async def create_vm(ctx: Context, request: Request, body: NewVmRequest) -> Creat
         preallocate=body.preallocate,
         memory_mib=body.memory_mib,
         vcpus=body.vcpus,
+        threads=body.threads,
         nics=[model.NicChoice(n.network, n.model) for n in body.nics],
         uefi=body.uefi,
         secure_boot=body.secure_boot,

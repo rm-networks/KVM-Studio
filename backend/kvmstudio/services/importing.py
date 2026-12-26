@@ -32,6 +32,7 @@ class ImportChoices:
     disk_bus: DiskBus
     nics: list[NicChoice] = field(default_factory=list)
     tpm: bool = False
+    threads: int = 1
 
 
 def addresses(backend: Backend) -> set[str]:
@@ -89,6 +90,7 @@ def prepare(
                     preallocate=False,
                     memory_mib=choices.memory_mib,
                     vcpus=choices.vcpus,
+                    threads=choices.threads,
                     nics=choices.nics,
                     uefi=choices.uefi,
                     secure_boot=choices.secure_boot,

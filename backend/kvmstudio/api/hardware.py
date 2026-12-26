@@ -40,6 +40,8 @@ class Nic(BaseModel):
 class Hardware(BaseModel):
     memory_mib: int
     vcpus: int
+    # Of each core; vcpus counts them all.
+    threads: int
     active: bool
     disks: list[Drive]
     cdroms: list[Drive]
@@ -49,6 +51,7 @@ class Hardware(BaseModel):
 class CpuMemory(BaseModel):
     memory_mib: int = Field(ge=64, le=4 * 1024 * 1024)
     vcpus: int = Field(ge=1, le=512)
+    threads: int | None = Field(default=None, ge=1, le=8)
 
 
 class NicCreate(BaseModel):
@@ -96,6 +99,7 @@ async def get(ctx: Context, uuid: str) -> Hardware:
     return Hardware(
         memory_mib=hw.memory_mib,
         vcpus=hw.vcpus,
+        threads=hw.threads,
         active=hw.active,
         disks=[_drive(d) for d in hw.disks],
         cdroms=[_drive(d) for d in hw.cdroms],
@@ -106,7 +110,7 @@ async def get(ctx: Context, uuid: str) -> Hardware:
 @router.put("/{uuid}/hardware/cpu-memory")
 async def cpu_memory(ctx: Context, uuid: str, body: CpuMemory) -> Changed:
     restart = await run_in_threadpool(
-        ctx.backend.hardware.set_cpu_memory, uuid, body.memory_mib, body.vcpus
+        ctx.backend.hardware.set_cpu_memory, uuid, body.memory_mib, body.vcpus, body.threads
     )
     return Changed(restart_required=restart)
 

@@ -268,7 +268,7 @@ export function CreateDialog({ server, onCreated, onClose }: Props) {
           hostMib={resources?.memory_mib}
           label={t("summary.memory")}
         />
-        <label htmlFor="pve-cores">{t("summary.processors")}</label>
+        <label htmlFor="pve-cores">{t(more.sockets > 1 ? "pve.cores" : "cpu.cores")}</label>
         <input
           id="pve-cores"
           type="number"

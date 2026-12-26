@@ -153,7 +153,7 @@ export function SettingsDialog({ remote, onSaved, onClose }: Props) {
             id: "cpu",
             icon: Cpu,
             label: t("summary.processors"),
-            summary: String(draft.sockets * draft.cores),
+            summary: t("cpu.coresOnly", { count: draft.sockets * draft.cores }),
           },
           ...hw.drives.map((d) => ({
             id: d.key,

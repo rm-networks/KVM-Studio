@@ -83,7 +83,7 @@ access points refuse the addresses of VMs.
 File > Import takes `.ova` and `.ovf` files, and disks alone: VMDK, VDI, VHD,
 VHDX, QCOW2 and raw images. The file is only read.
 
-1. The window shows what was found: system, memory, processors, firmware, disks
+1. The window shows what was found: system, memory, CPUs, firmware, disks
    and network cards. Change what you need.
 2. Choose the network of each card.
 3. Read what is listed as left out: a device without an equivalent here is not

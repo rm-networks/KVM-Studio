@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from kvmstudio.backend import Backend, Conflict, NotFound
+from kvmstudio.backend import Backend, Conflict, Invalid, NotFound
 from kvmstudio.backend.capabilities import Capabilities
 from kvmstudio.backend.events import VmEvent
 from kvmstudio.backend.types import NetworkSpec, NewVm, default_dhcp
@@ -213,6 +213,11 @@ def test_hardware_changes(subject: tuple[Backend, Config, str]) -> None:
     backend.hardware.set_cpu_memory(uuid, 512, 2)
     summary = backend.vms.record(uuid).summary
     assert (summary.memory_mib, summary.vcpus) == (512, 2)
+    backend.hardware.set_cpu_memory(uuid, 512, 4, 2)
+    found = backend.hardware.get(uuid)
+    assert (found.vcpus, found.threads) == (4, 2)
+    with pytest.raises(Invalid):
+        backend.hardware.set_cpu_memory(uuid, 512, 3, 2)
     nic = backend.hardware.add_nic(uuid, network, "virtio")
     assert nic.mac in {n.mac for n in backend.hardware.get(uuid).nics}
     backend.hardware.remove_nic(uuid, nic.mac)

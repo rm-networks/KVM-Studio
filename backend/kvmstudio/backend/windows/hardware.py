@@ -11,6 +11,7 @@ import contextlib
 import time
 from pathlib import Path
 
+from ..common.cpu import check_threads
 from ..errors import BackendError, Conflict, Invalid, NotFound, Unsupported
 from ..profiles import NicModel
 from ..types import MAX_NICS, Drive, Hardware, Nic
@@ -93,14 +94,19 @@ class HardwareOf:
             memory_mib=shown.memory_mib,
             vcpus=shown.vcpus,
             active=live is not None,
+            threads=shown.threads,
             disks=[drive(d) for d in shown.drives("disk")],
             cdroms=[drive(d) for d in shown.drives("cdrom")],
             nics=[_nic(c) for c in shown.nics],
         )
 
-    def set_cpu_memory(self, uuid: str, memory_mib: int, vcpus: int) -> bool:
+    def set_cpu_memory(
+        self, uuid: str, memory_mib: int, vcpus: int, threads: int | None = None
+    ) -> bool:
         with self._store.edit(uuid) as machine:
-            machine.memory_mib, machine.vcpus = memory_mib, vcpus
+            threads = threads or (machine.threads if vcpus % machine.threads == 0 else 1)
+            check_threads(vcpus, threads)
+            machine.memory_mib, machine.vcpus, machine.threads = memory_mib, vcpus, threads
         return self._runtime.active(uuid)
 
     def set_notes(self, uuid: str, notes: str) -> None:

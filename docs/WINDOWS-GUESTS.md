@@ -45,7 +45,7 @@ tablet and e1000e card. Differences:
 | `avic` | on | off | AMD hosts only. Same reason. |
 | `reset` | off | on | Lets Windows reset the VM through Hyper-V; harmless. |
 | Video | `bochs` (11), `vga` (10, 2022) | `virtio` since 1.2.5 | See below. |
-| CPU topology | none | none | See below. |
+| CPU topology | none | one socket since 1.2.9 | See below. |
 
 ## Graphics card
 
@@ -60,31 +60,24 @@ its screen through its basic driver. A VM made before 1.2.5 keeps its card: with
 off, change it in Settings > Options > General > Graphics card, after the guest tools are
 installed.
 
-## CPU topology: check it first
+## CPU: sockets, cores and threads
 
-Without a `<topology>` element, libvirt gives QEMU one socket per vCPU
-(`-smp 4,sockets=4,cores=1,threads=1`). Windows 10 and 11 limit the sockets
-they use: one for Home, two for Pro and Education. A Pro VM with four vCPUs
-then runs on two of them. Windows Server editions accept more sockets.
+Windows 10 and 11 limit the sockets they use: one for Home, two for Pro and
+Education. Without a `<topology>` element, libvirt gives one socket per CPU, and
+a Pro VM with four CPUs then runs on two of them. Windows Server editions accept
+more sockets.
 
-In Windows, Task Manager > Performance > CPU shows "Sockets" and "Logical
-processors". If Sockets is greater than what the edition uses, give the VM a
-single socket:
+A VM made since 1.2.9 has a single socket, with the cores and the threads chosen
+in Settings > CPU. For an older one, Task Manager > Performance > CPU shows
+"Sockets" in Windows. If there are more than the edition uses, change the number
+of cores or of threads in Settings > CPU, with the VM off, then put it back:
+KVM Studio writes the topology with every change of the CPUs.
 
-```bash
-virsh -c qemu:///system edit CLT-W10
-```
-
-and in `<cpu ...>`, with N the number of vCPUs:
-
-```xml
-<cpu mode='host-passthrough' check='none' migratable='on'>
-  <topology sockets='1' dies='1' cores='N' threads='1'/>
-</cpu>
-```
-
-Changing the vCPU count later in Settings > Hardware removes this element (the
-count must match it): add it again afterwards.
+Threads per core: 1 suits most VMs. 2 makes sense when the VM should see the
+CPU as this computer has it, for a program licensed by core for example. It does
+not make the VM faster: one CPU of the VM is one thread of the host either way.
+On an AMD host, KVM Studio adds the `topoext` function the guest needs to see
+the threads.
 
 ## Recommended for an existing Windows VM
 
@@ -92,7 +85,7 @@ count must match it): add it again afterwards.
    the VM runs. KVM Studio then writes the full list of enlightenments above,
    `localtime` and the `hypervclock` timer, which take effect at the next start.
    A VM created before 1.1.3, or created without its system being recognised,
-   has none of them; the symptom is a VM that keeps its processors busy while
+   has none of them; the symptom is a VM that keeps its CPUs busy while
    the guest does nothing, and a clock off by the time zone.
 
    Check what was written:
@@ -107,7 +100,7 @@ count must match it): add it again afterwards.
    host with Hyper-V features turned on in Windows (VBS, WSL 2), `<evmcs
    state='on'/>` can be added under `<hyperv>`; on an AMD host, `<avic
    state='on'/>`. Both depend on the host CPU, so KVM Studio does not set them.
-3. The CPU topology above, for a client edition with more sockets than it uses.
+3. A single socket, as above, for a client edition with more sockets than it uses.
 4. After the guest tools (VM > Install Guest Tools), the virtio disk and
    network drivers are installed; moving the system disk to VirtIO is a
    separate, manual step not covered here.
@@ -120,7 +113,7 @@ virsh -c qemu:///system dumpxml <vm> | grep -E "topology"
 
 ## When this computer is itself a virtual machine
 
-Windows 11 24H2 and Windows Server 2025 can then freeze, processors busy and disk idle,
+Windows 11 24H2 and Windows Server 2025 can then freeze, CPUs busy and disk idle,
 during their installation or later. Look at the clock this computer uses:
 
 ```bash
@@ -128,7 +121,7 @@ cat /sys/devices/system/clocksource/clocksource0/current_clocksource
 ```
 
 With `tsc`, the case of most real computers, Windows reads the time straight from the
-processor. With `kvm-clock`, it asks the hypervisor each time: 56,000 times a second were
+CPU. With `kvm-clock`, it asks the hypervisor each time: 56,000 times a second were
 measured on a frozen VM, and it has no time left for the rest. Until the next start of
 this computer, this changes the clock, if `available_clocksource`, next to it, lists `tsc`:
 

@@ -13,7 +13,10 @@ import {
 } from "../../api/client";
 import { GIB, formatMemory, formatSize } from "../../i18n/units";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { CpuField } from "../../components/CpuField";
+import type { CpuShape } from "../../components/cpuShape";
 import { MemoryField } from "../../components/MemoryField";
+import { useCpuText } from "../../components/useCoresOf";
 import { Wizard } from "../../components/Wizard";
 import { useNotifier } from "../../components/notifier";
 import { inFolder } from "../../platform/paths";
@@ -52,6 +55,7 @@ export function NewVmWizard({
   onClose,
 }: Props) {
   const { t } = useTranslation();
+  const cpuText = useCpuText();
   const { notifyError } = useNotifier();
   const [step, setStep] = useState<Step>("source");
   const [profiles, setProfiles] = useState<ProfileInfo[]>([]);
@@ -75,7 +79,7 @@ export function NewVmWizard({
   const [diskFormat, setDiskFormat] = useState<"qcow2" | "raw">("qcow2");
   const [preallocate, setPreallocate] = useState(false);
   const [memory, setMemory] = useState(2048);
-  const [vcpus, setVcpus] = useState(2);
+  const [cpu, setCpu] = useState<CpuShape>({ vcpus: 2, threads: 1 });
   const [nics, setNics] = useState<NicDraft[]>([]);
   const [uefi, setUefi] = useState(true);
   const [secureBoot, setSecureBoot] = useState(false);
@@ -97,7 +101,7 @@ export function NewVmWizard({
     setProfileId(id);
     if (!p) return;
     setMemory(p.memory_mib);
-    setVcpus(p.vcpus);
+    setCpu({ vcpus: p.vcpus, threads: 1 });
     setDiskGib(p.disk_gib);
     setDiskBus(caps && !caps.disk_buses.includes(p.disk_bus) ? "sata" : p.disk_bus);
     setUefi(p.uefi && (caps?.uefi ?? true));
@@ -172,7 +176,7 @@ export function NewVmWizard({
           disk_format: diskFormat,
           preallocate,
           memory_mib: memory,
-          vcpus,
+          ...cpu,
           nics,
           uefi,
           secure_boot: uefi && secureBoot,
@@ -447,7 +451,7 @@ export function NewVmWizard({
                 </tr>
                 <tr>
                   <td>{t("summary.processors")}</td>
-                  <td>{vcpus}</td>
+                  <td>{cpuText(cpu.vcpus, cpu.threads)}</td>
                 </tr>
                 <tr>
                   <td>{t("wizard.disk")}</td>
@@ -497,14 +501,7 @@ export function NewVmWizard({
                     label={t("summary.memory")}
                   />
                   <span>{t("summary.processors")}</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={host?.cpus}
-                    aria-label={t("summary.processors")}
-                    value={vcpus}
-                    onChange={(e) => setVcpus(Number(e.target.value))}
-                  />
+                  <CpuField value={cpu} onChange={setCpu} hostThreads={host?.cpus} />
                   <span className="wizard-nics-label">{t("wizard.network")}</span>
                   <div className="wizard-nics">
                     {nics.map((nic, i) => (

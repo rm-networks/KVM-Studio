@@ -9,7 +9,7 @@ import { formatSize, formatUse } from "../../i18n/units";
 
 const REFRESH_MS = 3000;
 
-/** Processors, memory, disk and network of the host, read again while Home is in sight. */
+/** CPU, memory, disk and network of the host, read again while Home is in sight. */
 export function HostUsage() {
   const { t } = useTranslation();
   const cores = useCoresOf();

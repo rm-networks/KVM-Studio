@@ -144,7 +144,8 @@ class KvmState:
 class HostHardware:
     """What the host offers to a new VM."""
 
-    cpus: int
+    cpus: int  # threads: what runs at the same time
+    cores: int | None
     memory_mib: int
     disk_buses: list[DiskBus]
     nic_models: list[NicModel]
@@ -184,6 +185,7 @@ class Hardware:
     memory_mib: int
     vcpus: int
     active: bool
+    threads: int = 1  # of each core; vcpus counts them all
     disks: list[Drive] = field(default_factory=list)
     cdroms: list[Drive] = field(default_factory=list)
     nics: list[Nic] = field(default_factory=list)
@@ -344,6 +346,7 @@ class NewVm:
     memory_mib: int
     vcpus: int
     nics: list[NicChoice] = field(default_factory=list)
+    threads: int = 1  # of each core; vcpus counts them all
     uefi: bool = True
     secure_boot: bool = False
     tpm: bool = False
@@ -392,6 +395,7 @@ class Kept:
     # Of each network card, in order: its model and its address.
     nics: list[tuple[str, str]]
     files: dict[StateKind, Path]
+    threads: int = 1
 
 
 # Called with a folder where the files may be written.
@@ -418,6 +422,7 @@ class Appliance:
     system: str = ""
     memory_mib: int = 2048
     vcpus: int = 2
+    threads: int = 1
     uefi: bool = False
     secure_boot: bool = False
     # Only a backup says these.

@@ -26,7 +26,10 @@ import {
 } from "../../api/client";
 import { formatMemory } from "../../i18n/units";
 import { Dialog } from "../../components/Dialog";
+import { CpuField } from "../../components/CpuField";
+import { type CpuShape, isValidCpu } from "../../components/cpuShape";
 import { MemoryField } from "../../components/MemoryField";
+import { useCpuText } from "../../components/useCoresOf";
 import { nominalHost } from "../../components/memorySizes";
 import { useNotifier } from "../../components/notifier";
 import { features } from "../../platform/features";
@@ -80,13 +83,14 @@ interface Props {
 
 export function VmSettings({ vm, owner = true, onClose }: Props) {
   const { t } = useTranslation();
+  const cpuText = useCpuText();
   const { notify, notifyError } = useNotifier();
   const [hw, setHw] = useState<Hardware | null>(null);
   const [host, setHost] = useState<HostCapabilities | null>(null);
   const [networks, setNetworks] = useState<Network[]>([]);
   const [selection, setSelection] = useState<Selection>({ kind: "memory" });
   const [memory, setMemory] = useState(0);
-  const [vcpus, setVcpus] = useState(0);
+  const [cpu, setCpu] = useState<CpuShape>({ vcpus: 0, threads: 1 });
   const [nicEdits, setNicEdits] = useState<Record<string, NicEdit>>({});
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState<string | null>(null);
@@ -104,7 +108,7 @@ export function VmSettings({ vm, owner = true, onClose }: Props) {
   const receive = useCallback((data: Hardware) => {
     setHw(data);
     setMemory(data.memory_mib);
-    setVcpus(data.vcpus);
+    setCpu({ vcpus: data.vcpus, threads: data.threads });
     setNicEdits({});
   }, []);
 
@@ -168,12 +172,14 @@ export function VmSettings({ vm, owner = true, onClose }: Props) {
   const notesChanged = opts !== null && optDraft !== null && optDraft.notes !== opts.notes;
   const optionsDirty = renamed || notesChanged || Object.keys(optChange).length > 0;
   const invalid =
-    optDraft !== null && (!optDraft.boot.some((d) => d.enabled) || !optDraft.name.trim());
+    (hw !== null && !isValidCpu(cpu)) ||
+    (optDraft !== null && (!optDraft.boot.some((d) => d.enabled) || !optDraft.name.trim()));
+  const cpuChanged = hw !== null && (cpu.vcpus !== hw.vcpus || cpu.threads !== hw.threads);
   const dirty =
     optionsDirty ||
     (hw !== null &&
       (memory !== hw.memory_mib ||
-        vcpus !== hw.vcpus ||
+        cpuChanged ||
         hw.nics.some((n) => {
           const e = nicEdits[n.mac];
           return (
@@ -190,8 +196,8 @@ export function VmSettings({ vm, owner = true, onClose }: Props) {
     setBusy(true);
     let restart = false;
     try {
-      if (memory !== hw.memory_mib || vcpus !== hw.vcpus) {
-        restart = (await api.setCpuMemory(vm.uuid, memory, vcpus)).restart_required || restart;
+      if (memory !== hw.memory_mib || cpuChanged) {
+        restart = (await api.setCpuMemory(vm.uuid, memory, cpu)).restart_required || restart;
       }
       for (const nic of hw.nics) {
         const e = nicEdits[nic.mac];
@@ -246,7 +252,12 @@ export function VmSettings({ vm, owner = true, onClose }: Props) {
           label: t("summary.memory"),
           summary: formatMemory(memory),
         },
-        { sel: { kind: "cpu" }, icon: Cpu, label: t("summary.processors"), summary: String(vcpus) },
+        {
+          sel: { kind: "cpu" },
+          icon: Cpu,
+          label: t("summary.processors"),
+          summary: cpuText(cpu.vcpus, cpu.threads),
+        },
         ...hw.disks.map((d) => ({
           sel: { kind: "disk" as const, target: d.target },
           icon: HardDrive,
@@ -466,17 +477,15 @@ export function VmSettings({ vm, owner = true, onClose }: Props) {
             {hw && selection.kind === "cpu" && (
               <fieldset className="group">
                 <legend>{t("summary.processors")}</legend>
-                <label className="settings-inline">
-                  {t("settings.vcpus")}
-                  <input
-                    type="number"
-                    min={1}
-                    max={host?.cpus}
-                    value={vcpus}
-                    onChange={(e) => setVcpus(Number(e.target.value))}
-                  />
-                </label>
-                {host && <p className="muted">{t("settings.hostCpus", { count: host.cpus })}</p>}
+                <CpuField value={cpu} onChange={setCpu} hostThreads={host?.cpus} />
+                {host && (
+                  <p className="muted">
+                    {t(host.cores ? "cpu.host" : "cpu.hostThreads", {
+                      cores: host.cores,
+                      threads: host.cpus,
+                    })}
+                  </p>
+                )}
               </fieldset>
             )}
             {disk && <DiskPanel key={disk.target} uuid={vm.uuid} disk={disk} />}

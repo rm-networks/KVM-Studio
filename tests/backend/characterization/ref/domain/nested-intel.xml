@@ -28,6 +28,7 @@
     <vmport state="off"/>
   </features>
   <cpu mode="host-passthrough" check="none" migratable="on">
+    <topology sockets="1" cores="4" threads="1"/>
     <feature policy="require" name="vmx"/>
   </cpu>
   <clock offset="utc">

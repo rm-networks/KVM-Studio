@@ -242,6 +242,9 @@ def _kept(
         result.profile = str(section.get("profile"))
     result.disk_bus = next((b for b in get_args(DiskBus) if b == section.get("diskBus")), None)
     result.tpm = section.get("tpm") == "true"
+    threads = str(section.get("threads"))
+    if threads in ("2", "4", "8") and result.vcpus % int(threads) == 0:
+        result.threads = int(threads)
     cards = section.findall(f"{{{KEPT}}}Card")
     if len(cards) == len(result.nics):
         for i, (nic, card) in enumerate(zip(result.nics, cards, strict=True)):

@@ -188,7 +188,7 @@ Removable Devices lists the CD/DVD drives of the VM, then the USB devices plugge
 
 Every dialog over the main window (settings, Preferences, network editor, snapshot manager, assistants) moves by its title bar, part of it always staying on screen, and opens centred again each time.
 
-**VM settings, Hardware tab.** Memory, Processors, Disks, CD/DVD, Network adapters, USB controller, Sound card, Display, Serial port, TPM. The Memory panel has a slider from 512 MiB to the memory of the host, rounded up to the GiB, on a logarithmic scale so that the usual sizes (512 MiB, 1, 2, 4, 8, 16, 32 GiB, then the next powers of two on a larger host) are evenly spaced and named under it. The handle snaps onto a usual size when it comes close and stops anywhere in between; the arrow keys go from one usual size to the next. A field under the slider takes an exact value (a multiple of 4 MiB). A VM holding more memory than the host has keeps its size as the end of the slider, and one holding less than 512 MiB starts it at 256 MiB. The same picker is in the New Virtual Machine assistant, under Customize Hardware.
+**VM settings, Hardware tab.** Memory, CPU, Disks, CD/DVD, Network adapters, USB controller, Sound card, Display, Serial port, TPM. The Memory panel has a slider from 512 MiB to the memory of the host, rounded up to the GiB, on a logarithmic scale so that the usual sizes (512 MiB, 1, 2, 4, 8, 16, 32 GiB, then the next powers of two on a larger host) are evenly spaced and named under it. The handle snaps onto a usual size when it comes close and stops anywhere in between; the arrow keys go from one usual size to the next. A field under the slider takes an exact value (a multiple of 4 MiB). A VM holding more memory than the host has keeps its size as the end of the slider, and one holding less than 512 MiB starts it at 256 MiB. The same picker is in the New Virtual Machine assistant, under Customize Hardware.
 
 **VM settings, Options tab.** Changes that need the VM powered off are disabled while it runs, with a note; the others apply at its next start.
 
@@ -245,7 +245,7 @@ The library folders are real folders on disk: what the user sees in the tree mat
 ### 6.3 New VM assistant
 
 - **F-20** Typical: installation source → guest OS → name and location (default folder from Preferences) → disk → summary with "Customize Hardware".
-- **F-21** Custom: firmware (BIOS/UEFI, Secure Boot), processors (sockets/cores/threads), memory, network, disk controller and type, disk (new / existing / none).
+- **F-21** Custom: firmware (BIOS/UEFI, Secure Boot), CPU (cores and threads per core), memory, network, disk controller and type, disk (new / existing / none).
 - **F-22** Source: ISO through the picker (F-30), "install the OS later", or an existing disk, picked with Browse. An existing disk is used where it is (default, no folder created), copied into the VM's folder (the original stays) or moved there after a confirmation that lists the move. File > Open… picks a disk image (`.qcow2`, `.raw`, `.img`) and opens the wizard on it, named after the file. A VM whose disks lie loose in the `KVM-Studio` root offers "Put Files in Their Own Folder…"; one whose disks are outside offers "Move Files into KVM Studio…"; neither entry shows when there is nothing to move.
 - **F-23** OS detection from the ISO name (internal profiles), manual choice as a fallback.
 - **F-24** OS profiles: Windows 11 (UEFI + Secure Boot + TPM 2.0), Windows Server, Linux, firewall/BSD (pfSense, OPNsense, FortiGate VM, Stormshield EVA…: 3 NICs + serial console by default), nested hypervisor (host-passthrough CPU).
@@ -276,7 +276,7 @@ The library folders are real folders on disk: what the user sees in the tree mat
 
 ### 6.6 Other virtual hardware
 
-- **F-50** Processors: count, topology, mode (host-passthrough, host-model, custom), nested virtualization.
+- **F-50** CPU: cores, threads per core, mode (host-passthrough, host-model, custom), nested virtualization.
 - **F-51** Memory with a slider and marks (guest minimum, recommended, recommended maximum).
 - **F-52** CD/DVD drives: several per VM, ISO or empty.
 - **F-53** Network adapters: several per VM, added in one click, model (virtio, e1000e, rtl8139, vmxnet3), target kvmnet network, MAC (Generate draws a new 52:54:00 address used by no VM, VM powered off), card connected/disconnected live.
@@ -360,7 +360,7 @@ Owner only, like everything that concerns other computers.
 
 - **F-110** File > Connect to Server… signs in to a Proxmox VE server (user and password with an optional TOTP code, or an API token). A certificate that no known authority signed is shown by its SHA-256 fingerprint before anything is sent, then remembered; another certificate later is refused and told. The address, the user, the certificate and the SSH key are saved; passwords and token secrets never are, they are asked at each connection.
 - **F-111** The servers and their VMs are listed in the library under this computer. A server has a page: load, storages, networks (Proxmox VE's own two steps: write, then apply), disc images, latest tasks, shell, restart and shutdown. A remote VM has a tab like a local one: power actions with pause and suspend, settings (devices added, changed and removed, options, boot order), snapshots, clone, template, delete, and its console with copy and paste of text (Proxmox VE's VNC clipboard, with `spice-vdagent` in the guest). Since 1.2.6, a server has a display name, its VMs show their tags and a padlock while a task holds them, a full clone asks for the number, storage and pool, and the tasks show their progress.
-- **F-112** New VM on a server: system, ISO image, memory, processors, disk, storage, bridge, UEFI, Secure Boot and TPM; under Advanced, the VM number, pool, processor type, machine, display, bus, card, VLAN, tags and notes.
+- **F-112** New VM on a server: system, ISO image, memory, cores, disk, storage, bridge, UEFI, Secure Boot and TPM; under Advanced, the VM number, pool, CPU type, machine, display, bus, card, VLAN, tags and notes.
 - **F-113** Copy a VM to a server: disks and UEFI variables are uploaded through the API to a storage with the content type Import (Proxmox VE 8.4 or later), imported, then the uploads are removed.
 - **F-114** Copy a VM from a server: Proxmox VE has no API to download a disk, so the disks are read over SSH as root, which takes a connection as `root@pam` with its password. The SSH key is confirmed like the certificate.
 - **F-115** ESXi servers (1.1.9): signing in as for Proxmox VE. Power, console, settings, snapshots, new VMs, datastores, disc images and networks (port groups); the network the server itself uses is never changed. No clone, guest files or shell. Copies: F-119. A free licence only allows looking.

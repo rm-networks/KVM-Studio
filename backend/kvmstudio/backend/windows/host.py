@@ -68,6 +68,7 @@ class Host:
     def hardware(self) -> HostHardware:
         return HostHardware(
             cpus=os.cpu_count() or 1,
+            cores=self._system.processor().cores,
             memory_mib=self._system.memory()[1] // MIB,
             disk_buses=["virtio", "scsi", "sata", "nvme"],
             nic_models=["virtio", "e1000e", "rtl8139", "vmxnet3"],

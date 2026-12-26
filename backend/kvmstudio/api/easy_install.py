@@ -34,6 +34,7 @@ class EasyInstall(BaseModel):
     folder: str = ""
     memory_mib: int = Field(ge=64, le=4 * 1024 * 1024)
     vcpus: int = Field(ge=1, le=512)
+    threads: int = Field(default=1, ge=1, le=8)
     disk_gib: int = Field(ge=10, le=16384)
     network: str | None = None
     user: str = Field(max_length=32)
@@ -76,6 +77,7 @@ def create(ctx: Context, body: EasyInstall) -> Created:
         preallocate=False,
         memory_mib=body.memory_mib,
         vcpus=body.vcpus,
+        threads=body.threads,
         nics=[model.NicChoice(body.network, profile.nic_model)] if body.network else [],
         uefi=profile.uefi,
         secure_boot=profile.secure_boot,

@@ -829,6 +829,19 @@
       "title": "Memory Mib",
       "type": "integer"
      },
+     "threads": {
+      "anyOf": [
+       {
+        "maximum": 8.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Threads"
+     },
      "vcpus": {
       "maximum": 512.0,
       "minimum": 1.0,
@@ -1731,6 +1744,13 @@
       "default": false,
       "title": "Ssh",
       "type": "boolean"
+     },
+     "threads": {
+      "default": 1,
+      "maximum": 8.0,
+      "minimum": 1.0,
+      "title": "Threads",
+      "type": "integer"
      },
      "user": {
       "maxLength": 32,
@@ -2852,6 +2872,10 @@
       "title": "Nics",
       "type": "array"
      },
+     "threads": {
+      "title": "Threads",
+      "type": "integer"
+     },
      "vcpus": {
       "title": "Vcpus",
       "type": "integer"
@@ -2860,6 +2884,7 @@
     "required": [
      "memory_mib",
      "vcpus",
+     "threads",
      "active",
      "disks",
      "cdroms",
@@ -2949,6 +2974,17 @@
    },
    "HostInfo": {
     "properties": {
+     "cores": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cores"
+     },
      "cpus": {
       "title": "Cpus",
       "type": "integer"
@@ -2999,6 +3035,7 @@
     },
     "required": [
      "cpus",
+     "cores",
      "memory_mib",
      "disk_buses",
      "nic_models",
@@ -3420,6 +3457,10 @@
       "title": "System",
       "type": "string"
      },
+     "threads": {
+      "title": "Threads",
+      "type": "integer"
+     },
      "tpm": {
       "title": "Tpm",
       "type": "boolean"
@@ -3446,6 +3487,7 @@
      "system",
      "memory_mib",
      "vcpus",
+     "threads",
      "uefi",
      "secure_boot",
      "tpm",
@@ -3533,6 +3575,13 @@
       "default": false,
       "title": "Secure Boot",
       "type": "boolean"
+     },
+     "threads": {
+      "default": 1,
+      "maximum": 8.0,
+      "minimum": 1.0,
+      "title": "Threads",
+      "type": "integer"
      },
      "tpm": {
       "default": false,
@@ -5771,6 +5820,13 @@
       "default": false,
       "title": "Start",
       "type": "boolean"
+     },
+     "threads": {
+      "default": 1,
+      "maximum": 8.0,
+      "minimum": 1.0,
+      "title": "Threads",
+      "type": "integer"
      },
      "tpm": {
       "default": false,

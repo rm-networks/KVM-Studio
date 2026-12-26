@@ -83,7 +83,7 @@ guests page.
 ## 1.1.4: done
 
 Fixes: the guest system of a VM, set after it was created, now applies that
-system's processor and clock configuration; a VM imported from its disks
+system's CPU and clock configuration; a VM imported from its disks
 gets a network card and keeps its own UEFI variables. The memory of a VM is
 chosen on a slider of common sizes, in the assistant and in the settings.
 

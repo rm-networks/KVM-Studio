@@ -19,6 +19,7 @@ from ...paths import LIBRARY_KEY, confine, in_library, library_root, noted_root,
 from ...services.library import check_folder
 from ...services.tasks import Task
 from ..common import ova, ovf, qemu_img
+from ..common.cpu import check_threads
 from ..common.disk_files import existing_disk, move_file
 from ..errors import Conflict, Denied, Failed, Invalid, NotFound
 from ..profiles import PROFILES, DiskBus
@@ -98,6 +99,7 @@ class Creation:
             name=vm.name,
             memory_mib=vm.memory_mib,
             vcpus=vm.vcpus,
+            threads=vm.threads,
             machine=self._machine_type(),
             video=profile.video,
             serial=profile.serial,
@@ -149,6 +151,7 @@ class Creation:
             raise Invalid("vm.too_many_nics", f"at most {MAX_NICS} network cards")
         if vm.disk_format not in ("qcow2", "raw"):
             raise Invalid("vm.bad_format", "disk format must be qcow2 or raw")
+        check_threads(vm.vcpus, vm.threads)
         if vm.secure_boot and not vm.uefi:
             raise Invalid("vm.secure_boot_needs_uefi", "Secure Boot needs UEFI")
         vm_dir, folder = new_vm_dir(config, self._store, vm.name, vm.folder)

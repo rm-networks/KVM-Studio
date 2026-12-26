@@ -4832,6 +4832,8 @@ export interface components {
       memory_mib: number;
       /** Vcpus */
       vcpus: number;
+      /** Threads */
+      threads?: number | null;
     };
     /** CreateRequest */
     CreateRequest: {
@@ -5186,6 +5188,11 @@ export interface components {
       memory_mib: number;
       /** Vcpus */
       vcpus: number;
+      /**
+       * Threads
+       * @default 1
+       */
+      threads: number;
       /** Disk Gib */
       disk_gib: number;
       /** Network */
@@ -5602,6 +5609,8 @@ export interface components {
       memory_mib: number;
       /** Vcpus */
       vcpus: number;
+      /** Threads */
+      threads: number;
       /** Active */
       active: boolean;
       /** Disks */
@@ -5652,6 +5661,8 @@ export interface components {
     HostInfo: {
       /** Cpus */
       cpus: number;
+      /** Cores */
+      cores: number | null;
       /** Memory Mib */
       memory_mib: number;
       /** Disk Buses */
@@ -5809,6 +5820,8 @@ export interface components {
       memory_mib: number;
       /** Vcpus */
       vcpus: number;
+      /** Threads */
+      threads: number;
       /** Uefi */
       uefi: boolean;
       /** Secure Boot */
@@ -5852,6 +5865,11 @@ export interface components {
       memory_mib: number;
       /** Vcpus */
       vcpus: number;
+      /**
+       * Threads
+       * @default 1
+       */
+      threads: number;
       /** Uefi */
       uefi: boolean;
       /**
@@ -6694,6 +6712,11 @@ export interface components {
       memory_mib: number;
       /** Vcpus */
       vcpus: number;
+      /**
+       * Threads
+       * @default 1
+       */
+      threads: number;
       /**
        * Nics
        * @default []

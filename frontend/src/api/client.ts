@@ -404,10 +404,10 @@ export const api = {
   options: (uuid: string) => request<VmOptions>("GET", `${vmPath(uuid)}/options`),
   setOptions: (uuid: string, change: VmOptionsChange) =>
     request<{ restart_required: boolean }>("PUT", `${vmPath(uuid)}/options`, change),
-  setCpuMemory: (uuid: string, memory_mib: number, vcpus: number) =>
+  setCpuMemory: (uuid: string, memory_mib: number, cpu: { vcpus: number; threads: number }) =>
     request<{ restart_required: boolean }>("PUT", `${vmPath(uuid)}/hardware/cpu-memory`, {
       memory_mib,
-      vcpus,
+      ...cpu,
     }),
   addNic: (uuid: string, network: string, model: string) =>
     request<HardwareNic>("POST", `${vmPath(uuid)}/nics`, { network, model }),

@@ -167,7 +167,7 @@ export function PveVmTab({ remote }: { remote: RemoteVm | null }) {
               <TagList tags={vm.tags} />
             </DeviceRow>
           )}
-          <Resources vm={vm} disks={disks} />
+          <Resources vm={vm} threads={1} disks={disks} />
         </tbody>
       </table>
     </div>

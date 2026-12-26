@@ -68,6 +68,7 @@ class Machine:
     vcpus: int
     # Versioned machine type: the same virtual hardware after a QEMU update.
     machine: str
+    threads: int = 1  # of each core; vcpus counts them all
     video: str = "bochs"
     serial: bool = False
     nvram: str | None = None  # None: BIOS

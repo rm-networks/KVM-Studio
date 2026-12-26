@@ -6,6 +6,7 @@ import json
 import shutil
 import subprocess
 import time
+from dataclasses import replace
 from pathlib import Path
 from uuid import uuid4
 
@@ -52,6 +53,15 @@ def test_the_header_of_an_image_never_chooses_its_base(tmp_path: Path) -> None:
         "read-only": True,
         "file": {"driver": "file", "filename": "/vm/base.img"},
     }
+
+
+@pytest.mark.parametrize(("amd", "cpu"), [(False, "host"), (True, "host,topoext=on")])
+def test_cores_and_threads(tmp_path: Path, amd: bool, cpu: str) -> None:
+    engine = replace(ENGINE, accelerator="whpx", cpu="host", amd=amd)
+    vm = machine(vcpus=8, threads=2)
+    args = command.build(vm, engine, Sockets(tmp_path, vm.uuid))
+    assert args[args.index("-smp") + 1] == "8,sockets=1,cores=4,threads=2"
+    assert args[args.index("-cpu") + 1] == cpu
 
 
 def test_a_disc_is_read_only(tmp_path: Path) -> None:
@@ -157,7 +167,7 @@ def test_a_broken_file_does_not_hide_the_others(tmp_path: Path) -> None:
 def test_secure_boot_leaves_the_variables_to_qemu(tmp_path: Path) -> None:
     vm = machine(nvram="/vm/a_VARS.json", secure_boot=True, tpm="/vm/a,b_TPM.bin")
     args = command.build(vm, ENGINE, Sockets(tmp_path, vm.uuid))
-    assert blockdevs(args)["firmware"]["file"]["filename"] == "/secure.fd"  # type: ignore[index]
+    assert blockdevs(args)["firmware"]["file"]["filename"] == str(ENGINE.secure_firmware)  # type: ignore[index]
     assert "pflash0=firmware" in args
     devices = [json.loads(args[i + 1]) for i, a in enumerate(args) if a == "-device"]
     assert {"driver": "uefi-vars-x64", "jsonfile": "/vm/a_VARS.json"} in devices

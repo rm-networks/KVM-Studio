@@ -45,7 +45,7 @@ window.
   Shell (neither Access nor Shell for ESXi).
 - A VM of another KVM Studio dropped on a folder is copied here; a VM of this
   computer dropped on another computer is copied there.
-- Home: new VM, connect to a server, and the processors, memory and disk of
+- Home: new VM, connect to a server, and the CPU, memory and disk of
   this computer (green, orange from 80 %, red above 95 %), its cores and threads
   (`8C/16T`; only the threads when the cores are not known) and the traffic of its
   network cards; not for a guest.

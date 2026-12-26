@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid as uuidlib
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -56,6 +57,63 @@ def test_memory_and_processors(lib_client: TestClient, vm: libvirt.virDomain) ->
     assert result.json() == {"restart_required": False}
     hw = lib_client.get(f"/api/vms/{vm.UUIDString()}/hardware", headers=AUTH).json()
     assert (hw["memory_mib"], hw["vcpus"]) == (4096, 4)
+
+
+def test_cores_and_threads(
+    lib_client: TestClient, vm: libvirt.virDomain, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from kvmstudio.backend.linux import hardware
+
+    amd = replace(hardware.kvm_state(), vendor="amd")
+    monkeypatch.setattr(hardware, "kvm_state", lambda: amd)
+    path = f"/api/vms/{vm.UUIDString()}/hardware"
+
+    def put(**body: int) -> dict[str, Any]:
+        body = {"memory_mib": 2048, **body}
+        found: dict[str, Any] = lib_client.put(f"{path}/cpu-memory", headers=AUTH, json=body).json()
+        return found
+
+    def shown() -> tuple[str | None, ...]:
+        cpu = config_root(vm).find("cpu")
+        assert cpu is not None
+        topology = cpu.find("topology")
+        assert topology is not None
+        smt = cpu.find("feature[@name='topoext']")
+        return (*(topology.get(k) for k in ("sockets", "cores", "threads")),
+                smt.get("policy") if smt is not None else None)  # fmt: skip
+
+    put(vcpus=8, threads=2)
+    assert shown() == ("1", "4", "2", "require")
+    hw = lib_client.get(path, headers=AUTH).json()
+    assert (hw["vcpus"], hw["threads"]) == (8, 2)
+    # Without a word on the threads, they stay when the count allows it.
+    put(vcpus=4)
+    assert shown() == ("1", "2", "2", "require")
+    put(vcpus=3)
+    assert shown() == ("1", "3", "1", None)
+    assert put(vcpus=3, threads=2)["error"]["code"] == "vm.bad_threads"
+
+
+def test_a_topology_set_by_hand_stays(
+    lib_client: TestClient, conn: Any, vm: libvirt.virDomain
+) -> None:
+    root = config_root(vm)
+    cpu = root.find("cpu")
+    if cpu is None:
+        cpu = etree.SubElement(root, "cpu")
+    etree.SubElement(cpu, "topology", sockets="2", cores="1", threads="1")
+    conn.run(lambda c: c.defineXML(etree.tostring(root).decode()))
+    path = f"/api/vms/{vm.UUIDString()}/hardware/cpu-memory"
+
+    def sockets_and_cores(**body: int) -> tuple[str | None, str | None]:
+        lib_client.put(path, headers=AUTH, json=body)
+        topology = config_root(vm).find("cpu/topology")
+        assert topology is not None
+        return topology.get("sockets"), topology.get("cores")
+
+    assert sockets_and_cores(memory_mib=4096, vcpus=2) == ("2", "1")
+    assert sockets_and_cores(memory_mib=4096, vcpus=8) == ("2", "4")
+    assert sockets_and_cores(memory_mib=4096, vcpus=3) == ("1", "3")
 
 
 def test_network_cards(lib_client: TestClient, vm: libvirt.virDomain) -> None:

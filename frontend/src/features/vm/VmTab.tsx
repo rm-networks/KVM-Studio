@@ -9,7 +9,7 @@ import { LockMark } from "../library/LockMark";
 import { onlySomeVms } from "../../platform/viewer";
 import { vmAllows } from "./power";
 import { DeviceRow, Resources } from "./Resources";
-import { useLocalDisks } from "./vmResources";
+import { useLocalHardware } from "./vmResources";
 import { useVmActions } from "./vmActionsContext";
 import "./VmTab.css";
 
@@ -84,7 +84,7 @@ export function VmTab({ vm, onSettings }: { vm: VmSummary | undefined; onSetting
   const actions = useVmActions();
   const clones = useLinkedClones(vm?.uuid, vm?.state);
   const live = vm !== undefined && LIVE_STATES.has(vm.state);
-  const disks = useLocalDisks(live ? undefined : vm?.uuid);
+  const { disks, threads } = useLocalHardware(live ? undefined : vm?.uuid);
   if (!vm) return <div className="vm-tab-note">{t("errors.libvirt.no_domain")}</div>;
   if (live) return <LiveVm uuid={vm.uuid} />;
 
@@ -118,7 +118,7 @@ export function VmTab({ vm, onSettings }: { vm: VmSummary | undefined; onSetting
       <h2 className="vm-summary-heading">{t("summary.devices")}</h2>
       <table className="vm-summary-devices">
         <tbody>
-          <Resources vm={vm} disks={disks} />
+          <Resources vm={vm} threads={threads} disks={disks} />
           {clones.length > 0 && (
             <DeviceRow icon={Link2} label={t("clone.linkedClones")}>
               {clones.join(", ")}

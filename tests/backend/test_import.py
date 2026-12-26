@@ -207,7 +207,7 @@ def backup(folder: Path, **changes: Any) -> Path:
         for kind, file in files.items():
             file.write_bytes(kind.encode() * 100)
         values: dict[str, Any] = {
-            "profile": "windows11", "disk_bus": "nvme", "tpm": True, "files": files,
+            "profile": "windows11", "disk_bus": "nvme", "tpm": True, "files": files, "threads": 2,
             "nics": [("virtio", "52:54:00:00:00:01"), ("e1000e", "52:54:00:00:00:02")],
         }  # fmt: skip
         return Kept(**{**values, **changes})
@@ -227,6 +227,7 @@ def test_a_backup_says_all_of_its_vm(tmp_path: Path) -> None:
     assert file.stat().st_mode & 0o077 == 0
     found = appliance.read(file)
     assert (found.profile, found.disk_bus, found.tpm) == ("windows11", "nvme", True)
+    assert (found.vcpus, found.threads) == (2, 2)
     assert [(n.model, n.mac) for n in found.nics] == [
         ("virtio", "52:54:00:00:00:01"), ("e1000e", "52:54:00:00:00:02"),
     ]  # fmt: skip
@@ -242,9 +243,10 @@ def test_a_backup_says_all_of_its_vm(tmp_path: Path) -> None:
 def test_a_backup_that_was_changed_brings_nothing_unexpected(tmp_path: Path) -> None:
     strange = {
         "profile": "../x", "disk_bus": "usb", "nics": [("x", "01:00:5e:00:00:01"), ("", "\"")],
+        "threads": 512,
     }  # fmt: skip
     found = appliance.read(backup(tmp_path, **strange))
-    assert (found.profile, found.disk_bus) == ("windows10", None)
+    assert (found.profile, found.disk_bus, found.threads) == ("windows10", None, 1)
     assert [(n.model, n.mac) for n in found.nics] == [("e1000e", ""), ("e1000e", "")]
     kept = Kept("other", "sata", False, [], {})
     vm = ovf.OvfVm("Srv", "linux", 1, 512, True, False, [ovf.OvfDisk("d.qcow2", 1, 1)], [])

@@ -9,6 +9,8 @@ import {
   type ProfileInfo,
   type VmSummary,
 } from "../../api/client";
+import { CpuField } from "../../components/CpuField";
+import { type CpuShape, isValidCpu } from "../../components/cpuShape";
 import { Dialog } from "../../components/Dialog";
 import { useNotifier } from "../../components/notifier";
 import { baseName } from "../../platform/paths";
@@ -52,7 +54,7 @@ export function EasyInstallDialog({ library, vms, initialFolder = "", onCreated,
   const [productKey, setProductKey] = useState("");
   const [ssh, setSsh] = useState(false);
   const [memory, setMemory] = useState(4096);
-  const [vcpus, setVcpus] = useState(2);
+  const [cpu, setCpu] = useState<CpuShape>({ vcpus: 2, threads: 1 });
   const [disk, setDisk] = useState(25);
   const [network, setNetwork] = useState("");
 
@@ -94,7 +96,7 @@ export function EasyInstallDialog({ library, vms, initialFolder = "", onCreated,
         const profile = profiles.find((p) => p.id === (isWindows(found) ? found.system : "linux"));
         if (profile) {
           setMemory(profile.memory_mib);
-          setVcpus(profile.vcpus);
+          setCpu({ vcpus: profile.vcpus, threads: 1 });
           setDisk(profile.disk_gib);
           setNetwork(defaultNics(profile, networks)[0]?.network ?? "");
         }
@@ -116,7 +118,7 @@ export function EasyInstallDialog({ library, vms, initialFolder = "", onCreated,
     password !== "" &&
     password === again &&
     memory >= 64 &&
-    vcpus >= 1 &&
+    isValidCpu(cpu) &&
     disk >= 10;
 
   const install = async () => {
@@ -128,7 +130,7 @@ export function EasyInstallDialog({ library, vms, initialFolder = "", onCreated,
         name,
         folder,
         memory_mib: memory,
-        vcpus,
+        ...cpu,
         disk_gib: disk,
         network: network || null,
         user,
@@ -302,7 +304,8 @@ export function EasyInstallDialog({ library, vms, initialFolder = "", onCreated,
                 </>
               )}
               {number(t("easy.memory"), memory, setMemory, 4 * 1024 * 1024)}
-              {number(t("easy.processors"), vcpus, setVcpus, 512)}
+              <span>{t("summary.processors")}</span>
+              <CpuField value={cpu} onChange={setCpu} />
               {number(`${t("wizard.diskSize")} (${t("units.gb")})`, disk, setDisk, 16384)}
               <span>{t("easy.networkCard")}</span>
               <select

@@ -82,9 +82,11 @@ class HardwareFacet:
     def get(self, uuid: str) -> Hardware:
         return hardware.get(self._conn, uuid)
 
-    def set_cpu_memory(self, uuid: str, memory_mib: int, vcpus: int) -> bool:
+    def set_cpu_memory(
+        self, uuid: str, memory_mib: int, vcpus: int, threads: int | None = None
+    ) -> bool:
         """True when the change waits for the next start."""
-        return hardware.set_cpu_memory(self._conn, uuid, memory_mib, vcpus)
+        return hardware.set_cpu_memory(self._conn, uuid, memory_mib, vcpus, threads)
 
     def set_notes(self, uuid: str, notes: str) -> None:
         hardware.set_notes(self._conn, uuid, notes)

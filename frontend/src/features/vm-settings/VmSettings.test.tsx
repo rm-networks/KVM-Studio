@@ -10,6 +10,7 @@ import { VmSettings } from "./VmSettings";
 const hardware = {
   memory_mib: 2048,
   vcpus: 2,
+  threads: 1,
   active: true,
   disks: [{ target: "vda", bus: "virtio", path: "/data/FW/FW.qcow2", format: "qcow2" }],
   cdroms: [{ target: "sda", bus: "sata", path: null, format: "raw" }],
@@ -25,6 +26,7 @@ const hardware = {
 };
 const host = {
   cpus: 8,
+  cores: 4,
   memory_mib: 32768,
   disk_buses: ["virtio"],
   nic_models: ["virtio", "e1000e"],
@@ -102,6 +104,10 @@ describe("VmSettings", () => {
       </NotificationProvider>,
     );
     fireEvent.change(await screen.findByDisplayValue("2048"), { target: { value: "4096" } });
+    fireEvent.click(screen.getByText("CPU"));
+    expect(screen.getByText("L'hôte a 4 cœurs et 8 threads.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Threads par cœur"), { target: { value: "2" } });
+    expect(screen.getByText("2 cœurs, 4 threads")).toBeTruthy();
     fireEvent.click(screen.getByText("Carte réseau 1"));
     fireEvent.change(screen.getByDisplayValue("kvmnet8 (NAT)"), { target: { value: "LAN-1" } });
     fireEvent.click(screen.getByLabelText("Connectée (câble branché)"));
@@ -111,7 +117,7 @@ describe("VmSettings", () => {
     expect(calls[0]).toEqual({
       method: "PUT",
       path: "/api/vms/u1/hardware/cpu-memory",
-      body: { memory_mib: 4096, vcpus: 2 },
+      body: { memory_mib: 4096, vcpus: 4, threads: 2 },
     });
     expect(calls[1]).toEqual({
       method: "PATCH",

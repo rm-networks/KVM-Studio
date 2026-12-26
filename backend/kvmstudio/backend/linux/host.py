@@ -50,6 +50,7 @@ class Host:
             buses, uefi, secure, tpm = _domain_caps(c)
             return HostHardware(
                 cpus=info[2],
+                cores=info[4] * info[5] * info[6] or None,
                 memory_mib=info[1],
                 disk_buses=buses,
                 nic_models=NIC_MODELS,

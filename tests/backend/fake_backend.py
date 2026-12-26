@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from kvmstudio.backend.capabilities import Capabilities
+from kvmstudio.backend.common.cpu import check_threads
 from kvmstudio.backend.common.network_rules import bridged_default
 from kvmstudio.backend.errors import Conflict, Failed, Invalid, NotFound, Unsupported
 from kvmstudio.backend.events import EventSink, VmEvent
@@ -103,6 +104,7 @@ class FakeVm:
     uuid: str
     name: str
     vcpus: int = 2
+    threads: int = 1
     memory_mib: int = 2048
     state: DomainState = "shutoff"
     persistent: bool = True
@@ -209,7 +211,7 @@ class FakeHost:
         return HostInfo("fake:///", "fake-host", "fake", "0.0.0", "0.0.0")
 
     def hardware(self) -> HostHardware:
-        return HostHardware(8, 16384, ["virtio", "sata"], ["virtio", "e1000e"], True, True, True)
+        return HostHardware(8, 4, 16384, ["virtio", "sata"], ["virtio", "e1000e"], True, True, True)
 
     def kvm(self) -> KvmState | None:
         return None
@@ -435,6 +437,7 @@ class FakeCreation:
         created = self._state.add_vm(
             vm.name,
             vcpus=vm.vcpus,
+            threads=vm.threads,
             memory_mib=vm.memory_mib,
             disks=[DiskRef("disk", "file", disk, "vda", False, (), vm.disk_format)],
             nvram=str(folder / f"{vm.name}_VARS.fd") if vm.uefi else None,
@@ -506,11 +509,17 @@ class FakeHardware:
             for d in vm.disks
             if d.device == "disk"
         ]
-        return Hardware(vm.memory_mib, vm.vcpus, vm.active, disks, list(vm.cdroms), list(vm.nics))
+        return Hardware(
+            vm.memory_mib, vm.vcpus, vm.active, vm.threads, disks, list(vm.cdroms), list(vm.nics)
+        )
 
-    def set_cpu_memory(self, uuid: str, memory_mib: int, vcpus: int) -> bool:
+    def set_cpu_memory(
+        self, uuid: str, memory_mib: int, vcpus: int, threads: int | None = None
+    ) -> bool:
         vm = self._state.vm(uuid)
-        vm.memory_mib, vm.vcpus = memory_mib, vcpus
+        threads = threads or (vm.threads if vcpus % vm.threads == 0 else 1)
+        check_threads(vcpus, threads)
+        vm.memory_mib, vm.vcpus, vm.threads = memory_mib, vcpus, threads
         return vm.active
 
     def set_notes(self, uuid: str, notes: str) -> None:

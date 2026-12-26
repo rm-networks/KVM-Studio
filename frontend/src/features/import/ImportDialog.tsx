@@ -13,6 +13,8 @@ import {
 } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
+import { CpuField } from "../../components/CpuField";
+import { isValidCpu } from "../../components/cpuShape";
 import { MemoryField } from "../../components/MemoryField";
 import { useTasks } from "../../components/taskContext";
 import { baseName } from "../../platform/paths";
@@ -68,7 +70,9 @@ export function ImportDialog({ path, library, initialFolder, taken, onImported, 
           folder: initialFolder,
           profile: found.profile,
           memory_mib: Math.max(64, Math.min(found.memory_mib, caps.memory_mib)),
-          vcpus: Math.min(found.vcpus, caps.cpus),
+          ...(found.vcpus <= caps.cpus
+            ? { vcpus: found.vcpus, threads: found.threads }
+            : { vcpus: caps.cpus, threads: 1 }),
           uefi: found.uefi && caps.uefi,
           secure_boot: found.secure_boot && caps.secure_boot,
           tpm: found.tpm && caps.tpm,
@@ -87,7 +91,7 @@ export function ImportDialog({ path, library, initialFolder, taken, onImported, 
   const change = (values: Partial<NonNullable<typeof draft>>) =>
     setDraft((d) => (d ? { ...d, ...values } : d));
   const used = draft !== null && taken.includes(draft.name);
-  const ready = plan && draft && isValidName(draft.name) && !used && draft.vcpus >= 1 && !busy;
+  const ready = plan && draft && isValidName(draft.name) && !used && isValidCpu(draft) && !busy;
 
   const submit = () => {
     if (!plan || !draft) return;
@@ -178,15 +182,8 @@ export function ImportDialog({ path, library, initialFolder, taken, onImported, 
               </select>
               {plan.system && <p className="muted import-note">{plan.system}</p>}
             </div>
-            <label htmlFor="import-cpus">{t("summary.processors")}</label>
-            <input
-              id="import-cpus"
-              type="number"
-              min={1}
-              max={host?.cpus ?? 512}
-              value={draft.vcpus}
-              onChange={(e) => change({ vcpus: Number(e.target.value) })}
-            />
+            <span>{t("summary.processors")}</span>
+            <CpuField value={draft} onChange={change} hostThreads={host?.cpus} />
             <span>{t("summary.memory")}</span>
             <MemoryField
               label={t("summary.memory")}

@@ -2,6 +2,7 @@ import { Cpu, HardDrive, type LucideIcon, MemoryStick } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useCpuText } from "../../components/useCoresOf";
 import { formatMemory, formatSize } from "../../i18n/units";
 import type { ShownDisk } from "./vmResources";
 
@@ -30,12 +31,16 @@ export function DeviceRow({
 /** What a VM is given, told the same way for this computer and for every server. */
 export function Resources({
   vm,
+  threads,
   disks,
 }: {
   vm: { vcpus: number; memory_mib: number };
+  /** Of each core; not told until it is known. */
+  threads: number | undefined;
   disks: ShownDisk[];
 }) {
   const { t } = useTranslation();
+  const cpuText = useCpuText();
   return (
     <>
       {vm.memory_mib > 0 && (
@@ -45,7 +50,7 @@ export function Resources({
       )}
       {vm.vcpus > 0 && (
         <DeviceRow icon={Cpu} label={t("summary.processors")}>
-          {vm.vcpus}
+          {threads ? cpuText(vm.vcpus, threads) : vm.vcpus}
         </DeviceRow>
       )}
       {disks.map((disk) => (

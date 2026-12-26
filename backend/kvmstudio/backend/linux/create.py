@@ -16,6 +16,7 @@ from ...names import is_file_name
 from ...paths import confine, in_library, library_root, noted_root
 from ...services.library import check_folder
 from ..common import qemu_img
+from ..common.cpu import check_threads
 from ..common.disk_files import existing_disk, move_file
 from ..errors import Conflict, Failed, Invalid, NotFound
 from ..profiles import PROFILES
@@ -63,6 +64,7 @@ def _check(conn: LibvirtConnection, config: Config, vm: NewVm) -> tuple[Path, st
         raise Invalid("vm.too_many_nics", f"at most {MAX_NICS} network cards")
     if vm.disk_format not in ("qcow2", "raw"):
         raise Invalid("vm.bad_format", "disk format must be qcow2 or raw")
+    check_threads(vm.vcpus, vm.threads)
     if vm.secure_boot and not vm.uefi:
         raise Invalid("vm.secure_boot_needs_uefi", "Secure Boot needs UEFI")
     folder = check_folder(vm.folder)
@@ -164,6 +166,7 @@ def create_vm(conn: LibvirtConnection, config: Config, vm: NewVm) -> str:
             profile=PROFILES[vm.profile],
             memory_mib=vm.memory_mib,
             vcpus=vm.vcpus,
+            threads=vm.threads,
             disks=disks,
             iso=iso,
             nics=[

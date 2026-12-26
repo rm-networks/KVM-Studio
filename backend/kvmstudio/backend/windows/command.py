@@ -79,6 +79,8 @@ class Engine:
     firmware: Path
     secure_firmware: Path
     secure_variables: Path
+    # An AMD host tells the threads of a core by a function of its own.
+    amd: bool = False
 
 
 def node_name(target: str) -> str:
@@ -192,9 +194,13 @@ def build(machine: Machine, engine: Engine, sockets: Sockets) -> list[str]:
     b = _Builder()
     b.add("-name", machine.name.replace(",", ",,"), "-uuid", machine.uuid)
     b.add("-machine", f"{machine.machine},vmport=off,hpet=off")
-    b.add("-accel", engine.accelerator, "-cpu", engine.cpu)
+    cpu = engine.cpu
+    if machine.threads > 1 and engine.amd:
+        cpu += ",topoext=on"  # without it, the guest takes each thread for a core
+    b.add("-accel", engine.accelerator, "-cpu", cpu)
     b.add("-m", f"{machine.memory_mib}M")
-    b.add("-smp", f"{machine.vcpus},sockets=1,cores={machine.vcpus},threads=1")
+    cores = machine.vcpus // machine.threads
+    b.add("-smp", f"{machine.vcpus},sockets=1,cores={cores},threads={machine.threads}")
     b.add("-nodefaults", "-no-user-config", "-display", "none")
     b.add("-rtc", "base=" + ("localtime" if _is_windows(machine) else "utc") + ",driftfix=slew")
 

@@ -75,7 +75,7 @@ What a backend provides, as facets of `Backend` (`protocol.py`):
 | `host` | the hypervisor connected to, the hardware offered to a new VM, KVM, memory used |
 | `vms` | list, records (disks, UEFI variables, KVM Studio's fields, notes), power, rename, undefine, files moved |
 | `creation` | new VMs, clones (checked first, then copied by a job the core runs as a task) |
-| `hardware`, `disks`, `options`, `usb` | the definition of a VM: processors, memory, cards, drives, disks, firmware, boot |
+| `hardware`, `disks`, `options`, `usb` | the definition of a VM: CPUs, memory, cards, drives, disks, firmware, boot |
 | `snapshots` | list, take, revert, delete |
 | `storage` | disk images: format, backing chain, copies |
 | `networks` | NAT and host-only networks, port forwarding |

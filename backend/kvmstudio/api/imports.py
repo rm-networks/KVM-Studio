@@ -54,6 +54,7 @@ class ImportPlan(BaseModel):
     system: str
     memory_mib: int
     vcpus: int
+    threads: int
     uefi: bool
     secure_boot: bool
     tpm: bool
@@ -75,6 +76,7 @@ class ImportRequest(BaseModel):
     profile: str
     memory_mib: int = Field(ge=64, le=4 * 1024 * 1024)
     vcpus: int = Field(ge=1, le=512)
+    threads: int = Field(default=1, ge=1, le=8)
     uefi: bool
     secure_boot: bool = False
     tpm: bool = False
@@ -99,6 +101,7 @@ async def plan(ctx: Context, body: ImportSource) -> ImportPlan:
         system=found.system,
         memory_mib=found.memory_mib,
         vcpus=found.vcpus,
+        threads=found.threads,
         uefi=found.uefi,
         secure_boot=found.secure_boot,
         tpm=found.tpm,
@@ -129,6 +132,7 @@ async def start(ctx: Context, request: Request, body: ImportRequest) -> TaskInfo
         disk_bus=body.disk_bus,
         nics=[model.NicChoice(n.network, n.model, n.mac) for n in body.nics],
         tpm=body.tpm,
+        threads=body.threads,
     )
     job = await run_in_threadpool(
         importing.prepare, ctx.backend, ctx.config, _path(body.path), choices

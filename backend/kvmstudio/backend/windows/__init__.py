@@ -12,6 +12,7 @@ tests drive it with real QEMU processes.
 from __future__ import annotations
 
 import ipaddress
+import os
 from pathlib import Path
 
 from ...config import Config
@@ -127,6 +128,9 @@ class WindowsBackend:
                 programs.firmware,
                 programs.secure_firmware,
                 programs.secure_variables,
+                # "AMD64 Family 25 Model 33 Stepping 2, AuthenticAMD"; the emulated CPU has not it.
+                amd=accelerator != "tcg"
+                and os.environ.get("PROCESSOR_IDENTIFIER", "").endswith("AuthenticAMD"),
             )
 
         def subnets() -> list[tuple[str, ipaddress.IPv4Network]]:

@@ -13,13 +13,16 @@ import re
 import libvirt
 from lxml import etree
 
+from ..common.cpu import check_threads
 from ..common.network_rules import check_vlans
 from ..errors import Conflict, Invalid, NotFound
 from ..profiles import NicModel
 from ..types import MAX_NICS, Drive, Hardware, Nic
 from .connection import LibvirtConnection
 from .create import nic_target
+from .host_kvm import kvm_state
 from .networks import bridged_card, has_vlans_xml
+from .xml.domain import smt_on_amd, topology
 
 _PARSER = etree.XMLParser(resolve_entities=False, remove_blank_text=True)
 MAC_RE = re.compile(r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
@@ -41,6 +44,7 @@ def read(xml: str, active: bool) -> Hardware:
         memory_mib=_memory_mib(root.find("memory")),
         vcpus=int(root.findtext("vcpu", "1")),
         active=active,
+        threads=_threads(root),
     )
     for disk in root.iterfind("devices/disk"):
         target = disk.find("target")
@@ -73,6 +77,11 @@ def read(xml: str, active: bool) -> Hardware:
     return hw
 
 
+def _threads(root: etree._Element) -> int:
+    topology = root.find("cpu/topology")
+    return int(topology.get("threads", "1")) if topology is not None else 1
+
+
 def _vlans(iface: etree._Element) -> tuple[int, ...]:
     return tuple(int(tag.get("id", "0")) for tag in iface.iterfind("vlan/tag"))
 
@@ -94,8 +103,29 @@ def get(conn: LibvirtConnection, uuid: str) -> Hardware:
     return conn.run(op)
 
 
-def set_cpu_memory(conn: LibvirtConnection, uuid: str, memory_mib: int, vcpus: int) -> bool:
-    """New memory and vCPU count for the next boot; True if a restart is needed."""
+def _set_topology(root: etree._Element, vcpus: int, threads: int) -> None:
+    """The sockets stay when the new count can fill them; else everything is in one."""
+    cpu = root.find("cpu")
+    if cpu is None:
+        cpu = etree.SubElement(root, "cpu", mode="host-passthrough", check="none")
+    old = cpu.find("topology")
+    sockets = int(old.get("sockets", "1")) if old is not None else 1
+    if vcpus % (sockets * threads):
+        sockets = 1
+    if old is not None:
+        cpu.remove(old)
+    cpu.insert(_after(cpu, "model", "vendor"), topology(vcpus, threads, sockets))
+    smt_on_amd(cpu, threads, kvm_state().vendor)
+
+
+def _after(parent: etree._Element, *tags: str) -> int:
+    return max((parent.index(el) + 1 for el in parent if el.tag in tags), default=0)
+
+
+def set_cpu_memory(
+    conn: LibvirtConnection, uuid: str, memory_mib: int, vcpus: int, threads: int | None = None
+) -> bool:
+    """New memory and CPUs for the next boot; True if a restart is needed."""
 
     def op(c: libvirt.virConnect) -> bool:
         dom, root = domain_xml(c, uuid)
@@ -105,16 +135,18 @@ def set_cpu_memory(conn: LibvirtConnection, uuid: str, memory_mib: int, vcpus: i
                 el = etree.SubElement(root, tag)
             el.text = str(memory_mib)
             el.set("unit", "MiB")
+        before = int(root.findtext("vcpu", "1")), _threads(root)
+        wanted = threads or (before[1] if vcpus % before[1] == 0 else 1)
+        check_threads(vcpus, wanted)
         vcpu = root.find("vcpu")
         if vcpu is None:
             vcpu = etree.SubElement(root, "vcpu")
         vcpu.text = str(vcpus)
         if "current" in vcpu.attrib:
             del vcpu.attrib["current"]
-        topology = root.find("cpu/topology")
-        if topology is not None:
-            # A fixed topology must match the new count: let libvirt derive it.
-            topology.getparent().remove(topology)  # type: ignore[union-attr]
+        if (vcpus, wanted) != before:
+            # Only then: a topology set by hand stays when just the memory changes.
+            _set_topology(root, vcpus, wanted)
         c.defineXML(etree.tostring(root).decode())
         return bool(dom.isActive())
 

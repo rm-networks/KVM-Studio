@@ -92,7 +92,7 @@
   "close.power_off": "Couper l'alimentation",
   "close.leave_running": "Les laisser tourner",
   "close.power_off_warning": "Couper l'alimentation revient à débrancher la prise : le travail non enregistré dans l'invité est perdu.",
-  "check.kvm_no_cpu_support": "le processeur n'annonce aucune virtualisation matérielle : activez Intel VT-x ou AMD-V dans le firmware (BIOS/UEFI)",
+  "check.kvm_no_cpu_support": "le CPU n'annonce aucune virtualisation matérielle : activez Intel VT-x ou AMD-V dans le firmware (BIOS/UEFI)",
   "check.kvm_reboot_needed": "les modules KVM du noyau en cours ({kernel}) ne sont plus installés, sans doute après une mise à jour du noyau : redémarrez l'ordinateur",
   "check.kvm_module_not_loaded": "le module KVM n'est pas chargé : sudo modprobe {module}",
   "check.kvm_no_dev_kvm": "/dev/kvm est absent alors que {module} est chargé : redémarrez l'ordinateur, puis vérifiez : dmesg | grep -i kvm",

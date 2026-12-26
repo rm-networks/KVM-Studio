@@ -184,6 +184,7 @@ def _kept(backend: Backend, uuid: str, folder: Path, missing: list[str]) -> Kept
         tpm=options.tpm,
         nics=[(nic.model, nic.mac) for nic in hardware.nics],
         files=files,
+        threads=hardware.threads,
     )
 
 

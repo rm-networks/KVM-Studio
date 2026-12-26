@@ -92,7 +92,7 @@
   "close.power_off": "Power off",
   "close.leave_running": "Leave them running",
   "close.power_off_warning": "Powering off is like pulling the plug: unsaved work in the guest is lost.",
-  "check.kvm_no_cpu_support": "the processor shows no hardware virtualization: enable Intel VT-x or AMD-V in the firmware (BIOS/UEFI)",
+  "check.kvm_no_cpu_support": "the CPU shows no hardware virtualization: enable Intel VT-x or AMD-V in the firmware (BIOS/UEFI)",
   "check.kvm_reboot_needed": "the KVM modules of the running kernel ({kernel}) are no longer installed, most likely after a kernel update: restart the computer",
   "check.kvm_module_not_loaded": "the KVM module is not loaded: sudo modprobe {module}",
   "check.kvm_no_dev_kvm": "/dev/kvm is missing although {module} is loaded: restart the computer, then check: dmesg | grep -i kvm",

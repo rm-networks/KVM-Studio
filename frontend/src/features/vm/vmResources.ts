@@ -18,13 +18,21 @@ export function sizeOf(text: string): number | null {
   return found?.[1] && found[2] ? Number(found[1]) * (UNITS[found[2]] ?? 0) : null;
 }
 
-function useDisks(key: string, read: (() => Promise<ShownDisk[]>) | null): ShownDisk[] {
-  const [found, setFound] = useState<{ key: string; disks: ShownDisk[] }>({ key: "", disks: [] });
+interface Shown {
+  disks: ShownDisk[];
+  /** Threads of each core. */
+  threads?: number;
+}
+
+const NOTHING: Shown = { disks: [] };
+
+function useShown(key: string, read: (() => Promise<Shown>) | null): Shown {
+  const [found, setFound] = useState<{ key: string; shown: Shown }>({ key: "", shown: NOTHING });
   useEffect(() => {
     if (!read) return;
     let gone = false;
     read().then(
-      (disks) => !gone && setFound({ key, disks }),
+      (shown) => !gone && setFound({ key, shown }),
       () => undefined,
     );
     return () => {
@@ -33,25 +41,24 @@ function useDisks(key: string, read: (() => Promise<ShownDisk[]>) | null): Shown
     // The key says all that read depends on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, read === null]);
-  return found.key === key ? found.disks : [];
+  return found.key === key ? found.shown : NOTHING;
 }
 
-/** The disks of a VM of this computer; none while uuid is undefined. */
-export function useLocalDisks(uuid: string | undefined): ShownDisk[] {
-  return useDisks(
+/** The disks and the threads of a VM of this computer; nothing while uuid is undefined. */
+export function useLocalHardware(uuid: string | undefined): Shown {
+  return useShown(
     uuid ?? "",
     uuid
       ? async () => {
-          const { disks } = await api.hardware(uuid);
-          return Promise.all(
-            disks.map(async ({ target }) => ({
-              name: target,
-              bytes: await api.diskSize(uuid, target).then(
-                (size) => size.capacity,
-                () => null,
-              ),
-            })),
-          );
+          const { disks, threads } = await api.hardware(uuid);
+          const sizes = disks.map(async ({ target }) => ({
+            name: target,
+            bytes: await api.diskSize(uuid, target).then(
+              (size) => size.capacity,
+              () => null,
+            ),
+          }));
+          return { disks: await Promise.all(sizes), threads };
         }
       : null,
   );
@@ -60,17 +67,18 @@ export function useLocalDisks(uuid: string | undefined): ShownDisk[] {
 /** The disks of a VM of a server; those of a container are not read. */
 export function useRemoteDisks(server: string, vm: PveVm | undefined): ShownDisk[] {
   const vmid = vm && !vm.container ? vm.vmid : null;
-  return useDisks(
+  return useShown(
     `${server}:${vmid}`,
     vmid === null
       ? null
       : async () => {
           const { drives } = await api.pveHardware(server, vmid);
-          return drives
+          const disks = drives
             .filter((drive) => drive.kind === "disk")
             .map((drive) => ({ name: drive.key, bytes: sizeOf(drive.size) }));
+          return { disks };
         },
-  );
+  ).disks;
 }
 
 /** "2 vCPU, 4 GiB of memory" on its own line, for the tooltip of a VM; "" when not known. */

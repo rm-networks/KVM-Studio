@@ -86,7 +86,7 @@ sharing. Here, sign in with that name and password (`guest` for a KVM Studio old
 change VMs, not the settings of that computer, its networks or its files.
 
 A click on the computer in the library shows how busy it is, like the page of a server:
-processor, memory, system disk, room left for its VMs and its ISO images, version and
+CPU, memory, system disk, room left for its VMs and its ISO images, version and
 uptime. Any account may see it, and it gives no path, user or program of that computer.
 A KVM Studio older than 1.2.5 does not tell, and the page says so.
 

@@ -1,0 +1,20 @@
+.cpu-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.cpu-field label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cpu-field input {
+  width: 70px;
+}
+
+.cpu-field select {
+  width: 60px;
+}

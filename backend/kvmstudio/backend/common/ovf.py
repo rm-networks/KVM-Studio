@@ -73,6 +73,7 @@ def _keep(refs: etree._Element, system: etree._Element, kept: Kept) -> None:
         profile=kept.profile,
         diskBus=kept.disk_bus,
         tpm="true" if kept.tpm else "false",
+        threads=str(kept.threads),
     )
     section.set(_q(OVF, "required"), "false")
     _sub(section, "Info", "What KVM Studio needs to bring the virtual machine back as it was")
