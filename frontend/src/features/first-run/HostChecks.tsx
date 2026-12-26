@@ -1,10 +1,10 @@
-import { CircleCheck, CircleX, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { Success, Problem, Warning } from "../../icons";
 import type { SetupStatus } from "../../api/client";
 import "./FirstRunWizard.css";
 
-const LEVEL_ICON = { ok: CircleCheck, warn: TriangleAlert, fail: CircleX } as const;
+const LEVEL_ICON = { ok: Success, warn: Warning, fail: Problem } as const;
 
 /** What this computer has and lacks to run VMs. */
 export function HostChecks({ checks }: { checks: SetupStatus["checks"] }) {

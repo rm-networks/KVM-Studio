@@ -1,7 +1,7 @@
-import { Cpu, HardDrive, type LucideIcon, MemoryStick } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Cpu, HardDrive, type Icon, Memory } from "../../icons";
 import { useCpuText } from "../../components/useCoresOf";
 import { formatMemory, formatSize } from "../../i18n/units";
 import type { ShownDisk } from "./vmResources";
@@ -11,7 +11,7 @@ export function DeviceRow({
   label,
   children,
 }: {
-  icon: LucideIcon;
+  icon: Icon;
   label: string;
   children: ReactNode;
 }) {
@@ -44,7 +44,7 @@ export function Resources({
   return (
     <>
       {vm.memory_mib > 0 && (
-        <DeviceRow icon={MemoryStick} label={t("summary.memory")}>
+        <DeviceRow icon={Memory} label={t("summary.memory")}>
           {formatMemory(vm.memory_mib)}
         </DeviceRow>
       )}

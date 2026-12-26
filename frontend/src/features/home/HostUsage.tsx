@@ -1,7 +1,7 @@
-import { ArrowDown, ArrowUp, Cpu, HardDrive, MemoryStick, Network } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ArrowDown, ArrowUp, Cpu, HardDrive, Memory, Network } from "../../icons";
 import { api, type HostUsage as Usage } from "../../api/client";
 import { Meter } from "../../components/Meter";
 import { useCoresOf } from "../../components/useCoresOf";
@@ -52,7 +52,7 @@ export function HostUsage() {
         {...cores(processor.cores, processor.threads)}
       />
       <Meter
-        icon={MemoryStick}
+        icon={Memory}
         label={t("home.memory")}
         percent={(100 * usage.memory_used) / usage.memory_total}
         detail={formatUse(usage.memory_used, usage.memory_total)}

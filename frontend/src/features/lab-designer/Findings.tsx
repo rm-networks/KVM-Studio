@@ -1,9 +1,9 @@
-import { CircleCheck, CircleX, Info, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { Success, Problem, Info, Warning } from "../../icons";
 import type { LabFinding } from "../../api/client";
 
-const ICONS = { ok: CircleCheck, info: Info, warn: TriangleAlert, fail: CircleX };
+const ICONS = { ok: Success, info: Info, warn: Warning, fail: Problem };
 
 /** The networks without DHCP on a single line: a lab often has several, on purpose. */
 function together(found: LabFinding[]): LabFinding[] {

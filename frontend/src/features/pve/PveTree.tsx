@@ -1,7 +1,7 @@
-import { Box, ChevronDown, ChevronRight, LayoutTemplate, Monitor, Server } from "lucide-react";
 import { type DragEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Box, ChevronDown, ChevronRight, Template, Monitor, Server } from "../../icons";
 import { isPluginId, type PveServer, type VmSummary } from "../../api/client";
 import type { MenuEntry } from "../../components/menuModel";
 import { carriesFiles, takesFiles } from "../../platform/hostFiles";
@@ -181,7 +181,7 @@ export function PveTree({ localVms, active, query, runningOnly, only, depth, men
                         >
                           <span className="tree-icon tree-vm-icon">
                             {vm.template ? (
-                              <LayoutTemplate />
+                              <Template />
                             ) : (
                               <>
                                 {vm.container ? <Box /> : <Monitor />}

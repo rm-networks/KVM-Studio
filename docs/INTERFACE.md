@@ -2,7 +2,7 @@
 
 The layout follows that of a classic desktop virtualization application, with
 a style of its own: a sober and dense desktop application, light or dark theme,
-Lucide icons.
+Breeze icons.
 
 ## Look
 
@@ -10,8 +10,8 @@ Lucide icons.
   single corner radius, no gradients, glows or decorative shadows.
 - One accent colour, taken from the logo, for the main button, the selection
   and the focus.
-- The system font; one spacing scale (4, 8, 12, 16 px); one icon size and
-  stroke for every Lucide icon.
+- The system font; one spacing scale (4, 8, 12, 16 px); one icon size,
+  16 px, the one Breeze draws them for.
 - Text keeps a contrast of at least 4.5:1 in both themes, on main and disabled
   buttons too; a test checks every colour pair.
 - A selected row is coloured whole, in one tint, and its text wraps rather

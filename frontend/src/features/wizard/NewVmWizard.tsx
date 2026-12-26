@@ -1,7 +1,7 @@
-import { Disc3, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Disc, Plus, Trash } from "../../icons";
 import {
   api,
   type HostCapabilities,
@@ -256,7 +256,7 @@ export function NewVmWizard({
             </label>
             {source === "iso" && (
               <div className="wizard-indent wizard-iso">
-                <Disc3 aria-hidden />
+                <Disc aria-hidden />
                 <span className="mono">{iso ?? t("wizard.noIso")}</span>
                 <button type="button" className="button" onClick={() => setPickingIso(true)}>
                   {t("wizard.chooseIso")}
@@ -539,7 +539,7 @@ export function NewVmWizard({
                           aria-label={t("wizard.removeNic")}
                           onClick={() => setNics(nics.filter((_n, j) => j !== i))}
                         >
-                          <Trash2 />
+                          <Trash />
                         </button>
                       </div>
                     ))}

@@ -1,19 +1,19 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
 import {
   ArrowDown,
   ArrowUp,
-  ClipboardX,
+  Clipboard,
   Cpu,
-  Disc3,
-  GripVertical,
+  Disc,
+  Grip,
   HardDrive,
   Info,
   Network as NetworkIcon,
   Power,
-  TriangleAlert,
-} from "lucide-react";
-import { useState } from "react";
-import { useTranslation } from "react-i18next";
-
+  Warning,
+} from "../../icons";
 import type { VmOptions } from "../../api/client";
 import { PROFILE_IDS, type OptionsDraft, risky, sameBoot } from "./optionsDraft";
 
@@ -23,10 +23,10 @@ const PANES: { id: Pane; icon: typeof Cpu }[] = [
   { id: "general", icon: Info },
   { id: "power", icon: Power },
   { id: "boot", icon: Cpu },
-  { id: "isolation", icon: ClipboardX },
+  { id: "isolation", icon: Clipboard },
 ];
 
-const DEVICE_ICON = { disk: HardDrive, cdrom: Disc3, nic: NetworkIcon } as const;
+const DEVICE_ICON = { disk: HardDrive, cdrom: Disc, nic: NetworkIcon } as const;
 
 const VIDEO_MODELS = ["virtio", "bochs"];
 
@@ -228,7 +228,7 @@ export function OptionsTab({ options, draft, onChange }: Props) {
               </label>
               {risky(options, draft) && (
                 <p className="note note-warn">
-                  <TriangleAlert aria-hidden />
+                  <Warning aria-hidden />
                   <span>{t("options.riskyNote")}</span>
                 </p>
               )}
@@ -262,7 +262,7 @@ export function OptionsTab({ options, draft, onChange }: Props) {
                       }}
                       onDragEnd={() => setDragged(null)}
                     >
-                      <GripVertical aria-hidden className="boot-order-grip" />
+                      <Grip aria-hidden className="boot-order-grip" />
                       <input
                         type="checkbox"
                         aria-label={label}

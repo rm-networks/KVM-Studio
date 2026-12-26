@@ -175,12 +175,11 @@ button {
   outline-offset: -1px;
 }
 
-/* One icon size and stroke everywhere. */
-svg.lucide {
+/* One icon size everywhere. */
+svg.icon {
   width: var(--icon);
   height: var(--icon);
   flex: none;
-  stroke-width: 1.75px;
 }
 
 [hidden] {

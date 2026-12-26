@@ -1,7 +1,7 @@
-import { Folder, MonitorSmartphone } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Folder, Computer } from "../../icons";
 import type { VmSummary } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { useNotifier } from "../../components/notifier";
@@ -78,7 +78,7 @@ export function MoveVmDialog({ vm, folders, importFiles, onSubmit, onClose }: Pr
               style={{ paddingLeft: 6 + depth * 16 }}
               onClick={() => setTarget(path)}
             >
-              {path ? <Folder aria-hidden /> : <MonitorSmartphone aria-hidden />}
+              {path ? <Folder aria-hidden /> : <Computer aria-hidden />}
               {path ? path.slice(path.lastIndexOf("/") + 1) : t("library.myComputer")}
             </li>
           );

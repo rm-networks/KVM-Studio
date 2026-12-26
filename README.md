@@ -191,6 +191,8 @@ See [docs/ROADMAP.md](docs/ROADMAP.md).
 ## License
 
 MIT, see [LICENSE](LICENSE). Versions up to 1.2.7 were released under the GPL-3.0.
+The icons are those of [Breeze](https://invent.kde.org/frameworks/breeze-icons), by the KDE
+community, under the LGPL, version 3 or later: see [licenses](licenses).
 The installer for Windows also carries QEMU, Python, Qt and PyQt6, each under its own
 licence (GPL and LGPL for some): they are listed in its `NOTICES.txt`.
 

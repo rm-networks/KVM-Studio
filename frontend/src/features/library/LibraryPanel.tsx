@@ -1,8 +1,8 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Check, ListFilter, RefreshCw, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Check, Filter, Refresh, Search, X } from "../../icons";
 import { type ApiError, isPeerId, type LibraryInfo, type VmSummary } from "../../api/client";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { item } from "../../components/menuModel";
@@ -91,7 +91,7 @@ export function LibraryPanel({
           onClick={onRefresh}
           disabled={loading}
         >
-          <RefreshCw className={loading ? "spin" : undefined} />
+          <Refresh className={loading ? "spin" : undefined} />
         </button>
         <button
           type="button"
@@ -121,7 +121,7 @@ export function LibraryPanel({
             title={t("library.filter")}
             aria-label={t("library.filter")}
           >
-            <ListFilter />
+            <Filter />
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
             <DropdownMenu.Content className="menu" align="end" sideOffset={2}>

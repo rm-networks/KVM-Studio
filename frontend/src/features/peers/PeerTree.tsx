@@ -1,13 +1,7 @@
-import {
-  ChevronDown,
-  ChevronRight,
-  LayoutTemplate,
-  Monitor,
-  MonitorSmartphone,
-} from "lucide-react";
 import { type DragEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ChevronDown, ChevronRight, Template, Monitor, Computer } from "../../icons";
 import { peerScope, type PeerInfo, type VmSummary } from "../../api/client";
 import type { MenuEntry } from "../../components/menuModel";
 import { DRAG_TYPE, PEER_TYPE, SERVER_TYPE } from "../library/drag";
@@ -133,7 +127,7 @@ export function PeerTree({
                 >
                   {open ? <ChevronDown /> : <ChevronRight />}
                 </span>
-                <MonitorSmartphone className="tree-icon" />
+                <Computer className="tree-icon" />
                 <span className="tree-label">
                   {shownName(peer)}
                   {state}
@@ -167,7 +161,7 @@ export function PeerTree({
                         >
                           <span className="tree-icon tree-vm-icon">
                             {vm.template ? (
-                              <LayoutTemplate />
+                              <Template />
                             ) : (
                               <>
                                 <Monitor />

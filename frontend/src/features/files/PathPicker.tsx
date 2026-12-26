@@ -1,7 +1,7 @@
-import { ArrowUp, Disc3, Folder, HardDrive, Home, Library } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ArrowUp, Disc, Folder, HardDrive, House, Library } from "../../icons";
 import { ApiError, api, type FileListing } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
@@ -22,9 +22,9 @@ interface Props {
 
 const PLACE_ICONS = {
   drive: HardDrive,
-  home: Home,
+  home: House,
   library: Library,
-  iso: Disc3,
+  iso: Disc,
 } as const;
 
 /** Browse button of a web browser: the backend lists the folders (api/files). */

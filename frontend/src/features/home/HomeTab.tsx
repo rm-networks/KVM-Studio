@@ -1,6 +1,6 @@
-import { Plus, Server, Zap } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { Plus, Server, Wizard } from "../../icons";
 import { APP_NAME } from "../../brand";
 import { CutCopies } from "./CutCopies";
 import { HostUsage } from "./HostUsage";
@@ -29,7 +29,7 @@ export function HomeTab({ onNewVm, onEasyInstall, onConnect, showUsage, manages 
       </button>
       {onEasyInstall && (
         <button type="button" className="button home-action" onClick={onEasyInstall}>
-          <Zap aria-hidden />
+          <Wizard aria-hidden />
           {t("home.easyInstall")}
         </button>
       )}

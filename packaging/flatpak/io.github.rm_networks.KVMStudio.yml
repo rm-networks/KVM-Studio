@@ -136,7 +136,7 @@ modules:
         -e "s/^StartupWMClass=.*/StartupWMClass=$FLATPAK_ID/" packaging/desktop/kvm-studio.desktop
         > $FLATPAK_ID.desktop
       - install -Dm644 $FLATPAK_ID.desktop -t /app/share/applications
-      - install -Dm644 LICENSE -t /app/share/licenses/$FLATPAK_ID
+      - install -Dm644 LICENSE licenses/* -t /app/share/licenses/$FLATPAK_ID
     sources:
       - type: dir
         path: ../..

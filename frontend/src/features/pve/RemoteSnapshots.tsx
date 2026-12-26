@@ -1,7 +1,7 @@
-import { Camera } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Camera } from "../../icons";
 import { type ApiError, api, type PveSnapshot, type TaskInfo } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";

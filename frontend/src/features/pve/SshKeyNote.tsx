@@ -1,6 +1,6 @@
-import { ShieldAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { Shield } from "../../icons";
 import type { UnknownKey } from "./sshKey";
 
 /** Shows the SSH key of a server never seen, or not the same any more. */
@@ -9,7 +9,7 @@ export function SshKeyNote({ unknown }: { unknown: UnknownKey }) {
   return (
     <>
       <div className={unknown.changed ? "note note-error" : "note note-warn"} role="alert">
-        <ShieldAlert aria-hidden />
+        <Shield aria-hidden />
         <span>
           {t(unknown.changed ? "pve.sshChanged" : "pve.sshUnknown", { host: unknown.host })}
         </span>

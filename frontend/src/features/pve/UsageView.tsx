@@ -1,7 +1,7 @@
-import { Cpu, Database, HardDrive, MemoryStick } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Cpu, Database, HardDrive, Memory } from "../../icons";
 import type { HostSummary } from "../../api/client";
 import { Meter } from "../../components/Meter";
 import { useCoresOf } from "../../components/useCoresOf";
@@ -33,7 +33,7 @@ export function UsageView({
           {...cores(usage.cpu_cores, usage.cpus)}
         />
         <Meter
-          icon={MemoryStick}
+          icon={Memory}
           label={t("home.memory")}
           percent={(100 * usage.memory_used) / usage.memory_total}
           detail={formatUse(usage.memory_used, usage.memory_total)}

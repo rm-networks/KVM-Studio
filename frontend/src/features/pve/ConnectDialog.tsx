@@ -1,7 +1,7 @@
-import { ShieldAlert } from "lucide-react";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Shield } from "../../icons";
 import {
   ApiError,
   api,
@@ -167,7 +167,7 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
         {unknown ? (
           <>
             <div className={unknown.changed ? "note note-error" : "note note-warn"} role="alert">
-              <ShieldAlert aria-hidden />
+              <Shield aria-hidden />
               <span>
                 {t(unknown.changed ? "pve.certificateChanged" : "pve.certificateUnknown", {
                   host: address,

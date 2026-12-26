@@ -1,8 +1,8 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Cpu, Disc3, HardDrive, type LucideIcon, MemoryStick, Network } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Cpu, Disc, HardDrive, type Icon, Memory, Network } from "../../icons";
 import {
   type ApiError,
   api,
@@ -30,7 +30,7 @@ interface Props {
   onClose: () => void;
 }
 
-const DRIVE_ICONS: Partial<Record<PveDrive["kind"], LucideIcon>> = { cdrom: Disc3 };
+const DRIVE_ICONS: Partial<Record<PveDrive["kind"], Icon>> = { cdrom: Disc };
 
 /** Devices and options of a remote VM, laid out as for a VM of this computer. */
 export function SettingsDialog({ remote, onSaved, onClose }: Props) {
@@ -145,7 +145,7 @@ export function SettingsDialog({ remote, onSaved, onClose }: Props) {
       ? [
           {
             id: "memory",
-            icon: MemoryStick,
+            icon: Memory,
             label: t("summary.memory"),
             summary: formatMemory(draft.memory_mib),
           },

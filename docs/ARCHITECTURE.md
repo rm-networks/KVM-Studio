@@ -676,7 +676,7 @@ kvm-studio/
 | Hypervisor | `libvirt-python` from the distribution |
 | XML | `lxml`, builders per OS profile |
 | OS detection | internal profiles, and the libosinfo id recorded by virt-manager |
-| Frontend | React 18, strict TypeScript, Vite, Radix UI, Lucide, i18next (en, fr) |
+| Frontend | React 18, strict TypeScript, Vite, Radix UI, Breeze icons, i18next (en, fr) |
 | Window | pywebview (Qt WebEngine) |
 | Console | noVNC, `qemu-vdagent` chardev, xterm.js for the serial console |
 | Answer files | Jinja2 |

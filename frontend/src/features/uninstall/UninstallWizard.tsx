@@ -1,7 +1,7 @@
-import { CircleCheck, CircleX, Loader, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Success, Problem, Refresh, Warning } from "../../icons";
 import { api, ApiError, type UninstallPlan, type UninstallReport } from "../../api/client";
 import { Wizard } from "../../components/Wizard";
 import { ErrorMessage } from "../../components/ErrorMessage";
@@ -181,10 +181,10 @@ export function UninstallWizard() {
 
   const TASK_ICON = {
     pending: null,
-    running: <Loader className="spin" aria-hidden />,
-    done: <CircleCheck aria-hidden />,
+    running: <Refresh className="spin" aria-hidden />,
+    done: <Success aria-hidden />,
     skipped: null,
-    failed: <CircleX aria-hidden />,
+    failed: <Problem aria-hidden />,
   } as const;
 
   const choice = (remove: boolean) => (remove ? t("uninstall.delete") : t("uninstall.keep"));
@@ -240,7 +240,7 @@ export function UninstallWizard() {
           <p>{t("uninstall.welcome.choices")}</p>
           {plan?.unreachable && (
             <p className="note note-warn">
-              <TriangleAlert aria-hidden />
+              <Warning aria-hidden />
               {t("uninstall.unreachable")}
             </p>
           )}
@@ -301,7 +301,7 @@ export function UninstallWizard() {
               )}
               {deleteVms && blocked && (
                 <p className="note note-warn">
-                  <TriangleAlert aria-hidden />
+                  <Warning aria-hidden />
                   {t("uninstall.vms.running", { names: plan.running.join(", ") })}
                 </p>
               )}

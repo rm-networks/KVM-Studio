@@ -1,7 +1,7 @@
-import { Copy, Link2, Monitor, Play, Settings2, Terminal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Copy, Link, Monitor, Play, Settings, Terminal } from "../../icons";
 import { api, type VmSummary } from "../../api/client";
 import { SerialConsole } from "../console/SerialConsole";
 import { VmConsole } from "../console/VmConsole";
@@ -112,7 +112,7 @@ export function VmTab({ vm, onSettings }: { vm: VmSummary | undefined; onSetting
         </button>
       )}
       <button type="button" className="vm-summary-action" onClick={onSettings}>
-        <Settings2 />
+        <Settings />
         {t("summary.settings")}
       </button>
       <h2 className="vm-summary-heading">{t("summary.devices")}</h2>
@@ -120,7 +120,7 @@ export function VmTab({ vm, onSettings }: { vm: VmSummary | undefined; onSetting
         <tbody>
           <Resources vm={vm} threads={threads} disks={disks} />
           {clones.length > 0 && (
-            <DeviceRow icon={Link2} label={t("clone.linkedClones")}>
+            <DeviceRow icon={Link} label={t("clone.linkedClones")}>
               {clones.join(", ")}
             </DeviceRow>
           )}

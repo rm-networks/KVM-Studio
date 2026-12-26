@@ -729,7 +729,7 @@
     "title": "À propos de {{app}}",
     "version": "Version {{version}}",
     "description": "Gestionnaire de machines virtuelles pour Linux, basé sur QEMU/KVM et libvirt.",
-    "license": "Distribué sous licence MIT.",
+    "license": "Distribué sous licence MIT. Icônes : Breeze, de la communauté KDE, sous licence LGPL 3 ou ultérieure.",
     "notice": "{{app}} est un projet communautaire inspiré de l'interface et des fonctionnalités de VMware Workstation. Il n'est affilié ni à VMware ni à Broadcom et ne reprend aucun de leurs codes ou éléments graphiques.",
     "close": "Fermer"
   },

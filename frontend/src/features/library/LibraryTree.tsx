@@ -1,15 +1,5 @@
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import {
-  ChevronDown,
-  ChevronRight,
-  Folder,
-  FolderOpen,
-  LayoutTemplate,
-  Monitor,
-  MonitorSmartphone,
-  TriangleAlert,
-} from "lucide-react";
-import {
   type DragEvent,
   type KeyboardEvent,
   type ReactNode,
@@ -19,6 +9,16 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 
+import {
+  ChevronDown,
+  ChevronRight,
+  Folder,
+  FolderOpen,
+  Template,
+  Monitor,
+  Computer,
+  Warning,
+} from "../../icons";
 import type { VmSummary } from "../../api/client";
 import { usePeersContext } from "../peers/peersContext";
 import { findRemote, usePve } from "../pve/pveContext";
@@ -356,7 +356,7 @@ export function LibraryTree({
                     {open ? <ChevronDown /> : <ChevronRight />}
                   </span>
                   {isRoot ? (
-                    <MonitorSmartphone className="tree-icon" />
+                    <Computer className="tree-icon" />
                   ) : open ? (
                     <FolderOpen className="tree-icon" />
                   ) : (
@@ -403,7 +403,7 @@ export function LibraryTree({
               >
                 <span className="tree-icon tree-vm-icon">
                   {vm.template ? (
-                    <LayoutTemplate />
+                    <Template />
                   ) : (
                     <>
                       <Monitor />
@@ -414,7 +414,7 @@ export function LibraryTree({
                 <LockMark lock={vm.lock} />
                 <span className="tree-label">{vm.name}</span>
                 {vm.drift.length > 0 && (
-                  <TriangleAlert className="tree-drift" role="img" aria-label={drift} />
+                  <Warning className="tree-drift" role="img" aria-label={drift} />
                 )}
               </div>
             </VmContextMenu>

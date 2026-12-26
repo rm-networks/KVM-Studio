@@ -1,5 +1,6 @@
-import { Lock } from "lucide-react";
 import { useTranslation } from "react-i18next";
+
+import { Lock } from "../../icons";
 
 /** Says that a VM is being cloned, backed up...: it has to wait. */
 export function LockMark({ lock }: { lock: string }) {

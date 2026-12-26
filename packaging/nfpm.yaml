@@ -205,6 +205,10 @@ contents:
   - src: LICENSE
     dst: /usr/share/licenses/kvm-studio/LICENSE
     type: license
+  # Of the icons.
+  - src: licenses/
+    dst: /usr/share/licenses/kvm-studio/licenses/
+    type: tree
 
 scripts:
   postinstall: packaging/scripts/postinstall.sh

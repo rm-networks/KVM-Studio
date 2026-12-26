@@ -1,6 +1,6 @@
-import { CircleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { Problem } from "../icons";
 import type { ApiError } from "../api/client";
 import { ErrorReason } from "./ErrorReason";
 import { useErrorText } from "./errorText";
@@ -20,7 +20,7 @@ export function ErrorMessage({ error, onRetry, onRepair }: Props) {
   return (
     <div className="error-message" role="alert">
       <div className="error-message-head">
-        <CircleAlert aria-hidden />
+        <Problem aria-hidden />
         <span>{text(error.code)}</span>
       </div>
       <ErrorReason error={error} />

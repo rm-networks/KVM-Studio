@@ -1,7 +1,7 @@
-import { X } from "lucide-react";
 import { type ReactNode, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { X } from "../icons";
 import { ApiError } from "../api/client";
 import { diagnosticsFor } from "../platform/diagnostics";
 import { hostClipboard } from "../platform/hostClipboard";

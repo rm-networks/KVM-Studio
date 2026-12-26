@@ -1,7 +1,7 @@
-import { ChevronDown, ChevronRight, Folder, FolderOpen } from "lucide-react";
 import { type DragEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ChevronDown, ChevronRight, Folder, FolderOpen } from "../../icons";
 import { api, type VmSummary } from "../../api/client";
 import { type MenuEntry, item, sep, sub } from "../../components/menuModel";
 import { useNotifier } from "../../components/notifier";

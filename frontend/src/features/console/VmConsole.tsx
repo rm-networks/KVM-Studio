@@ -1,6 +1,6 @@
+import { Users } from "../../icons";
 import { onlyLooks } from "../../platform/viewer";
 import RFB from "@novnc/novnc";
-import { Users } from "lucide-react";
 import {
   type Dispatch,
   type ReactNode,

@@ -1,17 +1,17 @@
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { useTranslation } from "react-i18next";
+
 import {
   Camera,
   ChevronDown,
   History,
   Keyboard,
   ListTree,
-  type LucideIcon,
-  Maximize,
-  PanelLeft,
+  type Icon,
+  FullScreen,
+  Panel,
   Play,
-} from "lucide-react";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { useTranslation } from "react-i18next";
-
+} from "../icons";
 import type { ConsoleHandle } from "../features/console/consoleRegistry";
 import { SendKeyItems } from "../features/console/SendKeyItems";
 import { powerActions, type PowerTarget } from "../features/vm/power";
@@ -29,7 +29,7 @@ interface Props {
 }
 
 interface ToolProps {
-  icon: LucideIcon;
+  icon: Icon;
   label: string;
   onClick?: () => void;
   pressed?: boolean;
@@ -128,13 +128,8 @@ export function Toolbar({
         onClick={onSnapshot ? () => onSnapshot("manager") : undefined}
       />
       <span className="toolbar-separator" />
-      <Tool
-        icon={PanelLeft}
-        label={l("library")}
-        pressed={libraryVisible}
-        onClick={onToggleLibrary}
-      />
-      <Tool icon={Maximize} label={l("fullscreen")} onClick={onFullscreen} />
+      <Tool icon={Panel} label={l("library")} pressed={libraryVisible} onClick={onToggleLibrary} />
+      <Tool icon={FullScreen} label={l("fullscreen")} onClick={onFullscreen} />
     </div>
   );
 }

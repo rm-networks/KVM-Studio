@@ -1,7 +1,7 @@
-import { CircleCheck, CircleX, Info, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Success, Problem, Info, Warning } from "../../icons";
 import { api, type ApiError, type Diagnostics, type DiagnosticFinding } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
@@ -13,7 +13,7 @@ import { STOP_CODES } from "./stopCodes";
 import "../network-editor/NetworkEditor.css";
 import "./DiagnosticsDialog.css";
 
-const ICONS = { ok: CircleCheck, info: Info, warn: TriangleAlert, fail: CircleX };
+const ICONS = { ok: Success, info: Info, warn: Warning, fail: Problem };
 const PARTS = ["host", "storage", "networks", "vms", "plugins", "app"] as const;
 const POLL_MS = 500;
 

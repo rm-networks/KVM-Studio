@@ -1,8 +1,8 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ChevronDown, Keyboard, Minimize, Power } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ChevronDown, Keyboard, Restore, Power } from "../../icons";
 import { powerActions, type PowerTarget } from "../vm/power";
 import type { ConsoleHandle } from "./consoleRegistry";
 import { SendKeyItems } from "./SendKeyItems";
@@ -100,7 +100,7 @@ export function FullscreenBar({ vm, vmConsole, onExit }: Props) {
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
       <button type="button" className="fullscreen-bar-button" onClick={onExit}>
-        <Minimize aria-hidden />
+        <Restore aria-hidden />
         {t("console.exitFullscreen")}
         <kbd>{t("console.fullscreenKeys")}</kbd>
       </button>

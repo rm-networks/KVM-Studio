@@ -1,17 +1,17 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import {
-  Cpu,
-  CircuitBoard,
-  Disc3,
-  FolderSymlink,
-  HardDrive,
-  MemoryStick,
-  Network as NetworkIcon,
-  TriangleAlert,
-} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import {
+  Cpu,
+  Component,
+  Disc,
+  FolderShared,
+  HardDrive,
+  Memory,
+  Network as NetworkIcon,
+  Warning,
+} from "../../icons";
 import {
   api,
   isPeerId,
@@ -248,7 +248,7 @@ export function VmSettings({ vm, owner = true, onClose }: Props) {
     ? [
         {
           sel: { kind: "memory" },
-          icon: MemoryStick,
+          icon: Memory,
           label: t("summary.memory"),
           summary: formatMemory(memory),
         },
@@ -266,7 +266,7 @@ export function VmSettings({ vm, owner = true, onClose }: Props) {
         })),
         ...hw.cdroms.map((d) => ({
           sel: { kind: "cdrom" as const, target: d.target },
-          icon: Disc3,
+          icon: Disc,
           label: t("settings.cdrom", { target: d.target }),
           summary: fileName(d.path) ?? t("menu.noMedia"),
         })),
@@ -278,13 +278,13 @@ export function VmSettings({ vm, owner = true, onClose }: Props) {
         })),
         ...given.folders.map((f) => ({
           sel: { kind: "folder" as const, name: f.name },
-          icon: FolderSymlink,
+          icon: FolderShared,
           label: t("folders.title"),
           summary: f.name,
         })),
         ...given.pci.map((d) => ({
           sel: { kind: "pci" as const, address: d.address },
-          icon: CircuitBoard,
+          icon: Component,
           label: t("pci.title"),
           summary: d.name,
         })),
@@ -450,7 +450,7 @@ export function VmSettings({ vm, owner = true, onClose }: Props) {
           <div className="settings-panel">
             {hw?.active && (
               <p className="note note-warn">
-                <TriangleAlert aria-hidden />
+                <Warning aria-hidden />
                 <span>{t("settings.runningNote")}</span>
               </p>
             )}
@@ -515,7 +515,7 @@ export function VmSettings({ vm, owner = true, onClose }: Props) {
                 {folder.read_only && <p>{t("folders.onlyRead")}</p>}
                 {folder.as_root && (
                   <p className="note note-warn">
-                    <TriangleAlert aria-hidden />
+                    <Warning aria-hidden />
                     <span>{t("folders.asRoot")}</span>
                   </p>
                 )}

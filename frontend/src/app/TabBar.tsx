@@ -1,8 +1,8 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ChevronsRight, House, Monitor, Network, Server, X } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ChevronsRight, House, Monitor, Network, Server, X } from "../icons";
 import { isServerTab } from "../features/pve/pveContext";
 import { DESIGNER_TAB } from "./tools";
 import { useOverflow } from "./useOverflow";

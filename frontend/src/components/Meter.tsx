@@ -1,11 +1,11 @@
-import type { LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import type { Icon } from "../icons";
 import { usageLevel } from "./usageLevel";
 import "./Meter.css";
 
 interface Props {
-  icon: LucideIcon;
+  icon: Icon;
   label: string;
   percent: number;
   detail?: string;

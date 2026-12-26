@@ -1,7 +1,7 @@
-import { TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Warning } from "../../icons";
 import { api, ApiError, type PciGroup } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
@@ -67,7 +67,7 @@ export function AddPciDialog({ uuid, onAdded, onCancel }: Props) {
       <p>{t("pci.intro")}</p>
       {groups?.length === 0 ? (
         <p className="note note-warn">
-          <TriangleAlert aria-hidden />
+          <Warning aria-hidden />
           <span>{t("pci.noIommu")}</span>
         </p>
       ) : (

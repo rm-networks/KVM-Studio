@@ -48,7 +48,7 @@ libvirt is the only source of truth, and KVM Studio only leaves on the computer 
 | Non destructive | ISO folders are read-only: no copy, no move, no rename. |
 | Security | Window mode: internal server only reachable by the window (loopback + token). Web mode: 127.0.0.1 by default, with a token; LAN sharing = self-signed HTTPS + password-protected guest account, with rights limited to the VMs (section 6.11). |
 | Distribution | MVP: Fedora. V1: Fedora, Debian, Ubuntu. Other distributions later. |
-| License | MIT since 1.2.8 (GPL-3.0 before). What the installer for Windows carries keeps its own licences. |
+| License | MIT since 1.2.8 (GPL-3.0 before). The Breeze icons keep theirs, LGPL-3.0 or later. What the installer for Windows carries keeps its own licences. |
 
 ## 3. Technical architecture
 
@@ -60,7 +60,7 @@ A single Python backend drives libvirt; the same frontend shows either in a nati
 | Hypervisor access | libvirt-python, distribution package (`python3-libvirt`) | Bindings matching the installed libvirt |
 | Real time | libvirt events → WebSocket | VM states up to date without refreshing |
 | XML | lxml, builders per OS profile | XML following the libvirt schema, testable |
-| Frontend | React + TypeScript + Vite, Radix UI, Lucide | Dense desktop software style interface |
+| Frontend | React + TypeScript + Vite, Radix UI, Breeze icons | Dense desktop software style interface |
 | Window mode | pywebview (Qt WebEngine) | A real window, a launcher in the applications menu, native clipboard |
 | Processes | The window (or the tray icon in web mode) alone in the main process; server, libvirt and its event loop in a child process | The libvirt loop and Qt share the default GLib context: in a single process, the window crashes |
 | Web mode | Same frontend served over HTTPS, guest account | Working together on the LAN |

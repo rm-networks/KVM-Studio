@@ -1,8 +1,8 @@
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import * as Menubar from "@radix-ui/react-menubar";
-import { Check, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { Check, ChevronRight } from "../icons";
 import type { MenuEntry } from "./menuModel";
 
 interface Props {

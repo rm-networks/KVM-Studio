@@ -1,7 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { X } from "../icons";
 import { APP_NAME } from "../brand";
 import "../components/Dialog.css";
 import { focusFirstField } from "../components/focus";

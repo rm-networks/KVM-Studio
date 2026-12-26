@@ -1,7 +1,7 @@
-import { CircleCheck, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Success, Warning } from "../../icons";
 import { api, ApiError, type LibraryInfo, type TaskInfo, type VmSummary } from "../../api/client";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { Wizard } from "../../components/Wizard";
@@ -167,7 +167,7 @@ export function CloneWizard({ source, onClose }: Props) {
           </table>
           {!off && (
             <p className="note note-warn">
-              <TriangleAlert aria-hidden />
+              <Warning aria-hidden />
               <span>{t("clone.mustBeOff")}</span>
             </p>
           )}
@@ -255,7 +255,7 @@ export function CloneWizard({ source, onClose }: Props) {
           <p className="muted">{t("clone.summaryHint")}</p>
           {kind === "linked" && !source.template && (
             <p className="note note-warn">
-              <TriangleAlert aria-hidden />
+              <Warning aria-hidden />
               <span>{t("clone.linkedWarning", { name: source.name })}</span>
             </p>
           )}
@@ -269,12 +269,12 @@ export function CloneWizard({ source, onClose }: Props) {
           {!failure && task?.state === "done" && (
             <>
               <p className="clone-done">
-                <CircleCheck aria-hidden />
+                <Success aria-hidden />
                 {t("clone.done", { name })}
               </p>
               {(task.result.warnings as string[] | undefined)?.includes("state_not_copied") && (
                 <p className="note note-warn">
-                  <TriangleAlert aria-hidden />
+                  <Warning aria-hidden />
                   <span>{t("clone.stateNotCopied")}</span>
                 </p>
               )}

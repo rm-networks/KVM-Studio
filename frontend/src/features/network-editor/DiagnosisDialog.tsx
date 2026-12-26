@@ -1,12 +1,12 @@
-import { CircleCheck, CircleX, Info, TriangleAlert } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Success, Problem, Info, Warning } from "../../icons";
 import { api, ApiError, type Finding } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 
-const ICONS = { ok: CircleCheck, info: Info, warn: TriangleAlert, fail: CircleX };
+const ICONS = { ok: Success, info: Info, warn: Warning, fail: Problem };
 const PARTS = ["target", "host", "networks"] as const;
 
 /** What is wrong with the network of this computer and of the VMs, in plain words. */

@@ -729,7 +729,7 @@
     "title": "About {{app}}",
     "version": "Version {{version}}",
     "description": "Virtual machine manager for Linux, built on QEMU/KVM and libvirt.",
-    "license": "Released under the MIT license.",
+    "license": "Released under the MIT license. Icons: Breeze, by the KDE community, under the LGPL 3 license or later.",
     "notice": "{{app}} is a community project inspired by the interface and features of VMware Workstation. It is not affiliated with VMware or Broadcom and does not reuse any of their code or graphical elements.",
     "close": "Close"
   },

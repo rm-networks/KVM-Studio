@@ -1,6 +1,6 @@
-import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { X } from "../icons";
 import type { AppInfo, VmSummary } from "../api/client";
 import { useTasks } from "../components/taskContext";
 import { progressText } from "../features/activity/progress";

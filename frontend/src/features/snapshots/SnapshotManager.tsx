@@ -1,7 +1,7 @@
-import { Camera, MapPin } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Camera, MapPin } from "../../icons";
 import { api, type LostSnapshot, type Snapshot, type VmSummary } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { useNotifier } from "../../components/notifier";

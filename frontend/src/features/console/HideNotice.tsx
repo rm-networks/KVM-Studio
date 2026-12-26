@@ -1,5 +1,6 @@
-import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
+
+import { X } from "../../icons";
 
 /** The cross of a bar over the console. */
 export function HideNotice({ onHide }: { onHide: () => void }) {

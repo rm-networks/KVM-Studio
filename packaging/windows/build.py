@@ -47,6 +47,9 @@ installer also carries, each under its own license:
 - The UEFI firmware EDK II: see qemu\\share\\edk2-licenses.txt and
   qemu\\share\\edk2-secure-licenses.txt.
 - Python {python}, under the PSF license: see python\\LICENSE.txt.
+- The icons, from Breeze by the KDE community, under the GNU Lesser General
+  Public License, version 3 or later: see licenses\\Breeze-icons.txt. Their
+  source is frontend/src/icons.tsx in the sources of {app}.
 - Qt and PyQt6, under the GNU Lesser General Public License, version 3, and
   the GNU General Public License, version 3. Source code: https://download.qt.io/
   and https://pypi.org/project/PyQt6/.
@@ -161,6 +164,7 @@ def add_notices(app: str) -> None:
     (STAGE / "NOTICES.txt").write_text(text, encoding="utf-8", newline="\r\n")
     license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
     (STAGE / "LICENSE.txt").write_text(license_text, encoding="utf-8", newline="\r\n")
+    shutil.copytree(ROOT / "licenses", STAGE / "licenses", dirs_exist_ok=True)
 
 
 def compile_modules(packages: Path) -> None:

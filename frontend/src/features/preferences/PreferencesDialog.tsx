@@ -1,17 +1,17 @@
-import {
-  CircleHelp,
-  Disc3,
-  FolderTree,
-  HardDrive,
-  Keyboard,
-  MemoryStick,
-  Monitor,
-  Settings2,
-  SquareTerminal,
-} from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import {
+  Help,
+  Disc,
+  FolderOpen,
+  HardDrive,
+  Keyboard,
+  Memory,
+  Monitor,
+  Settings,
+  Window,
+} from "../../icons";
 import { api, type Config, type IsoLibrary, type IsoLibraryChange } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { useNotifier } from "../../components/notifier";
@@ -44,14 +44,14 @@ type Section =
   "workspace" | "iso" | "vm" | "interface" | "display" | "hotkeys" | "memory" | "advanced";
 
 const SECTIONS: { id: Section; icon: typeof Monitor }[] = [
-  { id: "workspace", icon: FolderTree },
-  { id: "iso", icon: Disc3 },
+  { id: "workspace", icon: FolderOpen },
+  { id: "iso", icon: Disc },
   { id: "vm", icon: HardDrive },
-  { id: "interface", icon: SquareTerminal },
+  { id: "interface", icon: Window },
   { id: "display", icon: Monitor },
   { id: "hotkeys", icon: Keyboard },
-  { id: "memory", icon: MemoryStick },
-  { id: "advanced", icon: Settings2 },
+  { id: "memory", icon: Memory },
+  { id: "advanced", icon: Settings },
 ];
 
 function PathField({
@@ -441,7 +441,7 @@ export function PreferencesDialog({ onClose, onSaved, onScan }: Props) {
                     title={t("prefs.virtioHelpTitle")}
                     onClick={() => setVirtioHelp(true)}
                   >
-                    <CircleHelp aria-hidden />
+                    <Help aria-hidden />
                   </button>
                 </span>
                 <span className="prefs-path">

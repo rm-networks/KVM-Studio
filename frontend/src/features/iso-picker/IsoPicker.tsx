@@ -1,16 +1,16 @@
-import {
-  ChevronDown,
-  ChevronRight,
-  CircleCheck,
-  Disc3,
-  Folder,
-  Library,
-  Search,
-  TriangleAlert,
-} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import {
+  ChevronDown,
+  ChevronRight,
+  Success,
+  Disc,
+  Folder,
+  Library,
+  Search,
+  Warning,
+} from "../../icons";
 import { api, type AccessReport, type IsoFile, type IsoListing } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { useNotifier } from "../../components/notifier";
@@ -267,7 +267,7 @@ export function IsoPicker({ title, scope, onPick, onClose }: Props) {
                   >
                     <td>
                       <span className="iso-name">
-                        <Disc3 aria-hidden />
+                        <Disc aria-hidden />
                         {searching ? file.relative : fileName(file)}
                       </span>
                     </td>
@@ -285,7 +285,7 @@ export function IsoPicker({ title, scope, onPick, onClose }: Props) {
       )}
       {unavailable.length > 0 && (
         <p className="note note-warn iso-note">
-          <TriangleAlert aria-hidden />
+          <Warning aria-hidden />
           {t("iso.unavailable", {
             names: unavailable.map((l) => `${l.name} (${l.path})`).join(", "),
           })}
@@ -295,13 +295,12 @@ export function IsoPicker({ title, scope, onPick, onClose }: Props) {
         <div className={report.readable ? "note iso-note" : "note note-error iso-note"}>
           {report.readable ? (
             <p>
-              <CircleCheck aria-hidden /> {t("iso.readable")}
+              <Success aria-hidden /> {t("iso.readable")}
             </p>
           ) : (
             <>
               <p>
-                <TriangleAlert aria-hidden />{" "}
-                {t("iso.notReadable", { who: report.identity ?? "QEMU" })}
+                <Warning aria-hidden /> {t("iso.notReadable", { who: report.identity ?? "QEMU" })}
               </p>
               <ul>
                 {report.problems.map((p) => (

@@ -1,7 +1,7 @@
-import { Camera, Copy, Download, Play, Server, Settings2, Tag } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Camera, Copy, Download, Play, Server, Settings, Tag } from "../../icons";
 import { api, isEsxiId, isPluginId, pveSocketPath } from "../../api/client";
 import { useNotifier } from "../../components/notifier";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
@@ -138,7 +138,7 @@ export function PveVmTab({ remote }: { remote: RemoteVm | null }) {
       {plain && <p className="muted">{t("plugins.noScreen")}</p>}
       {!vm.container && !plain && (
         <button type="button" className="vm-summary-action" onClick={() => pve.settings(remote)}>
-          <Settings2 />
+          <Settings />
           {t("summary.settings")}
         </button>
       )}

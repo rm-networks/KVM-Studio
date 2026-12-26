@@ -1,7 +1,7 @@
-import { CircleCheck, Copy, LoaderCircle, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Success, Copy, Refresh, Warning } from "../../icons";
 import {
   api,
   type GuestFamily,
@@ -104,11 +104,11 @@ export function GuestToolsDialog({ vm, onClose }: { vm: VmSummary; onClose: () =
   const step = (state: StepState, text: string) => (
     <li key={text} className={`guest-tools-step ${state}`}>
       {state === "done" ? (
-        <CircleCheck aria-hidden />
+        <Success aria-hidden />
       ) : state === "pending" ? (
-        <LoaderCircle className="spin" aria-hidden />
+        <Refresh className="spin" aria-hidden />
       ) : state === "warn" ? (
-        <TriangleAlert aria-hidden />
+        <Warning aria-hidden />
       ) : (
         <span className="guest-tools-dot" />
       )}
