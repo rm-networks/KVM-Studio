@@ -121,9 +121,19 @@ class Guest:
     def __init__(self, server: Server, uuid: str) -> None:
         self._server, self._uuid = server, uuid
         server.ask("POST", f"/vms/{uuid}/power/start")
-        self._line = server.socket(f"/vms/{uuid}/serial").__enter__()
+        self._listen()
         self._wait(b"login:", BOOT_SECONDS)
         self._line.send(b"root\n")
+        self._wait(b"# ", 60)
+
+    def _listen(self) -> None:
+        self._line = self._server.socket(f"/vms/{self._uuid}/serial").__enter__()
+
+    def back(self) -> None:
+        """Another QEMU has the memory of the guest: its session goes on."""
+        self._line.close()
+        self._listen()
+        self._line.send(b"\n")
         self._wait(b"# ", 60)
 
     def _wait(self, text: bytes, seconds: float) -> bytes:
@@ -149,6 +159,33 @@ class Guest:
                 raise SystemExit("the guest does not shut down")
             time.sleep(1)
         self._line.close()
+
+
+def memory_snapshots(server: Server, uuid: str, guest: Guest) -> None:
+    step("snapshot of the memory, change, go back")
+    # Works all along: what the processors and the clock are doing is kept as well.
+    guest.run("(while :; do date +%s >> /tmp/times; sleep 1; done) & echo kept > /tmp/mark")
+    server.task("POST", f"/vms/{uuid}/snapshots", {"name": "running", "memory": True})
+    guest.run("echo lost > /tmp/mark; echo lost-text | dd of=/dev/vda conv=sync,fsync")
+    for _ in range(2):  # the second time from a VM that came from the snapshot
+        server.ask("POST", f"/vms/{uuid}/snapshots/running/revert")
+        guest.back()
+        said = guest.run(
+            "cat /tmp/mark; head -c 10 /dev/vda; a=$(wc -l < /tmp/times); sleep 5;"
+            " echo; echo more $(($(wc -l < /tmp/times) - a)); nproc;"
+            " for c in 0 1 2 3; do taskset $((1 << c)) echo cpu$c; done;"
+            " wget -qO- http://example.com; dmesg | tail -5"
+        )
+        print(said)
+        for wanted in ("kept", "first-text", "cpu3", "Example Domain"):
+            if wanted not in said:
+                raise SystemExit(f"after going back to its memory, the guest has no {wanted}")
+        if not any(f"more {n}" in said for n in (4, 5, 6)):
+            raise SystemExit("the clock of the guest does not run as it did")
+        said = guest.run(ASK_TPM)
+        if "TPM answers 20" not in said:
+            raise SystemExit(f"the TPM does not work after going back: {said}")
+    server.ask("DELETE", f"/vms/{uuid}/snapshots/running")
 
 
 def virtual_machine(server: Server, folder: Path) -> None:
@@ -189,6 +226,7 @@ def virtual_machine(server: Server, folder: Path) -> None:
     if "TPM answers 20" not in said:
         raise SystemExit("the TPM does not work in the guest")
     guest.run("echo first-text | dd of=/dev/vda conv=sync,fsync")
+    memory_snapshots(server, uuid, guest)
     guest.off()
     step("snapshot, change, clone, go back")
     server.task("POST", f"/vms/{uuid}/snapshots", {"name": "before"})

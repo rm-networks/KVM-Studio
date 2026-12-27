@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import contextlib
 import ipaddress
 import shutil
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
+from kvmstudio.backend.errors import Conflict
 from kvmstudio.backend.types import Processor
 from kvmstudio.backend.windows import WindowsBackend
 from kvmstudio.backend.windows.programs import Programs, find_programs
 from kvmstudio.backend.windows.system import Adapter
+from kvmstudio.backend.windows.usb import HostUsb
 
 # Fedora, then Debian and Ubuntu.
 FIRMWARE = [
@@ -94,5 +98,25 @@ def programs() -> Programs:
     )
 
 
-def open_backend(folder: Path, system: FakeSystem | None = None) -> WindowsBackend:
-    return WindowsBackend(folder, programs(), system or FakeSystem())
+class FakeBus:
+    """The USB devices of a computer that has none, until a test plugs one in."""
+
+    def __init__(self) -> None:
+        self.plugged: list[HostUsb] = []
+        # Drives a program uses.
+        self.busy: set[str] = set()
+
+    def devices(self) -> list[HostUsb]:
+        return list(self.plugged)
+
+    @contextlib.contextmanager
+    def closed(self, drives: list[str]) -> Iterator[None]:
+        for drive in self.busy.intersection(drives):
+            raise Conflict("usb.drive_open", drive)
+        yield
+
+
+def open_backend(
+    folder: Path, system: FakeSystem | None = None, bus: FakeBus | None = None
+) -> WindowsBackend:
+    return WindowsBackend(folder, programs(), system or FakeSystem(), bus or FakeBus())

@@ -11,7 +11,7 @@ import itertools
 import json
 import socket
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -63,6 +63,7 @@ class Qmp:
         self._closed = False
         # Known by whoever started the process; 0 otherwise.
         self.pid = 0
+        self._holder: int | None = None
         try:
             self._sock = local_socket.connect(path, timeout=GREETING_TIMEOUT)
         except OSError as exc:
@@ -91,8 +92,21 @@ class Qmp:
     def closed(self) -> bool:
         return self._closed
 
+    @contextlib.contextmanager
+    def held(self) -> Iterator[None]:
+        """QEMU answers nothing while it saves or loads the memory of a VM, for minutes
+        when there is a lot of it: this thread waits, the others are told at once."""
+        self._holder = threading.get_ident()
+        try:
+            yield
+        finally:
+            self._holder = None
+
     def execute(self, command: str, /, **arguments: Any) -> Any:
         """Run a command and return its result."""
+        holder = self._holder
+        if holder not in (None, threading.get_ident()):
+            raise QmpError("GenericError", "a snapshot is being saved or loaded")
         number = next(self._ids)
         message: dict[str, Any] = {"execute": command, "id": number}
         if arguments:
@@ -107,7 +121,7 @@ class Qmp:
             except OSError as exc:
                 del self._waiting[number]
                 raise QmpClosed(str(exc)) from exc
-        if not waiting.done.wait(TIMEOUT):
+        if not waiting.done.wait(TIMEOUT if holder is None else None):
             with self._lock:
                 self._waiting.pop(number, None)
             raise QmpClosed(f"no answer to {command} after {TIMEOUT:.0f} s")

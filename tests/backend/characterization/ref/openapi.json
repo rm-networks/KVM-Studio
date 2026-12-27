@@ -4967,6 +4967,19 @@
     "title": "LinkedClones",
     "type": "object"
    },
+   "LockRequest": {
+    "properties": {
+     "locked": {
+      "title": "Locked",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "locked"
+    ],
+    "title": "LockRequest",
+    "type": "object"
+   },
    "Login": {
     "properties": {
      "password": {
@@ -6454,6 +6467,23 @@
      }
     },
     "title": "OptionsChange",
+    "type": "object"
+   },
+   "Order": {
+    "properties": {
+     "servers": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 1000,
+      "title": "Servers",
+      "type": "array"
+     }
+    },
+    "required": [
+     "servers"
+    ],
+    "title": "Order",
     "type": "object"
    },
    "PackageState": {
@@ -9021,6 +9051,63 @@
     "title": "PveVmDetails",
     "type": "object"
    },
+   "PveVolume": {
+    "properties": {
+     "content": {
+      "title": "Content",
+      "type": "string"
+     },
+     "format": {
+      "title": "Format",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     },
+     "used": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Used"
+     },
+     "vmid": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vmid"
+     },
+     "volume": {
+      "title": "Volume",
+      "type": "string"
+     }
+    },
+    "required": [
+     "volume",
+     "name",
+     "vmid",
+     "content",
+     "format",
+     "size",
+     "used"
+    ],
+    "title": "PveVolume",
+    "type": "object"
+   },
    "Redeem": {
     "properties": {
      "code": {
@@ -10300,6 +10387,30 @@
       "title": "Tutorials",
       "type": "boolean"
      },
+     "vm_mouse": {
+      "enum": [
+       "free",
+       "locked"
+      ],
+      "title": "Vm Mouse",
+      "type": "string"
+     },
+     "vm_pointer": {
+      "enum": [
+       "dot",
+       "disc",
+       "arrow",
+       "cross",
+       "circle",
+       "none"
+      ],
+      "title": "Vm Pointer",
+      "type": "string"
+     },
+     "vm_pointer_always": {
+      "title": "Vm Pointer Always",
+      "type": "boolean"
+     },
      "vm_tabs": {
       "title": "Vm Tabs",
       "type": "boolean"
@@ -10312,6 +10423,9 @@
      "vm_tabs",
      "clipboard_notice",
      "tutorials",
+     "vm_pointer",
+     "vm_pointer_always",
+     "vm_mouse",
      "hotkeys"
     ],
     "title": "UiPreferences",
@@ -10366,6 +10480,33 @@
      "tutorials": {
       "default": true,
       "title": "Tutorials",
+      "type": "boolean"
+     },
+     "vm_mouse": {
+      "default": "free",
+      "enum": [
+       "free",
+       "locked"
+      ],
+      "title": "Vm Mouse",
+      "type": "string"
+     },
+     "vm_pointer": {
+      "default": "dot",
+      "enum": [
+       "dot",
+       "disc",
+       "arrow",
+       "cross",
+       "circle",
+       "none"
+      ],
+      "title": "Vm Pointer",
+      "type": "string"
+     },
+     "vm_pointer_always": {
+      "default": false,
+      "title": "Vm Pointer Always",
       "type": "boolean"
      },
      "vm_tabs": {
@@ -29207,6 +29348,130 @@
     ]
    }
   },
+  "/api/pve/servers/{server_id}/nodes/{node}/storages/{storage}": {
+   "get": {
+    "operationId": "volumes_api_pve_servers__server_id__nodes__node__storages__storage__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "node",
+      "required": true,
+      "schema": {
+       "title": "Node",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "storage",
+      "required": true,
+      "schema": {
+       "title": "Storage",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PveVolume"
+         },
+         "title": "Response Volumes Api Pve Servers  Server Id  Nodes  Node  Storages  Storage  Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Volumes",
+    "tags": [
+     "pve"
+    ]
+   }
+  },
   "/api/pve/servers/{server_id}/nodes/{node}/tasks": {
    "get": {
     "operationId": "tasks_api_pve_servers__server_id__nodes__node__tasks_get",
@@ -32209,6 +32474,120 @@
     ]
    }
   },
+  "/api/pve/servers/{server_id}/vms/{vmid}/lock": {
+   "put": {
+    "operationId": "lock_api_pve_servers__server_id__vms__vmid__lock_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "vmid",
+      "required": true,
+      "schema": {
+       "title": "Vmid",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LockRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Lock",
+    "tags": [
+     "pve"
+    ]
+   }
+  },
   "/api/pve/servers/{server_id}/vms/{vmid}/migrate": {
    "post": {
     "description": "To another node of the cluster, running or not: follow /tasks/{id}.",
@@ -34891,6 +35270,184 @@
      }
     },
     "summary": "File In",
+    "tags": [
+     "library"
+    ]
+   }
+  },
+  "/api/server-folders/order": {
+   "get": {
+    "description": "The servers in the order they were given; the others come after.",
+    "operationId": "order_api_server_folders_order_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "type": "string"
+         },
+         "title": "Response Order Api Server Folders Order Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Order",
+    "tags": [
+     "library"
+    ]
+   },
+   "put": {
+    "operationId": "put_in_order_api_server_folders_order_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Order"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Put In Order",
     "tags": [
      "library"
     ]

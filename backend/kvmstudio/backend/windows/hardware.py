@@ -132,6 +132,7 @@ class HardwareOf:
         if card.model == "rtl8139":
             raise Conflict("disk.hotplug_refused", "This card model is only added powered off")
         port = free_port(self._runtime, uuid)
+        live.machine.moved()
         self._networks.plug(card)
         end = command.netdev(card, self._runtime.sockets(uuid))
         try:
@@ -144,6 +145,7 @@ class HardwareOf:
         except BackendError:
             self._networks.unplug(card)
             raise
+        live.machine.slots[f"{end['id']}-dev"] = port
         live.machine.nics.append(card)
         self._runtime.save_live(live)
 
@@ -224,6 +226,8 @@ class HardwareOf:
             raise Conflict("disk.unplug_refused", "the guest did not release the card")
         self._runtime.execute(uuid, "netdev_del", id=end)
         self._networks.unplug(running)
+        live.machine.moved()
+        live.machine.slots.pop(f"{end}-dev", None)
         live.machine.nics.remove(running)
         self._runtime.save_live(live)
 

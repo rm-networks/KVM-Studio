@@ -1,27 +1,27 @@
 """Snapshots: internal ones, inside the qcow2 disks and the UEFI variables.
 
-A powered off VM keeps its disks. A running one also keeps its memory, when
-the accelerator can save it. The definition of the VM is kept as well: going
-back to a snapshot gives back the hardware it had, which the saved memory
-could not do without.
+A powered off VM keeps its disks. A running one also keeps its memory. The
+definition of the VM is kept as well: going back to a snapshot gives back the
+hardware it had, which the saved memory could not do without.
 """
 
 from __future__ import annotations
 
+import contextlib
 import re
 import time
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from ...services.tasks import Cancelled, Task
 from ..common import lost as lost_snapshots
 from ..common import qemu_img
-from ..errors import Conflict, Failed, Invalid, NotFound, Unsupported
+from ..errors import Conflict, Failed, Invalid, NotFound
 from ..types import MAX_DESCRIPTION, Limits, LostSnapshot, Snapshot
 from . import command, kept_state
-from .runtime import Runtime
+from .runtime import Live, Runtime
 from .store import Machine, SavedSnapshot, Store, from_json, to_json
+from .usb import connected_to
 from .vms import Vms
 
 NAME_RE = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}$")
@@ -50,13 +50,10 @@ def _find(machine: Machine, name: str) -> SavedSnapshot:
 
 
 class Snapshots:
-    def __init__(
-        self, store: Store, runtime: Runtime, vms: Vms, with_memory: Callable[[], bool]
-    ) -> None:
+    def __init__(self, store: Store, runtime: Runtime, vms: Vms) -> None:
         self._store = store
         self._runtime = runtime
         self._vms = vms
-        self._with_memory = with_memory
 
     def all(self, uuid: str) -> list[Snapshot]:
         machine = self._store.get(uuid)
@@ -97,14 +94,12 @@ class Snapshots:
         if limits.raw_disks:
             raise Conflict("snapshot.raw_disk", "Only qcow2 disks keep snapshots")
         if limits.running:
-            if not self._with_memory() or kept_state.plain_files(self._store.get(uuid)):
-                raise Unsupported(
-                    "snapshot.power_off_first", "Power the virtual machine off to take a snapshot"
-                )
             if not memory:
                 raise Conflict(
                     "snapshot.memory_required", "A running VM is only kept with its memory"
                 )
+            if connected_to(self._runtime, uuid):
+                raise Conflict("snapshot.usb_connected", "Disconnect its USB devices first")
         machine = self._store.get(uuid)
         if name in {s.name for s in machine.snapshots}:
             raise Conflict("snapshot.exists", f"{name} already exists")
@@ -119,7 +114,7 @@ class Snapshots:
         if live is not None:
             state = self._runtime.state(uuid)
             machine = live.machine
-            self._job(uuid, "snapshot-save", name, machine)
+            self._take_running(live, name, going=state == "running")
         else:
             state = "shutoff"
             machine = self._store.get(uuid)
@@ -139,6 +134,23 @@ class Snapshots:
             raise Cancelled
         return {"name": name}
 
+    def _take_running(self, live: Live, name: str, *, going: bool) -> None:
+        """Stopped meanwhile: the files kept beside belong to the same moment."""
+        machine, uuid = live.machine, live.machine.uuid
+        if going:
+            self._runtime.execute(uuid, "stop")
+        try:
+            self._job(uuid, "snapshot-save", name, machine)
+            try:
+                kept_state.keep(machine, name)
+            except OSError as exc:
+                self._job(uuid, "snapshot-delete", name, machine)
+                kept_state.drop(machine, name)
+                raise Failed("snapshot.failed", str(exc)) from exc
+        finally:
+            if going and self._runtime.active(uuid):
+                self._runtime.execute(uuid, "cont")
+
     def _take_off(self, machine: Machine, name: str) -> None:
         done: list[Path] = []
         try:
@@ -154,6 +166,11 @@ class Snapshots:
 
     def _job(self, uuid: str, kind: str, name: str, machine: Machine) -> None:
         """A snapshot job of the running QEMU, waited for."""
+        live = self._runtime.live(uuid)
+        with live.qmp.held() if live is not None else contextlib.nullcontext():
+            self._run_job(uuid, kind, name, machine)
+
+    def _run_job(self, uuid: str, kind: str, name: str, machine: Machine) -> None:
         nodes = [command.node_name(d.target) for d in machine.drives("disk") if d.path]
         if machine.nvram and not machine.secure_boot:
             nodes.append(command.VARIABLES)
@@ -178,23 +195,25 @@ class Snapshots:
         with_memory = snapshot.state != "shutoff"
         self._runtime.stop(uuid)
         back = self._restored(machine, snapshot)
-        if not with_memory:
-            try:
-                for path in _images(back):
-                    if name in qemu_img.snapshot_names(path):
-                        qemu_img.snapshot(path, "apply", name)
-                kept_state.give_back(back, name)
-            except (qemu_img.QemuImgError, OSError) as exc:
-                raise Failed("snapshot.failed", str(exc)) from exc
+        try:
+            # With the memory, QEMU puts the disks back itself.
+            for path in [] if with_memory else _images(back):
+                if name in qemu_img.snapshot_names(path):
+                    qemu_img.snapshot(path, "apply", name)
+            kept_state.give_back(back, name)
+        except (qemu_img.QemuImgError, OSError) as exc:
+            raise Failed("snapshot.failed", str(exc)) from exc
+        settled = back.settled()
         with self._store.edit(uuid) as edited:
             for field in Machine.__dataclass_fields__:
-                setattr(edited, field, getattr(back, field))
+                setattr(edited, field, getattr(settled, field))
             edited.current_snapshot = name
         if with_memory:
             self._runtime.start(back, paused=True)
             try:
                 self._job(uuid, "snapshot-load", name, back)
-                self._runtime.execute(uuid, "cont")
+                if snapshot.state != "paused":
+                    self._runtime.execute(uuid, "cont")
             except Failed:
                 self._runtime.stop(uuid)
                 raise

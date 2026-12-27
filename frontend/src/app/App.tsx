@@ -414,7 +414,7 @@ function MainWindow() {
         power: (action) => vmActions.power(currentVm, action),
       };
   const { drives, reload: reloadDrives } = useCdroms(currentVm);
-  const { devices: usb, reload: reloadUsb } = useUsb(currentVm);
+  const { devices: usb, needsDriver: needsUsbDriver, reload: reloadUsb } = useUsb(currentVm);
   const vmConsole = useConsole(currentRemote ? activeTab : currentVm?.uuid);
   const allTabs = [HOME_TAB, ...openVms];
   const tabBar = info?.ui.vm_tabs ?? false;
@@ -646,6 +646,7 @@ function MainWindow() {
                       }
                       drives={drives}
                       usb={usb}
+                      needsUsbDriver={needsUsbDriver}
                       onMenuOpen={(menu) => menu === "vm" && reloadUsb()}
                       vm={currentVm}
                       remoteEntries={

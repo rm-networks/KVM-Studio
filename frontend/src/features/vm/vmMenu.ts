@@ -2,7 +2,9 @@ import { createContext, useContext } from "react";
 import { useTranslation } from "react-i18next";
 
 import { isPeerId, type CdromDevice, type UsbDevice, type VmSummary } from "../../api/client";
+import { USBDK_URL } from "../../brand";
 import { type MenuEntry, item, sep, sub } from "../../components/menuModel";
+import { openLink } from "../../platform/links";
 import { baseName } from "../../platform/paths";
 import { onlyLooks, onlySomeVms } from "../../platform/viewer";
 import { useConsole } from "../console/consoleRegistry";
@@ -47,6 +49,7 @@ export function useVmMenu(
   vm: VmSummary | null,
   drives: CdromDevice[],
   usb: UsbDevice[],
+  needsUsbDriver = false,
 ): MenuEntry[] {
   const { t } = useTranslation();
   const actions = useVmActions();
@@ -108,6 +111,10 @@ export function useVmMenu(
   });
   if (removable.length && usbEntries.length) removable.push(sep);
   removable.push(...usbEntries);
+  if (needsUsbDriver) {
+    if (removable.length) removable.push(sep);
+    removable.push(item(m("usbDriver"), undefined, () => openLink(USBDK_URL)));
+  }
 
   const offered: MenuEntry[] = plugins.flatMap((plugin) =>
     plugin.vm_actions.map((name, number) =>

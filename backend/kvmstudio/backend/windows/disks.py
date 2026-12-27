@@ -17,7 +17,7 @@ from . import command, disk_images
 from .creation import free_target
 from .hardware import free_port, unplug_device
 from .runtime import Live, Runtime
-from .store import Disk, Machine, Store
+from .store import Disk, Machine, Store, from_json
 from .vms import Vms
 
 GIB = 1024**3
@@ -153,7 +153,11 @@ class Disks:
         uuid = live.machine.uuid
         if disk.bus == "sata":
             raise Conflict("disk.hotplug_refused", "SATA disks are only added powered off")
-        has_scsi = any(d.bus == "scsi" for d in live.machine.disks)
+        machine = live.machine
+        first = from_json(machine.started) if machine.started else machine
+        # The controller stays when its last disk goes.
+        has_scsi = "scsi" in machine.slots or any(d.bus == "scsi" for d in first.disks)
+        machine.moved()
         try:
             device = {
                 "driver": command.DISK_DEVICES[disk.bus],
@@ -166,6 +170,7 @@ class Disks:
                     self._runtime.execute(
                         uuid, "device_add", driver="virtio-scsi-pci", id="scsi", bus=port
                     )
+                    machine.slots["scsi"] = port
                 device["bus"] = "scsi.0"
             else:
                 device["bus"] = free_port(self._runtime, uuid)
@@ -178,7 +183,8 @@ class Disks:
                 raise
         except Failed as exc:
             raise Conflict("disk.hotplug_refused", exc.detail) from exc
-        live.machine.disks.append(disk)
+        machine.slots[device["id"]] = device["bus"]
+        machine.disks.append(disk)
         self._runtime.save_live(live)
 
     def remove(self, config: Config, uuid: str, target: str, *, delete_file: bool) -> list[str]:
@@ -213,5 +219,7 @@ class Disks:
         if not unplug_device(self._runtime, uuid, command.device_id(target)):
             raise Conflict("disk.unplug_refused", "the guest did not release the disk")
         self._runtime.execute(uuid, "blockdev-del", **{"node-name": command.node_name(target)})
+        live.machine.moved()
+        live.machine.slots.pop(command.device_id(target), None)
         live.machine.disks.remove(running)
         self._runtime.save_live(live)

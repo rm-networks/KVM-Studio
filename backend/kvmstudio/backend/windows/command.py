@@ -13,7 +13,7 @@ from typing import Any
 
 from ..errors import Invalid
 from ..types import DirectBoot
-from .store import Card, Disk, Machine
+from .store import Card, Disk, Machine, from_json
 
 # Free PCI Express slots, for the cards and disks added while the VM runs.
 SPARE_PORTS = 8
@@ -37,6 +37,8 @@ CRASH_ACTIONS = {"destroy": "shutdown", "restart": "pause", "preserve": "pause"}
 VARIABLES = "variables"  # node name of the UEFI variables
 # Controllers of 6 ports; q35 has one of its own.
 SATA_PORTS = 6
+# Place of a device, by its kind and name, in the boot order.
+Ranks = dict[tuple[str, str], int]
 
 
 @dataclass(frozen=True, slots=True)
@@ -230,19 +232,30 @@ def build(machine: Machine, engine: Engine, sockets: Sockets) -> list[str]:
         b.add("-tpmdev", f"libtpms,id=tpm,path={machine.tpm.replace(',', ',,')}")
         b.json("-device", {"driver": "tpm-crb", "tpmdev": "tpm"})
 
-    ranks = {ident: rank for rank, ident in enumerate(machine.boot, 1)}
-    if any(d.bus == "scsi" for d in machine.disks):
+    ranks: Ranks = {ident: rank for rank, ident in enumerate(machine.boot, 1)}
+    # What was plugged while the VM ran comes after, in the slot it had.
+    first = from_json(machine.started) if machine.started else machine
+    slots = machine.slots
+    disks = {d.target: d for d in machine.disks}
+    cards = {c.mac: c for c in machine.nics}
+    if any(d.bus == "scsi" for d in first.disks):
         b.json("-device", {"driver": "virtio-scsi-pci", "id": "scsi", "bus": b.port()})
-    for disk in machine.disks:
-        _drive(b, disk, ranks.get((disk.device, disk.target)))
-    for card in machine.nics:
-        b.json("-netdev", netdev(card, sockets))
-        device = nic_device(card, "pcie.0" if card.model == "rtl8139" else b.port())
-        if (rank := ranks.get(("nic", card.mac))) is not None:
-            device["bootindex"] = rank
-        b.json("-device", device)
+    for was in first.disks:
+        bus = _disk_bus(b, was)
+        if was.target in disks and device_id(was.target) not in slots:
+            _drive(b, disks.pop(was.target), bus, ranks)
+    for had in first.nics:
+        bus = "pcie.0" if had.model == "rtl8139" else b.port()
+        if had.mac in cards and f"{card_id(had.mac)}-dev" not in slots:
+            _network_card(b, cards.pop(had.mac), bus, sockets, ranks)
     for index in range(SPARE_PORTS):
         b.port(spare_port(index))
+    if "scsi" in slots:
+        b.json("-device", {"driver": "virtio-scsi-pci", "id": "scsi", "bus": slots["scsi"]})
+    for disk in disks.values():
+        _drive(b, disk, slots.get(device_id(disk.target), "scsi.0"), ranks)
+    for card in cards.values():
+        _network_card(b, card, slots[f"{card_id(card.mac)}-dev"], sockets, ranks)
 
     b.json("-device", {"driver": VIDEO_DEVICES[machine.video], "id": "video"})
     b.json("-device", {"driver": "qemu-xhci", "id": "usb", "p2": 15, "p3": 15})
@@ -269,24 +282,32 @@ def direct_boot(boot: DirectBoot) -> list[str]:
             "-append", boot.command_line, "-action", "reboot=shutdown"]  # fmt: skip
 
 
-def _drive(b: _Builder, disk: Disk, rank: int | None) -> None:
-    device: dict[str, Any] = {"id": device_id(disk.target)}
+def _network_card(b: _Builder, card: Card, bus: str, sockets: Sockets, ranks: Ranks) -> None:
+    b.json("-netdev", netdev(card, sockets))
+    device = nic_device(card, bus)
+    if (rank := ranks.get(("nic", card.mac))) is not None:
+        device["bootindex"] = rank
+    b.json("-device", device)
+
+
+def _disk_bus(b: _Builder, disk: Disk) -> str:
+    if disk.device == "cdrom" or disk.bus in ("sata", "ide"):
+        return b.sata()
+    return "scsi.0" if disk.bus == "scsi" else b.port()
+
+
+def _drive(b: _Builder, disk: Disk, bus: str, ranks: Ranks) -> None:
+    device: dict[str, Any] = {"id": device_id(disk.target), "bus": bus}
     if disk.path is not None:
         b.json("-blockdev", blockdev(disk))
         device["drive"] = node_name(disk.target)
     if disk.device == "cdrom":
-        device |= {"driver": "ide-cd", "bus": b.sata()}
+        device["driver"] = "ide-cd"
     else:
         device["driver"] = DISK_DEVICES[disk.bus]
-        if disk.bus in ("sata", "ide"):
-            device["bus"] = b.sata()
-        elif disk.bus == "scsi":
-            device["bus"] = "scsi.0"
-        else:
-            device["bus"] = b.port()
         if disk.bus == "nvme":
             device["serial"] = disk.target
-    if rank is not None:
+    if (rank := ranks.get((disk.device, disk.target))) is not None:
         device["bootindex"] = rank
     b.json("-device", device)
 

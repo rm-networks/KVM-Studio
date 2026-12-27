@@ -40,6 +40,7 @@
     "usbConnectFailed": "{{device}} could not be connected to {{name}}",
     "usbDisconnectFailed": "{{device}} could not be disconnected from {{name}}",
     "usbMountedRefused": "It is mounted on the host at {{path}}, so it stays with the host.",
+    "usbDriver": "Install UsbDk for USB devices...",
     "usbInVm": "in {{name}}",
     "usbMounted": "mounted on {{path}}",
     "firstRun": "First-Run Assistant…",
@@ -211,10 +212,12 @@
       "in_use": "This USB device is used by the host (network, swap, encryption or LVM), so it stays with the host.",
       "vm_off": "Start the virtual machine first: a USB device is connected while it runs.",
       "no_controller": "The virtual machine had no USB controller. One was added: it is ready at the next start.",
-      "attach_failed": "libvirt could not connect the device.",
-      "detach_failed": "libvirt could not disconnect the device.",
-      "not_connected": "This device is not connected to this virtual machine.",
-      "unsupported": "USB devices of the host cannot be connected to a VM on this system."
+      "attach_failed": "The device could not be connected to the virtual machine.",
+      "detach_failed": "The device could not be disconnected from the virtual machine.",
+      "needs_usbdk": "USB devices need UsbDk, a free driver that {{app}} does not include. Install it, then open this menu again.",
+      "usbdk_failed": "UsbDk does not answer: restart Windows.",
+      "drive_open": "A program uses a drive of this device: close its files and windows, then try again.",
+      "not_connected": "This device is not connected to this virtual machine."
     },
     "auth": {
       "invalid_token": "Invalid session. Restart {{app}} or, in web mode, open the link printed in the terminal.",
@@ -432,11 +435,12 @@
     },
     "snapshot": {
       "bad_name": "Snapshot names only take letters without accents, digits, hyphens, underscores and dots.",
-      "memory_required": "libvirt only takes a snapshot of a running VM together with its memory.",
+      "memory_required": "The snapshot of a running VM always keeps its memory.",
       "linked_clones": "Linked clones use the disks of this VM: its snapshots cannot change.",
       "exists": "A snapshot already has this name.",
       "failed": "The snapshot operation failed.",
       "no_disk": "This virtual machine has no disk to snapshot.",
+      "usb_connected": "Disconnect the USB devices of the virtual machine first: their state cannot be saved.",
       "power_off_first": "Shut the virtual machine down to take a snapshot.",
       "no_space": "Not enough free space for a snapshot.",
       "raw_disk": "Only qcow2 disks keep snapshots.",

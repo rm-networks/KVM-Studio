@@ -63,6 +63,8 @@ interface Props {
   drives: CdromDevice[];
   /** USB devices of the host: connected to this VM, or not. */
   usb: UsbDevice[];
+  /** Windows lends no USB device before UsbDk is installed. */
+  needsUsbDriver?: boolean;
   /** A menu of the bar opened (its key), to refresh what it lists. */
   onMenuOpen?: (menu: string) => void;
   vm: VmSummary | null;
@@ -105,6 +107,7 @@ export function MenuBar({
   onQuit,
   drives,
   usb,
+  needsUsbDriver,
   onMenuOpen,
   vm,
   remoteEntries,
@@ -113,7 +116,7 @@ export function MenuBar({
   const autofit = useAutofit();
   const shared = useViewers(vm?.uuid ?? "") >= 2;
   const m = (key: string) => t(`menu.${key}`);
-  const vmEntries = useVmMenu(vm, drives, usb);
+  const vmEntries = useVmMenu(vm, drives, usb, needsUsbDriver);
   const check = (key: keyof Layout): Entry => ({
     kind: "check",
     label: m(key),

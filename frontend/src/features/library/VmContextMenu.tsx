@@ -15,8 +15,8 @@ interface Props {
 /** Mounted only while the menu is open: drives and USB devices are read then. */
 function VmMenuContent({ vm }: { vm: VmSummary }) {
   const { drives } = useCdroms(vm);
-  const { devices } = useUsb(vm);
-  return <MenuEntries entries={useVmMenu(vm, drives, devices)} kind="context" />;
+  const { devices, needsDriver } = useUsb(vm);
+  return <MenuEntries entries={useVmMenu(vm, drives, devices, needsDriver)} kind="context" />;
 }
 
 /** Right click on a VM of the library: the VM menu of the menu bar, for this VM. */

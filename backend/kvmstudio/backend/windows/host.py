@@ -32,7 +32,6 @@ from ..types import (
     PciGroup,
     SharedFolder,
     UpdateWay,
-    UsbDevice,
 )
 from . import updates
 from .hardware import drive
@@ -206,19 +205,6 @@ class Isos:
     def withdraw_library(self, path: Path) -> list[str]:
         del path
         return []
-
-
-class Usb:
-    """QEMU would need its own driver in place of the one Windows uses for the device."""
-
-    def devices(self) -> list[UsbDevice]:
-        return []
-
-    def connect(self, uuid: str, bus: int, device: int) -> UsbDevice:
-        raise Unsupported("usb.unsupported", "USB devices cannot be connected here")
-
-    def disconnect(self, uuid: str, bus: int, device: int) -> None:
-        raise Unsupported("usb.unsupported", "USB devices cannot be connected here")
 
 
 class Pci:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 import time
@@ -12,16 +13,18 @@ from typing import Any
 import pytest
 
 from kvmstudio.backend.common import live_space
-from kvmstudio.backend.errors import Conflict, NotFound, Unsupported
+from kvmstudio.backend.errors import Conflict, NotFound
 from kvmstudio.backend.types import NewVm, NicChoice, OptionsChange, ScanChoice
 from kvmstudio.backend.windows import WindowsBackend, live_copy, wire
-from kvmstudio.backend.windows.command import device_id
+from kvmstudio.backend.windows.command import Sockets, build, device_id
 from kvmstudio.backend.windows.runtime import Runtime
+from kvmstudio.backend.windows.store import Card, Disk, Machine, from_json, to_json
 from kvmstudio.backend.windows.system import Adapter
 from kvmstudio.config import Config
 from kvmstudio.services.tasks import Cancelled, Task
 
 from .lab import FakeSystem, open_backend, programs
+from .test_command import ENGINE
 
 pytestmark = pytest.mark.skipif(
     shutil.which("qemu-system-x86_64") is None,
@@ -171,12 +174,83 @@ def test_the_log_goes_with_its_vm(backend: WindowsBackend, config: Config, tmp_p
     assert not list(tmp_path.rglob(f"{uuid}.log"))
 
 
-def test_a_running_vm_takes_no_snapshot(backend: WindowsBackend, config: Config) -> None:
+def memory_of(backend: WindowsBackend, uuid: str, to: Path) -> bytes:
+    """What the guest has in its first megabytes, where its firmware works."""
+    backend._runtime.execute(uuid, "pmemsave", val=0, size=8 * 1024**2, filename=str(to))
+    return to.read_bytes()
+
+
+def test_a_running_vm_is_kept_with_its_memory(
+    backend: WindowsBackend, config: Config, tmp_path: Path
+) -> None:
     uuid = backend.creation.create(config, new_vm("busy"))
+    disk = Path(backend.vms.record(uuid).disks[0].path or "")
+    write_mark(disk, b"A")
     backend.vms.power(uuid, "start")
-    with pytest.raises(Unsupported) as err:
-        backend.snapshots.check_new(uuid, "now", "", True)
-    assert err.value.code == "snapshot.power_off_first"
+    time.sleep(3)
+    with pytest.raises(Conflict) as err:
+        backend.snapshots.check_new(uuid, "now", "", False)
+    assert err.value.code == "snapshot.memory_required"
+    backend.vms.power(uuid, "pause")
+    before = memory_of(backend, uuid, tmp_path / "before")
+    backend.snapshots.take(uuid, backend.snapshots.check_new(uuid, "still", "", True), "")
+    assert backend._runtime.state(uuid) == "paused"
+    backend.vms.power(uuid, "resume")
+    backend.snapshots.take(uuid, "going", "")
+    assert backend._runtime.state(uuid) == "running"
+    states = {s.name: s.state for s in backend.snapshots.all(uuid)}
+    assert states == {"still": "paused", "going": "running"}
+
+    backend.vms.power(uuid, "poweroff")
+    write_mark(disk, b"B")
+    backend.snapshots.revert(uuid, "still")
+    assert backend._runtime.state(uuid) == "paused"
+    assert memory_of(backend, uuid, tmp_path / "after") == before
+    backend.snapshots.revert(uuid, "going")
+    assert backend._runtime.state(uuid) == "running"
+    backend.snapshots.delete(uuid, "going")
+    backend.vms.power(uuid, "poweroff")
+    assert read_mark(disk) == b"A"
+    assert [s.name for s in backend.snapshots.all(uuid)] == ["still"]
+
+
+def test_a_card_added_while_the_vm_runs_is_in_its_snapshot(
+    backend: WindowsBackend, config: Config
+) -> None:
+    """The memory holds the devices where they are plugged: they must come back there."""
+    uuid = backend.creation.create(config, new_vm("grown"))
+    backend.vms.power(uuid, "start")
+    backend.hardware.add_nic(uuid, "kvmnet8", "virtio")
+    backend.snapshots.take(uuid, "two", "")
+    backend.snapshots.revert(uuid, "two")
+    assert backend._runtime.state(uuid) == "running"
+    machine = backend.store.get(uuid)
+    assert len(machine.nics) == 2
+    assert (machine.started, machine.slots) == ({}, {}), "its next start has nothing to keep"
+
+
+def test_a_device_removed_while_the_vm_runs_leaves_its_slot(tmp_path: Path) -> None:
+    """The others stay where they are: the memory of the VM knows them there."""
+
+    def places(machine: Machine) -> dict[str, str]:
+        args = build(machine, ENGINE, Sockets(tmp_path, machine.uuid))
+        found = [json.loads(a) for a in args if a.startswith("{")]
+        return {d["id"]: d["bus"] for d in found if "bus" in d and "id" in d}
+
+    machine = Machine(
+        "f3a1c4a0-3c50-4f0b-9d0e-7d1a4b1f0001", "web", 256, 1, "pc-q35-11.2",
+        disks=[Disk("vda", "virtio", "a", "qcow2"), Disk("vdb", "virtio", "b", "qcow2")],
+        nics=[Card("52:54:00:00:00:01", "kvmnet8", "virtio")],
+    )  # fmt: skip
+    before = places(machine)
+    machine.moved()
+    del machine.disks[0]
+    machine.disks.append(Disk("vdc", "virtio", "c", "qcow2"))
+    machine.slots[device_id("vdc")] = "spare-0"
+    after = places(from_json(to_json(machine)))
+    assert before.pop(device_id("vda")) != after.pop(device_id("vdc")) == "spare-0"
+    assert after == before
+    assert places(machine.settled())[device_id("vdb")] == "port-1"
 
 
 def test_a_copy_cut_by_the_end_of_kvm_studio_does_not_stop_the_next_one(

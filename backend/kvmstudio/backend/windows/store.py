@@ -12,7 +12,7 @@ import json
 import os
 import threading
 from collections.abc import Callable, Iterator
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
@@ -87,6 +87,20 @@ class Machine:
     metadata: dict[str, str] = field(default_factory=dict)
     snapshots: list[SavedSnapshot] = field(default_factory=list)
     current_snapshot: str | None = None
+    # Only while it runs, once a device came or went: the VM as QEMU was started,
+    # and the slot of what was plugged since. A memory is only given back to a VM
+    # that has everything at the same place.
+    started: dict[str, Any] = field(default_factory=dict)
+    slots: dict[str, str] = field(default_factory=dict)
+
+    def moved(self) -> None:
+        """A device is about to come or go in the running VM."""
+        if not self.started:
+            self.started = to_json(replace(self, snapshots=[]))
+
+    def settled(self) -> Machine:
+        """As its next start will see it: everything at its own place."""
+        return replace(self, started={}, slots={})
 
     def drives(self, device: str) -> list[Disk]:
         return [d for d in self.disks if d.device == device]

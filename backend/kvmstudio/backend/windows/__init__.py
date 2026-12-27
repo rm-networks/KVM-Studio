@@ -28,7 +28,7 @@ from .creation import Creation
 from .disks import Disks
 from .guest_tools import GuestTools
 from .hardware import HardwareOf
-from .host import Folders, Host, Isos, Pci, Platform, Setup, Usb
+from .host import Folders, Host, Isos, Pci, Platform, Setup
 from .networks import Networks
 from .options import OptionsOf
 from .programs import Programs, version_of
@@ -37,15 +37,18 @@ from .scan import Scan
 from .snapshots import Snapshots
 from .store import Machine, Store
 from .system import System
+from .usb import HostBus, Usb
 from .vms import Vms
 
 CAPABILITIES = Capabilities(
     name="qemu",
     virtual_networks=True,
     snapshots=True,
+    snapshots_with_memory=True,
     linked_clones=True,
     live_backup=True,
     bridged_network=True,
+    usb_passthrough=True,
     easy_install=True,
     serial_console=True,
     account_setup=True,
@@ -109,7 +112,9 @@ HOST_CPU = "host,-amx-tile,-amx-int8,-amx-bf16,-amx-fp16"
 class WindowsBackend:
     capabilities = CAPABILITIES
 
-    def __init__(self, folder: Path, programs: Programs, system: System, cpu: str = "") -> None:
+    def __init__(
+        self, folder: Path, programs: Programs, system: System, bus: HostBus, cpu: str = ""
+    ) -> None:
         """folder: the private folder of the person's profile that keeps everything."""
         run = folder / "run"
         run.mkdir(parents=True, exist_ok=True)
@@ -160,12 +165,10 @@ class WindowsBackend:
         self.hardware = HardwareOf(store, runtime, networks)
         self.disks = Disks(store, runtime, self.vms)
         self.options = OptionsOf(store, runtime)
-        self.usb = Usb()
+        self.usb = Usb(runtime, bus, system.adapters)
         self.pci = Pci()
         self.folders = Folders()
-        self.snapshots = Snapshots(
-            store, runtime, self.vms, lambda: self.capabilities.snapshots_with_memory
-        )
+        self.snapshots = Snapshots(store, runtime, self.vms)
         self.networks = networks
         self.platform = Platform(system)
         self.isos = Isos(store, runtime)

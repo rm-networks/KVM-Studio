@@ -29,9 +29,10 @@ if sys.platform == "win32":
 
     def open_windows() -> WindowsBackend:
         from .windows.programs import find_programs
+        from .windows.usbdk import UsbDk
         from .windows.win32 import Win32System
 
-        return WindowsBackend(state_dir(), find_programs(), Win32System())
+        return WindowsBackend(state_dir(), find_programs(), Win32System(), UsbDk())
 
 
 def as_backend(given: object) -> Backend:

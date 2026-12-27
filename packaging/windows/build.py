@@ -40,12 +40,12 @@ Its sources: https://github.com/rm-networks/KVM-Studio, at the tag of this versi
 This installer also carries, each under its own license:
 
 - QEMU, under the GNU General Public License, version 2, changed to hold a
-  TPM: see qemu\\COPYING and qemu\\COPYING.LIB. It includes libtpms, under a
+  TPM, to keep the memory of a virtual machine and to reach USB devices: see qemu\\COPYING and qemu\\COPYING.LIB. It includes libtpms, under a
   BSD license (qemu\\COPYING.libtpms), and libslirp, under a BSD license
   (qemu\\COPYING.libslirp). The folder qemu\\source holds the changes and the
   script that builds the programs, with the address of each source.
 - The libraries QEMU loads, built by the Fedora Project, under their own
-  licenses (GNU LGPL for GLib, GnuTLS, GMP, Nettle, libtasn1, gettext and
+  licenses (GNU LGPL for GLib, GnuTLS, GMP, Nettle, libtasn1, libusb, gettext and
   win-iconv, Apache 2.0 for OpenSSL, BSD, MIT or similar for the others).
   qemu\\libraries.txt names their source packages, kept at
   https://koji.fedoraproject.org/.
