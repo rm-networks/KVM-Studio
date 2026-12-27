@@ -39,7 +39,7 @@
     "forwardHint": "Connections to the host address and port go to the VM address and port. 127.0.0.1 only reaches the host itself; 0.0.0.0 every address of the host, once Windows lets QEMU through its firewall."
   },
   "snapshots": {
-    "takeRunning": "The VM is running. Its memory cannot be saved here: shut it down to take a snapshot of its disks.",
+    "takeRunning": "The VM is running: it stands still while its disks and its memory are saved, then goes on.",
     "rawDisks": "A snapshot is not possible: these disks are not in the qcow2 format: {{disks}}."
   },
   "kvm": {

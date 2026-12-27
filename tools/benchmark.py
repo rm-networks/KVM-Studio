@@ -46,21 +46,21 @@ NETWORK = os.environ.get("BENCH_NETWORK", "kvmnet8")
 PING = "ping -q -c 100 -i 0.1 {}"
 SECONDS = int(os.environ.get("BENCH_SECONDS", "10"))
 # name: what fio is asked. Direct: the memory of the measured system does not count.
+# What is written has to reach the disk every 64 writes: the VMs write through the memory of
+# the computer, which would answer long before.
 JOBS = {
     "read_1m": "--rw=read --bs=1M --iodepth=8",
-    "write_1m": "--rw=write --bs=1M --iodepth=8",
+    "write_1m": "--rw=write --bs=1M --iodepth=8 --fsync=64",
     "randread_4k": "--rw=randread --bs=4k --iodepth=32",
-    "randwrite_4k": "--rw=randwrite --bs=4k --iodepth=32",
+    "randwrite_4k": "--rw=randwrite --bs=4k --iodepth=32 --fsync=64",
     "randread_4k_alone": "--rw=randread --bs=4k --iodepth=1",
 }
 
 
 def fio_options(job: str, file: str, engine: str) -> str:
-    """What is written counts once it is on the disk: the VMs write through the memory of the
-    computer, which would answer long before."""
     return (
         f"--name=a --filename={file} --size={SIZE} --direct=1 --ioengine={engine}"
-        f" --time_based --runtime={SECONDS} --ramp_time=2 --end_fsync=1"
+        f" --time_based --runtime={SECONDS} --ramp_time=2"
         f" --output-format=json {JOBS[job]}"
     )
 
@@ -320,7 +320,7 @@ def of_the_guests(server: Server, image: Path, windows_iso: Path | None) -> dict
         )
         disk = {}
         for job in JOBS:
-            disk[job] = read_fio(one.run(f"fio {fio_options(job, '/dev/vda', 'libaio')}"))
+            disk[job] = read_fio(one.run(f"fio {fio_options(job, '/dev/vda', 'libaio')}", 600))
             print("guest", job, disk[job], flush=True)
         cpu = {n: read_7z(one.run(f"7z b -mmt{n}", 300)) for n in (1, VCPUS)}
         print("guest cpu", cpu, flush=True)
@@ -362,11 +362,14 @@ def of_the_guests(server: Server, image: Path, windows_iso: Path | None) -> dict
         return {"linux": linux, "windows": of_windows(server, uuid, one)}
     finally:
         for uuid in made:
-            if server.ask("GET", f"/vms/{uuid}/snapshots"):
-                server.ask("DELETE", f"/vms/{uuid}/snapshots/bench")
-            with contextlib.suppress(SystemExit):  # off already
-                server.ask("POST", f"/vms/{uuid}/power/poweroff")
-            server.ask("DELETE", f"/vms/{uuid}?files=true")
+            # The reason of a stop halfway comes first, before what cannot be deleted.
+            for method, path in (
+                ("POST", "power/poweroff"),
+                ("DELETE", "snapshots/bench"),
+                ("DELETE", "?files=true"),
+            ):
+                with contextlib.suppress(SystemExit):
+                    server.ask(method, f"/vms/{uuid}/{path}".replace("/?", "?"))
 
 
 def main() -> None:

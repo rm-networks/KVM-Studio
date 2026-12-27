@@ -39,7 +39,7 @@
     "forwardHint": "Les connexions à l'adresse et au port de l'hôte vont à l'adresse et au port de la VM. 127.0.0.1 n'est joignable que depuis l'hôte lui-même ; 0.0.0.0 vaut pour toutes les adresses de l'hôte, une fois que Windows laisse QEMU passer son pare-feu."
   },
   "snapshots": {
-    "takeRunning": "La VM est allumée. Sa mémoire ne peut pas être enregistrée ici : éteignez-la pour prendre un instantané de ses disques.",
+    "takeRunning": "La VM est allumée : elle s'arrête le temps d'enregistrer ses disques et sa mémoire, puis reprend.",
     "rawDisks": "Un instantané n'est pas possible : ces disques ne sont pas au format qcow2 : {{disks}}."
   },
   "kvm": {
