@@ -10788,6 +10788,10 @@
       "title": "Running",
       "type": "boolean"
      },
+     "security": {
+      "title": "Security",
+      "type": "boolean"
+     },
      "skipped": {
       "title": "Skipped",
       "type": "boolean"
@@ -10808,6 +10812,7 @@
      "latest",
      "newer",
      "skipped",
+     "security",
      "checked",
      "automatic",
      "page",

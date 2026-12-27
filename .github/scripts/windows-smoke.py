@@ -276,6 +276,10 @@ def main() -> None:
     port = backend.start(timeout=120)
     try:
         virtual_machine(Server(port, token), folder)
+    except BaseException:
+        for log in folder.rglob("*.log"):
+            print(f"-- {log.name}\n{log.read_text(errors='replace')[-3000:]}")
+        raise
     finally:
         backend.stop()
     step("done")

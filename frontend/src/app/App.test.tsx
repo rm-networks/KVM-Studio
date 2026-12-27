@@ -80,6 +80,7 @@ describe("App at its start", () => {
     latest: "1.3.1",
     newer: true,
     skipped: false,
+    security: false,
     checked: 1,
     automatic: true,
     page: "",

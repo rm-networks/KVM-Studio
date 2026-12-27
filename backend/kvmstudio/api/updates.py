@@ -24,6 +24,8 @@ class UpdateState(BaseModel):
     newer: bool
     # The person asked not to be told of this one.
     skipped: bool
+    # One of the versions since this one fixes security problems.
+    security: bool
     # Seconds since 1970, 0 when never checked.
     checked: float
     automatic: bool
@@ -46,6 +48,7 @@ def _state(ctx: Context, request: Request, known: updates.Known | None = None) -
         latest=known.latest,
         newer=known.newer,
         skipped=known.newer and known.skipped == known.latest,
+        security=known.newer and known.security,
         checked=known.checked,
         automatic=ctx.config.updates.check,
         page=updates.page_of(known.latest) if known.latest else f"{updates.PROJECT}/releases",

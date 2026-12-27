@@ -159,6 +159,11 @@ export function UpdateDialog({ known, proposed = false, onState, onClose }: Prop
       {known && !busy && !error && !known.newer && !restart && <p>{t("updates.none")}</p>}
       {known?.newer && !restart && (
         <>
+          {known.security && (
+            <p>
+              <strong>{t("updates.security")}</strong>
+            </p>
+          )}
           <p>{t(`updates.way.${known.way}`)}</p>
           {known.command && (
             <>

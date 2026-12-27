@@ -28,14 +28,16 @@ from .helpers import AUTH
 @pytest.fixture
 def project(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     """What the page of the project answers, and how often it was asked."""
-    said: dict[str, Any] = {"tag": "v99.0.1", "asked": 0}
+    said: dict[str, Any] = {"tag": "v99.0.1", "asked": 0, "older": []}
 
     def fetch(url: str, most: int = 0) -> bytes:
-        assert url == updates.LATEST
+        assert url == updates.RELEASES
         said["asked"] += 1
         if said["tag"] is None:
             raise OSError("no route to host")
-        return json.dumps({"tag_name": said["tag"], "html_url": "https://evil.example"}).encode()
+        latest = {"tag_name": said["tag"], "html_url": "https://evil.example", "body": None}
+        releases = [{"draft": False, "prerelease": False, **r} for r in (latest, *said["older"])]
+        return json.dumps(releases).encode()
 
     monkeypatch.setattr(updates, "fetch", fetch)
     return said
@@ -73,6 +75,22 @@ def test_opened_again_it_does_not_ask_each_time(project: dict[str, Any], tmp_pat
     path.write_text(json.dumps({"latest": "1.0.0", "checked": time.time() - 2 * 3600}))
     known.check_if_due()
     assert project["asked"] == 1
+
+
+def test_security_fixes_are_told_even_when_a_later_version_has_none(
+    project: dict[str, Any], tmp_path: Path
+) -> None:
+    known = updates.Updates(tmp_path / "update.json")
+    fixes = "What changed.\r\n\r\n## Security\r\n- A fix."
+    project["older"] = [
+        {"tag_name": "v100.0.0", "body": fixes, "prerelease": True},
+        {"tag_name": "v99.0.0", "body": "## New\n- Security of the doors"},
+        {"tag_name": "v0.0.1", "body": fixes},
+    ]
+    assert (known.check().latest, known.known().security) == ("99.0.1", False)
+    project["older"].append({"tag_name": "v98.0.0", "body": fixes})
+    assert known.check().security
+    assert updates.Updates(tmp_path / "update.json").known().security
 
 
 def test_a_version_is_skipped_until_the_next(project: dict[str, Any], tmp_path: Path) -> None:

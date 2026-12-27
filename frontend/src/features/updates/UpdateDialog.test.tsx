@@ -17,6 +17,7 @@ const STATE: UpdateState = {
   latest: "1.2.9",
   newer: true,
   skipped: false,
+  security: false,
   checked: 1_800_000_000,
   automatic: true,
   page: "https://github.com/rm-networks/KVM-Studio/releases/tag/v1.2.9",
@@ -89,6 +90,14 @@ it("asks about the VMs that run before the setup for Windows", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Shut them down" }));
   await waitFor(() => expect(install).toHaveBeenCalledOnce(), { timeout: 5000 });
   expect(shut).toHaveBeenCalledWith("shutdown");
+});
+
+it("says when security problems are fixed", () => {
+  const { unmount } = render(<Held state={STATE} proposed />);
+  expect(screen.queryByText(/security/)).toBeNull();
+  unmount();
+  render(<Held state={{ ...STATE, security: true }} proposed />);
+  expect(screen.getByText(/fixes security problems/)).toBeTruthy();
 });
 
 it("does not propose a version that was skipped", async () => {

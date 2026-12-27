@@ -2,7 +2,7 @@
 
 One question at each start, then one a day, to the releases page of the project,
 without a word about this computer, and none at all once Preferences say so. The answer only
-gives a version number: every address is made here.
+gives version numbers, and which ones fix security problems: every address is made here.
 """
 
 from __future__ import annotations
@@ -24,13 +24,15 @@ from ..errors import ApiException
 from ..private_files import write_private
 
 PROJECT = "https://github.com/rm-networks/KVM-Studio"
-LATEST = "https://api.github.com/repos/rm-networks/KVM-Studio/releases/latest"
+RELEASES = "https://api.github.com/repos/rm-networks/KVM-Studio/releases?per_page=20"
 CHECK_S = 24 * 3600
 # Opened again and again, it does not ask each time.
 AGAIN_S = 3600
 TIMEOUT_S = 10
 MAX_ANSWER = 1024 * 1024
 _TAG = re.compile(r"v?(\d{1,4}\.\d{1,4}\.\d{1,4})")
+# The heading of the notes of a release that fixes security problems.
+_SECURITY = re.compile(r"^#+ Security\s*$", re.MULTILINE)
 _VERSION = re.compile(r'^__version__ = "([^"]+)"', re.MULTILINE)
 
 
@@ -75,6 +77,8 @@ class Known:
     checked: float = 0.0
     # The version the person does not want to hear about.
     skipped: str = ""
+    # A version after this one, the latest or one before it, fixes security problems.
+    security: bool = False
 
     @property
     def newer(self) -> bool:
@@ -105,6 +109,7 @@ class Updates:
                 latest.group(1) if latest else "",
                 float(data["checked"]),
                 str(data.get("skipped", "")),
+                data.get("security") is True,
             )
         except (OSError, ValueError, KeyError, TypeError):
             return Known()
@@ -114,12 +119,23 @@ class Updates:
         with self._lock:
             self._asked = time.time()
             try:
-                tag = _TAG.fullmatch(str(json.loads(fetch(LATEST))["tag_name"]))
-            except (OSError, ValueError, KeyError, TypeError) as exc:
+                notes = {
+                    tag.group(1): str(release.get("body"))
+                    for release in json.loads(fetch(RELEASES))
+                    if not (release["draft"] or release["prerelease"])
+                    and (tag := _TAG.fullmatch(str(release["tag_name"])))
+                }
+            except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
                 raise ApiException(503, "update.unreachable", str(exc)) from exc
-            if tag is None:
+            if not notes:
                 raise ApiException(502, "update.unreachable", "no version in the answer")
-            return self._keep(Known(tag.group(1), time.time(), self.known().skipped))
+            security = any(
+                _SECURITY.search(said.replace("\r", ""))
+                for version, said in notes.items()
+                if number(version) > number(__version__)
+            )
+            latest = max(notes, key=number)
+            return self._keep(Known(latest, time.time(), self.known().skipped, security))
 
     def skip(self) -> Known:
         """The version known now is not proposed any more; the next one is."""

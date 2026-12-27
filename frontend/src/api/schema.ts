@@ -8876,6 +8876,8 @@ export interface components {
       newer: boolean;
       /** Skipped */
       skipped: boolean;
+      /** Security */
+      security: boolean;
       /** Checked */
       checked: number;
       /** Automatic */

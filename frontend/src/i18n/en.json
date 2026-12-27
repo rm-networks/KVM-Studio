@@ -2715,6 +2715,7 @@
     "install": "Update to {{version}}",
     "running": "Updating…",
     "download": "Open the Download Page",
+    "security": "This update fixes security problems.",
     "notes": "What Is New",
     "restart": "Restart {{app}}",
     "restartHint": "Version {{version}} is installed. It is used once {{app}} starts again: the virtual machines go on meanwhile.",
