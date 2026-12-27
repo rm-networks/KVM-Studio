@@ -56,9 +56,12 @@ JOBS = {
 
 
 def fio_options(job: str, file: str, engine: str) -> str:
+    """What is written counts once it is on the disk: the VMs write through the memory of the
+    computer, which would answer long before."""
     return (
         f"--name=a --filename={file} --size={SIZE} --direct=1 --ioengine={engine}"
-        f" --time_based --runtime={SECONDS} --ramp_time=2 --output-format=json {JOBS[job]}"
+        f" --time_based --runtime={SECONDS} --ramp_time=2 --end_fsync=1"
+        f" --output-format=json {JOBS[job]}"
     )
 
 
@@ -325,7 +328,7 @@ def of_the_guests(server: Server, image: Path, windows_iso: Path | None) -> dict
         time.sleep(30)
         at_rest = round((processor_seconds(two.uuid) - before) / 30 * 100, 2)
         print("guest at rest, percent of one CPU", at_rest, flush=True)
-        gateway = one.run("ip route | sed -n 's/^default via \\([0-9.]*\\).*/\\1/p'").strip()
+        gateway = re.findall(r"default via ([\d.]+)", one.run("ip route"))[0]
         network: dict[str, Any] = {}
         for to, address in (("computer", gateway), ("other_vm", two.address)):
             network[f"ping_{to}_ms"] = read_ping(one.run(PING.format(address)))
