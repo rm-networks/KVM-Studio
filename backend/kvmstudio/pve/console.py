@@ -46,12 +46,17 @@ async def pve_console(websocket: WebSocket, server_id: str) -> None:
 
 
 async def esxi_console(websocket: WebSocket, server_id: str) -> None:
-    await _relay(websocket, server_id, websocket.app.state.esxi_servers, "")
+    await _relay(websocket, server_id, websocket.app.state.esxi_servers, "", None)
 
 
 async def _relay(
-    websocket: WebSocket, server_id: str, servers: Connections[Any], base: str
+    websocket: WebSocket,
+    server_id: str,
+    servers: Connections[Any],
+    base: str,
+    ping_s: float | None = 20,
 ) -> None:
+    """ping_s: how often the server is asked if it is there; an ESXi one hangs up when asked."""
     if socket_role(websocket) != "owner":
         await websocket.close(code=4401)
         return
@@ -74,6 +79,7 @@ async def _relay(
             compression=None,
             max_size=None,
             proxy=None,
+            ping_interval=ping_s,
         ) as remote:
             if ticket.user:
                 await remote.send(f"{ticket.user}:{ticket.password}\n".encode())

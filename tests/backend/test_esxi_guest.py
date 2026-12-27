@@ -1,9 +1,10 @@
-"""Files between this computer and the guest of a VM of an ESXi server."""
+"""The guest of a VM of an ESXi server: its files, and its console."""
 
 from __future__ import annotations
 
+import contextlib
 import time
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,7 @@ from fastapi.testclient import TestClient
 from kvmstudio.app import create_app
 from kvmstudio.config import Config
 from kvmstudio.esxi import guest as esxi_guest
+from kvmstudio.pve import console as relay
 
 from .conftest import TOKEN
 from .fake_backend import FakeBackend
@@ -127,3 +129,25 @@ def test_a_busy_guest_is_waited_for(
     lab.esxi.faults["StartProgramInGuest"] = "InvalidState"
     task = lab.finish(lab.ask("files/send", **body, replace=True))
     assert (task["state"], task["error_code"]) == ("failed", "guest.busy")
+
+
+def test_a_quiet_console_stays_open(lab: Lab, monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: dict[str, Any] = {}
+
+    class Remote:
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            yield b"RFB 003.008\n"
+
+    @contextlib.asynccontextmanager
+    async def connect(url: str, **how: Any) -> AsyncIterator[Remote]:
+        asked.update(how, url=url)
+        yield Remote()
+
+    monkeypatch.setattr(relay, "connect", connect)
+    key = lab.http.post(f"{lab.base}/vms/1/console").json()["key"]
+    url = f"ws://127.0.0.1{lab.base}/console?key={key}"
+    with lab.http.websocket_connect(url, subprotocols=["binary", f"kvmstudio.{TOKEN}"]) as ws:
+        assert ws.receive_bytes() == b"RFB 003.008\n"
+    assert asked["url"].endswith("/ticket/t1")
+    # The server hangs up at the first ping, 20 s after the picture stopped moving.
+    assert asked["ping_interval"] is None
