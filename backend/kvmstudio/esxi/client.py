@@ -309,10 +309,10 @@ class EsxiClient:
         with self._answer("PUT", file_path(datastore, path), body(), length) as response:
             response.read(MAX_ANSWER)
 
-    def send(self, where: str, data: bytes) -> None:
-        """A small file, to an address the server gave."""
-        length = {"Content-Length": str(len(data)), "Content-Type": "application/octet-stream"}
-        with self._answer("PUT", where, iter([data]), length) as response:
+    def send(self, where: str, blocks: Iterator[bytes], size: int) -> None:
+        """That many bytes, to an address the server gave."""
+        length = {"Content-Length": str(size), "Content-Type": "application/octet-stream"}
+        with self._answer("PUT", where, blocks, length) as response:
             response.read(MAX_ANSWER)
 
     def fetch(self, where: str, start: int = 0) -> Iterator[bytes]:

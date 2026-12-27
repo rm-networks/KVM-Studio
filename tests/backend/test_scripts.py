@@ -32,6 +32,8 @@ from .helpers import AUTH
 class Here:
     """The calls of an agent, on this computer."""
 
+    goes_on = True
+
     def __init__(self) -> None:
         self.ran: list[list[str]] = []
 
@@ -41,7 +43,9 @@ class Here:
     def read(self, path: str, at: int = 0) -> Iterator[bytes]:
         yield Path(path).read_bytes()[at:]
 
-    def write(self, path: str, blocks: Iterator[bytes], at: int = 0) -> None:
+    def write(
+        self, path: str, blocks: Iterator[bytes], at: int = 0, size: int | None = None
+    ) -> None:
         Path(path).write_bytes(b"".join(blocks))
 
     def run(self, command: Sequence[str]) -> tuple[int, str]:
@@ -151,7 +155,9 @@ class WindowsGuest(Here):
         self.files: dict[str, bytes] = {}
         self.said: list[str] = []
 
-    def write(self, path: str, blocks: Iterator[bytes], at: int = 0) -> None:
+    def write(
+        self, path: str, blocks: Iterator[bytes], at: int = 0, size: int | None = None
+    ) -> None:
         self.files[path.rpartition("\\")[2]] = b"".join(blocks)
 
     def run(self, command: Sequence[str]) -> tuple[int, str]:

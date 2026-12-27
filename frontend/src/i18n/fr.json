@@ -408,7 +408,7 @@
       "too_many_files": "Ce dossier contient trop de fichiers (5000 au plus) : faites-en une archive.",
       "no_folders": "L'agent de cette machine n'a pas le droit de lancer de commandes : seuls des fichiers peuvent être envoyés, pas des dossiers.",
       "damaged": "Le fichier est arrivé différent de l'original : la copie a été annulée, l'ancien fichier est intact.",
-      "login_needed": "ESXi demande un compte du système invité pour y exécuter un script.",
+      "login_needed": "ESXi demande un compte du système invité.",
       "login_failed": "Le système invité a refusé ce nom d'utilisateur ou ce mot de passe.",
       "login_denied": "Ce compte du système invité n'a pas le droit de faire cela.",
       "no_tools": "Les outils invités ne répondent pas dans cette machine virtuelle. Démarrez-la, et installez open-vm-tools dans son système."
@@ -2243,7 +2243,8 @@
     "several_one": "{{count}} élément",
     "several_other": "{{count}} éléments",
     "guestFiles": "Fichiers de la machine virtuelle, un par ligne",
-    "unverified": "Leur contenu n'a pas pu être comparé."
+    "unverified": "Leur contenu n'a pas pu être comparé.",
+    "hintTools": "Passe par les outils de l'invité, pas par le réseau : open-vm-tools ou les outils du serveur doivent tourner dans la machine virtuelle. La copie a les droits de ce compte, qui n'est pas gardé une fois {{app}} fermé. Ce qui est copié est comparé à l'original."
   },
   "peers": {
     "versionValue": "{{app}} {{version}}",

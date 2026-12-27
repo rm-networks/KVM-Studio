@@ -159,7 +159,7 @@ function MainWindow() {
   const [scanOpen, setScanOpen] = useState(false);
   const [exportFor, setExportFor] = useState<string | null>(null);
   const [backupsFor, setBackupsFor] = useState<string | null>(null);
-  const [filesFor, setFilesFor] = useState<string | null>(null);
+  const [filesFor, setFilesFor] = useState<{ uuid: string; paths: string[] } | null>(null);
   const [settingsFor, setSettingsFor] = useState<string | null>(null);
   const [guestToolsFor, setGuestToolsFor] = useState<string | null>(null);
   const [openVms, setOpenVms] = useState<string[]>([]);
@@ -216,7 +216,9 @@ function MainWindow() {
   const owner = info !== null && !guest;
   const { update, setUpdate } = useUpdate(owner);
   // Proposed once for each start, and never over the first-run assistant.
-  const [proposed, setProposed] = useState(false);
+  const [proposal, setProposal] = useState<"waiting" | "shown" | "over">(() =>
+    sessionStorage.getItem(PROPOSED) ? "over" : "waiting",
+  );
   const toPropose =
     update !== null &&
     update.automatic &&
@@ -225,12 +227,10 @@ function MainWindow() {
     !update.running &&
     update.installed === update.current &&
     !firstRunOpen;
-  useEffect(() => {
-    if (!toPropose || sessionStorage.getItem(PROPOSED)) return;
-    sessionStorage.setItem(PROPOSED, "yes");
-    setProposed(true);
+  if (toPropose && proposal === "waiting" && !updateOpen) {
+    setProposal("shown");
     setUpdateOpen(true);
-  }, [toPropose]);
+  }
   useEffect(() => {
     setDiagnosticsOpener(owner ? () => setDiagnosticsOpen(true) : null);
     return () => setDiagnosticsOpener(null);
@@ -544,7 +544,7 @@ function MainWindow() {
     usb: (vm, device, connect) => void toggleUsb(vm, device, connect),
     exportVm: guest ? undefined : (vm) => setExportFor(vm.uuid),
     backups: guest ? undefined : (vm) => setBackupsFor(vm.uuid),
-    files: guest ? undefined : (vm) => setFilesFor(vm.uuid),
+    files: guest ? undefined : (vm, paths) => setFilesFor({ uuid: vm.uuid, paths: paths ?? [] }),
     toPeer: peers?.peers.some((p) => p.connected) ? (vm) => peers.upload(vm) : undefined,
     fromPeer: peers ? peers.download : undefined,
     pluginAction: guest
@@ -769,11 +769,12 @@ function MainWindow() {
                     {updateOpen && (
                       <UpdateDialog
                         known={update}
-                        proposed={proposed}
+                        proposed={proposal === "shown"}
                         onState={setUpdate}
                         onClose={() => {
                           setUpdateOpen(false);
-                          setProposed(false);
+                          setProposal("over");
+                          sessionStorage.setItem(PROPOSED, "yes");
                         }}
                       />
                     )}
@@ -830,13 +831,14 @@ function MainWindow() {
                         <p>{t("menu.usbInputBody")}</p>
                       </ConfirmDialog>
                     )}
-                    {filesFor && vmByUuid.get(filesFor) && (
+                    {filesFor && vmByUuid.get(filesFor.uuid) && (
                       <GuestFilesDialog
-                        name={vmByUuid.get(filesFor)?.name ?? ""}
+                        name={vmByUuid.get(filesFor.uuid)?.name ?? ""}
+                        initial={filesFor.paths}
                         access={{
                           send: (paths, folder, replace) =>
-                            api.sendFile(filesFor, { paths, folder, replace }),
-                          fetch: (paths, folder) => api.fetchFile(filesFor, { paths, folder }),
+                            api.sendFile(filesFor.uuid, { paths, folder, replace }),
+                          fetch: (paths, folder) => api.fetchFile(filesFor.uuid, { paths, folder }),
                         }}
                         onClose={() => setFilesFor(null)}
                       />

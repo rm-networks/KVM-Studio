@@ -24,6 +24,7 @@ import "./ServerTab.css";
 function RemoteConsole({ remote }: { remote: RemoteVm }) {
   const { t } = useTranslation();
   const { notifyError } = useNotifier();
+  const pve = usePve();
   const server = remote.server.id;
   const { vmid } = remote.vm;
   const [clipboard, setClipboard] = useState(true);
@@ -54,7 +55,11 @@ function RemoteConsole({ remote }: { remote: RemoteVm }) {
   }, [server, vmid]);
 
   return (
-    <VncScreen uuid={remoteTab(server, vmid)} source={source}>
+    <VncScreen
+      uuid={remoteTab(server, vmid)}
+      source={source}
+      onFiles={(paths) => pve?.files(remote, paths ?? [])}
+    >
       {!clipboard && shown && (
         <div className="console-banner">
           <span>{t(asked ? "console.restartForClipboard" : "console.clipboardOff")}</span>

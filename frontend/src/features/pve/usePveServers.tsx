@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import {
   ApiError,
   api,
+  isEsxiId,
   isPluginId,
   type LibraryInfo,
   type PeerInfo,
@@ -243,9 +244,20 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
         name={vm.name}
         initial={pending.paths}
         access={{
-          send: (paths, folder, replace) =>
-            api.pveSendFile(server.id, vm.vmid, { paths, folder, replace }),
-          fetch: (paths, folder) => api.pveFetchFile(server.id, vm.vmid, { paths, folder }),
+          send: (paths, folder, replace, account) =>
+            api.pveSendFile(server.id, vm.vmid, {
+              paths,
+              folder,
+              replace,
+              ...(isEsxiId(server.id) && account),
+            }),
+          fetch: (paths, folder, account) =>
+            api.pveFetchFile(server.id, vm.vmid, {
+              paths,
+              folder,
+              ...(isEsxiId(server.id) && account),
+            }),
+          account: isEsxiId(server.id) ? remoteTab(server.id, vm.vmid) : undefined,
         }}
         onClose={close}
       />

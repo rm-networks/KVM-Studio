@@ -10,19 +10,21 @@ from collections.abc import Callable
 from pathlib import Path
 
 from fastapi import APIRouter, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 
 from ..context import Context
 from ..esxi import devices, host, transfer, vms
 from ..esxi.client import DEFAULT_PORT, EsxiClient, EsxiServers
+from ..esxi.guest import ToolsGuest
 from ..pve.hardware import NicOptions, OptionsChange
 from ..pve.vms import ConsoleTickets, NewRemoteVm, RemoteVm
-from ..services import activity
+from ..services import activity, guest_files
 from ..services.copies import from_computer, to_computer
 from ..services.tasks import Task, TaskRegistry
 from ..services.unfinished import Leftovers
 from . import copies
 from .clone import TaskInfo, task_info
+from .guest import FetchFile, SendFile
 from .pve import (
     ConnectRequest,
     ConsoleKey,
@@ -322,6 +324,54 @@ def update_nic(
 def remove_nic(request: Request, server_id: str, vmid: int, key: str, digest: str) -> Response:
     devices.remove_nic(*_vm(request, server_id, vmid), digest, key)
     return Response(status_code=NO_CONTENT)
+
+
+class GuestAccount(BaseModel):
+    """An account of the guest system, for this request only: it is written nowhere."""
+
+    user: str = Field(min_length=1, max_length=256)
+    password: SecretStr = SecretStr("")
+
+
+class EsxiSendFile(SendFile, GuestAccount):
+    pass
+
+
+class EsxiFetchFile(FetchFile, GuestAccount):
+    pass
+
+
+def _tools(
+    request: Request, server_id: str, vmid: int, account: GuestAccount
+) -> tuple[str, ToolsGuest]:
+    client, vm = _vm(request, server_id, vmid)
+    return vm.name, ToolsGuest(client, vm, account.user, account.password.get_secret_value())
+
+
+def _files_task(request: Request, name: str, job: copies.Job) -> TaskInfo:
+    """Without what a cut copy keeps to go on after a restart: the password would be in it."""
+    registry: TaskRegistry = request.app.state.tasks
+    return task_info(registry.start("guest_files", job, name))
+
+
+@router.post(VM + "/files/send", status_code=202)
+def send_file(request: Request, server_id: str, vmid: int, body: EsxiSendFile) -> TaskInfo:
+    """Copy files and folders of this computer into the guest: follow /tasks/{id}."""
+    name, guest = _tools(request, server_id, vmid, body)
+    paths = [Path(p).expanduser() for p in body.paths]
+    job = guest_files.prepare_send(
+        guest, paths, body.folder, replace=body.replace, vm=f"{server_id}/{vmid}"
+    )
+    return _files_task(request, name, job)
+
+
+@router.post(VM + "/files/fetch", status_code=202)
+def fetch_file(request: Request, server_id: str, vmid: int, body: EsxiFetchFile) -> TaskInfo:
+    """Copy files of the guest to this computer: follow /tasks/{id}."""
+    name, guest = _tools(request, server_id, vmid, body)
+    folder = Path(body.folder).expanduser()
+    job = guest_files.prepare_fetch(guest, body.paths, folder, vm=f"{server_id}/{vmid}")
+    return _files_task(request, name, job)
 
 
 @router.get(VM + "/snapshots")

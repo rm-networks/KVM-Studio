@@ -2389,6 +2389,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/esxi/servers/{server_id}/vms/{vmid}/files/send": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Send File
+     * @description Copy files and folders of this computer into the guest: follow /tasks/{id}.
+     */
+    post: operations["send_file_api_esxi_servers__server_id__vms__vmid__files_send_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/esxi/servers/{server_id}/vms/{vmid}/files/fetch": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Fetch File
+     * @description Copy files of the guest to this computer: follow /tasks/{id}.
+     */
+    post: operations["fetch_file_api_esxi_servers__server_id__vms__vmid__files_fetch_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/esxi/servers/{server_id}/vms/{vmid}/snapshots": {
     parameters: {
       query?: never;
@@ -5285,6 +5325,21 @@ export interface components {
       /** Accepted Fingerprint */
       accepted_fingerprint?: string | null;
     };
+    /** EsxiFetchFile */
+    EsxiFetchFile: {
+      /** User */
+      user: string;
+      /**
+       * Password
+       * Format: password
+       * @default
+       */
+      password: string;
+      /** Paths */
+      paths: string[];
+      /** Folder */
+      folder: string;
+    };
     /** EsxiNetwork */
     EsxiNetwork: {
       /** Name */
@@ -5309,6 +5364,26 @@ export interface components {
       name: string;
       /** Switch */
       switch?: string | null;
+    };
+    /** EsxiSendFile */
+    EsxiSendFile: {
+      /** User */
+      user: string;
+      /**
+       * Password
+       * Format: password
+       * @default
+       */
+      password: string;
+      /** Paths */
+      paths: string[];
+      /** Folder */
+      folder: string;
+      /**
+       * Replace
+       * @default false
+       */
+      replace: boolean;
     };
     /** EsxiVlan */
     EsxiVlan: {
@@ -21755,6 +21830,186 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  send_file_api_esxi_servers__server_id__vms__vmid__files_send_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        server_id: string;
+        vmid: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["EsxiSendFile"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TaskInfo"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  fetch_file_api_esxi_servers__server_id__vms__vmid__files_fetch_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        server_id: string;
+        vmid: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["EsxiFetchFile"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TaskInfo"];
+        };
       };
       /** @description Unauthorized */
       401: {

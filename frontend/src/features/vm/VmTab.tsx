@@ -1,16 +1,17 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Copy, Link, Monitor, Play, Settings, Terminal } from "../../icons";
-import { api, type VmSummary } from "../../api/client";
+import { api, isPeerId, type VmSummary } from "../../api/client";
 import { SerialConsole } from "../console/SerialConsole";
 import { VmConsole } from "../console/VmConsole";
 import { LockMark } from "../library/LockMark";
-import { onlySomeVms } from "../../platform/viewer";
+import { onlyLooks, onlySomeVms } from "../../platform/viewer";
 import { vmAllows } from "./power";
 import { DeviceRow, Resources } from "./Resources";
 import { useLocalHardware } from "./vmResources";
 import { useVmActions } from "./vmActionsContext";
+import { VmCommandsContext } from "./vmMenu";
 import "./VmTab.css";
 
 const LIVE_STATES: ReadonlySet<VmSummary["state"]> = new Set(["running", "paused"]);
@@ -33,7 +34,15 @@ function useLinkedClones(uuid: string | undefined, state: string | undefined): s
 }
 
 /** A running VM: its screen, and its serial console when it has one. */
-function LiveVm({ uuid }: { uuid: string }) {
+function LiveVm({ vm }: { vm: VmSummary }) {
+  const { uuid } = vm;
+  const commands = useContext(VmCommandsContext);
+  const files = commands?.files;
+  // Not to a VM of another KVM Studio, nor from an account that only looks.
+  const onFiles =
+    files && vm.state === "running" && !isPeerId(uuid) && !onlyLooks()
+      ? (paths: string[] | null) => files(vm, paths)
+      : undefined;
   const { t } = useTranslation();
   const [serial, setSerial] = useState(false);
   const [view, setView] = useState<"screen" | "serial">("screen");
@@ -54,7 +63,7 @@ function LiveVm({ uuid }: { uuid: string }) {
     };
   }, [uuid]);
 
-  if (!serial) return <VmConsole uuid={uuid} />;
+  if (!serial) return <VmConsole uuid={uuid} onFiles={onFiles} />;
   return (
     <div className="vm-live">
       <div className="vm-live-views" role="tablist" aria-label={t("serial.views")}>
@@ -73,7 +82,11 @@ function LiveVm({ uuid }: { uuid: string }) {
         ))}
       </div>
       <div className="vm-live-body">
-        {view === "screen" ? <VmConsole uuid={uuid} /> : <SerialConsole uuid={uuid} />}
+        {view === "screen" ? (
+          <VmConsole uuid={uuid} onFiles={onFiles} />
+        ) : (
+          <SerialConsole uuid={uuid} />
+        )}
       </div>
     </div>
   );
@@ -86,7 +99,7 @@ export function VmTab({ vm, onSettings }: { vm: VmSummary | undefined; onSetting
   const live = vm !== undefined && LIVE_STATES.has(vm.state);
   const { disks, threads } = useLocalHardware(live ? undefined : vm?.uuid);
   if (!vm) return <div className="vm-tab-note">{t("errors.libvirt.no_domain")}</div>;
-  if (live) return <LiveVm uuid={vm.uuid} />;
+  if (live) return <LiveVm vm={vm} />;
 
   return (
     <div className="vm-summary">

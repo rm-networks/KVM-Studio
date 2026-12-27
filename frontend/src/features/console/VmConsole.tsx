@@ -16,6 +16,7 @@ import { getToken } from "../../api/token";
 import { LoadingCubes } from "../../components/LoadingCubes";
 import { useNotifier } from "../../components/notifier";
 import { hostClipboard } from "../../platform/hostClipboard";
+import { takesFiles } from "../../platform/hostFiles";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { HideNotice } from "./HideNotice";
 import { useClipboardNotice } from "./clipboardNotice";
@@ -92,7 +93,13 @@ function pasteKey(e: KeyboardEvent): [number, string] | null {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export function VmConsole({ uuid }: { uuid: string }) {
+export function VmConsole({
+  uuid,
+  onFiles,
+}: {
+  uuid: string;
+  onFiles?: (paths: string[] | null) => void;
+}) {
   const { t } = useTranslation();
   const { notifyError } = useNotifier();
   const [display, setDisplay] = useState<DisplayInfo | null>(null);
@@ -127,7 +134,7 @@ export function VmConsole({ uuid }: { uuid: string }) {
   }
   if (display.live.includes("vnc")) {
     return (
-      <VncScreen uuid={uuid} splash={splash} onConnected={setConnected}>
+      <VncScreen uuid={uuid} splash={splash} onConnected={setConnected} onFiles={onFiles}>
         {!display.clipboard && !display.clipboard_isolated && (
           <ClipboardNotice
             uuid={uuid}
@@ -399,6 +406,7 @@ export function VncScreen({
   source,
   splash = false,
   onConnected,
+  onFiles,
   children,
 }: {
   /** The VM, or whatever names this console. */
@@ -406,6 +414,8 @@ export function VncScreen({
   source?: ConsoleSource;
   splash?: boolean;
   onConnected?: (connected: boolean) => void;
+  /** Files of this computer dropped on the screen; null when a browser hides them. */
+  onFiles?: (paths: string[] | null) => void;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -414,6 +424,7 @@ export function VncScreen({
   const boxRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<Status>("connecting");
   const [attempt, setAttempt] = useState(0);
+  const [dropping, setDropping] = useState(false);
   const paused = useHiddenFor(boxRef, PAUSE_HIDDEN_MS);
 
   useEffect(() => {
@@ -441,7 +452,11 @@ export function VncScreen({
   }, [status, onConnected]);
 
   return (
-    <div className="console" ref={boxRef}>
+    <div
+      className={dropping ? "console drop-target" : "console"}
+      ref={boxRef}
+      {...(onFiles ? takesFiles(onFiles, setDropping) : {})}
+    >
       <div className="console-screen" ref={screenRef} />
       {children}
       {status === "connected" && viewers > 1 && (

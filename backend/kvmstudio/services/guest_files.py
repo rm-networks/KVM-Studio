@@ -54,12 +54,17 @@ Ask = Callable[[str, dict[str, Any]], Any]
 
 
 class GuestFiles(Protocol):
+    # Whether a file that was cut can be written from where it stopped.
+    goes_on: bool
+
     def exists(self, path: str) -> bool: ...
 
     def read(self, path: str, at: int = 0) -> Iterator[bytes]: ...
 
-    def write(self, path: str, blocks: Iterator[bytes], at: int = 0) -> None:
-        """Replaces the file, or what follows this many blocks of it."""
+    def write(
+        self, path: str, blocks: Iterator[bytes], at: int = 0, size: int | None = None
+    ) -> None:
+        """Replaces the file, or what follows this many bytes of it; size: how many come."""
 
     def run(self, command: Sequence[str]) -> tuple[int, str]:
         """A command of the guest, to its end: its exit code and what it wrote."""
@@ -83,6 +88,8 @@ def refusal(detail: str) -> ApiException:
 
 class AgentFiles:
     """Through the agent itself, for the VMs of this computer."""
+
+    goes_on = True
 
     def __init__(self, ask: Ask) -> None:
         self._ask = ask
@@ -114,7 +121,9 @@ class AgentFiles:
         finally:
             self._ask("guest-file-close", {"handle": handle})
 
-    def write(self, path: str, blocks: Iterator[bytes], at: int = 0) -> None:
+    def write(
+        self, path: str, blocks: Iterator[bytes], at: int = 0, size: int | None = None
+    ) -> None:
         mode = "r+b" if at else "wb"
         handle = self._ask("guest-file-open", {"path": path, "mode": mode})
         try:
@@ -425,7 +434,7 @@ def _send(
         target = item.path
     with item.source.open("rb") as stream:
         held = 0
-        if guest.runs and item.size > BLOCK:
+        if guest.runs and files.goes_on and item.size > BLOCK:
             # The last block may have holes: its pieces do not arrive in order.
             held = (guest.size(target) - 1) // BLOCK * BLOCK
         digest = _digest_of(stream, held)
@@ -446,7 +455,7 @@ def _send(
                 done += len(block)
 
         try:
-            files.write(target, blocks(), held)
+            files.write(target, blocks(), held, item.size - held)
             if not guest.runs:
                 return False
             task.report(min(1.0, done / total), step)

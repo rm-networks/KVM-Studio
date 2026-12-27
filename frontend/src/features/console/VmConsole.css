@@ -4,6 +4,11 @@
   background: #111214;
 }
 
+.console.drop-target {
+  outline: 1px dashed var(--accent-fg);
+  outline-offset: -1px;
+}
+
 .console-screen {
   position: absolute;
   inset: 0;

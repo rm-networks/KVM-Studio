@@ -44,6 +44,8 @@ _WINDOWS = (
 class RemoteFiles:
     """The files of the guest of a VM of a server."""
 
+    goes_on = True
+
     def __init__(self, client: PveClient, vm: RemoteVm) -> None:
         self._client = client
         self._base = f"{path_of(vm)}/agent"
@@ -102,7 +104,9 @@ class RemoteFiles:
                 return
             yield block
 
-    def write(self, path: str, blocks: Iterator[bytes], at: int = 0) -> None:
+    def write(
+        self, path: str, blocks: Iterator[bytes], at: int = 0, size: int | None = None
+    ) -> None:
         if at:
             pass  # what is there stays
         elif path.isascii():

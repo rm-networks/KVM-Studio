@@ -19,13 +19,17 @@ pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
 class Here:
     """The guest is this computer."""
 
+    goes_on = True
+
     def exists(self, path: str) -> bool:
         raise AssertionError(path)
 
     def read(self, path: str, at: int = 0) -> Iterator[bytes]:
         raise AssertionError(path)
 
-    def write(self, path: str, blocks: Iterator[bytes], at: int = 0) -> None:
+    def write(
+        self, path: str, blocks: Iterator[bytes], at: int = 0, size: int | None = None
+    ) -> None:
         raise AssertionError(path)
 
     def run(self, command: Sequence[str]) -> tuple[int, str]:

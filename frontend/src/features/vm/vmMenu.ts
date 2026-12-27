@@ -26,7 +26,7 @@ export interface VmCommands {
   exportVm?: (vm: VmSummary) => void;
   backups?: (vm: VmSummary) => void;
   /** Files of the host: absent for a guest of LAN sharing. */
-  files?: (vm: VmSummary) => void;
+  files?: (vm: VmSummary, paths?: string[] | null) => void;
   /** Copies to a Proxmox VE server: only while connected to one. */
   toServer?: (vm: VmSummary) => void;
   /** Copies between this computer and another KVM Studio. */

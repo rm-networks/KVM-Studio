@@ -146,7 +146,8 @@ describe("an ESXi server", () => {
         "pve.transfer",
       ]),
     );
-    for (const absent of ["menu.clone", "menu.files"]) expect(shown).not.toContain(absent);
+    expect(shown).toContain("menu.files");
+    expect(shown).not.toContain("menu.clone");
     expect(labels("running")).not.toContain("power.pause");
   });
 

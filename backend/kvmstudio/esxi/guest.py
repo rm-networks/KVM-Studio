@@ -1,4 +1,4 @@
-"""Commands inside a VM of an ESXi server, through the tools of its guest.
+"""Commands and files inside a VM of an ESXi server, through the tools of its guest.
 
 The server asks for an account of the guest itself at every call: it comes
 with the request, stays in memory for the run, and is written nowhere.
@@ -33,6 +33,8 @@ _FAULTS = {
 
 class ToolsGuest:
     """The same calls as the QEMU agent offers, for an account of the guest."""
+
+    goes_on = False
 
     def __init__(self, client: EsxiClient, vm: RemoteVm, user: str, password: str) -> None:
         self._client, self._vm = client, vm
@@ -77,21 +79,27 @@ class ToolsGuest:
         answer = self._call("InitiateFileTransferFromGuest", self._files, el("guestFilePath", path))
         yield from self._client.fetch(self._path_of(text(answer, "returnval/url")), at)
 
-    def write(self, path: str, blocks: Iterator[bytes], at: int = 0) -> None:
+    def write(
+        self, path: str, blocks: Iterator[bytes], at: int = 0, size: int | None = None
+    ) -> None:
+        """A script is for the account alone; a file has the rights of any new one."""
         if at:
             raise ApiException(409, "guest.agent_refused", "a file is sent whole")
-        data = b"".join(blocks)
+        mode = 0o600 if size is None else 0o644
+        if size is None:
+            data = b"".join(blocks)
+            blocks, size = iter([data]), len(data)
         kind = "GuestPosixFileAttributes" if path.startswith("/") else "GuestWindowsFileAttributes"
-        rights = el("permissions", 0o600) if path.startswith("/") else None
+        rights = el("permissions", mode) if path.startswith("/") else None
         answer = self._call(
             "InitiateFileTransferToGuest",
             self._files,
             el("guestFilePath", path),
             el("fileAttributes", rights, kind=kind),
-            el("fileSize", len(data)),
+            el("fileSize", size),
             el("overwrite", True),
         )
-        self._client.send(self._path_of(text(answer, "returnval")), data)
+        self._client.send(self._path_of(text(answer, "returnval")), blocks, size)
 
     def run(self, command: Sequence[str]) -> tuple[int, str]:
         """Its exit code and what it wrote, which goes through a file of the guest."""

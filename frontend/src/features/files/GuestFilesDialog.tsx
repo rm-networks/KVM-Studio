@@ -9,12 +9,21 @@ import { useTasks } from "../../components/taskContext";
 import { takesFiles, usePastedFiles } from "../../platform/hostFiles";
 import { baseName, folderOf, isAbsolutePath } from "../../platform/paths";
 import { BrowseButton } from "./BrowseButton";
+import { GuestAccountFields } from "./GuestAccountFields";
+import { type GuestAccount, guestAccount, keepGuestAccount } from "./guestAccounts";
 import "./GuestFilesDialog.css";
 
 /** How files reach the guest: a VM of this computer, or one of a server. */
 export interface GuestFilesAccess {
-  send: (paths: string[], folder: string, replace: boolean) => Promise<TaskInfo>;
-  fetch: (paths: string[], folder: string) => Promise<TaskInfo>;
+  send: (
+    paths: string[],
+    folder: string,
+    replace: boolean,
+    account: GuestAccount,
+  ) => Promise<TaskInfo>;
+  fetch: (paths: string[], folder: string, account: GuestAccount) => Promise<TaskInfo>;
+  /** The VM whose guest asks for an account: ESXi has no agent of its own there. */
+  account?: string;
 }
 
 interface Props {
@@ -38,6 +47,7 @@ export function GuestFilesDialog({ name, access, initial = [], onClose }: Props)
   const [there, setThere] = useState("");
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+  const [account, setAccount] = useState(() => guestAccount(access.account));
   const exists = error?.code === "guest.file_exists";
 
   // One path of the guest per line.
@@ -46,7 +56,10 @@ export function GuestFilesDialog({ name, access, initial = [], onClose }: Props)
     .map((line) => line.trim())
     .filter(Boolean);
   const ready =
-    way === "send" ? chosen.length > 0 && there !== "" : isAbsolutePath(here) && wanted.length > 0;
+    (!access.account || account.user !== "") &&
+    (way === "send"
+      ? chosen.length > 0 && there !== ""
+      : isAbsolutePath(here) && wanted.length > 0);
   const add = (path: string) => {
     setError(null);
     setChosen((all) => (all.includes(path) ? all : [...all, path]));
@@ -67,9 +80,13 @@ export function GuestFilesDialog({ name, access, initial = [], onClose }: Props)
       paths.length === 1
         ? baseName(paths[0] as string)
         : t("guestFiles.several", { count: paths.length });
-    const work = way === "send" ? access.send(paths, there, replace) : access.fetch(paths, here);
+    const work =
+      way === "send"
+        ? access.send(paths, there, replace, account)
+        : access.fetch(paths, here, account);
     work.then(
       (task) => {
+        if (access.account) keepGuestAccount(access.account, account);
         track(
           task,
           t("guestFiles.task", { file, name }),
@@ -205,8 +222,11 @@ export function GuestFilesDialog({ name, access, initial = [], onClose }: Props)
           {t(`guestFiles.${id}`)}
         </label>
       ))}
-      <div className="form">{way === "send" ? sendFields : fetchFields}</div>
-      <p className="muted">{t("guestFiles.hint")}</p>
+      <div className="form">
+        {way === "send" ? sendFields : fetchFields}
+        {access.account && <GuestAccountFields account={account} onChange={setAccount} />}
+      </div>
+      <p className="muted">{t(access.account ? "guestFiles.hintTools" : "guestFiles.hint")}</p>
       {error && <ErrorMessage error={error} />}
     </Dialog>
   );

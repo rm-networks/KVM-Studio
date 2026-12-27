@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+import shlex
 import ssl
+import subprocess
 import threading
 import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -34,6 +36,53 @@ class Fault(Exception):
         self.kind = kind
 
 
+class FakeGuest:
+    """The tools of the guest of every VM: the guest is this computer."""
+
+    USER = "lea"
+
+    def __init__(self, folder: Path) -> None:
+        self._folder = folder
+        self._codes: dict[str, int] = {}
+        # Files on their way, by the number of their address.
+        self.ways: dict[str, str] = {}
+        self.sent: list[int] = []
+        self.rights: list[str] = []
+
+    def answer(self, method: str, args: ET.Element) -> str:
+        def arg(path: str) -> str:
+            return args.findtext(path) or ""
+
+        if (arg("auth/username"), arg("auth/password")) != (self.USER, PASSWORD):
+            raise Fault("InvalidGuestLogin")
+        if method == "ListFilesInGuest":
+            if not Path(arg("filePath")).exists():
+                raise Fault("FileNotFound")
+        elif method == "CreateTemporaryFileInGuest":
+            path = self._folder / f"out-{len(self._codes)}"
+            path.touch()
+            return f"<returnval>{path}</returnval>"
+        elif method == "DeleteFileInGuest":
+            Path(arg("filePath")).unlink()
+        elif method == "StartProgramInGuest":
+            command = [arg("spec/programPath"), *shlex.split(arg("spec/arguments"))]
+            pid = str(len(self._codes) + 100)
+            self._codes[pid] = subprocess.run(command, check=False).returncode  # noqa: S603
+            return f"<returnval>{pid}</returnval>"
+        elif method == "ListProcessesInGuest":
+            code = self._codes[arg("pids")]
+            return f"<returnval><exitCode>{code}</exitCode></returnval>"
+        else:
+            way = f"/guestFile/{len(self.ways)}"
+            self.ways[way] = arg("guestFilePath")
+            if method == "InitiateFileTransferToGuest":
+                self.sent.append(int(arg("fileSize")))
+                self.rights.append(arg("fileAttributes/permissions"))
+                return f"<returnval>https://*{way}?token=1</returnval>"
+            return f"<returnval><url>https://*{way}?token=1</url></returnval>"
+        return ""
+
+
 class FakeEsxi:
     def __init__(self, folder: Path) -> None:
         from kvmstudio.tls import ensure_certificate
@@ -43,6 +92,7 @@ class FakeEsxi:
         # What it says of its datastore until it is asked to look again.
         self.free = 90 * GIB
         self.sessions: set[str] = set()
+        self.guest = FakeGuest(folder)
         self.calls: list[str] = []
         # Method -> the fault it answers with, once.
         self.faults: dict[str, str] = {}
@@ -110,6 +160,8 @@ class FakeEsxi:
             self.free = 60 * GIB
         elif method == "AcquireTicket":
             return "<returnval><ticket>t1</ticket></returnval>"
+        elif "InGuest" in method or method.endswith(("ToGuest", "FromGuest")):
+            return self.guest.answer(method, args)
         elif method == "RetrievePropertiesEx":
             return self._read(args)
         elif method == "CreateCollectorForEvents":
@@ -275,6 +327,8 @@ class FakeEsxi:
                 f"<capacity>{100 * GIB}</capacity><freeSpace>{self.free}</freeSpace>"
             )
             rows = {"ds-1": {"summary": summary}}
+        elif kind == "GuestOperationsManager":
+            rows = {target: {"processManager": "processes", "fileManager": "files"}}
         elif kind == "Datastore":
             rows = {target: {"browser": "browser-1"}}
         elif kind == "HttpNfcLease":
@@ -424,7 +478,8 @@ class FakeEsxi:
 
             def do_GET(self) -> None:
                 path = unquote(self.path.partition("?")[0]).split("/", 2)[2]
-                data = fake.files.get(path)
+                way = fake.guest.ways.get(self.path.partition("?")[0])
+                data = fake.files.get(path) if way is None else Path(way).read_bytes()
                 if data is None or self.headers.get("Cookie") not in fake.sessions:
                     self._reply(404, "")
                     return
@@ -446,6 +501,10 @@ class FakeEsxi:
                 data = self.rfile.read(int(self.headers["Content-Length"]))
                 if self.headers.get("Cookie") not in fake.sessions:
                     self._reply(401, "")
+                    return
+                if way := fake.guest.ways.get(self.path.partition("?")[0]):
+                    Path(way).write_bytes(data)
+                    self._reply(200, "")
                     return
                 assert self.path.endswith("?dcPath=ha-datacenter&dsName=ds+1")
                 fake.files[unquote(self.path.partition("?")[0]).removeprefix("/folder/")] = data
