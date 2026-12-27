@@ -52,6 +52,7 @@ const options = {
     { kind: "nic", id: "52:54:00:aa:bb:cc", detail: "kvmnet8", enabled: false },
   ],
   clipboard: true,
+  nested: null as boolean | null,
   video: "bochs",
   reset_nvram_pending: false,
   notes: "",
@@ -164,6 +165,32 @@ describe("VmSettings", () => {
         { method: "PUT", path: "/api/vms/u1/notes", body: { notes: "WAN on LAN-1" } },
       ]),
     );
+  });
+
+  it("offers virtualization in the guest only where it is a setting", async () => {
+    const calls = mockApi();
+    const settings = () => (
+      <NotificationProvider>
+        <VmSettings vm={makeVm({ uuid: "u1", name: "FW-OPN" })} onClose={() => undefined} />
+      </NotificationProvider>
+    );
+    const name = "Machines virtuelles dans celle-ci (VT-x, AMD-V)";
+    const linux = render(settings());
+    fireEvent.click(await screen.findByRole("tab", { name: "Options" }));
+    expect(screen.queryByRole("checkbox", { name })).toBeNull();
+    linux.unmount();
+    const before = options.nested;
+    options.nested = false;
+    render(settings());
+    fireEvent.click(await screen.findByRole("tab", { name: "Options" }));
+    fireEvent.click(screen.getByRole("checkbox", { name }));
+    fireEvent.click(screen.getByRole("button", { name: "Appliquer" }));
+    await waitFor(() =>
+      expect(calls).toEqual([
+        { method: "PUT", path: "/api/vms/u1/options", body: { nested: true, confirmed: false } },
+      ]),
+    );
+    options.nested = before;
   });
 
   it("generates a new MAC address only when the VM is off", async () => {

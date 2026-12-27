@@ -10,6 +10,9 @@ New:
 - On Windows, snapshots of a running VM with its memory, by hand or on a schedule. TPM and
   Secure Boot included.
 - On Windows, USB devices of the computer in a running VM, with the free UsbDk driver.
+- On Windows, a setting of the VM shows the guest the virtualization of the CPU or hides it. It is
+  hidden from a new Windows guest, which would otherwise start a hypervisor of its own, run slower
+  and refuse the snapshots of its memory. Existing VMs do not change.
 - The pointer shown in the consoles is chosen in Preferences: dot, large dot, arrow, cross, circle or
   none.
 - A click in a console can keep the mouse and the keyboard in the VM until Ctrl+Alt. The mouse goes

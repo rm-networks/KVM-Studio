@@ -7177,6 +7177,8 @@ export interface components {
       clipboard: boolean;
       /** Video */
       video: string;
+      /** Nested */
+      nested: boolean | null;
       /** Reset Nvram Pending */
       reset_nvram_pending: boolean;
       /** Notes */
@@ -7206,6 +7208,8 @@ export interface components {
       clipboard?: boolean | null;
       /** Video */
       video?: ("virtio" | "bochs") | null;
+      /** Nested */
+      nested?: boolean | null;
       /**
        * Confirmed
        * @default false

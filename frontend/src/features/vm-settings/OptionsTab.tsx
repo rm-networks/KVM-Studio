@@ -139,6 +139,20 @@ export function OptionsTab({ options, draft, onChange }: Props) {
               </select>
             </label>
             <p className="muted">{t("options.videoHint")}</p>
+            {draft.nested !== null && (
+              <>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={draft.nested}
+                    onChange={(e) => set({ nested: e.target.checked })}
+                  />
+                  {t("options.nested")}
+                </label>
+                <p className="muted">{t("options.nestedHint")}</p>
+                {draft.nested !== options.nested && nextStartNote}
+              </>
+            )}
             <label className="settings-notes">
               {t("options.notes")}
               <textarea

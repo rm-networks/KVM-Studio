@@ -276,7 +276,7 @@ The library folders are real folders on disk: what the user sees in the tree mat
 
 ### 6.6 Other virtual hardware
 
-- **F-50** CPU: cores, threads per core, mode (host-passthrough, host-model, custom), nested virtualization.
+- **F-50** CPU: cores, threads per core, mode (host-passthrough, host-model, custom), nested virtualization (on Windows, a setting of the VM since 1.3.1, off for a new Windows guest).
 - **F-51** Memory with a slider and marks (guest minimum, recommended, recommended maximum).
 - **F-52** CD/DVD drives: several per VM, ISO or empty.
 - **F-53** Network adapters: several per VM, added in one click, model (virtio, e1000e, rtl8139, vmxnet3), target kvmnet network, MAC (Generate draws a new 52:54:00 address used by no VM, VM powered off), card connected/disconnected live.

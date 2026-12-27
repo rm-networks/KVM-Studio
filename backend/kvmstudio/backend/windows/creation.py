@@ -103,6 +103,7 @@ class Creation:
             machine=self._machine_type(),
             video=profile.video,
             serial=profile.serial,
+            nested=profile.family != "windows",
             metadata={"folder": folder, "profile": profile.id, LIBRARY_KEY: noted_root(config)},
         )
         if not in_place:

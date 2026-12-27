@@ -441,6 +441,7 @@
       "failed": "L'opération sur l'instantané a échoué.",
       "no_disk": "Cette machine virtuelle n'a aucun disque à enregistrer.",
       "usb_connected": "Déconnectez d'abord les périphériques USB de la machine virtuelle : leur état ne s'enregistre pas.",
+      "nested": "Des machines virtuelles tournent dans celle-ci, ou son Windows se protège par la virtualisation : sa mémoire ne peut pas être gardée. Arrêtez-la pour l'instantané, ou décochez « Machines virtuelles dans celle-ci » dans Paramètres > Options.",
       "power_off_first": "Éteignez la machine virtuelle pour prendre un instantané.",
       "no_space": "Pas assez d'espace libre pour un instantané.",
       "raw_disk": "Seuls les disques qcow2 gardent des instantanés.",
@@ -565,6 +566,7 @@
       "must_be_off": "Éteignez la machine virtuelle pour changer ce réglage.",
       "no_os": "La définition de cette machine virtuelle est incomplète : elle ne peut pas être modifiée ici.",
       "unknown_profile": "Système invité inconnu.",
+      "nested_unsupported": "Ce n'est pas un réglage de cet ordinateur.",
       "confirm": "Ce changement peut empêcher le système installé de démarrer : il faut le confirmer."
     },
     "qemu": {
@@ -1660,6 +1662,8 @@
       "bochs": "Standard"
     },
     "videoHint": "virtio évite les images coupées en deux quand une fenêtre bouge vite. Windows a besoin pour cela des pilotes des outils invité ; sans eux, l'écran fonctionne comme avec la carte standard.",
+    "nested": "Machines virtuelles dans celle-ci (VT-x, AMD-V)",
+    "nestedHint": "Pour Hyper-V, WSL 2, KVM ou un autre hyperviseur dans l'invité. Un Windows s'en sert alors aussi pour se protéger : il est plus lent, et un instantané ne peut plus garder sa mémoire.",
     "notes": "Notes",
     "autostart": "Démarrer cette machine virtuelle avec l'hôte",
     "autostartShort": "Démarre avec l'hôte",

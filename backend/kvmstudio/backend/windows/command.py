@@ -199,6 +199,8 @@ def build(machine: Machine, engine: Engine, sockets: Sockets) -> list[str]:
     cpu = engine.cpu
     if machine.threads > 1 and engine.amd:
         cpu += ",topoext=on"  # without it, the guest takes each thread for a core
+    if not machine.nested:
+        cpu += ",-vmx,-svm"
     b.add("-accel", engine.accelerator, "-cpu", cpu)
     b.add("-m", f"{machine.memory_mib}M")
     cores = machine.vcpus // machine.threads

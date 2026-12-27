@@ -67,6 +67,7 @@ class OptionsOf:
             boot=boot_devices(machine),
             clipboard=machine.clipboard,
             video=machine.video,
+            nested=machine.nested,
             notes=machine.notes,
         )
 
@@ -116,8 +117,10 @@ class OptionsOf:
                 machine.boot_menu = change.boot_menu
             if change.clipboard is not None:
                 machine.clipboard = change.clipboard
+            if change.nested is not None:
+                machine.nested = change.nested
         waits = (change.profile, change.boot, change.on_reboot, change.on_crash,
-                 change.boot_menu, change.clipboard)  # fmt: skip
+                 change.boot_menu, change.clipboard, change.nested)  # fmt: skip
         return now.active and any(v is not None for v in waits)
 
     def after_reboot(self, uuid: str) -> bool:

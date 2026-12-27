@@ -64,6 +64,12 @@ def test_cores_and_threads(tmp_path: Path, amd: bool, cpu: str) -> None:
     assert args[args.index("-cpu") + 1] == cpu
 
 
+def test_virtualization_hidden_from_the_guest(tmp_path: Path) -> None:
+    vm = machine(nested=False)
+    args = command.build(vm, replace(ENGINE, cpu="host"), Sockets(tmp_path, vm.uuid))
+    assert args[args.index("-cpu") + 1] == "host,-vmx,-svm"
+
+
 def test_a_disc_is_read_only(tmp_path: Path) -> None:
     vm = machine(disks=[Disk("sda", "sata", "/iso/a.iso", "raw", "cdrom")])
     assert blockdevs(command.build(vm, ENGINE, Sockets(tmp_path, vm.uuid)))["disk-sda"]["read-only"]

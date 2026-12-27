@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import time
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -359,6 +360,16 @@ def test_automatic_start_is_told_to_the_session(
     backend.vms.power(uuid, "poweroff")
     backend.options.update(uuid, OptionsChange(autostart=False))
     assert system.with_session == [True, False]
+
+
+def test_virtualization_in_the_guest(backend: WindowsBackend, config: Config) -> None:
+    """A Windows would start its own hypervisor: only when asked for."""
+    linux = backend.creation.create(config, new_vm("penguin"))
+    windows = backend.creation.create(config, replace(new_vm("glass"), profile="windows11"))
+    assert backend.options.get(linux).nested is True
+    assert backend.options.get(windows).nested is False
+    assert backend.options.update(windows, OptionsChange(nested=True)) is False
+    assert backend.options.get(windows).nested is True
 
 
 def test_uninstalling_leaves_nothing_of_the_library(

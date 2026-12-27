@@ -23,6 +23,7 @@ export interface OptionsDraft {
   boot: BootDevice[];
   clipboard: boolean;
   video: string;
+  nested: boolean | null;
   notes: string;
 }
 
@@ -40,6 +41,7 @@ export function draftOf(o: VmOptions): OptionsDraft {
     boot: o.boot,
     clipboard: o.clipboard,
     video: o.video,
+    nested: o.nested,
     notes: o.notes,
   };
 }
@@ -67,6 +69,7 @@ export function optionsChange(o: VmOptions, d: OptionsDraft): OptionsEdit {
   }
   if (d.clipboard !== o.clipboard) change.clipboard = d.clipboard;
   if (d.video !== o.video) change.video = d.video as OptionsEdit["video"];
+  if (d.nested !== o.nested) change.nested = d.nested;
   return change;
 }
 

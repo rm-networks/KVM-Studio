@@ -186,6 +186,8 @@ class Snapshots:
             time.sleep(0.1)
         self._runtime.execute(uuid, "job-dismiss", id=job)
         if "error" in found:
+            if "virtual machines of its own" in str(found["error"]):
+                raise Conflict("snapshot.nested", str(found["error"]))
             raise Failed("snapshot.failed", str(found["error"]))
 
     def revert(self, uuid: str, name: str) -> None:

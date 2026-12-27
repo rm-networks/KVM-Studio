@@ -82,6 +82,7 @@ Rule of thumb for the memory: 2 GB for the computer, plus that of the VMs that r
 | Snapshots with the memory, automatic snapshots | yes | yes | yes, only while it is open |
 | USB devices of the computer | yes | with [UsbDk](WINDOWS.md#usb-devices) | yes |
 | PCI devices, shared folders | yes | no | yes |
+| Virtual machines inside a VM | yes | [a setting of the VM](WINDOWS.md#virtual-machines-inside-a-vm) | yes |
 | VMs suspended when KVM Studio closes | yes | no | yes |
 | TPM and Secure Boot | yes | yes | yes |
 | Backups, on a schedule too | yes | yes | only while it is open |

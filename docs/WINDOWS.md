@@ -74,8 +74,17 @@ Its clock goes on from the moment of the snapshot when you go back to it.
 
 Such a snapshot goes with the hypervisor it was taken with. It cannot be opened once the
 hypervisor of Windows is turned off, nor on another computer; the snapshots of a VM that is
-off can. A guest is refused while virtual machines run inside it, which includes a Windows
-that protects itself with virtualization (Core isolation).
+off can. A guest is refused while virtual machines run inside it: see below.
+
+## Virtual machines inside a VM
+
+VM settings > Options > "Virtual machines inside this one" shows the guest the virtualization
+of the CPU, for Hyper-V, WSL 2 or KVM in it. It is off for a new Windows, on for the
+others and for the VMs made before 1.3.1.
+
+A Windows 11 that sees it starts a hypervisor by itself, to protect its kernel (Core
+isolation). It is then slower, and no snapshot can keep its memory while it runs. Untick the
+option to get these snapshots: Windows only loses that protection.
 
 ## USB devices
 

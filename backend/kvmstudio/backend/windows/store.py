@@ -82,6 +82,9 @@ class Machine:
     on_reboot: str = "restart"
     on_crash: str = "destroy"
     clipboard: bool = True
+    # The guest can run virtual machines of its own. A Windows does so by itself to protect
+    # its kernel; it is then slower, and its memory cannot go into a snapshot.
+    nested: bool = True
     autostart: bool = False
     notes: str = ""
     metadata: dict[str, str] = field(default_factory=dict)

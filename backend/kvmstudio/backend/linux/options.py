@@ -14,7 +14,7 @@ from pathlib import Path
 import libvirt
 from lxml import etree
 
-from ..errors import Conflict, Invalid
+from ..errors import Conflict, Invalid, Unsupported
 from ..profiles import PROFILES
 from ..types import (
     BootDevice,
@@ -391,6 +391,8 @@ def _nvram_for(root: etree._Element, dom: libvirt.virDomain) -> str | None:
 
 def update(conn: LibvirtConnection, uuid: str, change: OptionsChange) -> bool:
     """Apply the change; returns True when a running VM gets it at next start."""
+    if change.nested is not None:
+        raise Unsupported("options.nested_unsupported", "Not a setting of this computer")
 
     def op(c: libvirt.virConnect) -> bool:
         dom = c.lookupByUUIDString(uuid)
