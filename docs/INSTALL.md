@@ -75,7 +75,7 @@ Contents:
 | `/usr/bin/kvm-studio` | launcher |
 | `/usr/bin/kvm-studio-virtiofsd` | starts the service of shared folders with the rights of their owner |
 | `/usr/share/applications/kvm-studio.desktop` | applications menu entry |
-| `/usr/share/applications/kvm-studio-uninstall.desktop` | "Uninstall KVM Studio" entry |
+| `/usr/share/applications/kvm-studio.uninstall.desktop` | "Uninstall KVM Studio" entry |
 | `kvmstudio-helper.socket` / `.service` | root helper, started on demand |
 | `kvmstudio-forwards.service` | writes the port forwarding table at boot and after nftables or firewalld restart |
 | `90-kvm-studio.rules`, `kvmstudio-bridge@.service` | write it again when libvirt creates a `kvmnet` bridge |

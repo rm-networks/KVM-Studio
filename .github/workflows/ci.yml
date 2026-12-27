@@ -153,6 +153,12 @@ jobs:
           # An older .deb, to test an upgrade with dpkg.
           VERSION=0.0.1 nfpm package -f packaging/nfpm.yaml -p deb -t dist-upgrade/
 
+      - name: Discover opens the application, not its uninstaller
+        run: |
+          rpm -qpl dist/*.rpm | grep "share/applications/.*desktop$" > /tmp/entries
+          cat /tmp/entries
+          head -1 /tmp/entries | grep -q "/kvm-studio.desktop$"
+
       - name: Install and run the package
         run: |
           dnf install -y --setopt=install_weak_deps=False ./dist/kvm-studio-*.rpm

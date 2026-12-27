@@ -155,8 +155,9 @@ contents:
 
   - src: build/stage/files/desktop/kvm-studio.desktop
     dst: /usr/share/applications/kvm-studio.desktop
-  - src: build/stage/files/desktop/kvm-studio-uninstall.desktop
-    dst: /usr/share/applications/kvm-studio-uninstall.desktop
+  # Its name comes after the other: Discover opens the first entry of a package.
+  - src: build/stage/files/desktop/kvm-studio.uninstall.desktop
+    dst: /usr/share/applications/kvm-studio.uninstall.desktop
   - src: packaging/desktop/icons/hicolor/16x16/apps/kvm-studio.png
     dst: /usr/share/icons/hicolor/16x16/apps/kvm-studio.png
   - src: packaging/desktop/icons/hicolor/32x32/apps/kvm-studio.png

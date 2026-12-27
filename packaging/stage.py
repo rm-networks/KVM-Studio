@@ -20,7 +20,7 @@ STAGE = ROOT / "build" / "stage"
 # Files that name the product: @APP_NAME@ is replaced by its name.
 TEMPLATES = [
     "desktop/kvm-studio.desktop",
-    "desktop/kvm-studio-uninstall.desktop",
+    "desktop/kvm-studio.uninstall.desktop",
     "firewalld/kvm-studio.xml",
     "polkit/org.kvmstudio.helper.policy",
     "scripts/preremove.sh",
