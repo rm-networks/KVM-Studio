@@ -42,6 +42,9 @@ export interface PveActions {
   snapshots: (remote: RemoteVm) => void;
   /** Copies files with a VM; those given are ready to be sent. */
   files: (remote: RemoteVm, paths?: string[]) => void;
+  /** The clipboard of a VM of an ESXi server. */
+  text: (remote: RemoteVm) => void;
+  guestTools: (remote: RemoteVm) => void;
   /** Sends files of this computer to the server itself. */
   sendFiles: (server: PveServer, paths: string[] | null) => void;
   /** Changes each time a file has arrived on a server. */

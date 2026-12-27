@@ -100,6 +100,16 @@ export function remoteMenu(remote: RemoteVm, pve: PveActions, t: TFunction): Men
       vm.template ? undefined : () => pve.snapshots(remote),
     ),
     item(t("menu.files"), undefined, vm.state === "running" ? () => pve.files(remote) : undefined),
+    ...(esxi
+      ? [
+          item(
+            t("menu.text"),
+            undefined,
+            vm.state === "running" ? () => pve.text(remote) : undefined,
+          ),
+        ]
+      : []),
+    item(t("menu.guestTools"), undefined, vm.template ? undefined : () => pve.guestTools(remote)),
     sep,
     ...(copiesFrom(server)
       ? [item(t("pve.download"), undefined, off ? () => pve.download(remote) : undefined)]

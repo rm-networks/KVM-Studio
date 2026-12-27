@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { NotificationProvider } from "../../components/Notifications";
-import { makeVm } from "../../test/fixtures";
 import { GuestToolsDialog } from "./GuestToolsDialog";
 
 const COMMAND =
@@ -38,13 +37,10 @@ const info = (extra: object = {}) => ({
   ...extra,
 });
 
-const show = (onClose = () => {}) =>
+const show = (onClose = () => {}, props: { at?: string; esxi?: boolean } = {}) =>
   render(
     <NotificationProvider>
-      <GuestToolsDialog
-        vm={makeVm({ uuid: "u1", name: "deb", state: "running" })}
-        onClose={onClose}
-      />
+      <GuestToolsDialog name="deb" running at="/api/vms/u1" {...props} onClose={onClose} />
     </NotificationProvider>,
   );
 
@@ -140,5 +136,24 @@ describe("GuestToolsDialog", () => {
     show();
     expect(await screen.findByText("1. Le CD est inséré.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Éjecter le CD" })).toBeTruthy();
+  });
+
+  it("gives the command of open-vm-tools for a Linux guest of an ESXi server", async () => {
+    mockApi(info({ virtio_state: "ok" }), false);
+    show(undefined, { at: "/api/esxi/servers/esxi-1/vms/4", esxi: true });
+    await screen.findByText(COMMAND);
+    expect(screen.queryByRole("button", { name: "Insérer le CD des outils invités" })).toBeNull();
+  });
+
+  it("inserts the CD of the ESXi server for Windows", async () => {
+    const posts = mockApi(info({ family: "windows", virtio_state: "ok" }), false, { drive: "" });
+    show(undefined, { at: "/api/esxi/servers/esxi-1/vms/4", esxi: true });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Insérer le CD des outils invités" }),
+    );
+    await screen.findByText(/setup64\.exe/);
+    expect(posts).toEqual([
+      { path: "/api/esxi/servers/esxi-1/vms/4/guest-tools", body: { family: "windows" } },
+    ]);
   });
 });

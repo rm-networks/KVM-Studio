@@ -7,7 +7,8 @@ from pathlib import Path
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
-from ..pve import hardware, snapshots
+from ..context import Context
+from ..pve import guest_tools, hardware, snapshots
 from ..pve import vms as remote
 from ..pve.client import PveClient
 from ..pve.guest_files import RemoteFiles
@@ -16,7 +17,16 @@ from ..services.tasks import Task, TaskRegistry
 from ..services.unfinished import Leftovers
 from . import copies
 from .clone import TaskInfo, task_info
-from .guest import FetchFile, SendFile
+from .guest import (
+    AgentStatus,
+    EjectResult,
+    FetchFile,
+    GuestToolsInfo,
+    InsertRequest,
+    InsertResult,
+    SendFile,
+    installer_of,
+)
 from .pve_node import TerminalKey
 
 router = APIRouter(prefix="/pve/servers/{server_id}/vms/{vmid}", tags=["pve"])
@@ -258,6 +268,33 @@ def fetch_file(request: Request, server_id: str, vmid: int, body: FetchFile) -> 
         return guest_files.prepare_fetch(files, body.paths, folder, vm=f"{server_id}/{vmid}")
 
     return copies.start(request, "guest_files", body, target, build)
+
+
+@router.get("/guest-tools")
+def tools(ctx: Context, request: Request, server_id: str, vmid: int) -> GuestToolsInfo:
+    found = guest_tools.state(*_vm(request, server_id, vmid), ctx.config)
+    return GuestToolsInfo.model_validate(found, from_attributes=True)
+
+
+@router.post("/guest-tools")
+def insert_tools(
+    ctx: Context, request: Request, server_id: str, vmid: int, body: InsertRequest
+) -> InsertResult:
+    """Send the tools CD to the server unless it has it, and put it in a drive."""
+    vm = _vm(request, server_id, vmid)
+    drive, restart = guest_tools.insert(*vm, ctx.config, body.family)
+    return InsertResult(drive=drive, restart_required=restart, installer=installer_of(body.family))
+
+
+@router.post("/guest-tools/eject")
+def eject_tools(request: Request, server_id: str, vmid: int) -> EjectResult:
+    return EjectResult(drives=guest_tools.eject(*_vm(request, server_id, vmid)))
+
+
+@router.get("/agent")
+def agent(request: Request, server_id: str, vmid: int) -> AgentStatus:
+    client, vm = _vm(request, server_id, vmid)
+    return AgentStatus(responding=vm.state == "running" and guest_tools.agent_responds(client, vm))
 
 
 @router.post("/terminal")

@@ -498,7 +498,7 @@ answer: {
  "agent": false,
  "family": null,
  "inserted": false,
- "linux_command": "d=$(findmnt -nro TARGET -S LABEL=KS_TOOLS) || { udisksctl mount -b /dev/disk/by-label/KS_TOOLS >/dev/null && d=$(findmnt -nro TARGET -S LABEL=KS_TOOLS); }; sh \"$d/install.sh\"",
+ "linux_command": "t='findmnt -nro TARGET -S LABEL=KS_TOOLS'; d=$($t) || { udisksctl mount -b /dev/disk/by-label/KS_TOOLS >/dev/null 2>&1 || { sudo mkdir -p /run/ks-tools && sudo mount -o ro LABEL=KS_TOOLS /run/ks-tools; }; d=$($t); }; sh \"$d/install.sh\"",
  "virtio_state": "unset",
  "virtio_win": null
 }

@@ -44,6 +44,7 @@ class FakeGuest:
     def __init__(self, folder: Path) -> None:
         self._folder = folder
         self._codes: dict[str, int] = {}
+        self._made = 0
         # Files on their way, by the number of their address.
         self.ways: dict[str, str] = {}
         self.sent: list[int] = []
@@ -59,7 +60,8 @@ class FakeGuest:
             if not Path(arg("filePath")).exists():
                 raise Fault("FileNotFound")
         elif method == "CreateTemporaryFileInGuest":
-            path = self._folder / f"out-{len(self._codes)}"
+            self._made += 1
+            path = self._folder / f"out-{self._made}"
             path.touch()
             return f"<returnval>{path}</returnval>"
         elif method == "DeleteFileInGuest":
@@ -412,6 +414,7 @@ class FakeEsxi:
         )
         found = {
             "config": config,
+            "config.guestId": vm["guest"],
             "config.files": f"<vmPathName>[ds 1] {vm['name']}/x.vmx</vmPathName>",
         }
         if tree:

@@ -64,6 +64,10 @@ class AgentStatus(BaseModel):
     responding: bool
 
 
+def installer_of(family: GuestFamily) -> str | None:
+    return WINDOWS_INSTALLER if family == "windows" else None
+
+
 @router.get("/{uuid}/guest-tools")
 async def info(ctx: Context, uuid: str) -> GuestToolsInfo:
     state = await run_in_threadpool(ctx.backend.guest_tools.state, ctx.config, uuid)
@@ -83,8 +87,7 @@ async def insert(ctx: Context, uuid: str, body: InsertRequest) -> InsertResult:
     drive, restart = await run_in_threadpool(
         ctx.backend.guest_tools.insert, ctx.config, uuid, body.family
     )
-    installer = WINDOWS_INSTALLER if body.family == "windows" else None
-    return InsertResult(drive=drive, restart_required=restart, installer=installer)
+    return InsertResult(drive=drive, restart_required=restart, installer=installer_of(body.family))
 
 
 @router.post("/{uuid}/guest-tools/eject")

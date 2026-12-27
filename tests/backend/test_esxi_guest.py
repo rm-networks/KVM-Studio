@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from kvmstudio.app import create_app
 from kvmstudio.config import Config
 from kvmstudio.esxi import guest as esxi_guest
+from kvmstudio.esxi import guest_text
 from kvmstudio.pve import console as relay
 
 from .conftest import TOKEN
@@ -151,3 +152,35 @@ def test_a_quiet_console_stays_open(lab: Lab, monkeypatch: pytest.MonkeyPatch) -
     assert asked["url"].endswith("/ticket/t1")
     # The server hangs up at the first ping, 20 s after the picture stopped moving.
     assert asked["ping_interval"] is None
+
+
+def test_text_goes_through_the_clipboard_of_the_guest(
+    lab: Lab, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The fake guest is this computer: its real clipboard is left alone.
+    held = tmp_path / "clipboard"
+    monkeypatch.setattr(guest_text, "_SET", f'cat "$1" > {held}')
+    monkeypatch.setattr(guest_text, "_GET", f"[ -e {held} ] || exit 23; base64 < {held}")
+    assert code(lab.ask("clipboard/fetch")) == "guest.no_text"
+    words = 'l\'été "100 %" $HOME\n€\n'
+    assert lab.ask("clipboard/send", text=words).status_code == 204
+    assert lab.ask("clipboard/fetch").json() == {"text": words}
+    assert code(lab.ask("clipboard/send", text="a", password="other")) == "guest.login_failed"
+    assert code(lab.ask("clipboard/send", text="é" * 600_000)) == "guest.text_too_long"
+    # Neither the text nor the password stays in a file of the guest or of this computer.
+    assert not list((tmp_path / "server").glob("out-*"))
+
+
+def test_the_tools_of_the_server(lab: Lab) -> None:
+    vm = lab.esxi.vms[1]
+    url = f"{lab.base}/vms/1/guest-tools"
+    vm["guest"] = "debian12_64Guest"
+    found = lab.http.get(url).json()
+    assert (found["family"], found["agent"], found["inserted"]) == ("linux", False, False)
+    assert "open-vm-tools" in found["linux_command"]
+    assert lab.http.post(url, json={"family": "windows"}).status_code == 200
+    assert "MountToolsInstaller" in lab.esxi.calls
+    lab.esxi.faults["MountToolsInstaller"] = "InvalidState"
+    assert code(lab.http.post(url, json={"family": "windows"})) == "guest.no_tools_cd"
+    vm["state"] = "poweredOff"
+    assert code(lab.http.post(url, json={"family": "windows"})) == "guest.no_tools"

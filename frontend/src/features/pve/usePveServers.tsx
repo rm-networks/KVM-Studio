@@ -11,11 +11,14 @@ import {
   type PvePower,
   type PveServer,
   type PveVm,
+  pveVmPath,
   type VmSummary,
 } from "../../api/client";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { useNotifier } from "../../components/notifier";
 import { GuestFilesDialog } from "../files/GuestFilesDialog";
+import { GuestTextDialog } from "../files/GuestTextDialog";
+import { GuestToolsDialog } from "../guest-tools/GuestToolsDialog";
 import { readPlugins, usePlugins } from "../plugins/pluginStore";
 import { shownName } from "./address";
 import { useAway } from "./away";
@@ -45,7 +48,8 @@ type Pending =
   | { kind: "forget" | "rename"; server: PveServer }
   | { kind: "power"; remote: RemoteVm; action: "poweroff" | "reset" }
   | {
-      kind: "settings" | "snapshots" | "clone" | "migrate" | "template" | "delete";
+      kind:
+        "settings" | "snapshots" | "text" | "tools" | "clone" | "migrate" | "template" | "delete";
       remote: RemoteVm;
     }
   | { kind: "files"; remote: RemoteVm; paths?: string[] }
@@ -172,6 +176,8 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
             settings: (remote) => setPending({ kind: "settings", remote }),
             snapshots: (remote) => setPending({ kind: "snapshots", remote }),
             files: (remote, paths) => setPending({ kind: "files", remote, paths }),
+            text: (remote) => setPending({ kind: "text", remote }),
+            guestTools: (remote) => setPending({ kind: "tools", remote }),
             sendFiles: (server, paths) => {
               if (paths === null) notify(t("pve.dropInWindow"));
               else if (paths.length) setPending({ kind: "send", server, paths });
@@ -259,6 +265,28 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
             }),
           account: isEsxiId(server.id) ? remoteTab(server.id, vm.vmid) : undefined,
         }}
+        onClose={close}
+      />
+    );
+  } else if (pending?.kind === "text") {
+    const { server, vm } = pending.remote;
+    dialogs = (
+      <GuestTextDialog
+        name={vm.name}
+        server={server.id}
+        vmid={vm.vmid}
+        tab={remoteTab(server.id, vm.vmid)}
+        onClose={close}
+      />
+    );
+  } else if (pending?.kind === "tools") {
+    const { server, vm } = pending.remote;
+    dialogs = (
+      <GuestToolsDialog
+        name={vm.name}
+        running={vms.get(server.id)?.find((v) => v.vmid === vm.vmid)?.state === "running"}
+        at={pveVmPath(server.id, vm.vmid)}
+        esxi={isEsxiId(server.id)}
         onClose={close}
       />
     );

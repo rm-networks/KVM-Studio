@@ -57,6 +57,7 @@
     "connect": "Connect to Server…",
     "toServer": "Copy to Server…",
     "files": "Copy Files…",
+    "text": "Copy Text…",
     "activity": "Activity…",
     "import": "Import…",
     "backups": "Backups…",
@@ -411,8 +412,13 @@
       "login_needed": "ESXi asks for an account of the guest system.",
       "login_failed": "The guest system refused this user name or password.",
       "login_denied": "This account of the guest system has no right to do this.",
+      "no_session": "This account has no session open on the screen of the virtual machine: sign in there first.",
+      "no_clipboard": "The system of the virtual machine lacks the program that reads its clipboard: install wl-clipboard (Wayland) or xclip (X11).",
+      "no_text": "There is no text on the clipboard of the virtual machine.",
+      "text_too_long": "This text is too long (1 MB at most): send it as a file.",
+      "no_tools_cd": "The server has no tools CD for the system set for this virtual machine. Choose the right system in its settings.",
       "busy": "Another copy or command is using the guest tools of this virtual machine. Try again when it is over.",
-      "no_tools": "The guest tools do not answer in this virtual machine. Start it, and install open-vm-tools in its system."
+      "no_tools": "The guest tools do not answer in this virtual machine. Start it, and install them: VM > Install Guest Tools."
     },
     "clone": {
       "unreadable_disk": "A disk of the source cannot be read by your account.",
@@ -526,6 +532,7 @@
       "ssh_unknown": "The SSH key of the server is not known.",
       "ssh_changed": "The SSH key of the server changed.",
       "no_console": "The console is no longer available.",
+      "no_iso_storage": "No storage of this server takes ISO images. Allow them in the options of one of its storages.",
       "upload_cut": "The server cut the copy several times: it, or this computer, is too busy. Try again later.",
       "no_copy_here": "Copying a remote VM to this computer is not available on this system.",
       "bad_image": "This is not a disc image (.iso or .img).",
@@ -1358,6 +1365,9 @@
     }
   },
   "guestTools": {
+    "introEsxi": "The guest tools let {{app}} copy files and text, and shut the system down properly. Nothing is typed in the virtual machine for you.",
+    "linuxHowEsxi": "Paste this command in a terminal of the virtual machine:",
+    "windowsHowEsxi": "Open the CD in the virtual machine and run setup.exe (setup64.exe if there is one), then accept the User Account Control prompt.",
     "title": "Install Guest Tools: {{name}}",
     "family": "Guest operating system",
     "insert": "Insert Guest Tools CD",
@@ -2224,6 +2234,16 @@
     "dropInWindow": "A browser does not say where dropped files are. Use the {{app}} window, or Send from This Computer in the Files tab of the server.",
     "dropHint": "Files can also be dropped on this page, or pasted: disc images, disk images (OVA, QCOW2, VMDK, RAW) and container templates.",
     "fileKind": "Type"
+  },
+  "guestText": {
+    "title": "Copy Text: {{name}}",
+    "text": "Text",
+    "send": "Copy to the Virtual Machine",
+    "fetch": "Copy from the Virtual Machine",
+    "busy": "The guest tools are at work…",
+    "sent": "The text is on the clipboard of the virtual machine.",
+    "fetched": "The text is on the clipboard of this computer.",
+    "hint": "The console of an ESXi server carries no text: it goes through the guest tools, to the clipboard of the session this account has open on the screen. The account is not kept once {{app}} is closed."
   },
   "guestFiles": {
     "title": "Copy Files: {{name}}",

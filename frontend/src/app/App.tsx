@@ -9,6 +9,7 @@ import {
   isPluginId,
   type UsbDevice,
   type VmSummary,
+  vmPath,
 } from "../api/client";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { NotificationProvider } from "../components/Notifications";
@@ -847,7 +848,9 @@ function MainWindow() {
                     {peerDialogs}
                     {guestToolsFor && vmByUuid.get(guestToolsFor) && (
                       <GuestToolsDialog
-                        vm={vmByUuid.get(guestToolsFor) as VmSummary}
+                        name={vmByUuid.get(guestToolsFor)?.name ?? ""}
+                        running={vmByUuid.get(guestToolsFor)?.state === "running"}
+                        at={vmPath(guestToolsFor)}
                         onClose={() => setGuestToolsFor(null)}
                       />
                     )}

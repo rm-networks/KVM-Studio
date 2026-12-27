@@ -13,7 +13,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field, SecretStr
 
 from ..context import Context
-from ..esxi import devices, host, transfer, vms
+from ..esxi import devices, guest_text, guest_tools, host, transfer, vms
 from ..esxi.client import DEFAULT_PORT, EsxiClient, EsxiServers
 from ..esxi.guest import ToolsGuest
 from ..pve.hardware import NicOptions, OptionsChange
@@ -24,7 +24,7 @@ from ..services.tasks import Task, TaskRegistry
 from ..services.unfinished import Leftovers
 from . import copies
 from .clone import TaskInfo, task_info
-from .guest import FetchFile, SendFile
+from .guest import AgentStatus, EjectResult, FetchFile, GuestToolsInfo, InsertResult, SendFile
 from .pve import (
     ConnectRequest,
     ConsoleKey,
@@ -372,6 +372,53 @@ def fetch_file(request: Request, server_id: str, vmid: int, body: EsxiFetchFile)
     folder = Path(body.folder).expanduser()
     job = guest_files.prepare_fetch(guest, body.paths, folder, vm=f"{server_id}/{vmid}")
     return _files_task(request, name, job)
+
+
+class GuestText(GuestAccount):
+    text: str = Field(min_length=1, max_length=guest_text.MAX_BYTES)
+
+
+class GuestTextRead(BaseModel):
+    text: str
+
+
+@router.post(VM + "/clipboard/send", status_code=NO_CONTENT)
+def send_text(request: Request, server_id: str, vmid: int, body: GuestText) -> Response:
+    """Puts a text on the clipboard of the guest."""
+    _name, guest = _tools(request, server_id, vmid, body)
+    guest_text.put(_vm(request, server_id, vmid)[0], guest, body.text)
+    return Response(status_code=NO_CONTENT)
+
+
+@router.post(VM + "/clipboard/fetch")
+def fetch_text(request: Request, server_id: str, vmid: int, body: GuestAccount) -> GuestTextRead:
+    """The text on the clipboard of the guest."""
+    _name, guest = _tools(request, server_id, vmid, body)
+    return GuestTextRead(text=guest_text.get(_vm(request, server_id, vmid)[0], guest))
+
+
+@router.get(VM + "/guest-tools")
+def tools(request: Request, server_id: str, vmid: int) -> GuestToolsInfo:
+    found = guest_tools.state(*_vm(request, server_id, vmid))
+    return GuestToolsInfo.model_validate(found, from_attributes=True)
+
+
+@router.post(VM + "/guest-tools")
+def insert_tools(request: Request, server_id: str, vmid: int) -> InsertResult:
+    """The CD of the server, for Windows."""
+    guest_tools.insert(*_vm(request, server_id, vmid))
+    return InsertResult(drive="", restart_required=False, installer=None)
+
+
+@router.post(VM + "/guest-tools/eject")
+def eject_tools(request: Request, server_id: str, vmid: int) -> EjectResult:
+    guest_tools.eject(*_vm(request, server_id, vmid))
+    return EjectResult(drives=[])
+
+
+@router.get(VM + "/agent")
+def agent(request: Request, server_id: str, vmid: int) -> AgentStatus:
+    return AgentStatus(responding=guest_tools.responds(*_vm(request, server_id, vmid)))
 
 
 @router.get(VM + "/snapshots")

@@ -24,13 +24,14 @@ TOOLS_DIRNAME = "Tools"
 VOLUME_ID = "KS_TOOLS"
 # The contents of the CDs, kept with the application (kvmstudio/guesttools/files).
 FILES = Path(__file__).resolve().parents[2] / "guesttools" / "files"
-# Shown in the dialog with a Copy button. No root needed here: the CD is
-# found where the desktop mounted it, or mounted with udisksctl; install.sh
+# Shown in the dialog with a Copy button: the CD is found where the desktop
+# mounted it, or mounted, with sudo on a server without udisks; install.sh
 # asks for elevation itself.
 LINUX_COMMAND = (
-    "d=$(findmnt -nro TARGET -S LABEL=KS_TOOLS) || { udisksctl mount -b "
-    "/dev/disk/by-label/KS_TOOLS >/dev/null && d=$(findmnt -nro TARGET -S LABEL=KS_TOOLS); }; "
-    'sh "$d/install.sh"'
+    "t='findmnt -nro TARGET -S LABEL=KS_TOOLS'; d=$($t) || { "
+    "udisksctl mount -b /dev/disk/by-label/KS_TOOLS >/dev/null 2>&1 || { "
+    "sudo mkdir -p /run/ks-tools && sudo mount -o ro LABEL=KS_TOOLS /run/ks-tools; }; "
+    'd=$($t); }; sh "$d/install.sh"'
 )
 
 

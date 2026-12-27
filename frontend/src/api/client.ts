@@ -95,6 +95,8 @@ export type SaveResult = components["schemas"]["SaveResult"];
 export type NewIsoLibrary = components["schemas"]["NewIsoLibrary"];
 export type IsoLibraryChange = components["schemas"]["IsoLibraryChange"] & { config: Config };
 export type GuestToolsInfo = components["schemas"]["GuestToolsInfo"];
+/** The account ESXi asks for, of the system inside the VM. */
+type GuestAccountBody = components["schemas"]["GuestAccount"];
 export type GuestFamily = components["schemas"]["InsertRequest"]["family"];
 export type InsertResult = components["schemas"]["InsertResult"];
 export type SetupStatus = components["schemas"]["SetupStatus"];
@@ -257,7 +259,7 @@ export const pveSocketPath = (server: string, key: string) =>
   `${pvePath(server)}/console?key=${encodeURIComponent(key)}`;
 const pveNodePath = (server: string, node: string) =>
   `${pvePath(server)}/nodes/${encodeURIComponent(node)}`;
-const pveVmPath = (server: string, vmid: number) => `${pvePath(server)}/vms/${vmid}`;
+export const pveVmPath = (server: string, vmid: number) => `${pvePath(server)}/vms/${vmid}`;
 
 export const api = {
   info: () => request<AppInfo>("GET", "/api/info"),
@@ -465,12 +467,12 @@ export const api = {
       gib,
     }),
   display: (uuid: string) => request<DisplayInfo>("GET", `${vmPath(uuid)}/display`),
-  guestTools: (uuid: string) => request<GuestToolsInfo>("GET", `${vmPath(uuid)}/guest-tools`),
-  insertGuestTools: (uuid: string, family: GuestFamily) =>
-    request<InsertResult>("POST", `${vmPath(uuid)}/guest-tools`, { family }),
-  ejectGuestTools: (uuid: string) =>
-    request<{ drives: string[] }>("POST", `${vmPath(uuid)}/guest-tools/eject`),
-  agentStatus: (uuid: string) => request<{ responding: boolean }>("GET", `${vmPath(uuid)}/agent`),
+  // vm: vmPath or pveVmPath, the same routes for a VM of this computer and of a server.
+  guestTools: (vm: string) => request<GuestToolsInfo>("GET", `${vm}/guest-tools`),
+  insertGuestTools: (vm: string, family: GuestFamily) =>
+    request<InsertResult>("POST", `${vm}/guest-tools`, { family }),
+  ejectGuestTools: (vm: string) => request<{ drives: string[] }>("POST", `${vm}/guest-tools/eject`),
+  agentStatus: (vm: string) => request<{ responding: boolean }>("GET", `${vm}/agent`),
   addVnc: (uuid: string) =>
     request<{ restart_required: boolean }>("POST", `${vmPath(uuid)}/display/vnc`),
   enableClipboard: (uuid: string) =>
@@ -621,6 +623,10 @@ export const api = {
     vmid: number,
     body: { paths: string[]; folder: string; replace: boolean },
   ) => request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/files/send`, body),
+  esxiSendText: (server: string, vmid: number, body: GuestAccountBody & { text: string }) =>
+    request<undefined>("POST", `${pveVmPath(server, vmid)}/clipboard/send`, body),
+  esxiFetchText: (server: string, vmid: number, body: GuestAccountBody) =>
+    request<{ text: string }>("POST", `${pveVmPath(server, vmid)}/clipboard/fetch`, body),
   pveFetchFile: (server: string, vmid: number, body: { paths: string[]; folder: string }) =>
     request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/files/fetch`, body),
   pveSnapshots: (server: string, vmid: number) =>

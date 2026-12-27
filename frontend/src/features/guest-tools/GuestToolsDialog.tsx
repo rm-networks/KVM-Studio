@@ -2,13 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Success, Copy, Refresh, Warning } from "../../icons";
-import {
-  api,
-  type GuestFamily,
-  type GuestToolsInfo,
-  type InsertResult,
-  type VmSummary,
-} from "../../api/client";
+import { api, type GuestFamily, type GuestToolsInfo, type InsertResult } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { useNotifier } from "../../components/notifier";
 import { hostClipboard } from "../../platform/hostClipboard";
@@ -20,7 +14,17 @@ type Phase = "form" | "waiting" | "done" | "timeout";
 const POLL_MS = 5000;
 const WAIT_MS = 10 * 60 * 1000;
 
-export function GuestToolsDialog({ vm, onClose }: { vm: VmSummary; onClose: () => void }) {
+interface Props {
+  name: string;
+  running: boolean;
+  /** The routes of the VM: vmPath or pveVmPath. */
+  at: string;
+  /** ESXi has a CD of its own for Windows, and none for the others. */
+  esxi?: boolean;
+  onClose: () => void;
+}
+
+export function GuestToolsDialog({ name, running, at, esxi = false, onClose }: Props) {
   const { t } = useTranslation();
   const { notifyError } = useNotifier();
   const [info, setInfo] = useState<GuestToolsInfo | null>(null);
@@ -35,7 +39,7 @@ export function GuestToolsDialog({ vm, onClose }: { vm: VmSummary; onClose: () =
   useEffect(() => {
     let live = true;
     api
-      .guestTools(vm.uuid)
+      .guestTools(at)
       .then((value) => {
         if (!live) return;
         setInfo(value);
@@ -48,16 +52,14 @@ export function GuestToolsDialog({ vm, onClose }: { vm: VmSummary; onClose: () =
     return () => {
       live = false;
     };
-  }, [vm.uuid, notifyError, t, reload]);
-
-  const running = vm.state === "running";
+  }, [at, notifyError, t, reload]);
 
   useEffect(() => {
     if (phase !== "waiting" || !running) return;
     const started = Date.now();
     const timer = window.setInterval(() => {
       api
-        .agentStatus(vm.uuid)
+        .agentStatus(at)
         .then(({ responding }) => {
           if (responding) setPhase("done");
           else if (Date.now() - started > WAIT_MS) setPhase("timeout");
@@ -65,19 +67,22 @@ export function GuestToolsDialog({ vm, onClose }: { vm: VmSummary; onClose: () =
         .catch(() => undefined);
     }, POLL_MS);
     return () => window.clearInterval(timer);
-  }, [phase, running, vm.uuid]);
+  }, [phase, running, at]);
 
   const supported = family === "windows" || family === "linux";
   const virtioState = info?.virtio_state ?? "unset";
   const missingIso = family === "windows" && virtioState !== "ok";
-  const canInsert = info !== null && supported && !missingIso && !busy;
+  // Nothing to insert: open-vm-tools comes from the distribution.
+  const fromDistribution = esxi && family === "linux";
+  const canInsert =
+    info !== null && supported && !missingIso && !busy && !fromDistribution && (!esxi || running);
   const restart = result?.restart_required ?? false;
   const virtioFolder = info?.virtio_win?.replace(/\/[^/]*$/, "") || "/";
 
   const insert = () => {
     setBusy(true);
     api
-      .insertGuestTools(vm.uuid, family)
+      .insertGuestTools(at, family)
       .then((value) => {
         setResult(value);
         setPhase("waiting");
@@ -89,16 +94,24 @@ export function GuestToolsDialog({ vm, onClose }: { vm: VmSummary; onClose: () =
   const eject = () => {
     setBusy(true);
     api
-      .ejectGuestTools(vm.uuid)
+      .ejectGuestTools(at)
       .then(onClose)
       .catch((err: unknown) => notifyError(t("guestTools.ejectFailed"), err))
       .finally(() => setBusy(false));
   };
 
-  const copyCommand = () => {
-    if (!info) return;
-    void hostClipboard.write(info.linux_command).then(() => setCopied(true));
-  };
+  const command = ({ linux_command: line }: GuestToolsInfo) => (
+    <div className="guest-tools-command">
+      <code>{line}</code>
+      <button
+        type="button"
+        className="button"
+        onClick={() => void hostClipboard.write(line).then(() => setCopied(true))}
+      >
+        <Copy aria-hidden /> {copied ? t("guestTools.copied") : t("guestTools.copy")}
+      </button>
+    </div>
+  );
 
   type StepState = "done" | "pending" | "warn" | "todo";
   const step = (state: StepState, text: string) => (
@@ -123,7 +136,7 @@ export function GuestToolsDialog({ vm, onClose }: { vm: VmSummary; onClose: () =
     steps.push(["done", t("guestTools.step.installer", { name: result.installer })]);
   }
   steps.push(
-    result
+    result?.drive
       ? restart
         ? ["warn", t("guestTools.step.insertedRestart", { drive: result.drive })]
         : ["done", t("guestTools.step.insertedIn", { drive: result.drive })]
@@ -143,21 +156,23 @@ export function GuestToolsDialog({ vm, onClose }: { vm: VmSummary; onClose: () =
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={t("guestTools.title", { name: vm.name })}
+      title={t("guestTools.title", { name })}
       width={520}
       buttons={
         phase === "form" ? (
           <>
-            <button
-              type="button"
-              className="button button-primary"
-              disabled={!canInsert}
-              onClick={insert}
-            >
-              {t("guestTools.insert")}
-            </button>
+            {!fromDistribution && (
+              <button
+                type="button"
+                className="button button-primary"
+                disabled={!canInsert}
+                onClick={insert}
+              >
+                {t("guestTools.insert")}
+              </button>
+            )}
             <button type="button" className="button" onClick={onClose}>
-              {t("common.cancel")}
+              {t(fromDistribution ? "common.close" : "common.cancel")}
             </button>
           </>
         ) : (
@@ -181,7 +196,7 @@ export function GuestToolsDialog({ vm, onClose }: { vm: VmSummary; onClose: () =
         {phase === "form" && (
           <>
             {info?.agent && <p className="guest-tools-ok">{t("guestTools.alreadyOk")}</p>}
-            <p>{t("guestTools.intro")}</p>
+            <p>{t(esxi ? "guestTools.introEsxi" : "guestTools.intro")}</p>
             <label className="field">
               <span>{t("guestTools.family")}</span>
               <select value={family} onChange={(e) => setFamily(e.target.value as GuestFamily)}>
@@ -189,8 +204,14 @@ export function GuestToolsDialog({ vm, onClose }: { vm: VmSummary; onClose: () =
                 <option value="linux">Linux</option>
               </select>
             </label>
+            {fromDistribution && info && (
+              <>
+                <p className="guest-tools-help">{t("guestTools.linuxHowEsxi")}</p>
+                {command(info)}
+              </>
+            )}
             {!supported && <p className="field-error">{t("guestTools.unsupported")}</p>}
-            {family === "windows" && info && (
+            {family === "windows" && info && !esxi && (
               <>
                 <p className="guest-tools-help">{t("guestTools.windowsIntro")}</p>
                 {info.virtio_win && <p className="guest-tools-path">{info.virtio_win}</p>}
@@ -218,15 +239,12 @@ export function GuestToolsDialog({ vm, onClose }: { vm: VmSummary; onClose: () =
               (family === "linux" && info ? (
                 <>
                   <p className="guest-tools-help">{t("guestTools.linuxHow")}</p>
-                  <div className="guest-tools-command">
-                    <code>{info.linux_command}</code>
-                    <button type="button" className="button" onClick={copyCommand}>
-                      <Copy aria-hidden /> {copied ? t("guestTools.copied") : t("guestTools.copy")}
-                    </button>
-                  </div>
+                  {command(info)}
                 </>
               ) : (
-                <p className="guest-tools-help">{t("guestTools.windowsHow")}</p>
+                <p className="guest-tools-help">
+                  {t(esxi ? "guestTools.windowsHowEsxi" : "guestTools.windowsHow")}
+                </p>
               ))}
             {restart && !done && <p className="field-error">{t("guestTools.restart")}</p>}
             {!running && phase === "waiting" && (

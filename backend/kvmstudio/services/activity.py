@@ -117,7 +117,7 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
         ("DELETE", _REMOTE + r"/snapshots/(?P<detail>[^/]+)", "snapshot.delete"),
         ("POST", _REMOTE + r"/files/send", "files.send"),
         ("POST", _REMOTE + r"/files/fetch", "files.fetch"),
-        (_CHANGES, _REMOTE + r"/(?:disks|drives|cdroms|nics|clipboard)(?:/.*)?", "vm.hardware"),
+        (_CHANGES, _REMOTE + r"/(?:(?:disks|drives|cdroms|nics)(?:/.*)?|clipboard)", "vm.hardware"),
         ("POST", _SERVER + r"/nodes/[^/]+/power", "server.power"),
         ("POST", _SERVER + r"/nodes/[^/]+/shell|" + _REMOTE.replace("server>", "server2>")
          + r"/terminal", "server.shell"),
@@ -135,7 +135,7 @@ QUIET = re.compile(
     r"^/api/(auth/(link|redeem)|restart|copies/unfinished/[^/]+|tasks/[^/]+/cancel"
     r"|library/(order|folders.*)|server-folders"
     r"|updates/(check|skip)|diagnostics/disks|labs/(places|layout|plan)|tutorials/[^/]+|networks/([^/]+/plan|diagnosis)|(scan|import)/plan|vms/[^/]+/(notes|guest-tools.*)"
-    r"|(pve|esxi)/servers/[^/]+/vms/[^/]+/console"
+    r"|(pve|esxi)/servers/[^/]+/vms/[^/]+/(console|clipboard/(send|fetch)|guest-tools.*)"
     # The pieces of a copy, told once by its beginning or its end.
     r"|handover/(in|[^/]+/[^/]+|(in|out)/[^/]+/(disks/[^/]+|firmware)))$"
 )

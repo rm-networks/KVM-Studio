@@ -57,6 +57,7 @@
     "connect": "Se connecter à un serveur…",
     "toServer": "Copier vers un serveur…",
     "files": "Copier des fichiers…",
+    "text": "Copier du texte…",
     "activity": "Activité…",
     "import": "Importer…",
     "backups": "Sauvegardes…",
@@ -411,8 +412,13 @@
       "login_needed": "ESXi demande un compte du système invité.",
       "login_failed": "Le système invité a refusé ce nom d'utilisateur ou ce mot de passe.",
       "login_denied": "Ce compte du système invité n'a pas le droit de faire cela.",
+      "no_session": "Ce compte n'a pas de session ouverte à l'écran de la machine virtuelle : ouvrez-la d'abord.",
+      "no_clipboard": "Il manque au système de la machine virtuelle le programme qui lit son presse-papiers : installez wl-clipboard (Wayland) ou xclip (X11).",
+      "no_text": "Il n'y a pas de texte dans le presse-papiers de la machine virtuelle.",
+      "text_too_long": "Ce texte est trop long (1 Mo au plus) : envoyez-le dans un fichier.",
+      "no_tools_cd": "Le serveur n'a pas de CD d'outils pour le système déclaré de cette machine virtuelle. Choisissez le bon système dans ses paramètres.",
       "busy": "Une autre copie ou commande utilise les outils invités de cette machine virtuelle. Réessayez quand elle sera finie.",
-      "no_tools": "Les outils invités ne répondent pas dans cette machine virtuelle. Démarrez-la, et installez open-vm-tools dans son système."
+      "no_tools": "Les outils invités ne répondent pas dans cette machine virtuelle. Démarrez-la, et installez-les : VM > Installer les outils invités."
     },
     "clone": {
       "unreadable_disk": "Un disque de la source n'est pas lisible par votre compte.",
@@ -526,6 +532,7 @@
       "ssh_unknown": "La clé SSH du serveur n'est pas connue.",
       "ssh_changed": "La clé SSH du serveur a changé.",
       "no_console": "La console n'est plus disponible.",
+      "no_iso_storage": "Aucun stockage de ce serveur n'accepte les images ISO. Autorisez-les dans les options d'un de ses stockages.",
       "upload_cut": "Le serveur a coupé la copie plusieurs fois : lui ou cet ordinateur est trop chargé. Réessayez plus tard.",
       "no_copy_here": "Copier une VM distante sur cet ordinateur n'est pas disponible sur ce système.",
       "bad_image": "Ce n'est pas une image disque (.iso ou .img).",
@@ -1358,6 +1365,9 @@
     }
   },
   "guestTools": {
+    "introEsxi": "Les outils invités permettent à {{app}} de copier des fichiers et du texte, et d'arrêter le système proprement. Rien n'est tapé à votre place dans la machine virtuelle.",
+    "linuxHowEsxi": "Collez cette commande dans un terminal de la machine virtuelle :",
+    "windowsHowEsxi": "Ouvrez le CD dans la machine virtuelle et lancez setup.exe (setup64.exe s'il y en a un), puis acceptez la demande du contrôle de compte.",
     "title": "Installer les outils invités : {{name}}",
     "family": "Système d'exploitation invité",
     "insert": "Insérer le CD des outils invités",
@@ -2224,6 +2234,16 @@
     "dropInWindow": "Un navigateur ne dit pas où sont les fichiers déposés. Utilisez la fenêtre de {{app}}, ou Envoyer depuis cet ordinateur dans l'onglet Fichiers du serveur.",
     "dropHint": "Vous pouvez aussi déposer ou coller des fichiers sur cette page : images CD/DVD, images de disque (OVA, QCOW2, VMDK, RAW) et modèles de conteneur.",
     "fileKind": "Type"
+  },
+  "guestText": {
+    "title": "Copier du texte : {{name}}",
+    "text": "Texte",
+    "send": "Copier vers la machine virtuelle",
+    "fetch": "Copier depuis la machine virtuelle",
+    "busy": "Les outils invités travaillent…",
+    "sent": "Le texte est dans le presse-papiers de la machine virtuelle.",
+    "fetched": "Le texte est dans le presse-papiers de cet ordinateur.",
+    "hint": "La console d'un serveur ESXi ne transporte pas de texte : il passe par les outils invités, vers le presse-papiers de la session que ce compte a ouverte à l'écran. Le compte n'est pas gardé une fois {{app}} fermé."
   },
   "guestFiles": {
     "title": "Copier des fichiers : {{name}}",

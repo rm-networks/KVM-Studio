@@ -43,7 +43,9 @@ class ToolsGuest:
     goes_on = False
 
     def __init__(self, client: EsxiClient, vm: RemoteVm, user: str, password: str) -> None:
-        self._client, self._vm = client, vm
+        self._client, self.vm = client, vm
+        # Windows only: in the session on the screen, and not apart from it.
+        self.on_desktop = False
         self._user, self._password = user, password
         found = client.get(MANAGER, "processManager", "fileManager")
         if len(found) != 2:
@@ -54,7 +56,7 @@ class ToolsGuest:
     def _call(self, method: str, manager: Ref, *args: ET.Element | None) -> ET.Element:
         account = el(
             "auth",
-            el("interactiveSession", False),
+            el("interactiveSession", self.on_desktop),
             el("username", self._user),
             el("password", self._password),
             kind="NamePasswordAuthentication",
@@ -63,7 +65,7 @@ class ToolsGuest:
         while True:
             try:
                 return self._client.call(
-                    method, manager, ref("vm", vm_ref(self._vm)), account, *args
+                    method, manager, ref("vm", vm_ref(self.vm)), account, *args
                 )
             except Fault as exc:
                 if exc.name == "InvalidState" and time.monotonic() < end:
@@ -114,17 +116,26 @@ class ToolsGuest:
         )
         self._client.send(self._path_of(text(answer, "returnval")), blocks, size)
 
-    def run(self, command: Sequence[str]) -> tuple[int, str]:
-        """Its exit code and what it wrote, which goes through a file of the guest."""
-        windows = not command[0].startswith("/")
+    @contextlib.contextmanager
+    def temporary(self) -> Iterator[str]:
+        """A file of the guest that only the account reads, gone at the end."""
         made = self._call(
             "CreateTemporaryFileInGuest",
             self._files,
             el("prefix", "kvm-studio-"),
-            el("suffix", ".out"),
+            el("suffix", ".tmp"),
         )
-        out = text(made, "returnval")
+        path = text(made, "returnval")
         try:
+            yield path
+        finally:
+            with contextlib.suppress(ApiException):
+                self._call("DeleteFileInGuest", self._files, el("filePath", path))
+
+    def run(self, command: Sequence[str]) -> tuple[int, str]:
+        """Its exit code and what it wrote, which goes through a file of the guest."""
+        windows = not command[0].startswith("/")
+        with self.temporary() as out:
             if windows:
                 program = "C:\\Windows\\System32\\cmd.exe"
                 line = f'/s /c "{subprocess.list2cmdline(command)} > "{out}" 2>nul"'
@@ -141,9 +152,6 @@ class ToolsGuest:
             started = self._call("StartProgramInGuest", self._processes, spec)
             code = self._wait(text(started, "returnval"))
             return code, b"".join(self.read(out)).decode("utf-8", errors="replace")
-        finally:
-            with contextlib.suppress(ApiException):
-                self._call("DeleteFileInGuest", self._files, el("filePath", out))
 
     def _wait(self, pid: str) -> int:
         for _ in patience():
