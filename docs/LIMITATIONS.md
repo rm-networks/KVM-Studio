@@ -1,6 +1,6 @@
 # Limitations
 
-What KVM Studio 1.3.0 does not do, or only in part. The differences of the Windows
+What KVM Studio 1.3.1 does not do, or only in part. The differences of the Windows
 version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 
 ## Virtual machines
@@ -24,7 +24,10 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
   AMD CPU it was not tried.
 - On Windows, a VM with Secure Boot or a TPM made by KVM Studio 1.2.8 or older stays as it
   was: turn them on in its settings while it is off.
-- On Windows, neither USB nor PCI devices of the computer are passed to a VM.
+- On Windows, USB devices need UsbDk, installed apart, and PCI devices are not passed to a VM.
+- On Windows, a running VM stands still while its memory is written to a snapshot, and its USB
+  devices have to be disconnected first. That snapshot opens only on the same computer, with
+  the hypervisor of Windows on.
 - A PCI device needs an IOMMU (VT-d, AMD-Vi). Devices the CPU does not isolate
   from each other go together, and a group this computer uses is refused. The graphics
   card of the main screen is never given.
@@ -85,6 +88,8 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
   VM to another system.
 - Proxmox VE keeps the unfinished disk of a move that was cancelled on the target node. It
   shows as an unused volume there, and is removed in its web interface.
+- Locking a VM of Proxmox VE by hand takes `root@pam`. Containers are not locked: the server
+  gives no way to unlock them again but its command line.
 - Containers are not created, copied nor set up. Groups, custom roles, tokens and other
   realms of Proxmox VE stay in its web interface.
 - A copy cut by the end of KVM Studio is taken up from Home, not by itself. A disk on its

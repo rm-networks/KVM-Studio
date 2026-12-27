@@ -1,0 +1,42 @@
+name: Compatibility report
+description: A system or a computer you tried, whether it worked or not
+labels: [compatibility]
+body:
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Works
+        - Works in part
+        - Does not work
+    validations:
+      required: true
+  - type: input
+    id: computer
+    attributes:
+      label: Computer
+      description: Its system and its version, and the model of its CPU.
+      placeholder: Ubuntu 26.04, AMD Ryzen 7 7700
+    validations:
+      required: true
+  - type: input
+    id: guest
+    attributes:
+      label: Guest system
+      description: Leave empty when the report is about the computer or a server.
+      placeholder: OPNsense 26.1
+  - type: input
+    id: version
+    attributes:
+      label: KVM Studio version
+      description: Help > About
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What you tried
+      description: Installed, started, network, snapshots... and what did not work.
+    validations:
+      required: true

@@ -70,7 +70,7 @@ runs QEMU with the hypervisor of Windows. On both, they keep running when KVM St
   follows the window, files copied in and out.
 - Snapshots by hand or on a schedule, linked clones, templates, disks added and grown, backups
   of running machines.
-- Folders of the computer, USB and PCI devices given to a virtual machine (Linux).
+- USB devices given to a virtual machine; on Linux, folders and PCI devices of the computer too.
 - Import of OVA, OVF, VMDK, VDI, VHD, VHDX, QCOW2 and raw; export to OVA, OVF or images.
 
 **Networks**
@@ -91,8 +91,13 @@ runs QEMU with the hypervisor of Windows. On both, they keep running when KVM St
 - Native window or web interface, in English and French, with short tutorials.
 - An activity log, diagnostics, updates proposed at the start.
 
-What does not work, or not everywhere, is written down: [Limitations](docs/LIMITATIONS.md) and
-[KVM Studio on Windows](docs/WINDOWS.md).
+What does not work, or not everywhere, is written down:
+[Compatibility](docs/COMPATIBILITY.md), [Limitations](docs/LIMITATIONS.md) and
+[KVM Studio on Windows](docs/WINDOWS.md). What it costs in speed is
+[measured](docs/BENCHMARKS.md).
+
+Coming from VMware Workstation or VirtualBox? The [migration guide](docs/MIGRATION.md) moves
+your virtual machines.
 
 | | |
 |---|---|
@@ -137,7 +142,7 @@ Other distributions: a Flatpak drives the libvirt of the computer, with fewer fu
 the packages above ([docs/INSTALL.md](docs/INSTALL.md#flatpak)).
 
 Windows: run `kvm-studio-<version>-x64-setup.exe`. A few features do not exist
-there (USB devices, snapshots of the memory):
+there (shared folders, PCI devices, VLANs):
 [docs/WINDOWS.md](docs/WINDOWS.md) lists them.
 
 Details, removal and building from the sources: [docs/INSTALL.md](docs/INSTALL.md).
@@ -179,12 +184,34 @@ password-protected accounts when LAN sharing is on. See [SECURITY.md](SECURITY.m
 - [Servers and other computers](docs/SERVERS.md)
 - [KVM Studio on Windows](docs/WINDOWS.md)
 - [Windows guests](docs/WINDOWS-GUESTS.md)
+- [Coming from VMware Workstation or VirtualBox](docs/MIGRATION.md)
+- [Compatibility](docs/COMPATIBILITY.md): computers, guest systems, servers
+- [Benchmarks](docs/BENCHMARKS.md)
 - [Plugins](docs/PLUGINS.md)
 - [Limitations](docs/LIMITATIONS.md)
 - [Tests](docs/TESTS.md)
+- [Releases and security fixes](docs/RELEASES.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Backends](docs/BACKENDS.md)
 - [Specifications](docs/SPECIFICATIONS.md)
+
+## Help and feedback
+
+Everything goes through the [issues](https://github.com/rm-networks/KVM-Studio/issues/new/choose),
+in English or in French. The right form asks the right questions:
+
+| You want to | Use |
+| --- | --- |
+| Say that something does not work | **Bug report**. Help > Diagnostics writes a report to join, without names or addresses |
+| Ask for a function | **Feature request**: tell what you are trying to do, more than how |
+| Tell that a system or a computer works, or not | **Compatibility report**: it goes into the [matrix](docs/COMPATIBILITY.md) |
+| Ask a question, give your opinion | **Question or feedback** |
+| Report a security problem | Never an issue: a [private report](https://github.com/rm-networks/KVM-Studio/security/advisories/new), see [SECURITY.md](SECURITY.md) |
+
+Look at the [limitations](docs/LIMITATIONS.md) and the
+[troubleshooting](docs/GUIDES.md#troubleshooting) first: the answer may be there. An issue
+is closed when a version that fixes it is released, and the
+[notes of that version](CHANGELOG.md) say so.
 
 ## Roadmap
 

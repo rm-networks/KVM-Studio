@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/rm-networks/KVM-Studio/security/advisories/new
+    about: Private report, only seen by the maintainers. Please do not open a public issue.
+  - name: Known limitations
+    url: https://github.com/rm-networks/KVM-Studio/blob/main/docs/LIMITATIONS.md
+    about: What KVM Studio does not do, or only in part.
+  - name: Troubleshooting
+    url: https://github.com/rm-networks/KVM-Studio/blob/main/docs/GUIDES.md#troubleshooting
+    about: The usual problems and what to do.

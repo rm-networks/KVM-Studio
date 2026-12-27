@@ -23,7 +23,7 @@ this computer. Each has its own connector and shows only what it can do.
 | Installing the guest tools | a CD sent to the server | the CD of the server for Windows, a command for Linux | from that computer |
 
 A server goes by its address, or by the display name given when connecting or with
-Rename in its menu. The Tasks tab shows what runs on it, with its progress.
+Rename in its menu. Drag a server above or below another one to change their order. The Tasks tab shows what runs on it, with its progress.
 
 ## Sending files
 
@@ -114,6 +114,13 @@ server does not answer, its last known VMs stay in the library, greyed out.
 - **Tags** show as dots in the library, in the colours set in the options of the
   datacenter, with their names on the page of the VM. They are changed on the server.
 - **A padlock** marks a VM held by a task: clone, backup, snapshot, migration...
+- **Locking by hand.** Manage > Lock keeps a VM from being started, stopped, changed or deleted by
+  anyone, in the web interface too. The server has no lock meant for people: KVM Studio sets
+  the one of a backup. Manage > Unlock takes any lock off. After a confirmation only, because a
+  task may still be holding the VM. Both take `root@pam`.
+- **Storage** tab: each storage with its use, and what takes the room in it, the largest first:
+  disks, images, backups, with the VM they belong to. A click on a storage in Summary
+  leads there.
 - **Cloning.** A full clone takes a number, a storage and a pool, or leaves them to the
   server. A linked clone stays on the storage of its template.
 - **Containers** are listed with a cube: power, terminal, snapshots, removal.

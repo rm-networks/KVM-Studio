@@ -183,6 +183,12 @@ Files, folders and text to and from the VMs of Proxmox VE and ESXi, with their g
 themselves (F-132), the realm of Proxmox VE in a list, and fields that password managers
 recognise.
 
+## 1.3.1: done
+
+On Windows, snapshots with the memory and USB devices. The pointer of the consoles and a click that
+keeps the mouse, servers put in order by hand, locking of the VMs and a Storage tab for Proxmox VE.
+Compatibility matrix, migration guide, benchmarks, and release notes taken from the changelog.
+
 ## Next
 
 A signed installer for Windows. Without a certificate, SmartScreen warns.

@@ -45,15 +45,14 @@ there is no window to close: end KVM Studio first.
 
 | | On Windows |
 | --- | --- |
-| Snapshots | Of a VM that is off: disks, UEFI variables and settings. The memory is not saved. |
+| Snapshots | Like on Linux, with the memory of a running VM. The VM is stopped while its memory is written, and its USB devices have to be disconnected first. |
 | Suspending VMs on close | Not available: they keep running, or are shut down. |
-| USB devices of the host | Not available. |
+| USB devices of the host | With UsbDk, [see below](#usb-devices). |
 | PCI devices, shared folders | Not available. |
 | Bridged networks | With Npcap, see below. |
 | Other networks | NAT and host-only, with DHCP and port forwarding. No network card is added to Windows. |
 | Host-only networks | Between VMs only: Windows itself is not on them. |
 | Proxmox VE | Copying a VM from a Proxmox VE server, to this computer or to another server, is not available. The rest works, copies from ESXi and from another KVM Studio included. |
-| Automatic snapshots | Not available: they hold the memory of a running VM. |
 | Uninstall | See below. |
 
 VMs keep running when KVM Studio closes. Signing out of Windows or shutting it
@@ -66,6 +65,31 @@ A VM made for Windows 11 has both, like on Linux; Settings > Options > Firmware 
 changes them while the VM is off. The TPM is emulated inside QEMU: no TPM of this computer
 is used. Its state is one file next to the disks, `<name>_TPM.bin`, which protects the
 BitLocker key of the guest: keep it with them, and as private as they are.
+
+## Snapshots of a running VM
+
+The hypervisor of Windows does not tell which memory a VM changes, so the VM stands still
+until all of it is written: a few seconds for each gigabyte in use, depending on the disk.
+Its clock goes on from the moment of the snapshot when you go back to it.
+
+Such a snapshot goes with the hypervisor it was taken with. It cannot be opened once the
+hypervisor of Windows is turned off, nor on another computer; the snapshots of a VM that is
+off can. A guest that runs a hypervisor of its own is refused.
+
+## USB devices
+
+Windows lends no USB device to a program. [UsbDk](https://github.com/daynix/UsbDk/releases/latest),
+a free driver KVM Studio does not include, does:
+
+1. VM > Removable Devices > Install UsbDk opens its page. Download the `x64.msi` file, run it, and restart
+   Windows if it asks.
+2. VM > Removable Devices then lists the devices. Tick one: Windows no longer sees it, the
+   running VM does.
+3. Tick it again, or stop the VM, and Windows has it back.
+
+A drive that Windows shows (`E:`) is closed properly first. When a program still uses one of its
+files, the device stays with Windows and the window says so. A network card this computer is
+connected through is refused.
 
 ## Networks
 

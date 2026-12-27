@@ -442,6 +442,14 @@ device is attached live as `<hostdev type='usb' managed='yes'>` by bus and
 device number; libvirt sets the owner and SELinux label of the device node,
 so the helper is not involved.
 
+On Windows, no program takes a device from its driver. QEMU does it through UsbDk, a driver
+the person installs: `backend/windows/usbdk.py` lists what UsbDk sees with its
+`UsbDkHelper.dll` (loaded from `System32` only), and asks Windows for the names, the
+drives and the network cards behind each device. The drives are locked and dismounted while
+QEMU takes the device, and the VM keeps it by bus, address and identifiers. A device
+unplugged meanwhile is taken out of the VM, so that what is plugged in its place stays with
+the computer.
+
 ## PCI devices
 
 `backend/linux/pci.py` lists the IOMMU groups. A group is given whole, in the definition
@@ -460,6 +468,21 @@ starts virtiofsd. Whoever writes in the guest writes as that person, a file of r
 stays closed, and no device node can be made. The folder has to belong to the person;
 the whole home folder, the VM library, and a folder that contains either are refused. An
 ISO library is shared read only.
+
+## Snapshots with the memory on Windows
+
+QEMU refuses them under the hypervisor of Windows (WHPX), for two reasons
+`packaging/windows/qemu/qemu-whpx-snapshot.patch` answers. WHPX does not track the memory a
+running guest writes: the VM is stopped first, and QEMU still refuses when it is not. And QEMU
+does not read all the state of a virtual processor: the patch adds the memory types, the
+debug and Hyper-V registers, the interrupt controller as the hypervisor gives it, the
+message pages, the timers and the clock of the partition. A guest with a hypervisor of its
+own is refused.
+
+A memory only goes back to a VM that has every device where it was. A VM whose devices came or
+went while it ran therefore keeps, in its snapshot, the definition it was started with and the
+slot of what was added (`Machine.started`, `Machine.slots`). The files next to the disks (TPM,
+variables of Secure Boot) are copied while the VM is stopped.
 
 ## Bridged networks on Windows
 

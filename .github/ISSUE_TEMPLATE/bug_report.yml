@@ -2,6 +2,10 @@ name: Bug report
 description: Something does not work as it should
 labels: [bug]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        A security problem? Do not write it here: [report it privately](https://github.com/rm-networks/KVM-Studio/security/advisories/new).
   - type: textarea
     id: what
     attributes:
@@ -13,9 +17,27 @@ body:
     id: steps
     attributes:
       label: Steps to reproduce
+      description: The shortest way to see it again. Say if it happens every time.
       placeholder: |
         1. Open...
         2. Click on...
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Virtual machine of this computer
+        - Networks or labs
+        - Proxmox VE
+        - ESXi
+        - Another KVM Studio, or the sharing
+        - Installation or update
+        - Interface
+        - Something else
+    validations:
+      required: true
   - type: input
     id: version
     attributes:
@@ -36,3 +58,8 @@ body:
       label: Error message
       description: The text under "Details" in the application. Remove passwords and addresses you do not want to publish.
       render: text
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostic report
+      description: Help > Diagnostics writes a report without names or addresses. Drop the file here. It often saves a question.

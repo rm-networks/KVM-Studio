@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.3.1 (2026-12-27)
+
+The Windows version catches up on snapshots and USB, Proxmox VE shows what fills its storages, and
+the mouse of the consoles is yours to set.
+
+New:
+
+- On Windows, snapshots of a running VM with its memory, by hand or on a schedule. TPM and
+  Secure Boot included.
+- On Windows, USB devices of the computer in a running VM, with the free UsbDk driver.
+- The pointer shown in the consoles is chosen in Preferences: dot, large dot, arrow, cross, circle or
+  none.
+- A click in a console can keep the mouse and the keyboard in the VM until Ctrl+Alt. The mouse goes
+  in and out freely unless you choose this in Preferences.
+- Servers are put in any order by dragging them above or below one another.
+- VMs of Proxmox VE are locked and unlocked by hand (`root@pam`).
+- A Storage tab for Proxmox VE: what takes the room in each storage, the largest first. The
+  storages of the Summary tab lead there.
+- An update says when it fixes security problems.
+- Documentation: compatibility matrix, migration from VMware Workstation and VirtualBox,
+  benchmarks anyone can run again, how versions and security fixes are made. New forms for the
+  issues.
+
+Better:
+
+- The notes of a version are those of this file.
+
+Fixed:
+
+- On Fedora, Launch in Discover after an update opened the uninstall assistant instead of
+  KVM Studio.
+- On Windows, a SCSI disk could not be added to a running VM once its last one had been
+  removed.
+
 ## 1.3.0 (2026-12-27)
 
 Files and text to and from the virtual machines of your servers, and updates that take care of

@@ -31,6 +31,30 @@ as soon as possible, without a guaranteed delay. You will be told whether
 the report is accepted, and credited in the release notes if you wish.
 Please keep the details private until a fixed release is published.
 
+## How a security problem is fixed
+
+1. The report is answered on GitHub, in private, and the problem reproduced.
+2. The fix gets a test that fails without it. Attacks on the root helper have their own
+   tests, in [tests/helper](tests/helper).
+3. A version is released with the fix alone when it is serious, with the next one otherwise.
+   Its notes open with a **Security** section: who is concerned, what could happen, and
+   what to do until the update.
+4. An advisory is published on GitHub with the versions concerned, and a CVE identifier when
+   there is reason to ask for one.
+
+KVM Studio looks for a newer version at its start, unless Preferences say no. When one of the
+versions since yours has a Security section, the window says that the update fixes security
+problems, even if a later version has none. Nothing is installed by itself: on Linux the
+package manager does it, on Windows the setup, each time after your answer.
+
+What KVM Studio relies on is updated apart. On Linux, QEMU, libvirt and the Python modules are
+those of your system. On Windows and in the Flatpak they come with KVM Studio: a serious
+problem in QEMU, OpenSSL or Python is a reason for a new version.
+
+Every file of a release is built by the CI from the public sources. `SHA256SUMS` and
+`gh attestation verify` tell a file that is not ours, and the repositories are signed:
+see [docs/RELEASES.md](docs/RELEASES.md).
+
 ## Security model in short
 
 - The only component running as root is `kvmstudio-helper`, a systemd

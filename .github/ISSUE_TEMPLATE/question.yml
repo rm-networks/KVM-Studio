@@ -1,0 +1,16 @@
+name: Question or feedback
+description: How to do something, or what you think of KVM Studio
+labels: [question]
+body:
+  - type: textarea
+    id: text
+    attributes:
+      label: Your question or your remark
+      description: For a question, say what you are trying to do and what you tried.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: KVM Studio version and system
+      placeholder: 1.3.1, Windows 11
