@@ -17,7 +17,8 @@ config.write_text(
     f'iso_libraries = [{{ name = "ISO", path = "{root / "iso"}" }}]\n'
     '[libvirt]\nuri = "test:///default"\n'
     f'[storage]\nvm_default_location = "{root / "vms"}"\n'
-    '[ui]\nlanguage = "en"\n',
+    '[ui]\nlanguage = "en"\n'
+    '[updates]\ncheck = false\n',
     encoding="utf-8",
 )
 for name in ("CONFIG", "STATE", "DATA", "CACHE"):  # never those of whoever runs the tests

@@ -2949,7 +2949,11 @@
        "cpu",
        "kvm",
        "nested",
-       "libvirt"
+       "libvirt",
+       "programs",
+       "helper",
+       "networkmanager",
+       "folder"
       ],
       "title": "Id",
       "type": "string"
@@ -10495,6 +10499,10 @@
       "title": "Running",
       "type": "boolean"
      },
+     "skipped": {
+      "title": "Skipped",
+      "type": "boolean"
+     },
      "way": {
       "enum": [
        "repository",
@@ -10510,6 +10518,7 @@
      "installed",
      "latest",
      "newer",
+     "skipped",
      "checked",
      "automatic",
      "page",
@@ -35322,6 +35331,88 @@
      }
     },
     "summary": "Install",
+    "tags": [
+     "updates"
+    ]
+   }
+  },
+  "/api/updates/skip": {
+   "post": {
+    "description": "Not proposed at the start any more, until a newer one.",
+    "operationId": "skip_api_updates_skip_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UpdateState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Skip",
     "tags": [
      "updates"
     ]

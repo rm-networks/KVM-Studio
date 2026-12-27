@@ -762,6 +762,7 @@ export const api = {
   tutorialSeen: (name: string) =>
     request<Tutorials>("PUT", `/api/tutorials/${encodeURIComponent(name)}`),
   checkUpdate: () => request<UpdateState>("POST", "/api/updates/check"),
+  skipUpdate: () => request<UpdateState>("POST", "/api/updates/skip"),
   installUpdate: () => request<TaskInfo>("POST", "/api/updates/install"),
   diagnostics: () => request<Diagnostics>("GET", "/api/diagnostics"),
   /** The same, once the disks of the VMs that are off were read. */

@@ -10,6 +10,7 @@ from kvmstudio.backend.linux import helper_client, setup
 from kvmstudio.backend.linux import networks as net
 from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.backend.types import HostCard
+from kvmstudio.config import Config, StorageSettings
 
 from .helpers import AUTH, touch
 
@@ -129,3 +130,44 @@ def test_join_libvirt_group_without_helper(
     monkeypatch.setenv("KVMSTUDIO_HELPER_SOCKET", str(tmp_path / "none.sock"))
     r = client.post("/api/setup/libvirt-group", headers=AUTH)
     assert (r.status_code, r.json()["error"]["code"]) == (503, "helper.unavailable")
+
+
+def test_what_the_package_brings_is_checked(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    missing = {"xorriso", "nft"}
+    monkeypatch.setattr(
+        setup.shutil, "which", lambda name, path: None if name in missing else f"/usr/bin/{name}"
+    )
+    monkeypatch.setattr(setup, "in_flatpak", lambda: False)
+    monkeypatch.setattr(setup, "installed_from_package", lambda: False)
+    assert [(c.id, c.level, c.detail) for c in setup.installation_checks()] == [
+        ("programs", "warn", "xorriso, nft")
+    ]
+    monkeypatch.setattr(setup, "installed_from_package", lambda: True)
+    monkeypatch.setattr(setup, "network_manager_rule", lambda: None)
+    missing.clear()
+    helper = tmp_path / "helper.sock"
+    monkeypatch.setenv("KVMSTUDIO_HELPER_SOCKET", str(helper))
+    assert [c.level for c in setup.installation_checks()] == ["ok", "warn"]
+    helper.touch()
+    assert [c.level for c in setup.installation_checks()] == ["ok", "ok"]
+    monkeypatch.setattr(setup, "in_flatpak", lambda: True)
+    assert setup.installation_checks() == []
+
+
+def test_the_folder_of_the_vms_is_checked(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def folder() -> list[str]:
+        checks = client.get("/api/setup", headers=AUTH).json()["checks"]
+        return [c["level"] for c in checks if c["id"] == "folder"]
+
+    context = client.app.state.context  # type: ignore[attr-defined]
+    assert folder() == []  # the assistant asks for it first
+    context.config = Config(storage=StorageSettings(vm_default_location=tmp_path / "vms"))
+    assert folder() == ["fail"]
+    (tmp_path / "vms").mkdir()
+    assert folder() == ["ok"]
+    monkeypatch.setattr("kvmstudio.api.setup.os.access", lambda *_: False)
+    assert folder() == ["warn"]

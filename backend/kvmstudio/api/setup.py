@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from typing import Literal
 
 from fastapi import APIRouter
@@ -7,8 +8,10 @@ from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 from ..backend import BackendError
-from ..backend.types import BridgeProblem, CheckId, CheckLevel, EditableKind, GroupState
+from ..backend.types import BridgeProblem, Check, CheckId, CheckLevel, EditableKind, GroupState
+from ..config import Config
 from ..context import Context
+from ..paths import library_root
 
 router = APIRouter(prefix="/setup", tags=["setup"])
 
@@ -42,6 +45,20 @@ class GroupResult(BaseModel):
     libvirt_group: GroupState
 
 
+def _folder(config: Config) -> list[Check]:
+    """Where the VMs go: a disk that was unplugged, or rights that changed."""
+    place = config.storage.vm_default_location
+    if place is None:
+        return []  # the assistant asks for it
+    root = library_root(config)
+    if root is not None and root.is_dir():
+        place = root
+    if not place.is_dir():
+        return [Check("folder", "fail", str(place))]
+    usable = os.access(place, os.W_OK | os.X_OK)
+    return [Check("folder", "ok" if usable else "warn", str(place))]
+
+
 def _status(ctx: Context) -> SetupStatus:
     try:
         plan = [
@@ -55,7 +72,7 @@ def _status(ctx: Context) -> SetupStatus:
         user=ctx.backend.setup.account(),
         checks=[
             HostCheck(id=c.id, level=c.level, detail=c.detail)
-            for c in ctx.backend.setup.host_checks()
+            for c in (*ctx.backend.setup.host_checks(), *_folder(ctx.config))
         ],
         libvirt_group=ctx.backend.setup.account_access(),
         networks=plan,

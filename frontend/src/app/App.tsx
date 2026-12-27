@@ -109,6 +109,11 @@ function desktopWindow(): boolean {
   return Boolean(window.pywebview?.api?.close_window);
 }
 
+// What a package brings with it, checked at each start.
+const INSTALLATION = new Set(["programs", "helper", "networkmanager", "folder"]);
+// The new version was already proposed since the start.
+const PROPOSED = "kvmstudio.proposed";
+
 export function App() {
   return (
     <NotificationProvider>
@@ -210,6 +215,22 @@ function MainWindow() {
 
   const owner = info !== null && !guest;
   const { update, setUpdate } = useUpdate(owner);
+  // Proposed once for each start, and never over the first-run assistant.
+  const [proposed, setProposed] = useState(false);
+  const toPropose =
+    update !== null &&
+    update.automatic &&
+    update.newer &&
+    !update.skipped &&
+    !update.running &&
+    update.installed === update.current &&
+    !firstRunOpen;
+  useEffect(() => {
+    if (!toPropose || sessionStorage.getItem(PROPOSED)) return;
+    sessionStorage.setItem(PROPOSED, "yes");
+    setProposed(true);
+    setUpdateOpen(true);
+  }, [toPropose]);
   useEffect(() => {
     setDiagnosticsOpener(owner ? () => setDiagnosticsOpen(true) : null);
     return () => setDiagnosticsOpener(null);
@@ -286,11 +307,29 @@ function MainWindow() {
     let cancelled = false;
     api
       .setup()
-      .then((s) => !cancelled && s.needed && setFirstRunOpen(true))
+      .then((s) => {
+        if (cancelled) return;
+        if (s.needed) {
+          setFirstRunOpen(true);
+          return;
+        }
+        // Libvirt and KVM have their own notices.
+        const problems = s.checks.filter((c) => INSTALLATION.has(c.id) && c.level !== "ok");
+        if (problems.length > 0)
+          notify(
+            t("systemCheck.found"),
+            problems
+              .map((c) => t(`firstRun.check.${c.id}.${c.level}`, { detail: c.detail }))
+              .join("\n"),
+            { label: t("systemCheck.show"), run: () => setCheckOpen(true) },
+          );
+      })
       .catch(() => undefined);
     return () => {
       cancelled = true;
     };
+    // Once, at the start.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const logout = () => {
@@ -730,8 +769,12 @@ function MainWindow() {
                     {updateOpen && (
                       <UpdateDialog
                         known={update}
+                        proposed={proposed}
                         onState={setUpdate}
-                        onClose={() => setUpdateOpen(false)}
+                        onClose={() => {
+                          setUpdateOpen(false);
+                          setProposed(false);
+                        }}
                       />
                     )}
                     {activityOpen && <ActivityDialog onClose={() => setActivityOpen(false)} />}

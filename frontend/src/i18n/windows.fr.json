@@ -70,6 +70,9 @@
       },
       "libvirt": {
         "ok": "{{detail}}"
+      },
+      "programs": {
+        "hint": "Il manque des fichiers à {{app}}. Relancez son installateur et choisissez Réparer ; si un antivirus les a retirés, dites-lui de laisser ce dossier."
       }
     },
     "group": {

@@ -1,7 +1,7 @@
 """Whether a more recent KVM Studio exists (F-132).
 
-One question a day at most to the releases page of the project, without a word
-about this computer, and none at all once Preferences say so. The answer only
+One question at each start, then one a day, to the releases page of the project,
+without a word about this computer, and none at all once Preferences say so. The answer only
 gives a version number: every address is made here.
 """
 
@@ -15,7 +15,7 @@ import sys
 import threading
 import time
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from .. import __version__
@@ -26,6 +26,8 @@ from ..private_files import write_private
 PROJECT = "https://github.com/rm-networks/KVM-Studio"
 LATEST = "https://api.github.com/repos/rm-networks/KVM-Studio/releases/latest"
 CHECK_S = 24 * 3600
+# Opened again and again, it does not ask each time.
+AGAIN_S = 3600
 TIMEOUT_S = 10
 MAX_ANSWER = 1024 * 1024
 _TAG = re.compile(r"v?(\d{1,4}\.\d{1,4}\.\d{1,4})")
@@ -71,6 +73,8 @@ class Known:
     # "" until the project answered once.
     latest: str = ""
     checked: float = 0.0
+    # The version the person does not want to hear about.
+    skipped: str = ""
 
     @property
     def newer(self) -> bool:
@@ -97,7 +101,11 @@ class Updates:
         try:
             data = json.loads(self._path.read_text(encoding="utf-8"))
             latest = _TAG.fullmatch(str(data["latest"]))
-            return Known(latest.group(1) if latest else "", float(data["checked"]))
+            return Known(
+                latest.group(1) if latest else "",
+                float(data["checked"]),
+                str(data.get("skipped", "")),
+            )
         except (OSError, ValueError, KeyError, TypeError):
             return Known()
 
@@ -111,15 +119,23 @@ class Updates:
                 raise ApiException(503, "update.unreachable", str(exc)) from exc
             if tag is None:
                 raise ApiException(502, "update.unreachable", "no version in the answer")
-            known = Known(tag.group(1), time.time())
-            data = json.dumps({"latest": known.latest, "checked": known.checked})
-            with contextlib.suppress(OSError):
-                write_private(self._path, data.encode())
-            return known
+            return self._keep(Known(tag.group(1), time.time(), self.known().skipped))
+
+    def skip(self) -> Known:
+        """The version known now is not proposed any more; the next one is."""
+        with self._lock:
+            known = self.known()
+            return self._keep(replace(known, skipped=known.latest))
+
+    def _keep(self, known: Known) -> Known:
+        with contextlib.suppress(OSError):
+            write_private(self._path, json.dumps(asdict(known)).encode())
+        return known
 
     def check_if_due(self) -> None:
-        """Once a day, and not again within the hour after a failure."""
+        """At the start, then once a day; not again within the hour after a failure."""
         now = time.time()
-        if abs(now - self.known().checked) < CHECK_S or now - self._asked < 3600:
+        pause = CHECK_S if self._asked else AGAIN_S
+        if abs(now - self.known().checked) < pause or now - self._asked < AGAIN_S:
             return
         self.check()

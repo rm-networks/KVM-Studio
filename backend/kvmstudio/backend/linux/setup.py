@@ -7,6 +7,7 @@ import ipaddress
 import logging
 import os
 import pwd
+import shutil
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -17,10 +18,12 @@ from ..errors import BackendError
 from ..types import Check, DefaultNetwork, GroupState
 from . import helper_client
 from . import networks as net
+from .check import network_manager_rule
 from .connection import LibvirtConnection
 from .errors import facet
 from .host_kvm import kvm_state
 from .sandbox import host_group, in_flatpak
+from .uninstall import installed_from_package
 
 LIBVIRT_GROUP = "libvirt"
 log = logging.getLogger(__name__)
@@ -41,6 +44,27 @@ def host_checks(conn: LibvirtConnection, root: Path = Path("/")) -> list[Check]:
         checks.append(Check("libvirt", "ok", f"libvirt {info.libvirt_version} ({info.uri})"))
     except libvirt.libvirtError as exc:
         checks.append(Check("libvirt", "fail", exc.get_error_message() or str(exc)))
+    return checks
+
+
+# What the package depends on, by the command it brings.
+PROGRAMS = ("qemu-img", "xorriso", "ssh", "nft", "setfacl", "swtpm", "openssl")
+
+
+def installation_checks() -> list[Check]:
+    """What KVM Studio needs around it. A Flatpak brings its own and has no helper."""
+    if in_flatpak():
+        return []
+    # Debian keeps some of them out of the path of an ordinary account.
+    path = os.pathsep.join((os.environ.get("PATH", os.defpath), "/usr/sbin", "/sbin"))
+    missing = [name for name in PROGRAMS if shutil.which(name, path=path) is None]
+    checks = [Check("programs", "warn" if missing else "ok", ", ".join(missing))]
+    if installed_from_package():
+        there = Path(helper_client.socket_path()).exists()
+        checks.append(Check("helper", "ok" if there else "warn", "kvmstudio-helper.socket"))
+        rule = network_manager_rule()
+        if rule is not None:
+            checks.append(Check("networkmanager", rule.level, ""))
     return checks
 
 
@@ -117,8 +141,8 @@ class Setup:
         return pwd.getpwuid(os.getuid()).pw_name
 
     def host_checks(self) -> list[Check]:
-        """Processor, KVM, nested virtualization, libvirt: what the first run checks."""
-        return host_checks(self._conn)
+        """Processor, KVM, nested virtualization, libvirt, and what goes with them."""
+        return [*host_checks(self._conn), *installation_checks()]
 
     def account_access(self) -> GroupState:
         """Whether this account may use the hypervisor (the libvirt group)."""

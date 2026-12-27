@@ -4028,6 +4028,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/updates/skip": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Skip
+     * @description Not proposed at the start any more, until a newer one.
+     */
+    post: operations["skip_api_updates_skip_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/updates/install": {
     parameters: {
       query?: never;
@@ -5648,7 +5668,8 @@ export interface components {
        * Id
        * @enum {string}
        */
-      id: "cpu" | "kvm" | "nested" | "libvirt";
+      id:
+        "cpu" | "kvm" | "nested" | "libvirt" | "programs" | "helper" | "networkmanager" | "folder";
       /**
        * Level
        * @enum {string}
@@ -8485,6 +8506,8 @@ export interface components {
       latest: string;
       /** Newer */
       newer: boolean;
+      /** Skipped */
+      skipped: boolean;
       /** Checked */
       checked: number;
       /** Automatic */
@@ -31370,6 +31393,80 @@ export interface operations {
     };
   };
   check_api_updates_check_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UpdateState"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  skip_api_updates_skip_post: {
     parameters: {
       query?: never;
       header?: never;

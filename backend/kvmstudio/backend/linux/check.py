@@ -99,7 +99,7 @@ def _packaged_nm_conf() -> Path | None:
     return candidate if candidate.is_file() else None
 
 
-def _check_networkmanager(conf_dir: Path = NM_CONF_DIR) -> Result | None:
+def network_manager_rule(conf_dir: Path = NM_CONF_DIR) -> Result | None:
     if not conf_dir.parent.is_dir():
         return None  # no NetworkManager on this machine
     item = "NetworkManager"
@@ -132,6 +132,6 @@ def run_checks(config: Config, config_path: Path) -> list[Result]:
     results += _check_libvirt(config.libvirt.uri)
     results.append(_check_vm_location(config.storage.vm_default_location))
     results += _check_iso_libraries(config)
-    if (nm := _check_networkmanager()) is not None:
+    if (nm := network_manager_rule()) is not None:
         results.append(nm)
     return results

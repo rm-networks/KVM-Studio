@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -47,7 +48,7 @@ def test_versions_are_numbers(older: str, newer: str) -> None:
     assert updates.number(older) < updates.number(newer)
 
 
-def test_asked_once_a_day(project: dict[str, Any], tmp_path: Path) -> None:
+def test_asked_at_the_start_then_once_a_day(project: dict[str, Any], tmp_path: Path) -> None:
     known = updates.Updates(tmp_path / "update.json")
     assert known.known() == updates.Known()
     known.check_if_due()
@@ -59,6 +60,61 @@ def test_asked_once_a_day(project: dict[str, Any], tmp_path: Path) -> None:
     )
     updates.Updates(tmp_path / "update.json").check_if_due()
     assert project["asked"] == 2
+
+
+def test_opened_again_it_does_not_ask_each_time(project: dict[str, Any], tmp_path: Path) -> None:
+    path = tmp_path / "update.json"
+    for hours, asked in ((0.5, 0), (2, 1)):
+        path.write_text(json.dumps({"latest": "1.0.0", "checked": time.time() - hours * 3600}))
+        updates.Updates(path).check_if_due()
+        assert project["asked"] == asked
+    known = updates.Updates(path)
+    known._asked = time.time() - 2 * 3600  # open for a while
+    path.write_text(json.dumps({"latest": "1.0.0", "checked": time.time() - 2 * 3600}))
+    known.check_if_due()
+    assert project["asked"] == 1
+
+
+def test_a_version_is_skipped_until_the_next(project: dict[str, Any], tmp_path: Path) -> None:
+    known = updates.Updates(tmp_path / "update.json")
+    app = create_app(Config(), FakeBackend(), TOKEN, mode="web")
+    app.state.updates = known
+    client = TestClient(app, base_url="http://127.0.0.1")
+    client.post("/api/updates/check", headers=AUTH)
+    assert client.post("/api/updates/skip", headers=AUTH).json()["skipped"] is True
+    assert client.post("/api/updates/check", headers=AUTH).json()["skipped"] is True
+    project["tag"] = "v99.0.2"
+    state = client.post("/api/updates/check", headers=AUTH).json()
+    assert (state["newer"], state["skipped"]) == (True, False)
+
+
+def test_nothing_is_replaced_under_what_runs(project: dict[str, Any], tmp_path: Path) -> None:
+    backend = FakeBackend()
+    app = create_app(Config(), backend, TOKEN, mode="web")
+    app.state.updates = updates.Updates(tmp_path / "update.json")
+    app.state.updates.check()
+    client = TestClient(app, base_url="http://127.0.0.1")
+
+    def install() -> str:
+        answer = client.post("/api/updates/install", headers=AUTH)
+        return "" if answer.status_code == 202 else str(answer.json()["error"]["code"])
+
+    backend.state.update_way = "setup"
+    vm = backend.state.add_vm("web", state="running")
+    assert install() == "update.vms_running"
+    vm.state = "shutoff"
+    end = threading.Event()
+    task = app.state.tasks.start("vm.copy", lambda _task: end.wait(5) and {})
+    assert install() == "update.busy"
+    end.set()
+    while task.state == "running":
+        time.sleep(0.01)
+    assert install() == ""
+    vm.state = "running"
+    backend.state.update_way = "repository"
+    while app.state.tasks.running():
+        time.sleep(0.01)
+    assert install() == ""  # libvirt keeps the VMs going
 
 
 def test_a_failure_is_not_asked_again_at_once(project: dict[str, Any], tmp_path: Path) -> None:

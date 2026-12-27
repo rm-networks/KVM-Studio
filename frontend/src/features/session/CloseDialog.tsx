@@ -7,11 +7,18 @@ import { useNotifier } from "../../components/notifier";
 import { features } from "../../platform/features";
 import "../vm/DeleteDialog.css";
 
-export type CloseReason = "quit" | "switch";
+/** "update": the setup for Windows replaces QEMU, so no VM can stay on. */
+export type CloseReason = "quit" | "switch" | "update";
 
 // Clean shutdown: how long the guests get before offering to force.
 const SHUTDOWN_WAIT_S = 60;
 const POLL_MS = 2000;
+
+const TITLES = {
+  quit: "close.titleQuit",
+  switch: "close.titleSwitch",
+  update: "updates.title",
+} as const;
 
 type Step =
   | { kind: "loading" }
@@ -77,7 +84,8 @@ export function CloseDialog({ reason, onProceed, onCancel }: Props) {
         setConfig(prefs.config);
         const policy = prefs.config.workspace.on_close;
         if (running.length === 0) proceed();
-        else if (policy === "ask") setStep({ kind: "ask" });
+        else if (policy === "ask" || (reason === "update" && policy === "keep"))
+          setStep({ kind: "ask" });
         else if (policy === "suspend" && features().suspend) suspend();
         else if (policy === "suspend" || policy === "shutdown") shutdown();
         else if (prefs.config.workspace.close_reminder) setStep({ kind: "reminder" });
@@ -88,7 +96,7 @@ export function CloseDialog({ reason, onProceed, onCancel }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [proceed, suspend, shutdown]);
+  }, [proceed, suspend, shutdown, reason]);
 
   // While the guests shut down: follow which ones still run, then offer to force.
   const stopping = step.kind === "stopping";
@@ -139,7 +147,7 @@ export function CloseDialog({ reason, onProceed, onCancel }: Props) {
       open
       width={520}
       onOpenChange={(open) => !open && onCancel()}
-      title={reason === "quit" ? t("close.titleQuit") : t("close.titleSwitch")}
+      title={t(TITLES[reason])}
       buttons={
         step.kind === "reminder" ? (
           <>
@@ -150,9 +158,11 @@ export function CloseDialog({ reason, onProceed, onCancel }: Props) {
           </>
         ) : step.kind === "ask" ? (
           <>
-            <button type="button" className="button button-primary" onClick={proceed} autoFocus>
-              {t("close.keepRunning")}
-            </button>
+            {reason !== "update" && (
+              <button type="button" className="button button-primary" onClick={proceed} autoFocus>
+                {t("close.keepRunning")}
+              </button>
+            )}
             {features().suspend && (
               <button type="button" className="button" onClick={suspend}>
                 {t("close.suspend")}
@@ -177,9 +187,11 @@ export function CloseDialog({ reason, onProceed, onCancel }: Props) {
             >
               {t("close.powerOff")}
             </button>
-            <button type="button" className="button" onClick={proceed}>
-              {t("close.leaveRunning")}
-            </button>
+            {reason !== "update" && (
+              <button type="button" className="button" onClick={proceed}>
+                {t("close.leaveRunning")}
+              </button>
+            )}
             {cancel}
           </>
         ) : (
@@ -191,7 +203,7 @@ export function CloseDialog({ reason, onProceed, onCancel }: Props) {
         <>
           <p>{t("close.stillRunning", { count: vms.length })}</p>
           {list}
-          <p className="delete-muted">{t("close.why")}</p>
+          <p className="delete-muted">{t(reason === "update" ? "close.whyUpdate" : "close.why")}</p>
         </>
       )}
       {step.kind === "reminder" && (

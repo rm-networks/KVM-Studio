@@ -4,7 +4,10 @@ import { api, type UpdateState } from "../../api/client";
 
 const LOOK_MS = 30 * 60 * 1000;
 
-/** What is known of a newer version. The server asks the project, once a day at most. */
+// The server asks the project as it starts: its answer, then another try a minute later.
+const FIRST_LOOKS_MS = [0, 10_000, 90_000];
+
+/** What is known of a newer version. Only the server asks the project. */
 export function useUpdate(enabled: boolean) {
   const [update, setUpdate] = useState<UpdateState | null>(null);
   const look = useCallback(() => {
@@ -12,12 +15,10 @@ export function useUpdate(enabled: boolean) {
   }, []);
   useEffect(() => {
     if (!enabled) return;
-    // The first question of the day is asked a minute after the start.
-    const first = setTimeout(look, 90_000);
+    const first = FIRST_LOOKS_MS.map((after) => setTimeout(look, after));
     const timer = setInterval(look, LOOK_MS);
-    look();
     return () => {
-      clearTimeout(first);
+      first.forEach(clearTimeout);
       clearInterval(timer);
     };
   }, [enabled, look]);

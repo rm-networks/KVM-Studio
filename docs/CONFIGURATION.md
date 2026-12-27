@@ -115,7 +115,7 @@ while KVM Studio is open, in one libvirt call; it never stops or refuses a VM.
 
 | Key | Default | Values |
 | --- | --- | --- |
-| `check` | `true` | Reads the number of the latest version on the GitHub page of the project, once a day. A newer one shows a dot on the Help menu, nothing else. `false`: only when Help > Check for Updates is opened. |
+| `check` | `true` | Reads the number of the latest version on the GitHub page of the project at each start, then once a day. A newer one is proposed in a window, until it is installed or skipped, and shows a dot on the Help menu. `false`: only when Help > Check for Updates is opened. |
 
 The question carries nothing about this computer, and nothing is installed by
 itself.

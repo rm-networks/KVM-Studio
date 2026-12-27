@@ -17,6 +17,8 @@ if TYPE_CHECKING:
     from ...services.tasks import Task
 
 BLOCK = 1024 * 1024
+# Its progress is shown, nothing is asked. /reopen is ours (kvm-studio.iss).
+SILENT = "/SILENT /NORESTART /reopen=1"
 
 
 def expected_sum(sums: str, name: str) -> str:
@@ -62,9 +64,9 @@ def download(version: str, folder: Path, task: Task) -> Path:
 
 
 def update(version: str, task: Task) -> dict[str, Any]:
-    """The setup asks for the rights and closes KVM Studio itself; the VMs go on."""
+    """The setup asks for the rights, closes KVM Studio, then opens the new one."""
     folder = Path(tempfile.mkdtemp(prefix="kvm-studio-"))
     setup = download(version, folder, task)
     if sys.platform == "win32":
-        os.startfile(setup)  # noqa: S606 (just downloaded and checked)
+        os.startfile(setup, "open", SILENT)  # noqa: S606 (just downloaded and checked)
     return {"setup": True}

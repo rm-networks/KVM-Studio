@@ -35,6 +35,16 @@ def no_system_helper(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
 
 
+@pytest.fixture(autouse=True)
+def no_internet(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The update check of the start stays here."""
+
+    def fetch(url: str, most: int = 0) -> bytes:
+        raise OSError(f"{url} is not asked by the tests")
+
+    monkeypatch.setattr("kvmstudio.services.updates.fetch", fetch)
+
+
 @pytest.fixture
 def config() -> Config:
     return Config(libvirt=LibvirtSettings(uri=TEST_URI))

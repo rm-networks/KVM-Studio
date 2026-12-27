@@ -22,6 +22,8 @@ class UpdateState(BaseModel):
     # "" until the project answered once.
     latest: str
     newer: bool
+    # The person asked not to be told of this one.
+    skipped: bool
     # Seconds since 1970, 0 when never checked.
     checked: float
     automatic: bool
@@ -43,6 +45,7 @@ def _state(ctx: Context, request: Request, known: updates.Known | None = None) -
         installed=updates.installed_version(),
         latest=known.latest,
         newer=known.newer,
+        skipped=known.newer and known.skipped == known.latest,
         checked=known.checked,
         automatic=ctx.config.updates.check,
         page=updates.page_of(known.latest) if known.latest else f"{updates.PROJECT}/releases",
@@ -66,6 +69,24 @@ async def check(ctx: Context, request: Request) -> UpdateState:
     return await run_in_threadpool(run)
 
 
+@router.post("/skip")
+async def skip(ctx: Context, request: Request) -> UpdateState:
+    """Not proposed at the start any more, until a newer one."""
+
+    def run() -> UpdateState:
+        return _state(ctx, request, request.app.state.updates.skip())
+
+    return await run_in_threadpool(run)
+
+
+def _in_the_way(ctx: Context, request: Request) -> None:
+    """KVM Studio closes for the update, and the setup replaces the files of QEMU."""
+    if request.app.state.tasks.running():
+        raise ApiException(409, "update.busy", "a task is running")
+    if ctx.backend.platform.update_way() == "setup" and ctx.backend.vms.running():
+        raise ApiException(409, "update.vms_running", "virtual machines are running")
+
+
 @router.post("/install", status_code=202)
 async def install(ctx: Context, request: Request) -> TaskInfo:
     """Update from the repository (password asked by the system) or with the setup."""
@@ -74,5 +95,6 @@ async def install(ctx: Context, request: Request) -> TaskInfo:
         raise ApiException(409, "update.none", "KVM Studio is up to date")
     if ctx.backend.platform.update_way() == "page":
         raise ApiException(409, "update.by_hand", updates.page_of(known.latest))
+    await run_in_threadpool(_in_the_way, ctx, request)
     work = ctx.backend.platform.update_to(known.latest)
     return task_info(request.app.state.tasks.start("update", work, known.latest))

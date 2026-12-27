@@ -709,7 +709,9 @@ CheckLevel = Literal["ok", "warn", "fail"]
 
 
 # What the first-run assistant checks on the host.
-CheckId = Literal["cpu", "kvm", "nested", "libvirt"]
+CheckId = Literal[
+    "cpu", "kvm", "nested", "libvirt", "programs", "helper", "networkmanager", "folder"
+]
 
 
 # Whether the account may use the hypervisor: now, after a new login, or not yet.

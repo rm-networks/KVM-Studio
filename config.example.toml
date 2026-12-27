@@ -59,7 +59,7 @@ tutorials = true         # tutorial of a window, the first time it is opened
 # limit_gb = 16
 
 [updates]
-# Read the number of the latest version on the page of the project, once a day.
+# Read the number of the latest version on the page of the project, at each start.
 # Nothing is sent about this computer, and nothing is installed by itself.
 check = true
 

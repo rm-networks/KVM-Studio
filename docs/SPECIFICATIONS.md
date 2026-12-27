@@ -382,12 +382,13 @@ Owner only, like everything that concerns other computers.
 - All copies need the VM powered off and leave the source as it is. Snapshots and the TPM state are not copied; the interface says what was left out.
 - **F-130** Move a VM to another node of its Proxmox VE cluster (1.2.7), running or not, with its local disks and the storage of your choice. The server says first what prevents it.
 - **F-131** Diagnostics (1.2.8, owner only): Help > Diagnostics looks at the computer, libvirt, the networks, the disks and the VMs, explains the blue screens of Windows guests, and writes a report without names or addresses. Errors name the cause and what to do (disk full, file locked, no memory).
-- **F-132** Updates (1.2.8, owner only): once a day, the number of the latest release is read on GitHub, with nothing sent about the computer. Help names it; Update installs it from the repository of the system through the helper, or with the setup on Windows once its digest is checked. Can be turned off.
+- **F-132** Updates (1.2.8, owner only): at each start (1.3.0), then once a day, the number of the latest release is read on GitHub, with nothing sent about the computer. A window proposes it, until it is installed or skipped, and Help names it. Update installs it from the repository of the system through the helper, or with the setup on Windows once its digest is checked; KVM Studio then closes and opens again by itself. Can be turned off.
 - **F-133** Script manager (1.2.8, owner only): sh, bash, Python, PowerShell and cmd scripts, run in the VMs of this computer, of Proxmox VE and of ESXi, several at once, with their output and exit code. Never in the host.
 - **F-134** Plugins (1.2.8, owner only): a folder with Python code that adds a kind of server, checks or actions on VMs. Off until allowed, and off again when its files change. See [PLUGINS.md](PLUGINS.md).
 - **F-135** Network Lab Designer (1.2.8, owner only): networks and VMs drawn, joined with the mouse, checked, started and stopped; 802.1Q VLANs, routed networks.
 - **F-136** Lab library (1.2.8, owner only): a lab as one JSON file, exported, imported, or read from the project. Everything in it is checked as an input. Nothing of it runs by itself.
 - **F-137** Tutorials (1.2.8): shown once in the window they are about, again from Help, off in the preferences.
+- **F-139** Check at the start (1.3.0): in the background, the programs, the service and the rules the package brings, and the rights on the VM folder. What is missing is told in a notice that opens Help > Check This Computer.
 - The creation of containers and the other settings stay in the web interface of the server, one click away.
 
 ## 7. Prioritization

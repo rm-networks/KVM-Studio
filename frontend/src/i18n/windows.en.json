@@ -70,6 +70,9 @@
       },
       "libvirt": {
         "ok": "{{detail}}"
+      },
+      "programs": {
+        "hint": "The files of {{app}} are not all there. Run its installer again and choose Repair; if an antivirus took them away, tell it to leave this folder alone."
       }
     },
     "group": {

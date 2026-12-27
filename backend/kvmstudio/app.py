@@ -6,6 +6,7 @@ import asyncio
 import functools
 import logging
 import os
+import threading
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
@@ -271,6 +272,8 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         await hub.start()
+        # On its own: closing at once does not wait for the network.
+        threading.Thread(target=attempt, args=(look_for_update,), daemon=True).start()
         watching = [
             asyncio.create_task(again(work, pause))
             for work, pause in (

@@ -705,7 +705,9 @@
       "none": "{{app}} est à jour.",
       "by_hand": "Cette installation se met à jour à la main : téléchargez la nouvelle version depuis sa page.",
       "failed": "Le gestionnaire de paquets n'a pas pu mettre {{app}} à jour. Lancez la mise à jour du système pour voir ce qui bloque.",
-      "damaged": "Le fichier téléchargé n'est pas celui que le projet a publié : il a été supprimé. Réessayez plus tard."
+      "damaged": "Le fichier téléchargé n'est pas celui que le projet a publié : il a été supprimé. Réessayez plus tard.",
+      "busy": "Une copie ou une autre tâche est en cours. Mettez {{app}} à jour quand elle sera finie.",
+      "vms_running": "Des machines virtuelles sont allumées, et la mise à jour remplace QEMU. Suspendez-les ou éteignez-les d'abord."
     },
     "diagnostics": "Diagnostics",
     "script": {
@@ -1194,7 +1196,7 @@
     "renderingHint": "À changer si des carrés noirs apparaissent quand quelque chose bouge dans une console.",
     "renderingOpengl": "OpenGL",
     "updates": "Mises à jour",
-    "updatesCheck": "Rechercher les mises à jour une fois par jour",
+    "updatesCheck": "Rechercher les mises à jour au démarrage",
     "updatesHint": "Lit le numéro de version sur la page du projet sur GitHub. Rien n'est envoyé sur cet ordinateur, et rien ne s'installe tout seul.",
     "tutorials": "Afficher un court tutoriel à la première ouverture d'une fonction récente"
   },
@@ -1424,6 +1426,28 @@
         "ok": "Service libvirt joignable : {{detail}}",
         "fail": "Service libvirt injoignable",
         "hint": "{{detail}}"
+      },
+      "programs": {
+        "ok": "Tous les programmes nécessaires sont installés",
+        "warn": "Programmes manquants : {{detail}}",
+        "fail": "QEMU est introuvable",
+        "hint": "Réinstallez le paquet de {{app}} : il apporte ce dont il dépend."
+      },
+      "helper": {
+        "ok": "Service d'administration prêt",
+        "warn": "Le service d'administration ne tourne pas",
+        "hint": "Les réseaux, les redirections de ports et les dossiers partagés en ont besoin. Démarrez-le avec : sudo systemctl enable --now {{detail}}"
+      },
+      "networkmanager": {
+        "ok": "NetworkManager laisse les cartes virtuelles tranquilles",
+        "warn": "NetworkManager gère les cartes virtuelles",
+        "hint": "Son fichier de règles est absent : réinstallez le paquet de {{app}}."
+      },
+      "folder": {
+        "ok": "Dossier des machines virtuelles : {{detail}}",
+        "warn": "Impossible d'écrire dans le dossier des machines virtuelles : {{detail}}",
+        "fail": "Le dossier des machines virtuelles est introuvable : {{detail}}",
+        "hint": "Branchez son disque, donnez à ce compte le droit d'y écrire, ou choisissez un autre dossier dans les Préférences."
       }
     },
     "group": {
@@ -1663,7 +1687,8 @@
     "powerOff": "Couper l'alimentation",
     "leaveRunning": "Les laisser tourner",
     "powerOffWarning": "Couper l'alimentation revient à débrancher la prise : le travail non enregistré dans l'invité est perdu.",
-    "failed": "Impossible d'agir sur les machines virtuelles"
+    "failed": "Impossible d'agir sur les machines virtuelles",
+    "whyUpdate": "La mise à jour remplace QEMU, qui les fait tourner : il faut d'abord les suspendre ou les éteindre."
   },
   "snapshots": {
     "title": "Gestionnaire d'instantanés : {{name}}",
@@ -2602,7 +2627,9 @@
     "checking": "Vérification…",
     "repair": "Réparer",
     "repairing": "Réparation…",
-    "repairHint": "Démarre le service libvirt et donne à ce compte le droit de l'utiliser, sans fermer la session. Un mot de passe administrateur est demandé."
+    "repairHint": "Démarre le service libvirt et donne à ce compte le droit de l'utiliser, sans fermer la session. Un mot de passe administrateur est demandé.",
+    "found": "Il manque quelque chose sur cet ordinateur",
+    "show": "Vérifier cet ordinateur"
   },
   "lock": {
     "label": "Verrouillée : {{reason}}",
@@ -2636,14 +2663,17 @@
     "restart": "Redémarrer {{app}}",
     "restartHint": "La version {{version}} est installée. Elle servira au prochain démarrage de {{app}} : les machines virtuelles continuent pendant ce temps.",
     "task": "Mise à jour de {{app}}",
-    "taskDone": "{{app}} est à jour : redémarrez-le",
+    "taskDone": "{{app}} est à jour",
     "checked": "Vérifié le {{date}}.",
     "terminal": "La même chose dans un terminal :",
     "way": {
-      "repository": "Le gestionnaire de paquets de ce système l'installe. Un mot de passe administrateur est demandé, et les machines virtuelles continuent.",
-      "setup": "L'installateur est téléchargé, comparé à sa somme de contrôle publiée, puis lancé. Les machines virtuelles continuent.",
+      "repository": "Le gestionnaire de paquets de ce système l'installe, avec un mot de passe administrateur. {{app}} redémarre ensuite tout seul : les machines virtuelles continuent.",
+      "setup": "L'installateur est téléchargé et comparé à sa somme de contrôle publiée. {{app}} se ferme ensuite, se met à jour et se rouvre tout seul.",
       "page": "Cette installation ne vient pas du dépôt de {{app}} : téléchargez le paquet depuis sa page. Le guide d'installation explique comment ajouter le dépôt."
-    }
+    },
+    "proposed": "La version {{version}} de {{app}} est disponible.",
+    "later": "Plus tard",
+    "skip": "Ignorer cette version"
   },
   "diagnostics": {
     "title": "Diagnostics",

@@ -263,6 +263,12 @@ class Setup:
         return self._system.account()
 
     def host_checks(self) -> list[Check]:
+        from .programs import find_programs
+
+        try:
+            find_programs()
+        except Unsupported as exc:  # an antivirus can take them away
+            return [Check("programs", "fail", exc.detail)]
         info = self._host()
         fast = self._system.accelerator() is not None
         return [

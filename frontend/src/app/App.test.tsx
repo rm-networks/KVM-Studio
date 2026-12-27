@@ -73,6 +73,72 @@ function eventSocket(): FakeWebSocket {
   return socket;
 }
 
+describe("App at its start", () => {
+  const update = {
+    current: "1.3.0",
+    installed: "1.3.0",
+    latest: "1.3.1",
+    newer: true,
+    skipped: false,
+    checked: 1,
+    automatic: true,
+    page: "",
+    way: "repository",
+    command: "",
+    running: false,
+    failed: false,
+  };
+  const setup = {
+    needed: false,
+    user: "lea",
+    checks: [
+      { id: "nested", level: "warn", detail: "" },
+      { id: "folder", level: "fail", detail: "/mnt/vms" },
+    ],
+    libvirt_group: "member",
+    networks: [],
+  };
+  const start = (state: object, needed = false) => {
+    sessionStorage.clear();
+    mockFetch((path) => {
+      if (path === "/api/updates") return [200, { ...update, ...state }];
+      if (path === "/api/setup") return [200, { ...setup, needed }];
+      return [200, apiResponse(path)];
+    });
+    return render(<App />);
+  };
+
+  it("proposes a newer version once", async () => {
+    const { unmount } = start({});
+    expect(await screen.findByText("La version 1.3.1 de KVM Studio est disponible.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Plus tard" }));
+    expect(screen.queryByText(/est disponible/)).toBeNull();
+    unmount();
+  });
+
+  it.each([
+    ["skipped", { skipped: true }, false],
+    ["not wanted in Preferences", { automatic: false }, false],
+    ["already installed", { installed: "1.3.1" }, false],
+    ["during the first run", {}, true],
+  ])("says nothing of a version %s", async (_name, state, needed) => {
+    start(state, needed);
+    await screen.findAllByText("FW-VYOS");
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(screen.queryByText(/est disponible/)).toBeNull();
+  });
+
+  it("tells what is missing, and shows the checks", async () => {
+    start({ newer: false });
+    expect(
+      await screen.findByText("Le dossier des machines virtuelles est introuvable : /mnt/vms"),
+    ).toBeTruthy();
+    expect(screen.queryByText(/imbriquée/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Vérifier cet ordinateur" }));
+    expect(await screen.findByText(/Branchez son disque/)).toBeTruthy();
+  });
+});
+
 describe("App", () => {
   it("sends the token from the URL and lists the VMs", async () => {
     window.history.replaceState(null, "", "/#token=abc123");

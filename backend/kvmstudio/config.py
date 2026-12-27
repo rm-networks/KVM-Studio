@@ -124,7 +124,7 @@ class Hotkey(_Section):
 
 
 class UpdateSettings(_Section):
-    # Ask the page of the project, once a day, whether a newer version exists.
+    # Ask the page of the project, at each start, whether a newer version exists.
     check: bool = True
 
 

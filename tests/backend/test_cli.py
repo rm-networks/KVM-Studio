@@ -74,11 +74,11 @@ def test_reload_requires_web_mode(tmp_path: Path, capsys: pytest.CaptureFixture[
 
 
 def test_networkmanager_rule_is_checked(tmp_path: Path) -> None:
-    from kvmstudio.backend.linux.check import NM_CONF_NAME, _check_networkmanager
+    from kvmstudio.backend.linux.check import NM_CONF_NAME, network_manager_rule
 
     conf_dir = tmp_path / "NetworkManager" / "conf.d"
     conf_dir.mkdir(parents=True)
-    missing = _check_networkmanager(conf_dir)
+    missing = network_manager_rule(conf_dir)
     assert missing is not None
     assert missing.level == "warn"
     assert "sudo install -m 644" in missing.message
@@ -88,19 +88,19 @@ def test_networkmanager_rule_is_checked(tmp_path: Path) -> None:
     (conf_dir / NM_CONF_NAME).write_text(
         "[keyfile]\nunmanaged-devices=interface-name:kvmnet*;interface-name:ks-*\n"
     )
-    outdated = _check_networkmanager(conf_dir)
+    outdated = network_manager_rule(conf_dir)
     assert outdated is not None
     assert outdated.level == "warn"
     # The 0.1.0 rule, without vnet*: outdated too.
     (conf_dir / NM_CONF_NAME).write_text(
         "[device-kvm-studio]\nmatch-device=interface-name:kvmnet*;interface-name:ks-*\nmanaged=0\n"
     )
-    assert getattr(_check_networkmanager(conf_dir), "level", None) == "warn"
+    assert getattr(network_manager_rule(conf_dir), "level", None) == "warn"
     shutil.copy(PACKAGED_NM_CONF, conf_dir / NM_CONF_NAME)
-    found = _check_networkmanager(conf_dir)
+    found = network_manager_rule(conf_dir)
     assert found is not None
     assert found.level == "ok"
-    assert _check_networkmanager(tmp_path / "absent" / "conf.d") is None
+    assert network_manager_rule(tmp_path / "absent" / "conf.d") is None
 
 
 def test_the_packaged_rule_hides_our_interfaces_only() -> None:

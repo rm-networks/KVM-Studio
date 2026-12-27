@@ -88,6 +88,8 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\python\pythonw.exe"; Paramete
 Filename: "{app}\python\python.exe"; Parameters: "-c ""import kvmstudio.app, PyQt6.QtWebEngineWidgets"""; StatusMsg: "{cm:Preparing}"; Flags: runhidden
 Filename: "{sys}\dism.exe"; Parameters: "/online /enable-feature /featurename:HypervisorPlatform /all /norestart /quiet"; StatusMsg: "{cm:HypervisorStatus}"; Flags: runhidden; Tasks: hypervisor
 Filename: "{app}\python\pythonw.exe"; Parameters: "-m kvmstudio"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: postinstall nowait skipifsilent runasoriginaluser; Check: not NeedRestart
+; Started by the application itself (backend\windows\updates.py): it opens again.
+Filename: "{app}\python\pythonw.exe"; Parameters: "-m kvmstudio"; Flags: nowait runasoriginaluser; Check: Reopen
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\python"
@@ -212,8 +214,44 @@ begin
   Result := Busy('qemu\qemu-system-x86_64.exe') or Busy('python\pythonw.exe') or Busy('python\python.exe');
 end;
 
-function PrepareToInstall(var NeedsRestart: Boolean): String;
+function FindWindowEx(Parent, After, ClassName: HWND; Title: String): HWND;
+  external 'FindWindowExW@user32.dll stdcall';
+function GetClassName(Wnd: HWND; Name: String; Size: Integer): Integer;
+  external 'GetClassNameW@user32.dll stdcall';
+
+// As its own close button does. A folder of that name is a window with the same title.
+function AskToClose: Boolean;
+var
+  Wnd: HWND;
+  Name: String;
 begin
+  Result := False;
+  Wnd := FindWindowEx(0, 0, 0, '{#AppName}');
+  while Wnd <> 0 do begin
+    Name := StringOfChar(' ', 64);
+    SetLength(Name, GetClassName(Wnd, Name, 64));
+    if Pos('Qt', Name) = 1 then
+      Result := PostMessage(Wnd, 16 {WM_CLOSE}, 0, 0) or Result;
+    Wnd := FindWindowEx(0, Wnd, 0, '{#AppName}');
+  end;
+end;
+
+function Reopen: Boolean;
+begin
+  Result := ExpandConstant('{param:reopen|0}') = '1';
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Tries: Integer;
+begin
+  // It may ask about the virtual machines that run, then takes a moment to end.
+  if StillRunning and AskToClose then
+    for Tries := 1 to 240 do begin
+      if not StillRunning then
+        Break;
+      Sleep(250);
+    end;
   if StillRunning then
     Result := FmtMessage(CustomMessage('StillRunning'), ['{#AppName}'])
   else
