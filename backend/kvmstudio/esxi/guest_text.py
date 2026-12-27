@@ -64,10 +64,15 @@ _WINDOWS_GET = (
 )
 
 
-def _is_windows(client: EsxiClient, guest: ToolsGuest) -> bool:
-    found = client.get(vm_ref(guest.vm), "guest.guestFamily")
-    family = found.get("guest.guestFamily")
-    return family is not None and family.text == "windowsGuest"
+def _to_desktop(client: EsxiClient, guest: ToolsGuest) -> bool:
+    """Whether it is a Windows, whose clipboard belongs to the session on the screen."""
+    family = client.get(vm_ref(guest.vm), "guest.guestFamily").get("guest.guestFamily")
+    if family is None or family.text != "windowsGuest":
+        return False
+    # The account first: in the session, a wrong password looks like no session at all.
+    guest.exists("C:\\Windows")
+    guest.on_desktop = True
+    return True
 
 
 def _run(guest: ToolsGuest, command: Sequence[str]) -> str:
@@ -83,7 +88,7 @@ def put(client: EsxiClient, guest: ToolsGuest, words: str) -> None:
     data = words.encode()
     if len(data) > MAX_BYTES:
         raise ApiException(422, "guest.text_too_long", f"{len(data)} bytes")
-    guest.on_desktop = windows = _is_windows(client, guest)
+    windows = _to_desktop(client, guest)
     # A file and not the command line, which every account of the guest can read.
     with guest.temporary() as path:
         guest.write(path, iter([data]))
@@ -98,6 +103,6 @@ def put(client: EsxiClient, guest: ToolsGuest, words: str) -> None:
 
 
 def get(client: EsxiClient, guest: ToolsGuest) -> str:
-    guest.on_desktop = windows = _is_windows(client, guest)
+    windows = _to_desktop(client, guest)
     said = _run(guest, powershell(_WINDOWS_GET) if windows else ["/bin/sh", "-c", _GET])
     return base64.b64decode(said).decode(errors="replace")

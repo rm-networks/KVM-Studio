@@ -49,13 +49,19 @@ class FakeGuest:
         self.ways: dict[str, str] = {}
         self.sent: list[int] = []
         self.rights: list[str] = []
+        # Nobody signed in on the screen, or the session is locked.
+        self.locked = False
 
     def answer(self, method: str, args: ET.Element) -> str:
         def arg(path: str) -> str:
             return args.findtext(path) or ""
 
         if (arg("auth/username"), arg("auth/password")) != (self.USER, PASSWORD):
+            if arg("auth/interactiveSession") == "true":
+                raise Fault("GuestPermissionDenied")  # as the real one says
             raise Fault("InvalidGuestLogin")
+        if arg("auth/interactiveSession") == "true" and self.locked:
+            raise Fault("GuestPermissionDenied")
         if method == "ListFilesInGuest":
             if not Path(arg("filePath")).exists():
                 raise Fault("FileNotFound")
@@ -415,6 +421,8 @@ class FakeEsxi:
         found = {
             "config": config,
             "config.guestId": vm["guest"],
+            "guest.guestFamily": "windowsGuest" if vm["guest"].startswith("windows") else "",
+            "guest.guestOperationsReady": str(vm["state"] == "poweredOn").lower(),
             "config.files": f"<vmPathName>[ds 1] {vm['name']}/x.vmx</vmPathName>",
         }
         if tree:

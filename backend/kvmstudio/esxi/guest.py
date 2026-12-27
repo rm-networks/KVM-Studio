@@ -35,6 +35,8 @@ _FAULTS = {
     # Of a file sent to a folder that is not there.
     "InvalidArgument": (404, "guest.no_file"),
 }
+# What a session closed or locked answers, to an account that is right.
+_NO_DESKTOP = ("GuestPermissionDenied", "GuestOperationsUnavailable")
 
 
 class ToolsGuest:
@@ -74,6 +76,8 @@ class ToolsGuest:
                 if exc.name not in _FAULTS:
                     raise
                 status, code = _FAULTS[exc.name]
+                if self.on_desktop and exc.name in _NO_DESKTOP:
+                    status, code = 409, "guest.no_session"
                 raise ApiException(status, code, exc.detail) from exc
 
     def _path_of(self, url: str) -> str:

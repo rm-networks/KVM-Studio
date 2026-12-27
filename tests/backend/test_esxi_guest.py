@@ -171,12 +171,20 @@ def test_text_goes_through_the_clipboard_of_the_guest(
     assert not list((tmp_path / "server").glob("out-*"))
 
 
+def test_a_locked_windows_is_not_a_wrong_password(lab: Lab) -> None:
+    lab.esxi.vms[1]["guest"] = "windows9_64Guest"
+    lab.esxi.guest.locked = True
+    assert code(lab.ask("clipboard/fetch", password="other")) == "guest.login_failed"
+    assert code(lab.ask("clipboard/fetch")) == "guest.no_session"
+    assert code(lab.ask("clipboard/send", text="a")) == "guest.no_session"
+
+
 def test_the_tools_of_the_server(lab: Lab) -> None:
     vm = lab.esxi.vms[1]
     url = f"{lab.base}/vms/1/guest-tools"
     vm["guest"] = "debian12_64Guest"
     found = lab.http.get(url).json()
-    assert (found["family"], found["agent"], found["inserted"]) == ("linux", False, False)
+    assert (found["family"], found["agent"], found["inserted"]) == ("linux", True, False)
     assert "open-vm-tools" in found["linux_command"]
     assert lab.http.post(url, json={"family": "windows"}).status_code == 200
     assert "MountToolsInstaller" in lab.esxi.calls

@@ -412,7 +412,7 @@
       "login_needed": "ESXi asks for an account of the guest system.",
       "login_failed": "The guest system refused this user name or password.",
       "login_denied": "This account of the guest system has no right to do this.",
-      "no_session": "This account has no session open on the screen of the virtual machine: sign in there first.",
+      "no_session": "This account has no session open on the screen of the virtual machine, or it is locked: sign in there first.",
       "no_clipboard": "The system of the virtual machine lacks the program that reads its clipboard: install wl-clipboard (Wayland) or xclip (X11).",
       "no_text": "There is no text on the clipboard of the virtual machine.",
       "text_too_long": "This text is too long (1 MB at most): send it as a file.",

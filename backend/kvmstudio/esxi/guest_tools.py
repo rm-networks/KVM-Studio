@@ -20,18 +20,19 @@ _LINUX = ("linux", "debian", "ubuntu", "rhel", "centos", "fedora", "sles", "suse
 
 
 def _read(client: EsxiClient, vm: RemoteVm) -> tuple[str, bool, bool, str]:
-    """Its system as set, if its tools run, if the CD of the server is in, its kind as told."""
+    """Its system as set, if its tools answer, if the CD of the server is in, its kind as told."""
     names = (
         "config.guestId",
-        "guest.toolsRunningStatus",
+        # Later than its tools running: Windows takes a while.
+        "guest.guestOperationsReady",
         "runtime.toolsInstallerMounted",
         "guest.guestFamily",
     )
     found = client.get(vm_ref(vm), *names)
-    system, running, mounted, told = (
+    system, ready, mounted, told = (
         found[name].text or "" if name in found else "" for name in names
     )
-    return system.lower(), running == "guestToolsRunning", mounted == "true", told
+    return system.lower(), ready == "true", mounted == "true", told
 
 
 def responds(client: EsxiClient, vm: RemoteVm) -> bool:
@@ -39,7 +40,7 @@ def responds(client: EsxiClient, vm: RemoteVm) -> bool:
 
 
 def state(client: EsxiClient, vm: RemoteVm) -> GuestToolsState:
-    system, running, mounted, told = _read(client, vm)
+    system, ready, mounted, told = _read(client, vm)
     family: GuestFamily | None = None
     if system.startswith("win") or told == "windowsGuest":
         family = "windows"
@@ -48,7 +49,7 @@ def state(client: EsxiClient, vm: RemoteVm) -> GuestToolsState:
     return GuestToolsState(
         active=vm.state == "running",
         family=family,
-        agent=running,
+        agent=ready,
         inserted=mounted,
         virtio_win=None,
         virtio_state="ok",  # nothing to add to the CD

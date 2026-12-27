@@ -412,7 +412,7 @@
       "login_needed": "ESXi demande un compte du système invité.",
       "login_failed": "Le système invité a refusé ce nom d'utilisateur ou ce mot de passe.",
       "login_denied": "Ce compte du système invité n'a pas le droit de faire cela.",
-      "no_session": "Ce compte n'a pas de session ouverte à l'écran de la machine virtuelle : ouvrez-la d'abord.",
+      "no_session": "Ce compte n'a pas de session ouverte à l'écran de la machine virtuelle, ou elle est verrouillée : ouvrez-la d'abord.",
       "no_clipboard": "Il manque au système de la machine virtuelle le programme qui lit son presse-papiers : installez wl-clipboard (Wayland) ou xclip (X11).",
       "no_text": "Il n'y a pas de texte dans le presse-papiers de la machine virtuelle.",
       "text_too_long": "Ce texte est trop long (1 Mo au plus) : envoyez-le dans un fichier.",
