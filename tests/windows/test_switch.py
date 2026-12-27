@@ -167,6 +167,19 @@ def test_the_gateway_leaves_two_vms_alone(folder: Path) -> None:
         switch.stop()
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="corrected in the QEMU of the Windows version")
+def test_a_host_only_network_does_not_refuse_what_its_vms_say(folder: Path) -> None:
+    switch = start(folder, "alone", uplink(isolated=True))
+    try:
+        switch.plug(A)
+        switch.plug(B)
+        a, b = Cable(folder, A), Cable(folder, B)
+        assert a.reaches(b, tcp_syn(a, b, NET[130].packed, NET[131].packed, 445))
+        assert a.hears_nothing()
+    finally:
+        switch.stop()
+
+
 def test_a_card_is_plugged_while_another_vm_talks(folder: Path, nat: Switch) -> None:
     nat.plug(A)
     a = Cable(folder, A)

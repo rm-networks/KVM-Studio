@@ -32,8 +32,9 @@ Better:
 
 Fixed:
 
-- On Windows, two VMs of the same NAT network answered each other's ping, but their connections
-  (file sharing, remote desktop, web...) could be cut at once.
+- On Windows, two VMs of the same network answered each other's ping, but their connections (file
+  sharing, remote desktop, web...) were cut at once: always on a host-only network, often on a
+  NAT one.
 - On Fedora, Launch in Discover after an update opened the uninstall assistant instead of
   KVM Studio.
 - On Windows, a SCSI disk could not be added to a running VM once its last one had been

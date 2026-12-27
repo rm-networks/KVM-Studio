@@ -35,7 +35,7 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Removable Devices on Windows 11 without UsbDk, then with it | the menu proposes to install it; once installed, the devices are there without a restart |
 | USB disk given to a Linux VM on Windows 10, with UsbDk 1.0.22 | the VM reads it and writes a file on it; given back, Windows reads that file. With a file of the disk open in Windows, it is refused with the reason. No snapshot of a running VM as long as it has the disk |
 | Snapshot of a running VM on that Windows 10, with a very slow disk | @SLOW@ |
-| Two Linux VMs on the NAT network of Windows 11, with iperf3 | cut at once with the QEMU of 1.3.0, as on the CI: the gateway opened their connection a second time, from the computer. Corrected in our QEMU: four transfers out of four |
+| Two Linux VMs on the NAT and host-only networks of Windows 11, with iperf3 | cut at once with the QEMU of 1.3.0, as on the CI: the gateway answered too, in place of the other VM. Corrected in our QEMU: every transfer goes to its end on both networks |
 | Setup of 1.3.1 over the published 1.3.0, on Windows 11 | the VM, its snapshot and its settings are still there |
 | Images made for other software: an `.ova` for VMware, a `.vdi` and a `.vmdk` of MikroTik CHR 7.25.3 | imported, started, each gets an address |
 | Upgrade of the .deb from 1.3.0 on Ubuntu 26.04.1 | works; a VM and its snapshot are still there |
