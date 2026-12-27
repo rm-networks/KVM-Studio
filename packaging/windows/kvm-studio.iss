@@ -218,6 +218,8 @@ function FindWindowEx(Parent, After, ClassName: HWND; Title: String): HWND;
   external 'FindWindowExW@user32.dll stdcall';
 function GetClassName(Wnd: HWND; Name: String; Size: Integer): Integer;
   external 'GetClassNameW@user32.dll stdcall';
+function SetForegroundWindow(Wnd: HWND): BOOL;
+  external 'SetForegroundWindow@user32.dll stdcall';
 
 // As its own close button does. A folder of that name is a window with the same title.
 function AskToClose: Boolean;
@@ -230,8 +232,11 @@ begin
   while Wnd <> 0 do begin
     Name := StringOfChar(' ', 64);
     SetLength(Name, GetClassName(Wnd, Name, 64));
-    if Pos('Qt', Name) = 1 then
+    if Pos('Qt', Name) = 1 then begin
       Result := PostMessage(Wnd, 16 {WM_CLOSE}, 0, 0) or Result;
+      // It may have a question, which this window would hide.
+      SetForegroundWindow(Wnd);
+    end;
     Wnd := FindWindowEx(0, Wnd, 0, '{#AppName}');
   end;
 end;
@@ -244,14 +249,20 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Tries: Integer;
+  Asked: Boolean;
 begin
   // It may ask about the virtual machines that run, then takes a moment to end.
-  if StillRunning and AskToClose then
-    for Tries := 1 to 240 do begin
-      if not StillRunning then
-        Break;
-      Sleep(250);
-    end;
+  // Just started, it has no window yet.
+  Asked := False;
+  for Tries := 1 to 240 do begin
+    if not StillRunning then
+      Break;
+    if not Asked then
+      Asked := AskToClose;
+    if not Asked and (Tries > 40) then
+      Break;
+    Sleep(250);
+  end;
   if StillRunning then
     Result := FmtMessage(CustomMessage('StillRunning'), ['{#AppName}'])
   else
