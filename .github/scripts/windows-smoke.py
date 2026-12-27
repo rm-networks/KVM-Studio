@@ -218,7 +218,10 @@ def virtual_machine(server: Server, folder: Path) -> None:
             raise SystemExit("no display")
     said = guest.run("ip link set eth0 up; udhcpc -n -i eth0; wget -qO- http://example.com")
     print(said)
-    if "192.168.108." not in said or "Example Domain" not in said:
+    # The first network free on this computer: not always the same.
+    nat = next(n for n in server.ask("GET", "/networks") if n["name"] == "kvmnet8")
+    lease = nat["subnet"].rpartition(".")[0] + "."
+    if f"lease of {lease}" not in said or "Example Domain" not in said:
         raise SystemExit("no network in the guest")
     said = guest.run("ls /sys/firmware/acpi/tables; nproc")
     print(said, guest.run("cat /sys/devices/system/cpu/cpu0/topology/thread_siblings_list"))

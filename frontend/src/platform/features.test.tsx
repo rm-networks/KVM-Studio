@@ -11,11 +11,11 @@ import { type Features, features, setFeatures } from "./features";
 const linux = features();
 const windows: Features = {
   engine: "qemu",
-  usb: false,
+  usb: true,
   pci: false,
   shared_folders: false,
   suspend: false,
-  snapshots_with_memory: false,
+  snapshots_with_memory: true,
   network_addressing: false,
   bridged_network: false,
   routed_network: false,
@@ -39,7 +39,7 @@ describe("on Windows", () => {
     expect(i18n.t("firstRun.check.kvm.fail")).toBe("KVM n'est pas disponible"); // the others stay
   });
 
-  it("asks to power the VM off, without offering its memory", async () => {
+  it("says that a running VM stands still while its memory is saved", async () => {
     const body = { running: true, raw_disks: [], raw_nvram: false, tpm: false };
     vi.stubGlobal("fetch", () => Promise.resolve(Response.json(body)));
     render(
@@ -50,10 +50,10 @@ describe("on Windows", () => {
         onClose={vi.fn()}
       />,
     );
-    expect(await screen.findByText(/éteignez-la pour prendre un instantané/)).toBeTruthy();
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(await screen.findByText(/elle s'arrête le temps d'enregistrer/)).toBeTruthy();
+    expect(screen.getByRole("checkbox")).toHaveProperty("checked", true);
     const take = screen.getByRole("button", { name: "Prendre l'instantané" });
-    expect(take).toHaveProperty("disabled", true);
+    expect(take).toHaveProperty("disabled", false);
   });
 
   it("shows the address of the host on a network, and a NAT keeps its DHCP", async () => {
