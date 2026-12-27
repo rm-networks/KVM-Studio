@@ -31,7 +31,7 @@ Oct 22, 2026 · @Romain
 - No hypervisor of its own: libvirt and QEMU on Linux, QEMU on Windows (since 1.1.8).
 - No macOS host.
 - No exposure on the Internet.
-- No copy and paste of files or images (text only).
+- No copy and paste of files or images between a VM and the host (text only).
 
 ## 2. Principles and constraints
 
@@ -300,7 +300,7 @@ The library folders are real folders on disk: what the user sees in the tree mat
 ### 6.8 Virtual networks
 
 - **F-70** Virtual network editor: Name / Type / External connection / Host connection / DHCP / Subnet table; Add, Remove, Rename buttons; panel of the selected network (type, host adapter, DHCP and its settings, IP and mask); Restore Defaults, Import, Export.
-- **F-71** Networks created at first run: kvmnet1 (Host-only, DHCP) and kvmnet8 (NAT, DHCP), on subnets that do not overlap the LAN. kvmnet0 is the default name of the first bridged network.
+- **F-71** Networks created at first run: kvmnet0 (Bridged, since 1.2.9, on the wired card in use), kvmnet1 (Host-only, DHCP) and kvmnet8 (NAT, DHCP), the last two on subnets that do not overlap the LAN. The network of the computer is never touched. With Wi-Fi only, no kvmnet0 is made and the assistant says why.
 - **F-72** Host-only: isolated network, "Connect a host virtual adapter" box (the host has an IP on this network or not), optional DHCP. The host address can be anywhere in the subnet (the DHCP range moves off it); DHCP Settings choose the gateway DHCP announces (none, which is libvirt's default, the host, or another address such as a firewall VM); KVM Studio reserves no DHCP address. Changes that restart the network list the running VMs that use it and ask before stopping and starting them again (details in NETWORKING.md).
 - **F-73** NAT: outside access through the host IP, DHCP, NAT settings (gateway, TCP/UDP port forwarding) handled in an nftables table of KVM Studio's own. NAT Settings > Port Forwarding as in Workstation (Host port, Type, VM IP address, VM port, Description; Add, Remove, Properties): the administrator writes the VM address, KVM Studio neither looks it up nor reserves it; the host address is 127.0.0.1 by default and can be any address, 0.0.0.0 included, without a confirmation; a host port already in use is only mentioned. The helper checks protocol, ports, addresses and that the VM address is in the network's subnet read from libvirt (details in NETWORKING.md, with the limit of libvirt's own rules for connections from other machines).
 - **F-74** Transparent Bridged (V2): small transparent router with proxy ARP + DHCP relay, for Wi-Fi, without touching the user's connection. To prototype before committing (boxes refusing the DHCP relay, corporate networks with port security).
@@ -359,6 +359,7 @@ The library folders are real folders on disk: what the user sees in the tree mat
 Owner only, like everything that concerns other computers.
 
 - **F-110** File > Connect to Server… signs in to a Proxmox VE server (user and password with an optional TOTP code, or an API token). A certificate that no known authority signed is shown by its SHA-256 fingerprint before anything is sent, then remembered; another certificate later is refused and told. The address, the user, the certificate and the SSH key are saved; passwords and token secrets never are, they are asked at each connection.
+- **F-138** Files to a server (1.2.9, owner only): dropped on its tab or its name in the library, pasted, or chosen; the storage is asked first. Disc and disk images and container templates on Proxmox VE, any file on ESXi (folder `ISO` of the datastore). Nothing is replaced.
 - **F-111** The servers and their VMs are listed in the library under this computer. A server has a page: load, storages, networks (Proxmox VE's own two steps: write, then apply), disc images, latest tasks, shell, restart and shutdown. A remote VM has a tab like a local one: power actions with pause and suspend, settings (devices added, changed and removed, options, boot order), snapshots, clone, template, delete, and its console with copy and paste of text (Proxmox VE's VNC clipboard, with `spice-vdagent` in the guest). Since 1.2.6, a server has a display name, its VMs show their tags and a padlock while a task holds them, a full clone asks for the number, storage and pool, and the tasks show their progress.
 - **F-112** New VM on a server: system, ISO image, memory, cores, disk, storage, bridge, UEFI, Secure Boot and TPM; under Advanced, the VM number, pool, CPU type, machine, display, bus, card, VLAN, tags and notes.
 - **F-113** Copy a VM to a server: disks and UEFI variables are uploaded through the API to a storage with the content type Import (Proxmox VE 8.4 or later), imported, then the uploads are removed.
@@ -447,7 +448,8 @@ Advised order in the MVP: foundation → UTF-8 copy and paste prototype → list
 - Exclusive window and web modes; LAN sharing in V1 with a single guest account, self-signed HTTPS; several accounts since 1.2.2.
 - Guest: full VM management, no access to the host settings, confined paths.
 - Text copy and paste only, through qemu-vdagent; guest tools from a small CD started by the user, and Easy Install (answer files).
-- NAT and Host-only networks (kvmnet1, kvmnet8); Bridged on wired cards since 1.1.9, on Windows since 1.2.2.
+- NAT and Host-only networks (kvmnet1, kvmnet8); Bridged on wired cards since 1.1.9, on Windows since 1.2.2, created by default (kvmnet0) since 1.2.9.
+- Secure Boot and TPM on Windows since 1.2.9, with a QEMU built by the project from the official sources: the builds others publish have no TPM.
 - No Docker; interfaces hidden in NetworkManager.
 - MIT license; code and commits in English, English interface with French.
 - V1 target Ubuntu: 26.04 LTS.

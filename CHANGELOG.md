@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.2.9 (2026-12-27)
+
+Windows 11 as it should be on a Windows computer, files dropped on the servers, a bridged
+network from the first start, and a finishing pass over the interface.
+
+New:
+
+- TPM 2.0 and Secure Boot on Windows, for new VMs and for those already there. Snapshots,
+  clones and backups keep both.
+- Files dropped or pasted on a Proxmox VE or ESXi server: disc images, disk images, container
+  templates, and any file on ESXi.
+- A bridged network by default, with the NAT and host-only ones. It never cuts the network of
+  the computer. On Wi-Fi, where a bridge cannot work, KVM Studio says so and offers NAT.
+- Cores and threads per core, told apart in the settings, the assistant and the servers.
+- The address this computer has on a virtual network can be chosen on Windows too.
+
+Better:
+
+- The Network Lab Designer is a tab. Each cable goes from a port to a port, and the warnings
+  about DHCP share one line.
+- The status bar follows the connection of the active tab.
+- Drop-down lists look like the other fields.
+- Breeze icons, and one main button in each view.
+- Labels in the usual words of desktop virtualization. "CPU" everywhere.
+
+Fixed:
+
+- Escape on an open list closed the whole dialog.
+
 ## 1.2.8 (2026-12-25)
 
 Whole networks drawn and shared, scripts for many machines at once, plugins, and errors that

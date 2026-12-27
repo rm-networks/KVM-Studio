@@ -170,6 +170,12 @@ Network Lab Designer with VLANs and routed networks (F-135), lab library (F-136)
 manager (F-133), plugins (F-134), diagnostics and errors that say what to do (F-131), updates
 (F-132), tutorials (F-137), a Flatpak, and the MIT licence.
 
+## 1.2.9: done
+
+TPM 2.0 and Secure Boot on Windows, a bridged network by default (F-71), cores and threads,
+files dropped on the servers (F-138), the designer in a tab, Breeze icons, and a finishing pass
+over the interface.
+
 ## Next
 
 A signed installer for Windows. Without a certificate, SmartScreen warns.

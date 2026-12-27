@@ -1,6 +1,6 @@
 # Limitations
 
-What KVM Studio 1.2.7 does not do, or only in part. The differences of the Windows
+What KVM Studio 1.2.9 does not do, or only in part. The differences of the Windows
 version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 
 ## Virtual machines
@@ -20,6 +20,10 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
   back linked clones.
 - With a QEMU older than 10.1 (Debian 13), a running VM that has copy and paste takes no
   snapshot, automatic ones included, and is not suspended: QEMU refuses.
+- On Windows, threads per core are given to a VM on computers with an Intel CPU. With an
+  AMD CPU it was not tried.
+- On Windows, a VM with Secure Boot or a TPM made by KVM Studio 1.2.8 or older stays as it
+  was: turn them on in its settings while it is off.
 - On Windows, neither USB nor PCI devices of the computer are passed to a VM.
 - A PCI device needs an IOMMU (VT-d, AMD-Vi). Devices the CPU does not isolate
   from each other go together, and a group this computer uses is refused. The graphics
@@ -47,7 +51,7 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 
 ## Networks
 
-- No bridged network over Wi-Fi. On Windows, bridged networks need Npcap.
+- No bridged network over Wi-Fi: use NAT there. On Windows, bridged networks need Npcap.
 - A VM and its computer do not reach each other through a bridged network.
 - VLANs need Linux and libvirt 11.0 or later (Debian 13, Ubuntu 26.04 and Fedora have it,
   Ubuntu 24.04 has not). On a network with VLANs, a card can only send with its own address: no nested
@@ -66,6 +70,9 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 
 ## Servers
 
+- Files dropped or pasted go to a server only from the window of KVM Studio, not from a
+  browser, and folders are not taken. Proxmox VE takes disc images, disk images and
+  container templates only: its API has no place for other files.
 - ESXi under the free licence refuses every change. vCenter is not supported.
 - Copying a VM from Proxmox VE takes `root@pam` and a Linux computer.
 - A running VM moves between the nodes of one Proxmox VE cluster only. No copy of a running
@@ -84,6 +91,11 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 - An account kept to some VMs neither creates, clones nor deletes any, and has one role for
   all of them.
 - The certificate is self-signed: compare its fingerprint.
+
+## Interface
+
+- Drop-down lists open in the style of KVM Studio when the browser engine is Chromium 135 or
+  later. With an older one (Debian 13, Firefox), they work the same but open in its own style.
 
 ## Packages
 

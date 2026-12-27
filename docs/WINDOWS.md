@@ -48,7 +48,7 @@ use.
 | USB devices of the host | Not available. |
 | PCI devices, shared folders | Not available. |
 | Bridged networks | With Npcap, see below. |
-| Other networks | NAT and host-only, with DHCP and port forwarding. The addresses of the gateway and of the host are not chosen, and no network card is added to Windows. |
+| Other networks | NAT and host-only, with DHCP and port forwarding. No network card is added to Windows. |
 | Host-only networks | Between VMs only: Windows itself is not on them. |
 | Proxmox VE | Copying a VM from a Proxmox VE server, to this computer or to another server, is not available. The rest works, copies from ESXi and from another KVM Studio included. |
 | Automatic snapshots | Not available: they hold the memory of a running VM. |
@@ -58,12 +58,20 @@ VMs keep running when KVM Studio closes. Signing out of Windows or shutting it
 down cuts them like a power failure: shut them down first. A VM set to start
 automatically starts when you sign in, not when the computer starts.
 
+## TPM and Secure Boot
+
+A VM made for Windows 11 has both, like on Linux; Settings > Options > Firmware and boot
+changes them while the VM is off. The TPM is emulated inside QEMU: no TPM of this computer
+is used. Its state is one file next to the disks, `<name>_TPM.bin`, which protects the
+BitLocker key of the guest: keep it with them, and as private as they are.
+
 ## Networks
 
 A network is a QEMU process that joins the cards of its VMs. On a NAT network,
 that process also gives them addresses and reaches the outside in your name:
 
-- the first address of the network is the gateway and the DNS server;
+- the host IP address of the network is the gateway and the DNS server. It is the first
+  of the subnet unless you choose another in the Virtual Network Editor;
 - through the gateway, a VM reaches the services listening on this computer,
   including those on 127.0.0.1. Put a VM you do not trust on a host-only
   network;
@@ -80,7 +88,8 @@ Microsoft, which KVM Studio neither ships nor installs.
 
 1. Install Npcap with its default options. "Restrict Npcap driver's access to
    Administrators only" has to stay unticked.
-2. In the Virtual Network Editor, Add Bridged asks for a wired card.
+2. In the Virtual Network Editor, Add Bridged asks for a wired card. With Npcap there
+   before the first start of KVM Studio, the assistant makes `kvmnet0` by itself.
 
 The card keeps its address and its settings, and no bridge is made in Windows: removing
 the network or KVM Studio leaves nothing to put back. As on Linux, a VM and this

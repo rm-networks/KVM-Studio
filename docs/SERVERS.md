@@ -14,7 +14,7 @@ this computer. Each has its own connector and shows only what it can do.
 | Copy a VM from it | yes, from Linux, as `root@pam` | yes | yes |
 | Copy a VM to it | yes (8.4 or later) | yes, with a paid licence | yes |
 | Networks | bridges, bonds, VLAN | port groups, isolated switches | list only |
-| Disc images | send, download by address, delete | send, delete | those of its libraries |
+| Files | send (disc and disk images, container templates), download by address, delete | send any file, delete | its ISO libraries |
 | Tasks and log | tasks, system journal | tasks, events | no |
 | Shell | yes | no | no |
 | Pools, users, permissions | yes | no | no |
@@ -22,6 +22,20 @@ this computer. Each has its own connector and shows only what it can do.
 
 A server goes by its address, or by the display name given when connecting or with
 Rename in its menu. The Tasks tab shows what runs on it, with its progress.
+
+## Sending files
+
+Drop files on the tab of a server or on its name in the library, or copy them in the file
+manager and paste them there (Ctrl+V). The Files tab has a button too. A dialog lists the
+files and asks for the storage; each one is then a task that can be cancelled.
+
+- Proxmox VE sorts them by kind: ISO and IMG, disk images (OVA, QCOW2, RAW, VMDK) and
+  container templates (TAR). A storage takes a kind only when its content types say so on
+  the server.
+- ESXi takes any file, in the `ISO` folder of the datastore. Letters its file system refuses
+  become `_`.
+- A file of the same name is never replaced. A cancelled file leaves nothing on the server.
+- Delete in that tab only reaches disc images and what was sent: never the disk of a VM.
 
 ## Signing in
 

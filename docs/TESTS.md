@@ -1,4 +1,4 @@
-# Tests of 1.2.8
+# Tests of 1.2.9
 
 What was tested, how, and what was not. Two kinds of tests are told apart:
 
@@ -16,10 +16,24 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | ESXi | 9.0.0, one host |
 | Windows 10 | with Npcap 1.90, and as a guest |
 | Windows 11 | 25H2, as a computer with KVM Studio |
-| Ubuntu 26.04.1 | new server installation, as a computer with KVM Studio |
+| Ubuntu 26.04.1 | server, libvirt 12.0, QEMU 10.2, as a computer with KVM Studio |
 | Windows Server 2025 | the machine of the CI |
 | Guests | Debian 13.7, Debian 13 with Plasma, Fedora Server 44, Ubuntu Server 26.04.1, Windows 11 24H2 and Windows Server 2025 (evaluation) |
 | Two computers with KVM Studio | Debian 13, system libvirt with AppArmor, as VMs of the Proxmox VE server |
+
+## Real tests of 1.2.9
+
+| Test | Result |
+| --- | --- |
+| Windows 11 with the QEMU built by the project: a VM with Secure Boot and TPM made, started, stopped, started again | the TPM and the UEFI variables are written, and kept from one start to the next. Snapshots, clones, backups and the networks of the Windows version tried there too. In emulation: this computer is itself a VM without its own virtualization |
+| The same on the Windows of the CI, with its hypervisor on: a Linux VM with UEFI, a TPM, 2 cores of 2 threads; then a VM with Secure Boot | a first run found that no VM with a TPM started there: fixed in our QEMU. The TPM now answers a command sent from the guest, the guest sees the threads two by two, and the firmware of Secure Boot starts |
+| Default networks on Ubuntu 26.04.1 | kvmnet0 made on its wired card, kvmnet1 and kvmnet8 beside it; asked a second time, nothing changes. Its address and route are the same afterwards, and no connection to another machine was lost: 135 out of 135 while the networks were made, 818 out of 818 while a VM used the bridge |
+| VM started on kvmnet0 | gets an address from the real DHCP server of the network |
+| VM with 2 cores of 2 threads, Ubuntu 26.04.1 | libvirt and QEMU get them so |
+| Address of the host on a NAT network moved from .1 to .254 | the bridge has it at once |
+| ISO, QCOW2 and container template sent to Proxmox VE 9.3.1; the same and a text file with accents, a space and brackets in its name to ESXi 9.0.0 | all there, with the right size and kind, then deleted. A storage that does not take a kind, and a text file for Proxmox VE, are refused with the reason |
+| Upgrade of the .deb from 1.2.8 to 1.2.9 | works |
+| Every window and tab, light and dark | looked at in captures, with one main button at most in each |
 
 ## Real tests of 1.2.8
 
@@ -172,6 +186,11 @@ hardware. No graphics card was given to a VM.
 
 ## Not tested for real
 
+- In 1.2.9: Windows 11 installed with the new TPM of the Windows version, and BitLocker in it.
+  Threads per core on a Windows computer with an AMD CPU. A
+  computer that only has Wi-Fi: only in the automatic tests. Files dropped with a real mouse
+  from a file manager onto a server: the sending was tried, the drop only in the automatic
+  tests. The drop-down lists on Debian 13.
 - In 1.2.8: the labs "Active Directory", "Security operations centre" and "Company network
   with a firewall" were imported, not built with their systems. VLANs on another
   libvirt than 12.6. The drawing of the designer and the scripts on a Windows computer: only
@@ -216,9 +235,11 @@ hardware. No graphics card was given to a VM.
 | Taking up a cut copy | better | a disk on its way to ESXi starts again |
 | Import of OVA, OVF and disks | new | |
 | Export: OVA, OVF, disks alone | better | |
-| Virtual hardware | there | |
+| Virtual hardware, cores and threads | better | |
+| TPM and Secure Boot on Windows | new | |
+| Files sent to servers | better | Proxmox VE only takes images and templates |
 | Snapshots: tree, names, sizes, lost, automatic | better | |
-| Bridged on Linux | there | no Wi-Fi |
+| Bridged on Linux | better | no Wi-Fi: NAT there |
 | Bridged on Windows | new | needs Npcap; no Wi-Fi |
 | Network editor, reservations, VLANs, routed networks | better | VLANs and routed networks on Linux only |
 | Network diagram and designer | better | |

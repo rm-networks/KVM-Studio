@@ -61,6 +61,7 @@ runs QEMU with the hypervisor of Windows. On both, they keep running when KVM St
 
 **Virtual machines**
 
+- TPM 2.0 and Secure Boot, on Linux and on Windows.
 - Library with folders and tabs; assistant with profiles for Windows 11, Windows 10, Windows
   Server, Linux, firewalls with several network cards, and nested hypervisors.
 - Easy Install: Windows 11, Windows Server, Ubuntu Server, Debian and Fedora Server install
@@ -74,13 +75,14 @@ runs QEMU with the hypervisor of Windows. On both, they keep running when KVM St
 
 **Networks**
 
-- NAT, host-only, isolated, routed and bridged; 802.1Q VLANs and trunks; DHCP with
-  reservations; port forwarding; a diagnosis in plain words.
+- NAT, host-only and bridged from the first start; isolated and routed ones; 802.1Q VLANs
+  and trunks; DHCP with reservations; port forwarding; a diagnosis in plain words.
 - Labs drawn, checked, started and stopped together, exported and imported.
 
 **Servers and people**
 
-- Proxmox VE and ESXi: consoles, settings, new virtual machines, snapshots, networks, images.
+- Proxmox VE and ESXi: consoles, settings, new virtual machines, snapshots, networks,
+  files dropped on the server.
 - The KVM Studio of a colleague, over HTTPS, in the same library.
 - Accounts for other people, kept to the machines you choose, or to looking only.
 

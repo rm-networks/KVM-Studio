@@ -25,16 +25,20 @@ renamed and deleted here, but their settings are changed in virt-manager.
 ## Names
 
 KVM Studio names its bridges `kvmnetN` (1 to 99). `kvmnet0` is the
-name given to the first bridged network, which has no bridge of its own. The libvirt network name can differ from the bridge (for example
-`LAN-1` on bridge `kvmnet4`). Renaming a network updates the VMs using it; it is
-refused while a running VM is connected to it.
+name given to the first bridged network, which has no bridge of its own. The
+libvirt network name can differ from the bridge (for example `LAN-1` on bridge
+`kvmnet4`). Renaming a network updates the VMs using it; it is refused while a
+running VM is connected to it.
 
 Default networks, created at first run or by "Restore Defaults":
 
+- `kvmnet0`: Bridged, on the wired card in use (the one with the default route
+  first). Where a bridged network exists already, none is added, and "Restore
+  Defaults" leaves it on its card;
 - `kvmnet1`: Host-only with DHCP;
 - `kvmnet8`: NAT with DHCP.
 
-Their subnets are chosen so as not to overlap the local network or the other
+The subnets of the last two are chosen so as not to overlap the local network or the other
 libvirt networks (192.168.101.0/24 and 192.168.108.0/24 when free).
 
 ## Bridged
@@ -49,8 +53,14 @@ addresses from the local network, and other computers reach them directly.
 - A VM and this computer do not reach each other through a bridged network:
   that is how macvtap works. Add a second card on a host-only network when they
   must.
-- Wi-Fi cards are not offered: access points refuse the addresses of VMs. A
-  switch that accepts one address per port refuses them too.
+- The network of the computer is never cut, neither when a bridged network is
+  made nor when it is removed: no bridge is built, and the card is not touched.
+- **On Wi-Fi**, no bridged network is made, and the first-run assistant and the
+  editor say why. An access point only answers the card that signed in to it: the
+  VMs would get no address. Use the NAT network, with port forwarding for what other
+  computers must reach, or plug in a cable or a USB network adapter and use Add
+  Bridged.
+- A switch that accepts one address per port refuses the VMs too.
 - A running VM moves to or from a bridged network at its next start.
 
 On Windows, the same button needs Npcap: see
@@ -97,12 +107,15 @@ bridged VMs, or a CARP address with a virtual MAC. Leave VLANs off for them.
 
 Tools > Network Lab Designer draws the networks and the VMs of a folder, or all of them.
 
-- Drag a type of network onto the drawing to create it. Drag from the dot of a VM to a
-  network to give it a card there.
-- Click a box or a cable: its settings are on the right. A dashed cable is unplugged.
+It opens in a tab, next to those of the VMs, and stays there while you use them.
+
+- Drag a type of network onto the drawing to create it. Drag from the port of a VM to a
+  network to give it a network adapter there.
+- Each cable goes from a port of the VM to a port of the network. Click a box or a cable:
+  its settings are on the right. A dashed cable is unplugged.
 - Under the drawing, what does not hold together: subnets that overlap, two machines with
   the same address, a reservation outside the subnet, a VLAN with a single card, a network
-  that is off, a VM without a card.
+  that is off, a VM without a card. The networks without DHCP share one line.
 - Start Lab and Shut Down Lab take the VMs of the folder in their
   [start order](GUIDES.md#a-lab-that-starts-in-order), and start the networks first.
 - Export writes the networks, the description of the VMs, the VLANs, the reservations and
