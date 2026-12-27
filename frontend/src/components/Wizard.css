@@ -12,9 +12,8 @@
   position: fixed;
   /* Above its backdrop (Dialog.css), or the backdrop catches every click. */
   z-index: 45;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+  inset: 0;
+  margin: auto;
   height: min(560px, calc(100vh - 32px));
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);

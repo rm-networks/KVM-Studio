@@ -8,9 +8,10 @@
 .dialog {
   position: fixed;
   z-index: 45;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+  /* Centred by its margins, and moved by useDragMove. */
+  inset: 0;
+  margin: auto;
+  height: fit-content;
   display: flex;
   flex-direction: column;
   max-height: calc(100vh - 32px);

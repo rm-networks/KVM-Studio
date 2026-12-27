@@ -46,8 +46,11 @@ export function useDragMove(open = true): {
     bar.addEventListener("pointercancel", end);
   };
 
+  // No transform: the engine of the window opens the drop-down lists of a
+  // transformed box where that box would be without it.
+  const { x, y } = offset;
   return {
-    style: { transform: `translate(calc(-50% + ${offset.x}px), calc(-50% + ${offset.y}px))` },
+    style: { inset: `${y}px ${-x}px ${-y}px ${x}px` },
     onPointerDown,
   };
 }
