@@ -173,11 +173,14 @@ def memory_snapshots(server: Server, uuid: str, guest: Guest) -> None:
         said = guest.run(
             "cat /tmp/mark; head -c 10 /dev/vda; a=$(wc -l < /tmp/times); sleep 5;"
             " echo; echo more $(($(wc -l < /tmp/times) - a)); nproc;"
-            " for c in 0 1 2 3; do taskset $((1 << c)) echo cpu$c; done;"
+            " grep ^cpu[0-9] /proc/stat > /tmp/before; for c in 0 1 2 3; do"
+            " timeout 3 sh -c 'while :; do :; done' & done; sleep 4;"
+            " grep ^cpu[0-9] /proc/stat | cat /tmp/before - |"
+            " awk '$1 in t && $2 > t[$1] + 30 {print $1, \"works\"} {t[$1] = $2}';"
             " wget -qO- http://example.com; dmesg | tail -5"
         )
         print(said)
-        for wanted in ("kept", "first-text", "cpu3", "Example Domain"):
+        for wanted in ("kept", "first-text", "cpu0 works", "cpu3 works", "Example Domain"):
             if wanted not in said:
                 raise SystemExit(f"after going back to its memory, the guest has no {wanted}")
         if not any(f"more {n}" in said for n in (4, 5, 6)):
