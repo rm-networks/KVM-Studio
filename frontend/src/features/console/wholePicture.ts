@@ -11,7 +11,7 @@ interface Internals {
   _sock: unknown;
   _fbWidth: number;
   _fbHeight: number;
-  _display: { flip(): void };
+  _display: { flip(fromQueue?: boolean): void };
 }
 interface Messages {
   fbUpdateRequest(
@@ -40,8 +40,9 @@ export function repairAfterMovement(rfb: RFB, shared: () => boolean): () => void
     }
     updates = 0;
   };
-  display.flip = () => {
-    flip();
+  display.flip = (fromQueue) => {
+    // Without it, an update that waited for a picture would wait again, for ever.
+    flip(fromQueue);
     updates += 1;
     clearTimeout(timer);
     timer = setTimeout(quiet, QUIET_MS);

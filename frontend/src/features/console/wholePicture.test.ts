@@ -9,7 +9,7 @@ vi.mock("@novnc/novnc", () => ({ default: { messages: { fbUpdateRequest: ask } }
 const drawn = vi.fn();
 let shared = true;
 let stop: () => void;
-let display: { flip: () => void };
+let display: { flip: (fromQueue?: boolean) => void };
 
 function move(updates: number, every = 30): void {
   for (let i = 0; i < updates; i += 1) {
@@ -58,4 +58,10 @@ it("asks nothing once the console is closed", () => {
   stop();
   vi.advanceTimersByTime(5000);
   expect(ask).not.toHaveBeenCalled();
+});
+
+it("tells an update that waited from a new one", () => {
+  // Put back in the queue it comes from, it would hang the window.
+  display.flip(true);
+  expect(drawn).toHaveBeenCalledExactlyOnceWith(true);
 });
