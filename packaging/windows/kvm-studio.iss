@@ -209,9 +209,14 @@ begin
     end;
 end;
 
+function AppRunning: Boolean;
+begin
+  Result := Busy('python\pythonw.exe') or Busy('python\python.exe');
+end;
+
 function StillRunning: Boolean;
 begin
-  Result := Busy('qemu\qemu-system-x86_64.exe') or Busy('python\pythonw.exe') or Busy('python\python.exe');
+  Result := AppRunning or Busy('qemu\qemu-system-x86_64.exe');
 end;
 
 function FindWindowEx(Parent, After, ClassName: HWND; Title: String): HWND;
@@ -234,7 +239,6 @@ begin
     SetLength(Name, GetClassName(Wnd, Name, 64));
     if Pos('Qt', Name) = 1 then begin
       Result := PostMessage(Wnd, 16 {WM_CLOSE}, 0, 0) or Result;
-      // It may have a question, which this window would hide.
       SetForegroundWindow(Wnd);
     end;
     Wnd := FindWindowEx(0, Wnd, 0, '{#AppName}');
@@ -248,21 +252,32 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  Tries: Integer;
-  Asked: Boolean;
+  Tries, Alone: Integer;
+  Asked, Shown: Boolean;
 begin
-  // It may ask about the virtual machines that run, then takes a moment to end.
-  // Just started, it has no window yet.
+  // It may ask about the virtual machines that run, in a window this one would hide,
+  // then takes a moment to end. Just started, it has no window yet.
   Asked := False;
-  for Tries := 1 to 240 do begin
+  Alone := 0;
+  Shown := WizardForm.Visible;
+  // Two minutes: it gives the virtual machines one to shut down.
+  for Tries := 1 to 480 do begin
     if not StillRunning then
       Break;
-    if not Asked then
+    if not AppRunning then
+      // Left on their own, the virtual machines go on: only those being cut end by themselves.
+      Alone := Alone + 1
+    else if not Asked then begin
       Asked := AskToClose;
-    if not Asked and (Tries > 40) then
+      if Asked and Shown then
+        WizardForm.Hide;
+    end;
+    if (Alone > 20) or (not Asked and (Tries > 40)) then
       Break;
     Sleep(250);
   end;
+  if Shown then
+    WizardForm.Show;
   if StillRunning then
     Result := FmtMessage(CustomMessage('StillRunning'), ['{#AppName}'])
   else

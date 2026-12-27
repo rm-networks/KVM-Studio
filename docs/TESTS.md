@@ -36,6 +36,7 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Sign-in to Proxmox VE with the realm list | `root` with Linux PAM, and an account made for the test with Proxmox VE. The wrong realm is refused. `root@pam` typed whole still works |
 | KeePassXC with its browser extension, in Chromium | the login page is recognised and filled, and so are the sign-in windows. KeePassXC as Secret Service keeps and gives back the password of a server. Its Auto-Type fills the window of KVM Studio |
 | Snapshots, full and linked clones, export, import, backups of a VM on and off, restored; each disk compared with the original | identical every time. An archive cut or changed by one bit is refused, and nothing is left behind. An export and a clone cancelled leave nothing |
+| A small VM copied to Proxmox VE and back, to ESXi and back, with a snapshot taken and reverted there | the same disk after each round trip; nothing left on the servers once deleted |
 
 ## Real tests of 1.2.9
 
