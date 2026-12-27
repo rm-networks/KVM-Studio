@@ -476,8 +476,8 @@ QEMU refuses them under the hypervisor of Windows (WHPX), for two reasons
 running guest writes: the VM is stopped first, and QEMU still refuses when it is not. And QEMU
 does not read all the state of a virtual processor: the patch adds the memory types, the
 debug and Hyper-V registers, the interrupt controller as the hypervisor gives it, the
-message pages, the timers and the clock of the partition. A guest with a hypervisor of its
-own is refused.
+message pages, the timers, the clock of the partition, and the state of a hypervisor loaded in the
+guest, which Linux does at its start. A guest is refused while virtual machines run inside it.
 
 A memory only goes back to a VM that has every device where it was. A VM whose devices came or
 went while it ran therefore keeps, in its snapshot, the definition it was started with and the

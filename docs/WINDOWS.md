@@ -74,7 +74,8 @@ Its clock goes on from the moment of the snapshot when you go back to it.
 
 Such a snapshot goes with the hypervisor it was taken with. It cannot be opened once the
 hypervisor of Windows is turned off, nor on another computer; the snapshots of a VM that is
-off can. A guest that runs a hypervisor of its own is refused.
+off can. A guest is refused while virtual machines run inside it, which includes a Windows
+that protects itself with virtualization (Core isolation).
 
 ## USB devices
 

@@ -58,7 +58,7 @@ Rule of thumb for the memory: 2 GB for the computer, plus that of the VMs that r
 | MikroTik RouterOS CHR 7, imported | tested | expected | no |
 | Other 64-bit Linux | expected | expected | no |
 | OPNsense, pfSense, FreeBSD | expected: "Firewall" profile | expected | no |
-| Proxmox VE 9, ESXi 9 inside a VM | expected: "Nested" profile | no | no |
+| Proxmox VE 9, ESXi 9 inside a VM | expected: "Nested" profile | expected | no |
 | macOS | no | no | no |
 | Systems for ARM | no | no | no |
 

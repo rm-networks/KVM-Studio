@@ -179,7 +179,7 @@
 +bool whpx_snapshot_apply(WhpxSnapshot *s);
 --- a/target/i386/whpx/whpx-snapshot.c
 +++ b/target/i386/whpx/whpx-snapshot.c
-@@ -0,0 +1,289 @@
+@@ -0,0 +1,327 @@
 +/*
 + * What a snapshot of a running machine needs beyond the usual registers
 + *
@@ -263,28 +263,51 @@
 +    uint8_t page[ARRAY_SIZE(pages) * PAGE_ROOM];
 +    uint32_t apic_size;                         /* 0: QEMU has the APIC */
 +    uint8_t apic[APIC_ROOM];
++    uint32_t nested_size;                       /* 0: no hypervisor in it */
++    QEMU_ALIGNED(8) uint8_t nested[sizeof(WHV_X64_NESTED_STATE)];
 +    uint64_t time;                              /* of the partition, by 100 ns */
 +};
 +
-+static bool has_hypervisor_guest(CPUState *cpu)
++/*
++ * A guest with a hypervisor of its own, which a Linux loads at its start, is
++ * kept as long as no virtual machine runs in it.
++ */
++static bool nested_pre_save(WhpxSnapshot *s, Error **errp)
 +{
-+    g_autofree WHV_X64_NESTED_STATE *nested = NULL;
++    WHV_X64_NESTED_STATE *nested = (WHV_X64_NESTED_STATE *)s->nested;
++    WHV_PARTITION_PROPERTY property = {};
 +    UINT32 written = 0;
++    bool busy;
 +
-+    if (!whp_dispatch.WHvGetVirtualProcessorState) {
-+        return false;
-+    }
-+    nested = g_new0(WHV_X64_NESTED_STATE, 1);
-+    if (FAILED(whp_dispatch.WHvGetVirtualProcessorState(
-+            whpx_global.partition, cpu->cpu_index,
++    s->nested_size = 0;
++    if (!whp_dispatch.WHvGetVirtualProcessorState ||
++        FAILED(whp_dispatch.WHvGetPartitionProperty(
++            whpx_global.partition, WHvPartitionPropertyCodeNestedVirtualization,
++            &property, sizeof(property), NULL)) ||
++        !property.NestedVirtualization ||
++        FAILED(whp_dispatch.WHvGetVirtualProcessorState(
++            whpx_global.partition, s->cpu->cpu_index,
 +            WHvVirtualProcessorStateTypeNestedState,
-+            nested, sizeof(*nested), &written)) || !written) {
-+        return false;
++            nested, sizeof(s->nested), &written)) || !written) {
++        return true;
++    }
++    /* No hypervisor was loaded: hosts refuse an empty state. */
++    if (nested->Vmx.Vendor == WHvNestedStateTypeVmx ?
++        !nested->Vmx.Flags.Vmxon : !nested->Svm.Flags.HostSaveGpaValid) {
++        return true;
 +    }
 +    if (nested->Vmx.Vendor == WHvNestedStateTypeVmx) {
-+        return nested->Vmx.Flags.Vmxon;
++        busy = nested->Vmx.Flags.GuestMode || nested->Vmx.Flags.CurrentVmcsValid;
++    } else {
++        busy = nested->Svm.Flags.GuestMode || nested->Svm.Flags.CurrentVmcbValid;
 +    }
-+    return cpu_env(cpu)->efer & MSR_EFER_SVME;
++    if (busy) {
++        error_setg(errp, "The guest runs virtual machines of its own, "
++                   "whose state cannot be saved");
++        return false;
++    }
++    s->nested_size = written;
++    return true;
 +}
 +
 +static bool snapshot_pre_save(void *opaque, Error **errp)
@@ -292,9 +315,7 @@
 +    WhpxSnapshot *s = opaque;
 +    int i;
 +
-+    if (has_hypervisor_guest(s->cpu)) {
-+        error_setg(errp, "The guest runs a hypervisor of its own, "
-+                   "whose state cannot be saved");
++    if (!nested_pre_save(s, errp)) {
 +        return false;
 +    }
 +    for (i = 0; i < ARRAY_SIZE(kept); i++) {
@@ -358,6 +379,10 @@
 +            return false;
 +        }
 +    }
++    if (s->nested_size > sizeof(s->nested)) {
++        error_setg(errp, "The snapshot is damaged");
++        return false;
++    }
 +    if (s->apic_size > APIC_ROOM ||
 +        (s->apic_size != 0) != whpx_irqchip_in_kernel()) {
 +        error_setg(errp, "The snapshot was taken with another "
@@ -383,6 +408,9 @@
 +                            ARRAY_SIZE(pages) * PAGE_ROOM),
 +        VMSTATE_UINT32(apic_size, WhpxSnapshot),
 +        VMSTATE_UINT8_ARRAY(apic, WhpxSnapshot, APIC_ROOM),
++        VMSTATE_UINT32(nested_size, WhpxSnapshot),
++        VMSTATE_UINT8_ARRAY(nested, WhpxSnapshot,
++                            sizeof(WHV_X64_NESTED_STATE)),
 +        VMSTATE_UINT64(time, WhpxSnapshot),
 +        VMSTATE_END_OF_LIST()
 +    }
@@ -453,6 +481,16 @@
 +        if (FAILED(hr) && (s->low[i] || s->high[i])) {
 +            warn_report("WHPX: register %08x is not put back, hr=%08lx",
 +                        name, hr);
++        }
++    }
++    if (s->nested_size && whp_dispatch.WHvSetVirtualProcessorState) {
++        hr = whp_dispatch.WHvSetVirtualProcessorState(
++            whpx_global.partition, cpu->cpu_index,
++            WHvVirtualProcessorStateTypeNestedState,
++            s->nested, s->nested_size);
++        if (FAILED(hr)) {
++            error_report("WHPX: the hypervisor of the guest is not put back, "
++                         "hr=%08lx", hr);
 +        }
 +    }
 +    for (i = 0; i < ARRAY_SIZE(pages); i++) {
