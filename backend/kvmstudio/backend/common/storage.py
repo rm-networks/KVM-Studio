@@ -9,9 +9,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from ..errors import Failed
+from ..errors import BackendError, Failed
 from ..types import Appliance, ForeignDisk
 from . import appliance, foreign, qemu_img
+from .causes import known_cause
 
 # A disk read over the network: how long QEMU waits for its connection to come back.
 RECONNECT_S = 120
@@ -28,6 +29,11 @@ def _part_of(image: dict[str, Any], offset: int = 0, size: int | None = None) ->
     if size is not None:
         part["size"] = size
     return "json:" + json.dumps(part)
+
+
+def _failure(exc: Exception) -> BackendError:
+    """A full disk is told as such, not as a copy that failed."""
+    return Failed(known_cause(str(exc)) or "storage.failed", str(exc))
 
 
 def _to_disk(image: Path) -> None:
@@ -58,7 +64,7 @@ class Storage:
         try:
             qemu_img.convert(src, src_fmt, dest, fmt)
         except (qemu_img.QemuImgError, subprocess.SubprocessError, OSError) as exc:
-            raise Failed("storage.failed", str(exc)) from exc
+            raise _failure(exc) from exc
 
     def copy_with_progress(
         self, src: Path, src_fmt: str, dest: Path, fmt: str, on_progress: Callable[[float], None]
@@ -107,7 +113,7 @@ class Storage:
                 _to_disk(dest)
                 on_held(held)
         except (qemu_img.QemuImgError, OSError) as exc:
-            raise Failed("storage.failed", str(exc)) from exc
+            raise _failure(exc) from exc
 
     def read_appliance(self, path: Path) -> Appliance:
         return appliance.read(path)
@@ -142,4 +148,4 @@ class Storage:
                 src, src_fmt, dest, fmt, on_progress, options=qemu_img.OPTIONS.get(fmt)
             )
         except (qemu_img.QemuImgError, OSError) as exc:
-            raise Failed("storage.failed", str(exc)) from exc
+            raise _failure(exc) from exc

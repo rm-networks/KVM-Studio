@@ -13,7 +13,7 @@ from ..errors import BackendError, Conflict, Failed
 _CAUSES = [
     (re.compile(pattern), code)
     for pattern, code in (
-        (r"No space left on device", "host.no_space"),
+        (r"No space left on device|Disk quota exceeded", "host.no_space"),
         (r"Cannot allocate memory", "host.no_memory"),
         (r"Read-only file system", "host.read_only"),
         (

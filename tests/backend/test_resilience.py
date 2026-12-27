@@ -16,8 +16,9 @@ import pytest
 
 from kvmstudio import app, private_files
 from kvmstudio.backend import BackendError
-from kvmstudio.backend.common import disk_files, ova
+from kvmstudio.backend.common import disk_files, ova, qemu_img
 from kvmstudio.backend.common.qemu_img import QemuImgError
+from kvmstudio.backend.common.storage import Storage
 from kvmstudio.backend.errors import Failed
 from kvmstudio.backend.types import DiskRef
 from kvmstudio.config import (
@@ -301,6 +302,22 @@ def test_what_stopped_a_task_is_named() -> None:
         raise QemuImgError("qemu-img: error while writing: No space left on device")
 
     assert ended(full).error_code == "host.no_space"
+
+
+def test_a_full_disk_is_named_by_a_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def full(*_args: Any, **_options: Any) -> None:
+        raise QemuImgError("qemu-img: error while writing at byte 2132: Disk quota exceeded")
+
+    monkeypatch.setattr(qemu_img, "convert_progress", full)
+    monkeypatch.setattr(qemu_img, "convert", full)
+    copy = tmp_path / "copy.qcow2"
+    for work in (
+        lambda: Storage().convert(tmp_path / "a", "raw", copy, "qcow2"),
+        lambda: Storage().copy_with_progress(tmp_path / "a", "raw", copy, "qcow2", lambda _: None),
+    ):
+        with pytest.raises(BackendError) as told:
+            work()
+        assert told.value.code == "host.no_space"
 
 
 def test_a_full_disk_is_named_by_an_export(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
