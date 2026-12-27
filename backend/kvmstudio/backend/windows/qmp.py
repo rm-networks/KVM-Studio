@@ -36,6 +36,10 @@ class QmpClosed(Exception):
     """The process is gone, or no longer answers."""
 
 
+class QmpLate(QmpClosed):
+    """The process runs, but takes too long to answer."""
+
+
 class QmpBusy(Exception):
     """The process runs, but another client holds its control channel."""
 
@@ -96,11 +100,11 @@ class Qmp:
     def held(self) -> Iterator[None]:
         """QEMU answers nothing while it saves or loads the memory of a VM, for minutes
         when there is a lot of it: this thread waits, the others are told at once."""
-        self._holder = threading.get_ident()
+        before, self._holder = self._holder, threading.get_ident()
         try:
             yield
         finally:
-            self._holder = None
+            self._holder = before
 
     def execute(self, command: str, /, **arguments: Any) -> Any:
         """Run a command and return its result."""
@@ -124,7 +128,7 @@ class Qmp:
         if not waiting.done.wait(TIMEOUT if holder is None else None):
             with self._lock:
                 self._waiting.pop(number, None)
-            raise QmpClosed(f"no answer to {command} after {TIMEOUT:.0f} s")
+            raise QmpLate(f"no answer to {command} after {TIMEOUT:.0f} s")
         reply = waiting.reply
         if reply is None:
             raise QmpClosed("the process has ended")

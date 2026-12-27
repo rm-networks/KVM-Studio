@@ -137,19 +137,21 @@ class Snapshots:
     def _take_running(self, live: Live, name: str, *, going: bool) -> None:
         """Stopped meanwhile: the files kept beside belong to the same moment."""
         machine, uuid = live.machine, live.machine.uuid
-        if going:
-            self._runtime.execute(uuid, "stop")
-        try:
-            self._job(uuid, "snapshot-save", name, machine)
+        # Held from the start: to stop, QEMU first writes what the disks still wait for.
+        with live.qmp.held():
             try:
-                kept_state.keep(machine, name)
-            except OSError as exc:
-                self._job(uuid, "snapshot-delete", name, machine)
-                kept_state.drop(machine, name)
-                raise Failed("snapshot.failed", str(exc)) from exc
-        finally:
-            if going and self._runtime.active(uuid):
-                self._runtime.execute(uuid, "cont")
+                if going:
+                    self._runtime.execute(uuid, "stop")
+                self._job(uuid, "snapshot-save", name, machine)
+                try:
+                    kept_state.keep(machine, name)
+                except OSError as exc:
+                    self._job(uuid, "snapshot-delete", name, machine)
+                    kept_state.drop(machine, name)
+                    raise Failed("snapshot.failed", str(exc)) from exc
+            finally:
+                if going and self._runtime.active(uuid):
+                    self._runtime.execute(uuid, "cont")
 
     def _take_off(self, machine: Machine, name: str) -> None:
         done: list[Path] = []

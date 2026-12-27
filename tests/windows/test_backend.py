@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import signal
 import subprocess
+import sys
+import threading
 import time
 from collections.abc import Iterator
 from dataclasses import replace
@@ -14,9 +18,9 @@ from typing import Any
 import pytest
 
 from kvmstudio.backend.common import live_space
-from kvmstudio.backend.errors import Conflict, NotFound
+from kvmstudio.backend.errors import BackendError, Conflict, NotFound
 from kvmstudio.backend.types import NewVm, NicChoice, OptionsChange, ScanChoice
-from kvmstudio.backend.windows import WindowsBackend, live_copy, wire
+from kvmstudio.backend.windows import WindowsBackend, live_copy, qmp, wire
 from kvmstudio.backend.windows.command import Sockets, build, device_id
 from kvmstudio.backend.windows.runtime import Runtime
 from kvmstudio.backend.windows.store import Card, Disk, Machine, from_json, to_json
@@ -179,6 +183,29 @@ def memory_of(backend: WindowsBackend, uuid: str, to: Path) -> bytes:
     """What the guest has in its first megabytes, where its firmware works."""
     backend._runtime.execute(uuid, "pmemsave", val=0, size=8 * 1024**2, filename=str(to))
     return to.read_bytes()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs the signals of Linux")
+def test_a_slow_disk_does_not_leave_a_vm_paused(
+    backend: WindowsBackend, config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    uuid = backend.creation.create(config, new_vm("slow"))
+    backend.vms.power(uuid, "start")
+    live = backend._runtime.live(uuid)
+    assert live is not None
+    monkeypatch.setattr(qmp, "TIMEOUT", 0.5)
+    # QEMU answers nothing while it waits for the disk.
+    os.kill(live.qmp.pid, signal.SIGSTOP)
+    try:
+        with pytest.raises(BackendError) as err:
+            backend._runtime.execute(uuid, "query-status")
+        assert err.value.code == "vm.no_answer"
+    finally:
+        threading.Timer(1.5, os.kill, (live.qmp.pid, signal.SIGCONT)).start()
+    backend.snapshots.take(uuid, "slow", "")
+    assert backend._runtime.state(uuid) == "running"
+    assert [s.name for s in backend.snapshots.all(uuid)] == ["slow"]
+    backend.vms.power(uuid, "poweroff")
 
 
 def test_a_running_vm_is_kept_with_its_memory(

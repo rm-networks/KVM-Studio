@@ -285,7 +285,8 @@
       "machine_type": "The QEMU of this computer does not know the hardware model of this virtual machine: it was made with a more recent version. Update QEMU, or choose another machine type in virt-manager.",
       "cpu_missing": "The CPU of this computer lacks functions this virtual machine asks for. In Settings > CPU, choose the CPU of this computer.",
       "no_iommu": "This computer does not let a PCI device go to a virtual machine: turn VT-d or AMD-Vi on in its firmware, or take the device out of the virtual machine.",
-      "bad_threads": "The number of CPUs must be a multiple of the threads per core."
+      "bad_threads": "The number of CPUs must be a multiple of the threads per core.",
+      "no_answer": "The virtual machine did not answer in time: the disk of this computer may be very busy. Look at its state, then try again."
     },
     "request": {
       "invalid": "Invalid request."

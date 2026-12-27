@@ -285,7 +285,8 @@
       "machine_type": "Le QEMU de cet ordinateur ne connaît pas le modèle de matériel de cette machine virtuelle : elle a été créée avec une version plus récente. Mettez QEMU à jour, ou choisissez un autre type de machine dans virt-manager.",
       "cpu_missing": "Le CPU de cet ordinateur n'a pas des fonctions demandées par cette machine virtuelle. Dans Réglages > CPU, choisissez le CPU de cet ordinateur.",
       "no_iommu": "Cet ordinateur ne permet pas de donner un périphérique PCI à une machine virtuelle : activez VT-d ou AMD-Vi dans son firmware, ou retirez le périphérique de la machine virtuelle.",
-      "bad_threads": "Le nombre de CPU doit être un multiple du nombre de threads par cœur."
+      "bad_threads": "Le nombre de CPU doit être un multiple du nombre de threads par cœur.",
+      "no_answer": "La machine virtuelle n'a pas répondu à temps : le disque de cet ordinateur est peut-être très occupé. Regardez son état, puis réessayez."
     },
     "request": {
       "invalid": "Requête invalide."

@@ -21,7 +21,7 @@ from ..events import EventSink, VmEvent, VmEventKind
 from ..types import DirectBoot, DomainState, PowerAction
 from . import command, kept_state, live_copy, process
 from .command import Engine, Sockets
-from .qmp import Qmp, QmpBusy, QmpClosed, QmpError
+from .qmp import Qmp, QmpBusy, QmpClosed, QmpError, QmpLate
 from .store import Card, Machine, Store, from_json, to_json, write_json
 
 STOP_TIMEOUT = 20.0
@@ -223,6 +223,8 @@ class Runtime:
             raise Conflict("libvirt.invalid_state", "The virtual machine is not running")
         try:
             return live.qmp.execute(command, **arguments)
+        except QmpLate as exc:
+            raise Failed("vm.no_answer", str(exc)) from exc
         except QmpClosed as exc:
             raise Conflict("libvirt.invalid_state", "The virtual machine has stopped") from exc
         except QmpError as exc:
