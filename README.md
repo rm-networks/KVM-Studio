@@ -198,11 +198,19 @@ especially on the privileged helper.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Versions up to 1.2.7 were released under the GPL-3.0.
+The code of KVM Studio is under the MIT license, see [LICENSE](LICENSE). Versions up to
+1.2.7 were released under the GPL-3.0.
+
 The icons are those of [Breeze](https://invent.kde.org/frameworks/breeze-icons), by the KDE
 community, under the LGPL, version 3 or later: see [licenses](licenses).
-The installer for Windows also carries QEMU, Python, Qt and PyQt6, each under its own
-licence (GPL and LGPL for some): they are listed in its `NOTICES.txt`.
+
+The installer for Windows and the Flatpak also carry PyQt6, which is under the GPL-3.0:
+KVM Studio as they distribute it, together with PyQt6, is under the
+[GPL-3.0](licenses/GPL-3.0.txt). The code of KVM Studio taken alone stays under the MIT
+license. The other programs they carry, such as QEMU and Python, keep their own licenses:
+those of the installer for Windows are listed in its `NOTICES.txt`, with the addresses of
+their sources. The packages for Fedora, Debian, Ubuntu and Arch Linux do not carry PyQt6:
+the system provides it.
 
 ## Notice
 

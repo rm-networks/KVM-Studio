@@ -2,7 +2,7 @@
 <component type="desktop-application">
   <id>io.github.rm_networks.KVMStudio</id>
   <metadata_license>MIT</metadata_license>
-  <project_license>MIT</project_license>
+  <project_license>MIT AND GPL-3.0-only</project_license>
   <name>KVM Studio</name>
   <summary>Virtual machines, network labs and hypervisors in one window</summary>
   <developer id="io.github.rm_networks">

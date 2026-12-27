@@ -31,8 +31,13 @@ STAGE = ROOT / "build" / "windows"
 
 PYTHON = "3.14.11"
 PYTHON_SHA256 = "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964"
-NOTICES = """{app} itself is free software under the MIT license: see LICENSE.txt. This
-installer also carries, each under its own license:
+NOTICES = """The code of {app} is free software under the MIT license: see LICENSE.txt. This
+installer carries it together with PyQt6, which is under the GNU General Public
+License, version 3: the two together are distributed under that license, see
+licenses\\GPL-3.0.txt. The code of {app} taken alone stays under the MIT license.
+Its sources: https://github.com/rm-networks/KVM-Studio, at the tag of this version.
+
+This installer also carries, each under its own license:
 
 - QEMU, under the GNU General Public License, version 2, changed to hold a
   TPM: see qemu\\COPYING and qemu\\COPYING.LIB. It includes libtpms, under a
@@ -50,9 +55,10 @@ installer also carries, each under its own license:
 - The icons, from Breeze by the KDE community, under the GNU Lesser General
   Public License, version 3 or later: see licenses\\Breeze-icons.txt. Their
   source is frontend/src/icons.tsx in the sources of {app}.
-- Qt and PyQt6, under the GNU Lesser General Public License, version 3, and
-  the GNU General Public License, version 3. Source code: https://download.qt.io/
-  and https://pypi.org/project/PyQt6/.
+- Qt, under the GNU Lesser General Public License, version 3. Source code:
+  https://download.qt.io/.
+- PyQt6, under the GNU General Public License, version 3. Source code:
+  https://pypi.org/project/PyQt6/ and https://pypi.org/project/PyQt6-WebEngine/.
 - The Python packages below, each with its license in
   python\\Lib\\site-packages\\<name>.dist-info.
 
