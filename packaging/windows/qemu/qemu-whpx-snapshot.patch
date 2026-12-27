@@ -151,6 +151,20 @@
      max_vcpu_index = max(max_vcpu_index, cpu->cpu_index);
      qemu_add_vm_change_state_handler(whpx_cpu_update_state, env);
  
+--- a/target/i386/whpx/whpx-apic.c
++++ b/target/i386/whpx/whpx-apic.c
+@@ -244,7 +244,10 @@
+ 
+ static void whpx_apic_post_load(APICCommonState *s)
+ {
+-    run_on_cpu(CPU(s->cpu), whpx_apic_put, RUN_ON_CPU_HOST_PTR(s));
++    /*
++     * whpx-snapshot.c puts the controller back as the hypervisor gave it: the
++     * fields here have no room for the logical identifiers of x2APIC.
++     */
+ }
+ 
+ static void whpx_apic_external_nmi(APICCommonState *s)
 --- a/target/i386/whpx/whpx-i386.h
 +++ b/target/i386/whpx/whpx-i386.h
 @@ -10,3 +10,9 @@
@@ -165,7 +179,7 @@
 +bool whpx_snapshot_apply(WhpxSnapshot *s);
 --- a/target/i386/whpx/whpx-snapshot.c
 +++ b/target/i386/whpx/whpx-snapshot.c
-@@ -0,0 +1,255 @@
+@@ -0,0 +1,289 @@
 +/*
 + * What a snapshot of a running machine needs beyond the usual registers
 + *
@@ -237,6 +251,7 @@
 +/* The largest of them is a page; the event flags take one for each source. */
 +#define PAGE_ROOM (16 * KiB)
 +#define NO_PAGE UINT32_MAX
++#define APIC_ROOM (4 * KiB)
 +
 +struct WhpxSnapshot {
 +    CPUState *cpu;
@@ -246,6 +261,8 @@
 +    uint64_t high[ARRAY_SIZE(kept)];
 +    uint32_t sizes[ARRAY_SIZE(pages)];
 +    uint8_t page[ARRAY_SIZE(pages) * PAGE_ROOM];
++    uint32_t apic_size;                         /* 0: QEMU has the APIC */
++    uint8_t apic[APIC_ROOM];
 +    uint64_t time;                              /* of the partition, by 100 ns */
 +};
 +
@@ -303,6 +320,20 @@
 +            s->sizes[i] = written;
 +        }
 +    }
++    s->apic_size = 0;
++    if (whpx_irqchip_in_kernel()) {
++        UINT32 written = 0;
++        HRESULT hr = whp_dispatch.WHvGetVirtualProcessorInterruptControllerState2(
++            whpx_global.partition, s->cpu->cpu_index,
++            s->apic, APIC_ROOM, &written);
++
++        if (FAILED(hr)) {
++            error_setg(errp, "WHPX: the interrupt controller cannot be read, "
++                       "hr=%08lx", hr);
++            return false;
++        }
++        s->apic_size = written;
++    }
 +    s->time = 0;
 +    if (s->cpu->cpu_index == 0) {
 +        WHV_PARTITION_PROPERTY property = {};
@@ -327,6 +358,12 @@
 +            return false;
 +        }
 +    }
++    if (s->apic_size > APIC_ROOM ||
++        (s->apic_size != 0) != whpx_irqchip_in_kernel()) {
++        error_setg(errp, "The snapshot was taken with another "
++                   "interrupt controller");
++        return false;
++    }
 +    s->loaded = true;
 +    return true;
 +}
@@ -344,6 +381,8 @@
 +        VMSTATE_UINT32_ARRAY(sizes, WhpxSnapshot, ARRAY_SIZE(pages)),
 +        VMSTATE_UINT8_ARRAY(page, WhpxSnapshot,
 +                            ARRAY_SIZE(pages) * PAGE_ROOM),
++        VMSTATE_UINT32(apic_size, WhpxSnapshot),
++        VMSTATE_UINT8_ARRAY(apic, WhpxSnapshot, APIC_ROOM),
 +        VMSTATE_UINT64(time, WhpxSnapshot),
 +        VMSTATE_END_OF_LIST()
 +    }
@@ -388,6 +427,15 @@
 +        if (FAILED(hr)) {
 +            warn_report("WHPX: the clock of the guest is not put back, "
 +                        "hr=%08lx", hr);
++        }
++    }
++    /* Before the deadline of its timer, which it must be waiting for. */
++    if (s->apic_size) {
++        hr = whp_dispatch.WHvSetVirtualProcessorInterruptControllerState2(
++            whpx_global.partition, cpu->cpu_index, s->apic, s->apic_size);
++        if (FAILED(hr)) {
++            error_report("WHPX: the interrupt controller is not put back, "
++                         "hr=%08lx", hr);
 +        }
 +    }
 +    for (i = 0; i < ARRAY_SIZE(kept); i++) {
