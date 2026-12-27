@@ -31,17 +31,25 @@ export function ServerTrees({ localVms, active, query, runningOnly, onOpen }: Pr
   const pve = usePve();
   const peers = usePeersContext();
   const [folders, setFolders] = useState<Record<string, string>>({});
+  const [order, setOrder] = useState<string[]>([]);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [dropOn, setDropOn] = useState<string | null>(null);
+  // The edge of the server another one is dragged over.
+  const [edge, setEdge] = useState<{ id: string; where: "before" | "after" } | null>(null);
   // The servers a name is asked for: a new folder, or one that is renamed.
   const [naming, setNaming] = useState<{ servers: string[]; from: string } | null>(null);
   const enabled = pve !== null || peers !== null;
   useEffect(() => {
-    if (enabled) api.serverFolders().then(setFolders, () => undefined);
+    if (!enabled) return;
+    api.serverFolders().then(setFolders, () => undefined);
+    api.serverOrder().then(setOrder, () => undefined);
   }, [enabled]);
   if (!enabled) return null;
 
-  const ids = [...(pve?.servers ?? []), ...(peers?.peers ?? [])].map((server) => server.id);
+  const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
+  const ids = [...(pve?.servers ?? []), ...(peers?.peers ?? [])]
+    .map((server) => server.id)
+    .sort((a, b) => rank(a) - rank(b));
   const names = [...new Set(ids.flatMap((id) => folders[id] ?? []))].sort(collator.compare);
   const inFolder = (name: string) => ids.filter((id) => (folders[id] ?? "") === name);
   const file = (servers: string[], folder: string) =>
@@ -60,23 +68,61 @@ export function ServerTrees({ localVms, active, query, runningOnly, onOpen }: Pr
       item(t("serverFolders.out"), undefined, folders[id] ? () => move([id], "") : undefined),
     ]),
   ];
-  const trees = (name: string) => {
-    const props = {
-      localVms,
-      active,
-      query,
-      runningOnly,
-      menu,
-      only: new Set(inFolder(name)),
-      depth: name ? 1 : 0,
-    };
-    return (
-      <>
-        <PveTree {...props} />
-        <PeerTree {...props} onOpen={onOpen} />
-      </>
-    );
+  // Dropped on the upper or the lower half of a server, another goes before or after it,
+  // in the same folder.
+  const whereOver = (e: DragEvent): "before" | "after" => {
+    const box = e.currentTarget.getBoundingClientRect();
+    return e.clientY < box.top + box.height / 2 ? "before" : "after";
   };
+  const place = async (dragged: string, id: string, where: "before" | "after") => {
+    const folder = folders[id] ?? "";
+    const next = ids.filter((other) => other !== dragged);
+    next.splice(next.indexOf(id) + (where === "after" ? 1 : 0), 0, dragged);
+    if ((folders[dragged] ?? "") !== folder) await file([dragged], folder);
+    await api.orderServers(next);
+    setOrder(next);
+  };
+  const edgeProps = (id: string) => ({
+    className: edge?.id === id ? `server-place drop-${edge.where}` : "server-place",
+    onDragOver: (e: DragEvent) => {
+      if (!e.dataTransfer.types.includes(SERVER_TYPE)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      const where = whereOver(e);
+      if (edge?.id !== id || edge.where !== where) setEdge({ id, where });
+    },
+    onDragLeave: (e: DragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setEdge(null);
+    },
+    onDrop: (e: DragEvent) => {
+      const dragged = e.dataTransfer.getData(SERVER_TYPE);
+      setEdge(null);
+      if (!ids.includes(dragged)) return;
+      e.preventDefault();
+      if (dragged === id) return;
+      place(dragged, id, whereOver(e)).catch((err: unknown) =>
+        notifyError(t("serverFolders.move"), err),
+      );
+    },
+  });
+  const trees = (name: string) =>
+    inFolder(name).map((id) => {
+      const props = {
+        localVms,
+        active,
+        query,
+        runningOnly,
+        menu,
+        only: new Set([id]),
+        depth: name ? 1 : 0,
+      };
+      return (
+        <div key={id} {...edgeProps(id)}>
+          <PveTree {...props} />
+          <PeerTree {...props} onOpen={onOpen} />
+        </div>
+      );
+    });
   const dropProps = (name: string) => ({
     onDragOver: (e: DragEvent) => {
       if (!e.dataTransfer.types.includes(SERVER_TYPE)) return;

@@ -14,14 +14,17 @@ class Filing(BaseModel):
     folder: str = Field(max_length=64)
 
 
+class Order(BaseModel):
+    servers: list[str] = Field(max_length=1000)
+
+
 @router.get("")
 def folders() -> dict[str, str]:
     """The folder of each server that has one."""
     return server_folders.load()
 
 
-@router.put("")
-def file_in(request: Request, body: Filing) -> dict[str, str]:
+def _known(request: Request) -> set[str]:
     state = request.app.state
     kinds = (
         state.pve_servers,
@@ -29,6 +32,21 @@ def file_in(request: Request, body: Filing) -> dict[str, str]:
         state.peers,
         *state.plugins.server_types().values(),
     )
-    known = {server.id for kind in kinds for server in kind.all()}
-    server_folders.file_in(body.servers, body.folder, known)
+    return {server.id for kind in kinds for server in kind.all()}
+
+
+@router.put("")
+def file_in(request: Request, body: Filing) -> dict[str, str]:
+    server_folders.file_in(body.servers, body.folder, _known(request))
     return server_folders.load()
+
+
+@router.get("/order")
+def order() -> list[str]:
+    """The servers in the order they were given; the others come after."""
+    return server_folders.order()
+
+
+@router.put("/order", status_code=204)
+def put_in_order(request: Request, body: Order) -> None:
+    server_folders.put_in_order(body.servers, _known(request))

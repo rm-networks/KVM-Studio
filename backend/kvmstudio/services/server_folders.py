@@ -1,4 +1,4 @@
-"""The folders the servers are filed in, in the library.
+"""The folders the servers are filed in, in the library, and their order.
 
 Only a way to show them: nothing on the servers, and no folder on the disk. A
 folder is there as long as a server is in it.
@@ -34,12 +34,35 @@ def load() -> dict[str, str]:
     return {k: v for k, v in data.items() if isinstance(v, str) and is_file_name(v)}
 
 
+def _order_path() -> Path:
+    return config_dir() / "server-order.json"
+
+
+def order() -> list[str]:
+    """The servers that were moved by hand and those above them, first to last."""
+    try:
+        data = json.loads(_order_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [i for i in data if isinstance(i, str)] if isinstance(data, list) else []
+
+
+def put_in_order(servers: list[str], known: Collection[str]) -> None:
+    _check(servers, known)
+    text = json.dumps(list(dict.fromkeys(servers)), indent=1)
+    write_private(_order_path(), text.encode() + b"\n")
+
+
+def _check(servers: Collection[str], known: Collection[str]) -> None:
+    if unknown := set(servers) - set(known):
+        raise ApiException(404, "pve.no_server", f"no server {min(unknown)}")
+
+
 def file_in(servers: Collection[str], folder: str, known: Collection[str]) -> None:
     """Puts servers in a folder; "" takes them out. Forgets those no longer known."""
     if folder and not is_file_name(folder):
         raise ApiException(422, "library.invalid_name", f"invalid folder name: {folder}")
-    if unknown := set(servers) - set(known):
-        raise ApiException(404, "pve.no_server", f"no server {min(unknown)}")
+    _check(servers, known)
     with _lock:
         filed = {k: v for k, v in load().items() if k in known and k not in servers}
         if folder:

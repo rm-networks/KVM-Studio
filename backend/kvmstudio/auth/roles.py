@@ -82,7 +82,7 @@ GUEST_FORBIDDEN: list[tuple[frozenset[str] | None, re.Pattern[str]]] = [
     (None, re.compile(r"^/api/(pve|esxi)(/.*)?$")),
     # Other KVM Studio, for the same reason: a guest does not hop through this one.
     (None, re.compile(r"^/api/peers(/.*)?$")),
-    (None, re.compile(r"^/api/server-folders$")),
+    (None, re.compile(r"^/api/server-folders(/.*)?$")),
     # An installation reads and writes beside the VMs, with an account of its own.
     (None, re.compile(r"^/api/easy-install(/.*)?$")),
     # Copies that were cut, with the folders and servers they were asked for.

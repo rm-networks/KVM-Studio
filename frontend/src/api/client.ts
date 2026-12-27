@@ -492,6 +492,10 @@ export const api = {
   serverFolders: () => request<Record<string, string>>("GET", "/api/server-folders"),
   fileServers: (servers: string[], folder: string) =>
     request<Record<string, string>>("PUT", "/api/server-folders", { servers, folder }),
+  /** The servers in the order they were given by hand; the others come after. */
+  serverOrder: () => request<string[]>("GET", "/api/server-folders/order"),
+  orderServers: (servers: string[]) =>
+    request<void>("PUT", "/api/server-folders/order", { servers }),
   pveServers: async () =>
     (await Promise.all([PVE, ESXI, PLUGINS].map((at) => request<PveServer[]>("GET", at)))).flat(),
   pveConnect: (body: PveConnect) => request<PveServer>("POST", PVE, body),

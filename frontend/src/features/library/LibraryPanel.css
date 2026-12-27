@@ -186,6 +186,21 @@
 }
 
 /* A folder dropped on the edge of another goes before or after it. */
+/* A server another one is dragged over: the line is where it goes. */
+.server-place {
+  position: relative;
+}
+
+.server-place.drop-before,
+.server-place.drop-after {
+  z-index: 1;
+  box-shadow: 0 -2px 0 var(--accent);
+}
+
+.server-place.drop-after {
+  box-shadow: 0 2px 0 var(--accent);
+}
+
 .tree-row.drop-before {
   box-shadow: inset 0 2px 0 var(--accent);
 }

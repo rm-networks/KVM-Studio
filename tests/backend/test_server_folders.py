@@ -45,6 +45,22 @@ def test_servers_of_every_kind_are_filed() -> None:
     assert put(["k"], "Paris") == {"esxi-e": "Lab é", "k": "Paris"}
 
 
+def test_servers_keep_the_order_they_are_given() -> None:
+    app = create_app(Config(), FakeBackend(), "t", mode="web")
+    http = TestClient(app, base_url="http://127.0.0.1", headers={"Authorization": "Bearer t"})
+    app.state.pve_servers._save([Server(id="p", host="pve.lan", username="root@pam")])
+    app.state.peers._save([Peer(id="k", host="desk.lan")])
+    order = f"{URL}/order"
+
+    assert http.get(order).json() == []
+    assert http.put(order, json={"servers": ["k", "p", "k"]}).status_code == 204
+    assert http.get(order).json() == ["k", "p"]
+    assert code(http.put(order, json={"servers": ["x"]})) == "pve.no_server"
+    assert http.get(order).json() == ["k", "p"]
+    (config_dir() / "server-order.json").write_text('{"k": 1}')
+    assert http.get(order).json() == []
+
+
 def test_a_damaged_file_files_nothing() -> None:
     from kvmstudio.services import server_folders
 
