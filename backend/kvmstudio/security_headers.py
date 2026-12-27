@@ -55,6 +55,10 @@ class SecurityHeaders:
                 headers["X-Content-Type-Options"] = "nosniff"
                 headers["X-Frame-Options"] = "DENY"
                 headers["Referrer-Policy"] = "no-referrer"
+                if headers.get("content-type", "").startswith("text/html"):
+                    # Asked for again each time: it names the files of its version, and a
+                    # browser would keep showing the one before an update.
+                    headers["Cache-Control"] = "no-cache"
                 if secure:
                     headers["Strict-Transport-Security"] = HSTS
             await send(message)

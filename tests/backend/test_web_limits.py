@@ -197,6 +197,7 @@ def test_security_headers_and_no_public_schema(lan_app: FastAPI, client_app: Fas
     assert lan.headers["x-content-type-options"] == "nosniff"
     assert lan.headers["referrer-policy"] == "no-referrer"
     assert lan.headers["strict-transport-security"].startswith("max-age=")
+    assert lan.headers["cache-control"] == "no-cache"
     local = asyncio.run(get(client_app, "http://127.0.0.1", "/"))
     assert "content-security-policy" in local.headers
     assert "strict-transport-security" not in local.headers
