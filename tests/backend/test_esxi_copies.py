@@ -7,6 +7,7 @@ import subprocess
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -22,7 +23,7 @@ from kvmstudio.esxi import client as esxi_client
 from kvmstudio.esxi import devices, transfer
 from kvmstudio.pve import client as pve_client
 from kvmstudio.pve import ssh
-from kvmstudio.services import patience
+from kvmstudio.services import copies, patience
 from kvmstudio.services.unfinished import Leftovers, Sent
 
 from .conftest import TOKEN
@@ -140,6 +141,33 @@ def test_a_disk_that_was_cut_is_sent_again(
     # Under another name: the server keeps the first one locked.
     assert len(set(sent)) == 2
     assert lab.esxi.files == {"Été/disk-0.vmdk": b"local disk"}
+
+
+def test_a_copy_without_the_room_is_refused_at_once(
+    lab: Lab, library: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    uuid = lab.local_vm(library)
+    monkeypatch.setattr(copies, "_taken", lambda _path: 70 * 1024**3)
+    monkeypatch.setattr(
+        type(lab.backend.storage), "image_info", lambda *_: {"virtual-size": 80 * 1024**3}
+    )
+    refused = lab.http.post(f"{lab.base}/upload", json=there(uuid=uuid))
+    assert code(refused) == "pve.no_space_there"
+    monkeypatch.setattr(copies, "_taken", lambda _path: 50 * 1024**3)
+    monkeypatch.setattr("shutil.disk_usage", lambda _: SimpleNamespace(free=1024**3))
+    refused = lab.http.post(f"{lab.base}/upload", json=there(uuid=uuid))
+    assert code(refused) == "pve.no_space"
+
+
+def test_disks_wait_where_the_vms_are_kept(library: Path, tmp_path: Path) -> None:
+    source = SimpleNamespace(used=0, passing=0)
+    place = tmp_path / "chosen"
+    place.mkdir()
+    config = Config.model_validate({"storage": {"vm_default_location": str(place)}})
+    assert copies.working_space(config, source) == place  # type: ignore[arg-type]
+    root = place / "KVM-Studio" / "VM"
+    root.mkdir(parents=True)
+    assert copies.working_space(config, source) == root  # type: ignore[arg-type]
 
 
 def test_a_failed_copy_leaves_nothing(lab: Lab, library: Path) -> None:

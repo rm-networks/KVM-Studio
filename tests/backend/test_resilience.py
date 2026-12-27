@@ -311,13 +311,12 @@ def test_a_full_disk_is_named_by_a_copy(tmp_path: Path, monkeypatch: pytest.Monk
     monkeypatch.setattr(qemu_img, "convert_progress", full)
     monkeypatch.setattr(qemu_img, "convert", full)
     copy = tmp_path / "copy.qcow2"
-    for work in (
-        lambda: Storage().convert(tmp_path / "a", "raw", copy, "qcow2"),
-        lambda: Storage().copy_with_progress(tmp_path / "a", "raw", copy, "qcow2", lambda _: None),
-    ):
-        with pytest.raises(BackendError) as told:
-            work()
-        assert told.value.code == "host.no_space"
+    with pytest.raises(BackendError) as told:
+        Storage().convert(tmp_path / "a", "raw", copy, "qcow2")
+    assert told.value.code == "host.no_space"
+    with pytest.raises(BackendError) as told:
+        Storage().copy_with_progress(tmp_path / "a", "raw", copy, "qcow2", lambda _: None)
+    assert told.value.code == "host.no_space"
 
 
 def test_a_full_disk_is_named_by_an_export(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

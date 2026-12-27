@@ -101,8 +101,9 @@ def with_disks(disks: list[SourceDisk]) -> list[SourceDisk]:
 
 def working_space(config: Config, source: Source) -> Path:
     """The folder where disks wait on their way to a server."""
-    root = library_root(config)
-    space = root if root is not None and root.is_dir() else Path(tempfile.gettempdir())
+    # The folder of the VMs is only made with the first of them: its disk is the one chosen.
+    places = (library_root(config), config.storage.vm_default_location)
+    space = next((p for p in places if p and p.is_dir()), Path(tempfile.gettempdir()))
     enough_here(space, source.used + source.passing)
     return space
 
@@ -125,12 +126,19 @@ def taken_up(task: Task, source: Source, folder: Path) -> bool:
     return False
 
 
+def _taken(path: Path) -> int:
+    """Bytes a file takes on its disk: less than its size when it has holes."""
+    found = path.stat()
+    blocks: int | None = getattr(found, "st_blocks", None)  # Windows does not say
+    return found.st_size if blocks is None else blocks * 512
+
+
 def from_computer(backend: Backend, uuid: str) -> Source:
     record = backend.vms.record(uuid)
     powered_off("active" if record.active else record.summary.state)
     hardware, options = backend.hardware.get(uuid), backend.options.get(uuid)
     paths = {d.target: d for d in record.disks if d.device == "disk" and d.path}
-    disks, version = [], []
+    disks, version, used = [], [], 0
     for drive in hardware.disks:
         disk = paths.get(drive.target)
         if disk is None or disk.path is None:
@@ -142,6 +150,8 @@ def from_computer(backend: Backend, uuid: str) -> Source:
             raise ApiException(403, "clone.unreadable_disk", f"Cannot read {disk.path}")
         size, now = int(info.get("virtual-size") or 0), Path(disk.path).stat()
         version.append(f"{disk.path} {now.st_size} {now.st_mtime_ns}")
+        parents = backend.storage.backing_files(Path(disk.path), disk.format) or []
+        used += min(size, sum(_taken(Path(p)) for p in [disk.path, *parents]))
         disks.append(
             SourceDisk(
                 cast(DiskBus, drive.bus),
@@ -163,6 +173,7 @@ def from_computer(backend: Backend, uuid: str) -> Source:
         nics=[n.model if n.model in NIC_HERE else "virtio" for n in hardware.nics],
         disks=with_disks(disks),
         template=is_template(record.metadata),
+        used=used,
         version="\n".join(version),
         firmware=lambda file: backend.vms.firmware_variables(uuid, file),
     )
