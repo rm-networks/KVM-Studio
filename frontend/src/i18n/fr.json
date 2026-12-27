@@ -2034,7 +2034,8 @@
       "tasks": "Tâches",
       "shell": "Shell",
       "log": "Journal",
-      "access": "Accès"
+      "access": "Accès",
+      "storage": "Stockage"
     },
     "storages": "Stockages",
     "systemDisk": "Disque système",
@@ -2239,7 +2240,11 @@
       "iso": "Image ISO",
       "import": "Image de disque",
       "vztmpl": "Modèle de conteneur",
-      "file": "Fichier"
+      "file": "Fichier",
+      "images": "Disque de VM",
+      "rootdir": "Disque de conteneur",
+      "backup": "Sauvegarde",
+      "snippets": "Fragment"
     },
     "sendFiles": "Envoyer des fichiers vers {{host}}",
     "send": "Envoyer",
@@ -2247,7 +2252,17 @@
     "noStorageFor": "Aucun stockage ne l'accepte ({{content}}).",
     "dropInWindow": "Un navigateur ne dit pas où sont les fichiers déposés. Utilisez la fenêtre de {{app}}, ou Envoyer depuis cet ordinateur dans l'onglet Fichiers du serveur.",
     "dropHint": "Vous pouvez aussi déposer ou coller des fichiers sur cette page : images CD/DVD, images de disque (OVA, QCOW2, VMDK, RAW) et modèles de conteneur.",
-    "fileKind": "Type"
+    "fileKind": "Type",
+    "lock": "Verrouiller",
+    "unlock": "Déverrouiller",
+    "unlockConfirm": "{{name}} est verrouillée par le serveur ({{reason}}). La déverrouiller pendant qu'une sauvegarde, un clonage ou une migration est encore en cours peut l'abîmer. La déverrouiller ?",
+    "volume": "Volume",
+    "format": "Format",
+    "vm": "Machine virtuelle",
+    "allocated": "Taille",
+    "inUse": "Occupé",
+    "noVolumes": "Rien sur ce stockage.",
+    "thinHint": "Ici, un disque n'occupe que ce qui y est écrit : sa taille est ce qu'il peut occuper au plus."
   },
   "guestText": {
     "title": "Copier du texte : {{name}}",
@@ -2669,7 +2684,7 @@
   },
   "lock": {
     "label": "Verrouillée : {{reason}}",
-    "backup": "sauvegarde",
+    "backup": "sauvegarde, ou à la main",
     "clone": "clonage en cours",
     "create": "création en cours",
     "import": "import en cours",

@@ -40,6 +40,8 @@ class FakePve:
         # Number -> name and status.
         self.containers: dict[int, tuple[str, str]] = {}
         self.uploads: dict[str, bytes] = {}
+        # What the storage "local" says it holds.
+        self.volumes: list[dict[str, Any]] = []
         self.content = "images,import,iso"
         self.free = 50 * GIB
         self.task_result = "OK"
@@ -233,6 +235,8 @@ class FakePve:
         if content := form.get("content"):
             sent = [{"volid": v} for v in self.uploads if v.startswith(f"local:{content}/")]
             return 200, [{"volid": "local:iso/debian.iso"}, *sent] if content == "iso" else sent
+        if "vmid" not in form:
+            return 200, self.volumes
         volumes = [
             str(v).split(",")[0]
             for v in self.vms[int(form["vmid"])].values()

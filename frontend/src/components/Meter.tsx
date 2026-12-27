@@ -11,17 +11,25 @@ interface Props {
   detail?: string;
   /** The detail in full, when it is short for something. */
   detailTitle?: string;
+  /** Makes its name a link to more about it. */
+  onOpen?: () => void;
 }
 
 /** How full something is: a name, a bar, a percentage, a size. */
-export function Meter({ icon: Icon, label, percent, detail, detailTitle }: Props) {
+export function Meter({ icon: Icon, label, percent, detail, detailTitle, onOpen }: Props) {
   const { t } = useTranslation();
   const value = Math.round(percent) || 0;
   return (
     <div className="usage-row">
       <span className="usage-label" title={label}>
         <Icon aria-hidden />
-        <span>{label}</span>
+        {onOpen ? (
+          <button type="button" className="link-button" onClick={onOpen}>
+            {label}
+          </button>
+        ) : (
+          <span>{label}</span>
+        )}
       </span>
       <div
         className={`usage-bar usage-${usageLevel(value)}`}

@@ -98,6 +98,12 @@ describe("the menu of a remote VM", () => {
           : [],
     );
 
+  it("locks a VM, or unlocks the one that is locked", () => {
+    expect(enabled({})).toContain("pve.lock");
+    expect(enabled({ lock: "backup" })).toContain("pve.unlock");
+    expect(enabled({ lock: "backup" })).not.toContain("pve.lock");
+  });
+
   it("copies, converts and deletes only a VM that is off", () => {
     for (const label of ["pve.download", "menu.toTemplate", "pve.delete"]) {
       expect(enabled({})).toContain(label);

@@ -52,6 +52,56 @@ const actions = {
 
 afterEach(() => vi.restoreAllMocks());
 
+describe("the storages of a server", () => {
+  const usage = {
+    version: "9.1",
+    cpu_model: "x",
+    cpus: 2,
+    cpu_cores: 2,
+    cpu_percent: 1,
+    memory_used: 1,
+    memory_total: 2,
+    disk_used: 1,
+    disk_total: 2,
+    uptime: 60,
+    storages: ["local", "fast"].map((name) => ({
+      name,
+      type: name === "fast" ? "lvmthin" : "dir",
+      content: ["images"],
+      used: 1,
+      total: 2,
+      shared: false,
+    })),
+  };
+
+  it("opens the storage clicked in the summary, with whose disks are there", async () => {
+    vi.spyOn(api, "pveNodes").mockResolvedValue(["pve"]);
+    vi.spyOn(api, "pveUsage").mockResolvedValue(usage);
+    const volumes = vi.spyOn(api, "pveVolumes").mockResolvedValue([
+      {
+        volume: "fast:vm-100-disk-0",
+        name: "vm-100-disk-0",
+        vmid: 100,
+        content: "images",
+        format: "raw",
+        size: 1024 ** 3,
+        used: null,
+      },
+    ]);
+    render(
+      <PveContext.Provider value={actions}>
+        <ServerTab server={server} active />
+      </PveContext.Provider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "fast" }));
+    expect(await screen.findByText("web (100)")).toBeTruthy();
+    expect(volumes).toHaveBeenCalledWith("s1", "pve", "fast");
+    expect(screen.getByText("Disque de VM")).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "local" } });
+    await waitFor(() => expect(volumes).toHaveBeenCalledWith("s1", "pve", "local"));
+  });
+});
+
 describe("a server and its VMs in the library", () => {
   it("shows the display name, the tags and the lock", () => {
     render(

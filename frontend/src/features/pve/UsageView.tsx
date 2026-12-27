@@ -12,11 +12,14 @@ export function UsageView({
   name,
   usage,
   version,
+  onStorage,
   children,
 }: {
   name: string;
   usage: HostSummary;
   version: string;
+  /** Shows what is on a storage. */
+  onStorage?: (storage: string) => void;
   /** More rows under those every host has. */
   children?: ReactNode;
 }) {
@@ -56,6 +59,7 @@ export function UsageView({
             label={s.name}
             percent={s.total ? (100 * s.used) / s.total : 0}
             detail={formatUse(s.used, s.total)}
+            onOpen={onStorage && (() => onStorage(s.name))}
           />
         ))}
       </section>

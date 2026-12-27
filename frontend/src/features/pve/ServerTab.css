@@ -113,3 +113,7 @@
   outline: 1px dashed var(--accent-fg);
   outline-offset: -1px;
 }
+
+.server-body .server-storage {
+  margin: var(--space-3) 0 0;
+}

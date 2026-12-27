@@ -281,6 +281,18 @@ def power(client: PveClient, vm: RemoteVm, action: Power) -> Any:
     return client.post(f"{path_of(vm)}/status/{_POWER[action]}", form)
 
 
+def set_lock(client: PveClient, vm: RemoteVm, locked: bool) -> None:
+    """Hold a VM, or let it go: held, the server refuses to start it, change it or delete it.
+
+    The server has no lock of its own for this: "backup" is the one an
+    administrator gives with qm. It takes root@pam, and has nothing for containers.
+    """
+    if locked == bool(vm.lock):
+        return
+    form = {"lock": "backup"} if locked else {"delete": "lock", "skiplock": 1}
+    client.put(f"{path_of(vm)}/config", form)
+
+
 def enable_clipboard(client: PveClient, vm: RemoteVm) -> None:
     """Copy and paste in the console, from the next start of the VM."""
     raw = client.get(f"{path_of(vm)}/config")

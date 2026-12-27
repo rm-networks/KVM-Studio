@@ -123,7 +123,16 @@ export function remoteMenu(remote: RemoteVm, pve: PveActions, t: TFunction): Men
       ...(vm.template || esxi
         ? []
         : [item(t("menu.toTemplate"), undefined, off ? () => pve.toTemplate(remote) : undefined)]),
-      ...(esxi ? [] : [sep]),
+      // The server unlocks for root@pam alone.
+      ...(esxi
+        ? []
+        : [
+            sep,
+            vm.lock
+              ? item(t("pve.unlock"), undefined, () => pve.lock(remote, false))
+              : item(t("pve.lock"), undefined, () => pve.lock(remote, true)),
+            sep,
+          ]),
       item(t("pve.delete"), undefined, off ? () => pve.remove(remote) : undefined),
     ]),
     item(t("pve.openWeb"), undefined, () => openLink(webAddress(server, vm.vmid))),

@@ -2034,7 +2034,8 @@
       "tasks": "Tasks",
       "shell": "Shell",
       "log": "Log",
-      "access": "Access"
+      "access": "Access",
+      "storage": "Storage"
     },
     "storages": "Storages",
     "systemDisk": "System disk",
@@ -2239,7 +2240,11 @@
       "iso": "ISO image",
       "import": "Disk image",
       "vztmpl": "Container template",
-      "file": "File"
+      "file": "File",
+      "images": "VM disk",
+      "rootdir": "Container disk",
+      "backup": "Backup",
+      "snippets": "Snippet"
     },
     "sendFiles": "Send Files to {{host}}",
     "send": "Send",
@@ -2247,7 +2252,17 @@
     "noStorageFor": "No storage takes this ({{content}}).",
     "dropInWindow": "A browser does not say where dropped files are. Use the {{app}} window, or Send from This Computer in the Files tab of the server.",
     "dropHint": "Files can also be dropped on this page, or pasted: disc images, disk images (OVA, QCOW2, VMDK, RAW) and container templates.",
-    "fileKind": "Type"
+    "fileKind": "Type",
+    "lock": "Lock",
+    "unlock": "Unlock",
+    "unlockConfirm": "{{name}} is locked by the server ({{reason}}). Unlocking it while a backup, a clone or a migration still runs can damage it. Unlock it?",
+    "volume": "Volume",
+    "format": "Format",
+    "vm": "Virtual machine",
+    "allocated": "Size",
+    "inUse": "In use",
+    "noVolumes": "Nothing on this storage.",
+    "thinHint": "A disk only takes the room of what is written in it here: its size is the most it can take."
   },
   "guestText": {
     "title": "Copy Text: {{name}}",
@@ -2669,7 +2684,7 @@
   },
   "lock": {
     "label": "Locked: {{reason}}",
-    "backup": "backup",
+    "backup": "backup, or by hand",
     "clone": "being cloned",
     "create": "being created",
     "import": "being imported",

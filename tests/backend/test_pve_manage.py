@@ -60,6 +60,42 @@ def test_tasks_that_run_come_first_with_their_progress(studio: Studio, pve: Fake
     assert [f.get("start") for f in pve.called("GET", ".*/log")] == [None, "32"]
 
 
+def test_a_vm_is_locked_and_unlocked(studio: Studio, pve: FakePve) -> None:  # noqa: F811
+    base = studio.connect()
+    pve.add(100)
+    pve.containers[105] = ("web", "running")
+    lock = f"{base}/vms/100/lock"
+    assert studio.http.put(lock, json={"locked": True}).status_code == 204
+    assert studio.http.get(f"{base}/vms").json()[0]["lock"] == "backup"
+    # Already so: nothing is asked to the server, which would refuse.
+    assert studio.http.put(lock, json={"locked": True}).status_code == 204
+    assert studio.http.put(lock, json={"locked": False}).status_code == 204
+    assert studio.http.get(f"{base}/vms").json()[0]["lock"] == ""
+    sent = pve.called("PUT", "/nodes/pve/qemu/100/config")
+    # The pretended server takes "delete" out as it applies it.
+    assert sent == [{"lock": "backup"}, {"skiplock": "1"}]
+    refused = studio.http.put(f"{base}/vms/105/lock", json={"locked": True})
+    assert code(refused) == "pve.container"
+
+
+def test_what_takes_room_on_a_storage(studio: Studio, pve: FakePve) -> None:  # noqa: F811
+    base = studio.connect()
+    pve.volumes = [
+        {"volid": "local:iso/debian.iso", "content": "iso", "format": "iso", "size": 700},
+        {"volid": "local:100/vm-100-disk-0.qcow2", "content": "images", "format": "qcow2",
+         "size": 9000, "used": 1200, "vmid": 100},
+        {"volid": "local:vm-101-disk-0", "content": "images", "format": "raw",
+         "size": "4000", "vmid": "101"},
+    ]  # fmt: skip
+    found = studio.http.get(f"{base}/nodes/pve/storages/local").json()
+    assert [(v["name"], v["vmid"], v["size"], v["used"]) for v in found] == [
+        ("vm-100-disk-0.qcow2", 100, 9000, 1200),
+        ("vm-101-disk-0", 101, 4000, None),
+        ("debian.iso", None, 700, None),
+    ]
+    assert code(studio.http.get(f"{base}/nodes/pve/storages/a,b")) == "pve.bad_value"
+
+
 def test_locks_and_tags(studio: Studio, pve: FakePve) -> None:  # noqa: F811
     base = studio.connect()
     pve.add(100, lock="clone", tags="prod;web;test-long_name")

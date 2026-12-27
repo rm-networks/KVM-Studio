@@ -48,6 +48,16 @@ class PveImage(BaseModel):
     content: Literal["iso", "import", "vztmpl", "file"]
 
 
+class PveVolume(BaseModel):
+    volume: str
+    name: str
+    vmid: int | None
+    content: str
+    format: str
+    size: int
+    used: int | None
+
+
 class PveNetwork(BaseModel):
     name: str
     kind: str
@@ -134,6 +144,12 @@ def usage(request: Request, server_id: str, node: str) -> PveUsage:
     return PveUsage.model_validate(
         nodes.usage(_client(request, server_id), node), from_attributes=True
     )
+
+
+@router.get("/nodes/{node}/storages/{storage}")
+def volumes(request: Request, server_id: str, node: str, storage: str) -> list[PveVolume]:
+    found = nodes.volumes(_client(request, server_id), node, storage)
+    return [PveVolume.model_validate(v, from_attributes=True) for v in found]
 
 
 @router.get("/nodes/{node}/images")

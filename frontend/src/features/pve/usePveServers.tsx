@@ -49,7 +49,15 @@ type Pending =
   | { kind: "power"; remote: RemoteVm; action: "poweroff" | "reset" }
   | {
       kind:
-        "settings" | "snapshots" | "text" | "tools" | "clone" | "migrate" | "template" | "delete";
+        | "settings"
+        | "snapshots"
+        | "text"
+        | "tools"
+        | "clone"
+        | "migrate"
+        | "unlock"
+        | "template"
+        | "delete";
       remote: RemoteVm;
     }
   | { kind: "files"; remote: RemoteVm; paths?: string[] }
@@ -185,6 +193,10 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
             sent,
             clone: (remote) => setPending({ kind: "clone", remote }),
             migrate: (remote) => setPending({ kind: "migrate", remote }),
+            lock: (remote, locked) =>
+              locked
+                ? run(t("pve.lock"), api.pveLock(remote.server.id, remote.vm.vmid, true))
+                : setPending({ kind: "unlock", remote }),
             toTemplate: (remote) => setPending({ kind: "template", remote }),
             remove: (remote) => setPending({ kind: "delete", remote }),
             download: (remote, folder) => setPending({ kind: "download", remote, folder }),
@@ -192,7 +204,7 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
             refresh,
           }
         : null,
-    [enabled, servers, vms, away, readServers, runPower, refresh, sent, notify, t],
+    [enabled, servers, vms, away, readServers, run, runPower, refresh, sent, notify, t],
   );
 
   const close = () => setPending(null);
@@ -367,6 +379,23 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
         onConfirm={() => {
           close();
           runPower(remote, action);
+        }}
+      />
+    );
+  } else if (pending?.kind === "unlock") {
+    const { server, vm } = pending.remote;
+    dialogs = (
+      <ConfirmDialog
+        title={t("pve.unlock")}
+        message={t("pve.unlockConfirm", {
+          name: vm.name,
+          reason: t(`lock.${vm.lock}`, { defaultValue: vm.lock }),
+        })}
+        confirmLabel={t("pve.unlock")}
+        onCancel={close}
+        onConfirm={() => {
+          close();
+          run(t("pve.unlock"), api.pveLock(server.id, vm.vmid, false));
         }}
       />
     );

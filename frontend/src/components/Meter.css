@@ -104,3 +104,19 @@
   height: 14px;
   color: var(--text-muted);
 }
+
+.usage-label > .link-button {
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  color: var(--accent-fg);
+  background: none;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.usage-label > .link-button:hover {
+  text-decoration: underline;
+}

@@ -123,6 +123,10 @@ class PowerRequest(BaseModel):
     action: remote.Power
 
 
+class LockRequest(BaseModel):
+    locked: bool
+
+
 class PveCloneRequest(BaseModel):
     name: str
     full: bool = True
@@ -380,6 +384,13 @@ def power(request: Request, server_id: str, vmid: int, body: PowerRequest) -> Re
 def enable_clipboard(request: Request, server_id: str, vmid: int) -> Response:
     client = _servers(request).client(server_id)
     remote.enable_clipboard(client, remote.find(client, vmid))
+    return Response(status_code=204)
+
+
+@router.put("/servers/{server_id}/vms/{vmid}/lock", status_code=204)
+def lock(request: Request, server_id: str, vmid: int, body: LockRequest) -> Response:
+    client = _servers(request).client(server_id)
+    remote.set_lock(client, remote.find(client, vmid), body.locked)
     return Response(status_code=204)
 
 

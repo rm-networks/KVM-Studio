@@ -52,6 +52,8 @@ export interface PveActions {
   clone: (remote: RemoteVm) => void;
   /** To another node of its cluster. */
   migrate: (remote: RemoteVm) => void;
+  /** Locked, the server refuses to start, change or delete it. */
+  lock: (remote: RemoteVm, locked: boolean) => void;
   toTemplate: (remote: RemoteVm) => void;
   remove: (remote: RemoteVm) => void;
   /** To this computer, in a folder of the library. */

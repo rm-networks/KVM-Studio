@@ -76,6 +76,21 @@ class Image:
 
 
 @dataclass(frozen=True, slots=True)
+class Volume:
+    """What takes room on a storage: a disk of a VM, a backup, an image..."""
+
+    volume: str
+    name: str
+    # None: it belongs to no VM.
+    vmid: int | None
+    content: str
+    format: str
+    size: int
+    # What it takes for now, when the storage tells: files do, thin pools do not.
+    used: int | None
+
+
+@dataclass(frozen=True, slots=True)
 class RemoteNetwork:
     name: str
     kind: str
@@ -153,6 +168,24 @@ def usage(client: PveClient, node: str) -> NodeUse:
             for s in remote.storage_rows(client, node)
         ],
     )
+
+
+def volumes(client: PveClient, node: str, storage: str) -> list[Volume]:
+    """Everything on a storage, the largest first."""
+    rows = client.get(f"{_base(node)}/storage/{remote.check_id(storage)}/content") or []
+    found = [
+        Volume(
+            volume=str(row["volid"]),
+            name=str(row["volid"]).partition(":")[2].rpartition("/")[2],
+            vmid=int(row["vmid"]) if row.get("vmid") else None,
+            content=str(row.get("content", "")),
+            format=str(row.get("format", "")),
+            size=int(row.get("size") or 0),
+            used=int(row["used"]) if row.get("used") else None,
+        )
+        for row in rows
+    ]
+    return sorted(found, key=lambda v: (-v.size, v.volume))
 
 
 # Images

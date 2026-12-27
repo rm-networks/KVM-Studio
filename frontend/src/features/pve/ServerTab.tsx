@@ -24,6 +24,7 @@ import { EsxiNetworks } from "./EsxiNetworks";
 import { ImagesPanel } from "./ImagesPanel";
 import { NetworksPanel } from "./NetworksPanel";
 import { usePve } from "./pveContext";
+import { StoragePanel } from "./StoragePanel";
 import { UsageView } from "./UsageView";
 import { useUsage } from "./useUsage";
 import { asError } from "./useNode";
@@ -32,10 +33,20 @@ import "../vm-settings/VmSettings.css";
 import "./ServerTab.css";
 
 const REFRESH_MS = 3000;
-const PANELS = ["summary", "networks", "images", "access", "tasks", "log", "shell"] as const;
+const PANELS = [
+  "summary",
+  "storage",
+  "networks",
+  "images",
+  "access",
+  "tasks",
+  "log",
+  "shell",
+] as const;
 type Panel = (typeof PANELS)[number];
 /** An ESXi server gives no shell, and its accounts are managed in its own page. */
-const ESXI_PANELS: readonly Panel[] = PANELS.filter((p) => p !== "shell" && p !== "access");
+const NOT_ESXI: readonly Panel[] = ["storage", "access", "shell"];
+const ESXI_PANELS = PANELS.filter((p) => !NOT_ESXI.includes(p));
 
 /** Storages that hold files: only those can take a disk image to import. */
 const FILE_STORAGES = ["dir", "nfs", "cifs", "btrfs", "cephfs"];
@@ -45,7 +56,12 @@ interface PanelProps {
   node: string;
 }
 
-function Summary({ server, node, active }: PanelProps & { active: boolean }) {
+function Summary({
+  server,
+  node,
+  active,
+  onStorage,
+}: PanelProps & { active: boolean; onStorage?: (storage: string) => void }) {
   const { t } = useTranslation();
   const { notify, notifyError } = useNotifier();
   const read = useCallback(() => api.pveUsage(server.id, node), [server.id, node]);
@@ -65,6 +81,7 @@ function Summary({ server, node, active }: PanelProps & { active: boolean }) {
       <UsageView
         name={node}
         usage={usage}
+        onStorage={onStorage}
         version={t(isEsxiId(server.id) ? "esxi.versionValue" : "pve.versionValue", {
           version: usage.version,
         })}
@@ -259,6 +276,7 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
   const [nodes, setNodes] = useState<string[]>([]);
   const [chosen, setChosen] = useState("");
   const [panel, setPanel] = useState<Panel>("summary");
+  const [storage, setStorage] = useState("");
   // Kept once opened: leaving the tab must not end what runs in the shell.
   const [dropping, setDropping] = useState(false);
   const [shell, setShell] = useState(false);
@@ -365,7 +383,23 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
         <>
           {panel !== "shell" && (
             <div className="server-body" key={node}>
-              {panel === "summary" && <Summary {...shown} active={active} />}
+              {panel === "summary" && (
+                <Summary
+                  {...shown}
+                  active={active}
+                  onStorage={
+                    esxi
+                      ? undefined
+                      : (name) => {
+                          setStorage(name);
+                          setPanel("storage");
+                        }
+                  }
+                />
+              )}
+              {panel === "storage" && (
+                <StoragePanel {...shown} active={active} chosen={storage} onChoose={setStorage} />
+              )}
               {panel === "networks" &&
                 (esxi ? <EsxiNetworks server={server} /> : <NetworksPanel {...shown} />)}
               {panel === "images" && <ImagesPanel {...shown} />}

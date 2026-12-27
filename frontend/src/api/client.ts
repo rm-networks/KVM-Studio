@@ -127,6 +127,7 @@ export type PveCreate = components["schemas"]["CreateRequest"];
 export type PvePower = components["schemas"]["PowerRequest"]["action"];
 export type PveUsage = components["schemas"]["PveUsage"];
 export type PveImage = components["schemas"]["PveImage"];
+export type PveVolume = components["schemas"]["PveVolume"];
 export type PveNetwork = components["schemas"]["PveNetwork"];
 export type PveLogRow = components["schemas"]["PveLogRow"];
 export type PveNetworks = components["schemas"]["PveNetworks"];
@@ -545,6 +546,11 @@ export const api = {
   pveNode: (server: string, node: string) => request<PveNode>("GET", pveNodePath(server, node)),
   pveUsage: (server: string, node: string) =>
     request<PveUsage>("GET", `${pveNodePath(server, node)}/usage`),
+  pveVolumes: (server: string, node: string, storage: string) =>
+    request<PveVolume[]>(
+      "GET",
+      `${pveNodePath(server, node)}/storages/${encodeURIComponent(storage)}`,
+    ),
   pveImages: (server: string, node: string) =>
     request<PveImage[]>("GET", `${pveNodePath(server, node)}/images`),
   pveSendImage: (server: string, node: string, storage: string, path: string) =>
@@ -658,6 +664,8 @@ export const api = {
     request<undefined>("POST", `${pveVmPath(server, vmid)}/power`, { action }),
   pveClipboard: (server: string, vmid: number) =>
     request<undefined>("POST", `${pveVmPath(server, vmid)}/clipboard`),
+  pveLock: (server: string, vmid: number, locked: boolean) =>
+    request<undefined>("PUT", `${pveVmPath(server, vmid)}/lock`, { locked }),
   pveTemplate: (server: string, vmid: number) =>
     request<undefined>("POST", `${pveVmPath(server, vmid)}/template`),
   pveClone: (server: string, vmid: number, body: PveCloneRequest) =>
