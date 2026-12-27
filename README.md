@@ -190,6 +190,12 @@ password-protected accounts when LAN sharing is on. See [SECURITY.md](SECURITY.m
 
 See [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## About AI use
+
+KVM Studio is designed, directed and tested by a systems and network administrator. Much of
+the code was written with the help of AI tools. Bug reports and code reviews are welcome,
+especially on the privileged helper.
+
 ## License
 
 MIT, see [LICENSE](LICENSE). Versions up to 1.2.7 were released under the GPL-3.0.
