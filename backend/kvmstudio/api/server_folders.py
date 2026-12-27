@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
 from ..services import server_folders
@@ -48,5 +48,6 @@ def order() -> list[str]:
 
 
 @router.put("/order", status_code=204)
-def put_in_order(request: Request, body: Order) -> None:
+def put_in_order(request: Request, body: Order) -> Response:
     server_folders.put_in_order(body.servers, _known(request))
+    return Response(status_code=204)

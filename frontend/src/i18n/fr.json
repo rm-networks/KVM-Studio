@@ -2388,6 +2388,7 @@
         "power": "Alimentation",
         "clone": "Machine virtuelle clonée",
         "template": "Modèle",
+        "lock": "Verrou modifié",
         "move": "Machine virtuelle déplacée",
         "export": "Machine virtuelle exportée",
         "copy": "Machine virtuelle copiée",

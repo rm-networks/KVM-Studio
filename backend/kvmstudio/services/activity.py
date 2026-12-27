@@ -109,6 +109,7 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
         ("POST", _REMOTE + r"/power", "vm.power"),
         ("POST", _REMOTE + r"/template", "vm.template"),
         ("POST", _REMOTE + r"/clone", "vm.clone"),
+        ("PUT", _REMOTE + r"/lock", "vm.lock"),
         ("POST", _REMOTE + r"/migrate", "vm.migrate"),
         ("POST", _REMOTE + r"/(?:download|transfer)", "vm.copy"),
         ("POST", _SERVER + r"/upload", "vm.copy"),
@@ -133,7 +134,7 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
 # Routes that change nothing worth telling: a console, a display order, notes.
 QUIET = re.compile(
     r"^/api/(auth/(link|redeem)|restart|copies/unfinished/[^/]+|tasks/[^/]+/cancel"
-    r"|library/(order|folders.*)|server-folders"
+    r"|library/(order|folders.*)|server-folders(/order)?"
     r"|updates/(check|skip)|diagnostics/disks|labs/(places|layout|plan)|tutorials/[^/]+|networks/([^/]+/plan|diagnosis)|(scan|import)/plan|vms/[^/]+/(notes|guest-tools.*)"
     r"|(pve|esxi)/servers/[^/]+/vms/[^/]+/(console|clipboard/(send|fetch)|guest-tools.*)"
     # The pieces of a copy, told once by its beginning or its end.

@@ -2388,6 +2388,7 @@
         "power": "Power",
         "clone": "Virtual machine cloned",
         "template": "Template",
+        "lock": "Lock changed",
         "move": "Virtual machine moved",
         "export": "Virtual machine exported",
         "copy": "Virtual machine copied",
