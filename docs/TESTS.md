@@ -32,7 +32,8 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Install Guest Tools on ESXi, Windows 10 | the CD of the server goes in, `setup.exe` installs, the window sees the tools answer |
 | Console of ESXi on a screen that does not move | still there after 39 seconds; it closed after about 20 before |
 | Update on Ubuntu 26.04.1 with a package of this version given an older number, from the window that proposes it | installs 1.2.9 from the repository and starts again by itself |
-| Setup of 1.3.0 on Windows 11 with 1.2.9 open | KVM Studio closes in four seconds, is replaced, and opens again. No message |
+| Setup of 1.3.0 on Windows 11 with 1.2.9 open | KVM Studio closes in four seconds, is replaced, and opens again. No message. The same when KVM Studio was started two seconds before |
+| The same setup with a VM running | the question of KVM Studio is in front; left running, the VM is not touched and the setup says why it stops. Two defects found there and fixed |
 | Sign-in to Proxmox VE with the realm list | `root` with Linux PAM, and an account made for the test with Proxmox VE. The wrong realm is refused. `root@pam` typed whole still works |
 | KeePassXC with its browser extension, in Chromium | the login page is recognised and filled, and so are the sign-in windows. KeePassXC as Secret Service keeps and gives back the password of a server. Its Auto-Type fills the window of KVM Studio |
 | Snapshots, full and linked clones, export, import, backups of a VM on and off, restored; each disk compared with the original | identical every time. An archive cut or changed by one bit is refused, and nothing is left behind. An export and a clone cancelled leave nothing |
