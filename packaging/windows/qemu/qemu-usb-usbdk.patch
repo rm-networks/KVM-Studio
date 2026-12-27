@@ -1,0 +1,16 @@
+--- a/hw/usb/host-libusb.c
++++ b/hw/usb/host-libusb.c
+@@ -305,6 +305,13 @@
+     libusb_set_debug(ctx, loglevel);
+ #endif
+ #ifdef CONFIG_WIN32
++    /*
++     * Without UsbDk, only a device whose driver was replaced by WinUSB can be
++     * opened. With it, any of them is, and Windows has it back afterwards.
++     */
++    if (libusb_set_option(ctx, LIBUSB_OPTION_USE_USBDK) != LIBUSB_SUCCESS) {
++        warn_report("usb-host: UsbDk is not installed");
++    }
+     poll_timer = timer_new_ns(QEMU_CLOCK_VIRTUAL, usb_host_timer, NULL);
+     usb_host_timer_kick();
+ #else

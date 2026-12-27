@@ -9,7 +9,10 @@
 # Fedora that leaves the UEFI variables to QEMU: Windows offers QEMU no
 # System Management Mode, where the usual one guards them.
 # qemu-whpx-unaligned.patch lets the memory of the TPM, smaller than a page, live
-# with the hypervisor of Windows.
+# with the hypervisor of Windows. qemu-whpx-snapshot.patch lets a stopped machine be
+# saved with its memory: QEMU refuses, because it does not keep all of its state.
+# qemu-usb-usbdk.patch takes the USB devices of the host through UsbDk, a driver that
+# lends any of them without replacing its own.
 #
 # The sources are checked against the hashes below: those of the tar files, as
 # the forges do not always compress them the same way. Needs the packages of
@@ -82,13 +85,15 @@ cd "$work/qemu"
 if [ ! -d build ]; then
     patch -p1 < "$here/qemu-tpm-libtpms.patch"
     patch -p1 < "$here/qemu-whpx-unaligned.patch"
+    patch -p1 < "$here/qemu-whpx-snapshot.patch"
+    patch -p1 < "$here/qemu-usb-usbdk.patch"
     mkdir build
 fi
 cd build
 [ -f build.ninja ] || PKG_CONFIG_LIBDIR=$root/lib/pkgconfig:$root/share/pkgconfig ../configure \
     --cross-prefix=$host- --target-list=x86_64-softmmu --without-default-features \
     --enable-system --enable-tools --enable-tcg --enable-whpx --enable-tpm --enable-slirp \
-    --enable-hmp --enable-coroutine-pool \
+    --enable-hmp --enable-coroutine-pool --enable-libusb \
     --enable-vnc --enable-png --enable-vnc-jpeg --enable-spice-protocol \
     --enable-pixman --enable-gnutls --enable-zstd --enable-bzip2 \
     --enable-vdi --enable-vmdk --enable-vhdx --enable-vpc --enable-dmg --enable-qcow1 \

@@ -17,7 +17,7 @@ new file mode 100644
 index 00000000..c3e814e6
 --- /dev/null
 +++ b/backends/tpm/tpm_libtpms.c
-@@ -0,0 +1,329 @@
+@@ -0,0 +1,421 @@
 +/*
 + * TPM 2.0 backend that runs libtpms inside QEMU
 + *
@@ -38,6 +38,7 @@ index 00000000..c3e814e6
 +#include "qapi/error.h"
 +#include "qapi/clone-visitor.h"
 +#include "qapi/qapi-visit-tpm.h"
++#include "migration/vmstate.h"
 +#include "system/tpm_backend.h"
 +#include "system/tpm_util.h"
 +#include "tpm_int.h"
@@ -60,6 +61,12 @@ index 00000000..c3e814e6
 +    TPMLibtpmsOptions *options;
 +    bool running;
 +    uint8_t locty;
++
++    /* Of a snapshot of the running machine. */
++    uint32_t permanent_size;
++    uint8_t *permanent;
++    uint32_t volatile_size;
++    uint8_t *volatile_state;
 +};
 +
 +/* libtpms holds a single TPM, and its callbacks carry no pointer to it. */
@@ -288,6 +295,87 @@ index 00000000..c3e814e6
 +    return TPM_BACKEND(s);
 +}
 +
++static bool get_state(enum TPMLIB_StateType type, uint8_t **to, uint32_t *size,
++                      Error **errp)
++{
++    unsigned char *state = NULL;
++    TPM_RESULT res = TPMLIB_GetState(type, &state, size);
++
++    g_clear_pointer(to, g_free);
++    if (res != TPM_SUCCESS) {
++        error_setg(errp, "tpm-libtpms: the state cannot be saved: "
++                   "error 0x%x", res);
++        return false;
++    }
++    /* libtpms allocates with malloc(), the migration code frees with g_free. */
++    *to = g_memdup2(state, *size);
++    free(state);
++    return true;
++}
++
++static bool tpm_libtpms_pre_save(void *opaque, Error **errp)
++{
++    TPMLibtpms *s = opaque;
++
++    s->permanent_size = s->volatile_size = 0;
++    if (!s->running) {
++        return true;
++    }
++    return get_state(TPMLIB_STATE_PERMANENT, &s->permanent,
++                     &s->permanent_size, errp) &&
++           get_state(TPMLIB_STATE_VOLATILE, &s->volatile_state,
++                     &s->volatile_size, errp);
++}
++
++static bool tpm_libtpms_post_load(void *opaque, int version_id, Error **errp)
++{
++    TPMLibtpms *s = opaque;
++    TPM_RESULT res;
++
++    if (!s->permanent_size) {
++        return true;
++    }
++    tpm_libtpms_stop(s);
++    res = TPMLIB_SetState(TPMLIB_STATE_PERMANENT, s->permanent,
++                          s->permanent_size);
++    if (res == TPM_SUCCESS) {
++        res = TPMLIB_SetState(TPMLIB_STATE_VOLATILE, s->volatile_state,
++                              s->volatile_size);
++    }
++    /* The file goes back in time with the machine. */
++    if (res == TPM_SUCCESS) {
++        res = nvram_store(s->permanent, s->permanent_size, 0,
++                          TPM_PERMANENT_ALL_NAME);
++    }
++    if (res == TPM_SUCCESS) {
++        res = TPMLIB_MainInit();
++    }
++    if (res != TPM_SUCCESS) {
++        error_setg(errp, "tpm-libtpms: the state is not taken back: "
++                   "error 0x%x", res);
++        return false;
++    }
++    s->running = true;
++    return true;
++}
++
++static const VMStateDescription vmstate_tpm_libtpms = {
++    .name = "tpm-libtpms",
++    .version_id = 1,
++    .minimum_version_id = 1,
++    .pre_save_errp = tpm_libtpms_pre_save,
++    .post_load_errp = tpm_libtpms_post_load,
++    .fields = (const VMStateField[]) {
++        VMSTATE_UINT32(permanent_size, TPMLibtpms),
++        VMSTATE_VBUFFER_ALLOC_UINT32(permanent, TPMLibtpms, 0, 0,
++                                     permanent_size),
++        VMSTATE_UINT32(volatile_size, TPMLibtpms),
++        VMSTATE_VBUFFER_ALLOC_UINT32(volatile_state, TPMLibtpms, 0, 0,
++                                     volatile_size),
++        VMSTATE_END_OF_LIST()
++    }
++};
++
 +static const QemuOptDesc tpm_libtpms_cmdline_opts[] = {
 +    TPM_STANDARD_CMDLINE_OPTS,
 +    {
@@ -301,17 +389,21 @@ index 00000000..c3e814e6
 +static void tpm_libtpms_inst_init(Object *obj)
 +{
 +    TPM_LIBTPMS(obj)->options = g_new0(TPMLibtpmsOptions, 1);
++    vmstate_register_any(NULL, &vmstate_tpm_libtpms, obj);
 +}
 +
 +static void tpm_libtpms_inst_finalize(Object *obj)
 +{
 +    TPMLibtpms *s = TPM_LIBTPMS(obj);
 +
++    vmstate_unregister(NULL, &vmstate_tpm_libtpms, obj);
 +    tpm_libtpms_stop(s);
 +    if (the_tpm == s) {
 +        the_tpm = NULL;
 +    }
 +    qapi_free_TPMLibtpmsOptions(s->options);
++    g_free(s->permanent);
++    g_free(s->volatile_state);
 +}
 +
 +static void tpm_libtpms_class_init(ObjectClass *klass, const void *data)
