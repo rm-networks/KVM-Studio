@@ -118,6 +118,7 @@ class Server:
             f"ws://{self._where}/api/vms/{uuid}/serial",
             origin=f"http://{self._where}",  # type: ignore[arg-type]
             subprotocols=["binary", f"kvmstudio.{self._token}"],  # type: ignore[list-item]
+            max_queue=None,  # full, it would no longer hear the server, and hang up
         )
 
 

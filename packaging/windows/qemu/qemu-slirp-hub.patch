@@ -1,0 +1,20 @@
+--- a/net/slirp.c
++++ b/net/slirp.c
+@@ -128,6 +128,17 @@
+ {
+     SlirpState *s = DO_UPCAST(SlirpState, nc, nc);
+ 
++    /*
++     * On a hub, what the guests send to one another comes here too. slirp does
++     * not look at the address: it would open the same connection from the host,
++     * and close the one of the guests when that fails. Its own addresses start
++     * with 52:55 (IPv4) and 52:56 (IPv6).
++     */
++    if (size >= 6 && !(buf[0] & 1) &&
++        !(buf[0] == 0x52 && (buf[1] == 0x55 || buf[1] == 0x56))) {
++        return size;
++    }
++
+     slirp_input(s->slirp, buf, size);
+ 
+     return size;

@@ -30,8 +30,13 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Two servers dragged above and below one another | the order changes both ways and is written down |
 | Lock and unlock of a VM on Proxmox VE 9.3.1 | the server refuses to start a locked VM; unlocked, it starts |
 | Storage tab on Proxmox VE 9.3.1 | the volumes of each storage with their size and their VM; a click in Summary opens the right one |
-| Snapshot with the memory on the Windows of the CI, with its hypervisor on: Linux VM with UEFI, TPM, 4 CPUs | @SNAP@ |
-| USB disk given to a VM on Windows 10, with UsbDk 1.0.22 | @USB@ |
+| Snapshot with the memory on the Windows of the CI, with its hypervisor on: Linux VM with UEFI, TPM, 4 CPUs | taken and gone back to twice in a row: the programs go on, each CPU works, the clock is right, the disk, the network and the TPM are as they were |
+| The same from the window of KVM Studio, on Windows 11 | taken and gone back to; the window still said that the memory could not be kept: fixed |
+| Removable Devices on Windows 11 without UsbDk, then with it | the menu proposes to install it; once installed, the devices are there without a restart |
+| USB disk given to a Linux VM on Windows 10, with UsbDk 1.0.22 | the VM reads it and writes a file on it; given back, Windows reads that file. With a file of the disk open in Windows, it is refused with the reason. No snapshot of a running VM as long as it has the disk |
+| Snapshot of a running VM on that Windows 10, with a very slow disk | @SLOW@ |
+| Two Linux VMs on the NAT network of Windows 11, with iperf3 | cut at once with the QEMU of 1.3.0, as on the CI: the gateway opened their connection a second time, from the computer. Corrected in our QEMU: four transfers out of four |
+| Setup of 1.3.1 over the published 1.3.0, on Windows 11 | the VM, its snapshot and its settings are still there |
 | Images made for other software: an `.ova` for VMware, a `.vdi` and a `.vmdk` of MikroTik CHR 7.25.3 | imported, started, each gets an address |
 | Upgrade of the .deb from 1.3.0 on Ubuntu 26.04.1 | works; a VM and its snapshot are still there |
 
@@ -219,6 +224,11 @@ hardware. No graphics card was given to a VM.
 
 ## Not tested for real
 
+- In 1.3.1: USB on Windows with other devices than a disk, and that disk was one made by QEMU,
+  because these Windows computers are VMs. Snapshots with the memory of a guest with a
+  hypervisor of its own on an AMD CPU. A Windows guest gone back to with its memory on a
+  Windows computer. The Flatpak started from Discover: the choice Discover makes was
+  reproduced with its files.
 - In 1.3.0: on Windows, the new update window, which starts the setup without its pages:
   it will serve for the version after this one. The setup started that way was tried. Copy
   Text with GNOME, or on X11. Guest tools installed on a Windows of Proxmox VE with the CD

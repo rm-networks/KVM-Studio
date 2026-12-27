@@ -7,6 +7,7 @@ import ipaddress
 import shutil
 import socket
 import struct
+import sys
 import threading
 import time
 from collections.abc import Iterator
@@ -129,6 +130,41 @@ def test_two_vms_of_a_network_reach_each_other(folder: Path, nat: Switch) -> Non
     a, b = Cable(folder, A), Cable(folder, B)
     frame = b.mac + a.mac + b"\x88\xb5" + b"hello".ljust(46, b"\0")
     assert a.reaches(b, frame)
+
+
+def checksum(data: bytes) -> bytes:
+    total = sum(struct.unpack(f"!{len(data) // 2}H", data))
+    while total >> 16:
+        total = (total & 0xFFFF) + (total >> 16)
+    return struct.pack("!H", ~total & 0xFFFF)
+
+
+def tcp_syn(sender: Cable, receiver: Cable, source: bytes, target: bytes, port: int) -> bytes:
+    tcp = struct.pack("!HHIIBBHHH", 40000, port, 1, 0, 0x50, 2, 64240, 0, 0)
+    pseudo = source + target + struct.pack("!HH", 6, len(tcp))
+    tcp = tcp[:16] + checksum(pseudo + tcp) + tcp[18:]
+    head = struct.pack("!BBHHHBBH4s4s", 0x45, 0, 40, 1, 0, 64, 6, 0, source, target)
+    head = head[:10] + checksum(head) + head[12:]
+    return (receiver.mac + sender.mac + b"\x08\x00" + head + tcp).ljust(60, b"\0")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="corrected in the QEMU of the Windows version")
+def test_the_gateway_leaves_two_vms_alone(folder: Path) -> None:
+    """It used to open their connections a second time, from this computer."""
+    net = ipaddress.IPv4Network("127.77.0.0/24")  # the address of the other VM is here too
+    switch = start(folder, "loop", Uplink(net, net[1], net[2], net[128], False))
+    try:
+        with socket.create_server((str(net[131]), 0)) as here:
+            here.settimeout(5)
+            switch.plug(A)
+            switch.plug(B)
+            a, b = Cable(folder, A), Cable(folder, B)
+            syn = tcp_syn(a, b, net[130].packed, net[131].packed, here.getsockname()[1])
+            assert a.reaches(b, syn)
+            with pytest.raises(TimeoutError):
+                here.accept()
+    finally:
+        switch.stop()
 
 
 def test_a_card_is_plugged_while_another_vm_talks(folder: Path, nat: Switch) -> None:

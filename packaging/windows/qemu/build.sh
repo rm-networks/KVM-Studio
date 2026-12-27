@@ -12,7 +12,8 @@
 # with the hypervisor of Windows. qemu-whpx-snapshot.patch lets a stopped machine be
 # saved with its memory: QEMU refuses, because it does not keep all of its state.
 # qemu-usb-usbdk.patch takes the USB devices of the host through UsbDk, a driver that
-# lends any of them without replacing its own.
+# lends any of them without replacing its own. qemu-slirp-hub.patch keeps the gateway of a
+# network out of what its VMs say to one another.
 #
 # The sources are checked against the hashes below: those of the tar files, as
 # the forges do not always compress them the same way. Needs the packages of
@@ -87,6 +88,7 @@ if [ ! -d build ]; then
     patch -p1 < "$here/qemu-whpx-unaligned.patch"
     patch -p1 < "$here/qemu-whpx-snapshot.patch"
     patch -p1 < "$here/qemu-usb-usbdk.patch"
+    patch -p1 < "$here/qemu-slirp-hub.patch"
     mkdir build
 fi
 cd build
