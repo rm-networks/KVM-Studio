@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { api, type UsbDevice, type VmSummary } from "../api/client";
+import { api, ApiError, type UsbDevice, type VmSummary } from "../api/client";
 import { NotificationProvider } from "../components/Notifications";
 import { LibraryActionsProvider } from "../features/library/LibraryActions";
 import { setViewers } from "../features/console/viewers";
@@ -126,6 +126,23 @@ describe("MenuBar", () => {
     expect(other.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(mounted);
     expect(toggled).toEqual([["SanDisk Cruzer Edge", true]]);
+  });
+
+  it("leads to the driver USB devices need on Windows", async () => {
+    vi.spyOn(api, "cdroms").mockResolvedValue([]);
+    vi.spyOn(api, "usbDevices").mockRejectedValue(new ApiError(501, "usb.needs_usbdk", ""));
+    const opened = vi.spyOn(window, "open").mockReturnValue(null);
+    render(
+      <Providers>
+        <VmContextMenu vm={makeVm({ uuid: "u1", name: "CLT-DEB13", state: "running" })}>
+          <span>CLT-DEB13</span>
+        </VmContextMenu>
+      </Providers>,
+    );
+    fireEvent.contextMenu(screen.getByText("CLT-DEB13"));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Périphériques amovibles" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Installer UsbDk/ }));
+    expect(opened.mock.calls[0]?.[0]).toContain("daynix/UsbDk");
   });
 
   it.each(["running", "shutoff"] as const)(
