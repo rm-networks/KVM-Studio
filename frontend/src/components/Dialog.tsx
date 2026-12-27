@@ -48,7 +48,10 @@ export function Dialog({
           }
         >
           <div className="dialog-titlebar" onPointerDown={drag.onPointerDown}>
-            <RadixDialog.Title className="dialog-title">{title}</RadixDialog.Title>
+            {/* The title is often the label that opened it: "Add Network…". */}
+            <RadixDialog.Title className="dialog-title">
+              {title.replace(/…$/, "")}
+            </RadixDialog.Title>
             <RadixDialog.Close className="icon-button" aria-label={t("about.close")}>
               <X />
             </RadixDialog.Close>

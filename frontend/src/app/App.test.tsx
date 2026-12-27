@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { captureToken } from "../api/token";
@@ -238,6 +238,31 @@ describe("App", () => {
       { error: { code: "auth.invalid_token", detail: "Missing or invalid session token" } },
     ]);
     render(<App />);
+    expect(await screen.findByText(/Session invalide/)).toBeTruthy();
+  });
+
+  it("says so when the server restarted without this session", async () => {
+    let known = true;
+    mockFetch((path) =>
+      known
+        ? [200, apiResponse(path)]
+        : [
+            401,
+            { error: { code: "auth.invalid_token", detail: "Missing or invalid session token" } },
+          ],
+    );
+    render(<App />);
+    await screen.findByText("2 machines virtuelles, 1 allumée");
+    const first = eventSocket();
+    act(() => first.open());
+    known = false;
+    const count = FakeWebSocket.instances.length;
+    act(() => first.onclose?.(new CloseEvent("close")));
+    await waitFor(() => expect(FakeWebSocket.instances.length).toBeGreaterThan(count), {
+      timeout: 3000,
+    });
+    // The new one is refused: it closes without having been open.
+    act(() => FakeWebSocket.instances.at(-1)?.onclose?.(new CloseEvent("close")));
     expect(await screen.findByText(/Session invalide/)).toBeTruthy();
   });
 

@@ -118,6 +118,11 @@ export function useAppData(): AppData {
           setVms((current) => applyEvent(current, event));
         },
         onReconnect: refresh,
+        // Restarted in web mode, the server has a new link: this page says so.
+        onRefused: () =>
+          void api.info().catch((err: unknown) => {
+            if (asApiError(err).code === "auth.invalid_token") setError(asApiError(err));
+          }),
       }),
     [refresh, remember],
   );

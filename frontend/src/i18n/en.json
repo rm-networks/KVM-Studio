@@ -2292,7 +2292,7 @@
     "versionValue": "ESXi {{version}}",
     "keptFile": "The file of the disk stays in the datastore.",
     "switch": "Virtual switch",
-    "isolated": "New switch, without a way out",
+    "isolated": "New isolated switch",
     "uplinks": "Physical adapters",
     "noUplink": "None: isolated",
     "management": "Used by the server",

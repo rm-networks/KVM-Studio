@@ -2292,7 +2292,7 @@
     "versionValue": "ESXi {{version}}",
     "keptFile": "Le fichier du disque reste dans la banque de données.",
     "switch": "Commutateur virtuel",
-    "isolated": "Nouveau commutateur, sans sortie",
+    "isolated": "Nouveau commutateur isolé",
     "uplinks": "Cartes physiques",
     "noUplink": "Aucune : isolé",
     "management": "Utilisé par le serveur",

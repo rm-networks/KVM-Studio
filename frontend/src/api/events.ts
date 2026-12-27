@@ -15,11 +15,13 @@ interface Handlers {
   onEvent: (event: ServerEvent) => void;
   /** The socket came back after a drop: events may have been missed. */
   onReconnect: () => void;
+  /** It does not come back: the server is away, or no longer knows this session. */
+  onRefused: () => void;
 }
 
 const MAX_RETRY_DELAY_MS = 10_000;
 
-export function subscribeEvents({ onEvent, onReconnect }: Handlers): () => void {
+export function subscribeEvents({ onEvent, onReconnect, onRefused }: Handlers): () => void {
   const scheme = window.location.protocol === "https:" ? "wss" : "ws";
   const url = `${scheme}://${window.location.host}/ws/events`;
   let socket: WebSocket | null = null;
@@ -29,8 +31,10 @@ export function subscribeEvents({ onEvent, onReconnect }: Handlers): () => void 
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const connect = () => {
+    let opened = false;
     socket = new WebSocket(url, ["kvmstudio.events", `kvmstudio.${getToken() ?? ""}`]);
     socket.onopen = () => {
+      opened = true;
       if (wasOpen) onReconnect();
       wasOpen = true;
       attempt = 0;
@@ -44,6 +48,7 @@ export function subscribeEvents({ onEvent, onReconnect }: Handlers): () => void 
     };
     socket.onclose = () => {
       if (stopped) return;
+      if (wasOpen && !opened) onRefused();
       const delay = Math.min(MAX_RETRY_DELAY_MS, 1000 * 2 ** attempt++);
       timer = setTimeout(connect, delay);
     };
