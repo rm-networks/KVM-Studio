@@ -16,18 +16,24 @@ from urllib.parse import urlsplit
 
 from ..errors import ApiException
 from ..pve.vms import RemoteVm
-from ..services.guest_files import COMMAND_TIMEOUT
+from ..services.guest_files import patience
 from .client import EsxiClient, Fault, Ref, el, ref, text
 from .vms import vm_ref
 
 MANAGER: Ref = ("GuestOperationsManager", "ha-guest-operations-manager")
+# The server does one thing at a time in a guest: how long another one is waited for.
+_BUSY_S = 60.0
 _POLL_S = 0.5
 _FAULTS = {
     "InvalidGuestLogin": (403, "guest.login_failed"),
     "GuestPermissionDenied": (403, "guest.login_denied"),
     "GuestOperationsUnavailable": (409, "guest.no_tools"),
     "InvalidPowerState": (409, "guest.no_tools"),
+    "InvalidState": (409, "guest.busy"),
+    "CannotAccessFile": (403, "guest.login_denied"),
     "FileNotFound": (404, "guest.no_file"),
+    # Of a file sent to a folder that is not there.
+    "InvalidArgument": (404, "guest.no_file"),
 }
 
 
@@ -53,13 +59,20 @@ class ToolsGuest:
             el("password", self._password),
             kind="NamePasswordAuthentication",
         )
-        try:
-            return self._client.call(method, manager, ref("vm", vm_ref(self._vm)), account, *args)
-        except Fault as exc:
-            if exc.name not in _FAULTS:
-                raise
-            status, code = _FAULTS[exc.name]
-            raise ApiException(status, code, exc.detail) from exc
+        end = time.monotonic() + _BUSY_S
+        while True:
+            try:
+                return self._client.call(
+                    method, manager, ref("vm", vm_ref(self._vm)), account, *args
+                )
+            except Fault as exc:
+                if exc.name == "InvalidState" and time.monotonic() < end:
+                    time.sleep(_POLL_S)
+                    continue
+                if exc.name not in _FAULTS:
+                    raise
+                status, code = _FAULTS[exc.name]
+                raise ApiException(status, code, exc.detail) from exc
 
     def _path_of(self, url: str) -> str:
         """The server names itself "*" in the address it gives: only its path is used."""
@@ -133,11 +146,9 @@ class ToolsGuest:
                 self._call("DeleteFileInGuest", self._files, el("filePath", out))
 
     def _wait(self, pid: str) -> int:
-        end = time.monotonic() + COMMAND_TIMEOUT
-        while time.monotonic() < end:
+        for _ in patience():
             answer = self._call("ListProcessesInGuest", self._processes, el("pids", pid))
             code = text(answer, "returnval/exitCode")
             if code:
                 return int(code)
-            time.sleep(_POLL_S)
         raise ApiException(504, "guest.agent_refused", "the guest does not answer")

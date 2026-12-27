@@ -194,6 +194,26 @@ _WINDOWS_FIRST = (
 )
 
 
+# What a folder holds, links aside: "d" or "f", then the path under it. Encoded,
+# since the letters a server passes on are not always those of the guest.
+_FOLDER = (
+    'cd -- "$1" && folders=$(find . -type d) && files=$(find . -type f) || exit 1; '
+    '{ printf "%s\\n" "$folders" | sed "s/^\\./d/"; '
+    'printf "%s\\n" "$files" | sed "s/^\\./f/"; } | base64'
+)
+_WINDOWS_FOLDER = (
+    "$r = $p[0].TrimEnd('\\'); $all = New-Object Text.StringBuilder; "
+    "$left = New-Object Collections.Stack; $left.Push(''); "
+    'while ($left.Count) { $at = $left.Pop(); $null = $all.Append("d$at`n"); '
+    'foreach ($i in (New-Object IO.DirectoryInfo "$r$at\\").GetFileSystemInfos()) { '
+    "if ($i.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) { continue }; "
+    "$name = $at + '\\' + $i.Name; "
+    "if ($i -is [IO.DirectoryInfo]) { $left.Push($name) } "
+    'else { $null = $all.Append("f$name`n") } } }; '
+    "[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($all.ToString()))"
+)
+
+
 class Guest:
     """The small commands a copy needs in the guest, for its kind of system."""
 
@@ -228,6 +248,28 @@ class Guest:
             return self._files.exists(path)
         test = "if (Test-Path -LiteralPath $p[0]) { exit 0 } else { exit 1 }"
         return self._run('[ -e "$1" ] || [ -L "$1" ]', test, [path])[0] == 0
+
+    def folders_among(self, paths: Sequence[str]) -> set[str]:
+        found: set[str] = set()
+        for at in range(0, len(paths), BATCH):
+            some = paths[at : at + BATCH]
+            script = "foreach ($f in $p) { [int][IO.Directory]::Exists($f) }"
+            shell = 'for f; do if [ -d "$f" ]; then echo 1; else echo 0; fi; done'
+            _code, said = self._run(shell, script, some)
+            found.update(p for p, is_folder in zip(some, said.split(), strict=False)
+                         if is_folder == "1")  # fmt: skip
+        return found
+
+    def inside(self, folder: str) -> tuple[list[str], list[str]]:
+        """The folders and the files under a folder, from there: /a/b or \\a\\b."""
+        code, said = self._run(_FOLDER, _WINDOWS_FOLDER, [folder])
+        if code:
+            raise ApiException(409, "guest.agent_refused", f"{folder}: exit code {code}")
+        lines = base64.b64decode(said).decode(errors="replace").split("\n")
+        return (
+            [line[1:] for line in lines if len(line) > 1 and line[0] == "d"],
+            [line[1:] for line in lines if len(line) > 1 and line[0] == "f"],
+        )
 
     def make_folders(self, paths: Sequence[str]) -> None:
         for at in range(0, len(paths), BATCH):
@@ -480,10 +522,22 @@ def _name_here(path: str) -> str:
     if not is_guest_path(path):
         raise ApiException(422, "guest.bad_path", f"not a full path of the guest: {path}")
     name = re.split(r"[\\/]" if _WINDOWS_PATH.match(path) else "/", path)[-1]
+    return _plain(name, path)
+
+
+def _plain(name: str, path: str) -> str:
     plain = name not in ("", ".", "..") and len(name.encode()) <= 200 and "\x7f" not in name
-    if not plain or (sys.platform == "win32" and not is_file_name(name)):
+    if not plain or "/" in name or (sys.platform == "win32" and not is_file_name(name)):
         raise ApiException(422, "guest.bad_path", f"not the name of a file: {path}")
     return name
+
+
+def _parts_here(folder: str, below: str) -> tuple[str, ...]:
+    """The names of a path under a folder of the guest, each one checked."""
+    if any(ord(c) < 32 for c in below):
+        raise ApiException(422, "guest.bad_path", f"not the name of a file: {folder}{below!r}")
+    names = re.split(r"[\\/]" if _WINDOWS_PATH.match(folder) else "/", below)[1:]
+    return tuple(_plain(name, folder + below) for name in names)
 
 
 def prepare_fetch(
@@ -492,30 +546,51 @@ def prepare_fetch(
     """Check a copy from the guest now; the returned job does it."""
     if not folder.is_absolute() or not folder.is_dir():
         raise ApiException(404, "files.no_folder", f"{folder} is not a folder")
-    names = [_name_here(path) for path in paths]
-    for path in paths:
-        if not files.exists(path):
-            raise ApiException(404, "guest.no_file", path)
+    names = {path: _name_here(path) for path in paths}
     guest = Guest(files, not paths[0].startswith("/"))
+    trees = guest.folders_among(paths) if guest.runs else set()
+    # Each file with the folder that was asked for, if any, and its place under it.
+    plan: list[tuple[str, str, tuple[str, ...]]] = []
+    folders: dict[str, list[tuple[str, ...]]] = {}
+    for path in names:
+        if path not in trees:
+            if not files.exists(path):
+                raise ApiException(404, "guest.no_file", path)
+            plan.append((path, "", ()))
+            continue
+        below, found = guest.inside(path)
+        if len(plan) + len(found) > MAX_FILES:
+            raise ApiException(422, "guest.too_many_files", path)
+        folders[path] = [_parts_here(path, name) for name in below]
+        plan += [(path.rstrip("/\\") + f, path, _parts_here(path, f)) for f in found]
 
     def job(task: Task) -> dict[str, Any]:
-        # Those that were in place when the copy was cut: path in the guest, file here.
+        # Those that were in place when the copy was cut: path in the guest, path here.
         there: dict[str, str] = task.leftovers.done.get("fetched", {})
         verified, before = guest.runs and task.leftovers.done.get("verified", True), 0
-        for number, (path, name) in enumerate(zip(paths, names, strict=True), 1):
+        for tree, below in folders.items():
+            root = Path(there.get(tree) or _free_name(folder, names[tree]))
+            for parts in [(), *below]:
+                root.joinpath(*parts).mkdir(parents=True, exist_ok=True)
+            there[tree] = str(root)
+        task.leftovers.mark(fetched=there, verified=verified)
+        for number, (path, tree, parts) in enumerate(plan, 1):
             if path in there and Path(there[path]).is_file():
                 continue
-            step, start = _step(name, number, len(paths)), before
+            name = parts[-1] if tree else names[path]
+            into = Path(there[tree]).joinpath(*parts[:-1]) if tree else folder
+            step, start = _step(name, number, len(plan)), before
             part = folder / _part_name(f".{name[:60]}", vm, path)
 
             def copy(
                 patience: Patience,
                 path: str = path,
                 name: str = name,
+                into: Path = into,
                 part: Path = part,
                 step: str = step,
                 start: int = start,
-                share: float = (number - 1) / len(paths),
+                share: float = (number - 1) / len(plan),
             ) -> bool:
                 nonlocal before
                 try:
@@ -541,7 +616,7 @@ def prepare_fetch(
                             stream.write(block)
                     # A log written meanwhile differs without being damaged: told, not refused.
                     same = guest.runs and guest.sha256(path) == digest.hexdigest()
-                    target = _free_name(folder, name)
+                    target = _free_name(into, name)
                     part.rename(target)
                     there[path] = str(target)
                     return same
@@ -552,6 +627,6 @@ def prepare_fetch(
 
             verified &= _insist(task, copy)
             task.leftovers.mark(fetched=there, verified=verified)
-        return {"path": there[paths[0]], "files": len(there), "verified": verified}
+        return {"path": there[paths[0]], "files": len(plan), "verified": verified}
 
     return job

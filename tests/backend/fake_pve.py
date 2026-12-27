@@ -319,6 +319,9 @@ class FakePve:
             if script.startswith(": >"):
                 self.guest_files[given[1]] = b""
                 return 200, {"pid": 7}
+            if script.startswith("for f"):
+                self.said = "0\n" * (len(given) - 1)
+                return 200, {"pid": 9}
             if script == "exit 0":
                 return 200, {"pid": 7}
             if script.startswith("[ -f"):

@@ -411,6 +411,7 @@
       "login_needed": "ESXi asks for an account of the guest system.",
       "login_failed": "The guest system refused this user name or password.",
       "login_denied": "This account of the guest system has no right to do this.",
+      "busy": "Another copy or command is using the guest tools of this virtual machine. Try again when it is over.",
       "no_tools": "The guest tools do not answer in this virtual machine. Start it, and install open-vm-tools in its system."
     },
     "clone": {

@@ -10,6 +10,7 @@ import shutil
 import socket
 import subprocess
 import tempfile
+import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -21,6 +22,7 @@ from fastapi.testclient import TestClient
 from kvmstudio.app import create_app
 from kvmstudio.backend.errors import Conflict
 from kvmstudio.config import Config
+from kvmstudio.errors import ApiException
 from kvmstudio.services import guest_files, patience, unfinished
 from kvmstudio.services.guest_files import PIECE
 
@@ -212,12 +214,14 @@ class RealAgent:
         self._socket.settimeout(10)
         self._socket.connect(str(path))
         self._stream = self._socket.makefile("rwb")
+        self._one = threading.Lock()
 
     def __call__(self, command: str, arguments: dict[str, Any]) -> Any:
         message = {"execute": command, "arguments": arguments}
-        self._stream.write(json.dumps(message).encode() + b"\n")
-        self._stream.flush()
-        answer = json.loads(self._stream.readline())
+        with self._one:  # as libvirt does: a file may be closed while another is read
+            self._stream.write(json.dumps(message).encode() + b"\n")
+            self._stream.flush()
+            answer = json.loads(self._stream.readline())
         if "error" in answer:
             raise Conflict("guest.refused", answer["error"]["desc"])
         return answer["return"]
@@ -325,6 +329,35 @@ def test_names_and_folders_a_guest_cannot_take(
     folder = {"paths": [str(tmp_path / "d")], "folder": "/srv"}
     assert code(http.post(f"{url}/send", json=folder)) == "guest.no_folders"
     assert not agent.files
+
+
+@needs_agent
+def test_folders_come_back_whole(real: tuple[TestClient, str], tmp_path: Path) -> None:
+    http, url = real
+    guest, here = tmp_path / "guest", tmp_path / "here"
+    (guest / "été/sous dossier/vide").mkdir(parents=True)
+    here.mkdir()
+    (guest / "été/a.txt").write_text("a")
+    (guest / "été/sous dossier/l'aube.txt").write_text("b")
+    (guest / "été/out").symlink_to("/etc")
+    (guest / "seul.txt").write_text("c")
+    body = {"paths": [str(guest / "été"), str(guest / "seul.txt")], "folder": str(here)}
+    for name in ("été", "été (2)"):
+        task = _end(http, http.post(f"{url}/fetch", json=body))
+        assert task["result"] == {"path": str(here / name), "files": 3, "verified": True}
+        # A link of the guest would lead somewhere else here.
+        assert sorted(str(p.relative_to(here / name)) for p in (here / name).rglob("*")) == [
+            "a.txt", "sous dossier", "sous dossier/l'aube.txt", "sous dossier/vide",
+        ]  # fmt: skip
+    assert not list(here.rglob("*.part"))
+
+
+@pytest.mark.parametrize("below", ["/../../etc/x", "/a/../b", "/a//b", "/a\rb", "/."])
+def test_a_guest_does_not_choose_where_its_files_go(below: str) -> None:
+    with pytest.raises(ApiException) as refused:
+        guest_files._parts_here("/srv", below)
+    assert refused.value.code == "guest.bad_path"
+    assert guest_files._parts_here("C:\\srv", "\\a\\b.txt") == ("a", "b.txt")
 
 
 @needs_agent

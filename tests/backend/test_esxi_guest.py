@@ -112,3 +112,18 @@ def test_a_vm_without_its_tools(lab: Lab, tmp_path: Path) -> None:
     lab.esxi.faults["ListFilesInGuest"] = "GuestOperationsUnavailable"
     body = {"paths": ["/etc/fstab"], "folder": str(tmp_path)}
     assert code(lab.ask("files/fetch", **body)) == "guest.no_tools"
+
+
+def test_a_busy_guest_is_waited_for(
+    lab: Lab, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "a.txt").write_text("a")
+    folder = tmp_path / "guest"
+    folder.mkdir()
+    body = {"paths": [str(tmp_path / "a.txt")], "folder": str(folder)}
+    lab.esxi.faults["StartProgramInGuest"] = "InvalidState"  # once
+    assert lab.finish(lab.ask("files/send", **body))["state"] == "done"
+    monkeypatch.setattr(esxi_guest, "_BUSY_S", 0)
+    lab.esxi.faults["StartProgramInGuest"] = "InvalidState"
+    task = lab.finish(lab.ask("files/send", **body, replace=True))
+    assert (task["state"], task["error_code"]) == ("failed", "guest.busy")

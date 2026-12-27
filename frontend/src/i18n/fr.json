@@ -411,6 +411,7 @@
       "login_needed": "ESXi demande un compte du système invité.",
       "login_failed": "Le système invité a refusé ce nom d'utilisateur ou ce mot de passe.",
       "login_denied": "Ce compte du système invité n'a pas le droit de faire cela.",
+      "busy": "Une autre copie ou commande utilise les outils invités de cette machine virtuelle. Réessayez quand elle sera finie.",
       "no_tools": "Les outils invités ne répondent pas dans cette machine virtuelle. Démarrez-la, et installez open-vm-tools dans son système."
     },
     "clone": {
