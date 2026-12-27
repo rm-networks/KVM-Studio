@@ -22,15 +22,11 @@ describe("Dialog", () => {
     fireEvent.pointerDown(bar, { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
     fireEvent.pointerMove(bar, { clientX: 140, clientY: 130, pointerId: 1 });
     fireEvent.pointerUp(bar, { pointerId: 1 });
-    expect(screen.getByRole("dialog").style.transform).toBe(
-      "translate(calc(-50% + 40px), calc(-50% + 30px))",
-    );
+    expect(screen.getByRole("dialog").style.inset).toBe("30px -40px -30px 40px");
     fireEvent.pointerMove(bar, { clientX: 300, clientY: 300, pointerId: 1 });
-    expect(screen.getByRole("dialog").style.transform).toContain("40px");
+    expect(screen.getByRole("dialog").style.inset).toBe("30px -40px -30px 40px");
     rerender(view(false));
     rerender(view(true));
-    expect(screen.getByRole("dialog").style.transform).toBe(
-      "translate(calc(-50% + 0px), calc(-50% + 0px))",
-    );
+    expect(screen.getByRole("dialog").style.inset).toBe("0px 0px 0px 0px");
   });
 });

@@ -295,11 +295,11 @@ def test_a_damaged_or_cut_copy_leaves_the_old_file(
 
     monkeypatch.setattr(patience, "PATIENCE_S", 0)
 
-    def damaged(self: Any, path: str, blocks: Iterator[bytes], _at: int = 0) -> None:
+    def damaged(self: Any, path: str, blocks: Iterator[bytes], *_what: int) -> None:
         write(self, path, iter([b"".join(blocks)[:-1] + b"?"]))
 
-    def cut(self: Any, path: str, blocks: Iterator[bytes], at: int = 0) -> None:
-        write(self, path, blocks, at)
+    def cut(self: Any, *what: Any) -> None:
+        write(self, *what)
         raise Conflict("guest.no_agent", "stopped")
 
     body = {"paths": [str(tmp_path / "a.txt")], "folder": str(guest), "replace": True}
@@ -349,8 +349,8 @@ def test_a_cut_copy_goes_on_where_it_was(
         if len(starts) == 1:
             raise Conflict("guest.no_agent", "stopped")
 
-    def cut_write(self: Any, path: str, blocks: Iterator[bytes], at: int = 0) -> None:
-        write(self, path, cut(blocks, at), at)
+    def cut_write(self: Any, path: str, blocks: Iterator[bytes], at: int, size: int) -> None:
+        write(self, path, cut(blocks, at), at, size)
 
     if way == "send":
         monkeypatch.setattr(guest_files.AgentFiles, "write", cut_write)
@@ -404,11 +404,11 @@ def test_a_short_absence_is_waited_for(
     (tmp_path / "a.txt").write_text("a")
     write, cuts = guest_files.AgentFiles.write, [1]
 
-    def cut(self: Any, path: str, blocks: Iterator[bytes], at: int = 0) -> None:
+    def cut(self: Any, *what: Any) -> None:
         if cuts:
             cuts.pop()
             raise Conflict("guest.no_agent", "it restarts")
-        write(self, path, blocks, at)
+        write(self, *what)
 
     monkeypatch.setattr(guest_files.AgentFiles, "write", cut)
     body = {"paths": [str(tmp_path / "a.txt")], "folder": "/srv"}
