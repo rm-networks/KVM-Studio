@@ -80,8 +80,9 @@ jobs:
       - run: npm run build
 
   e2e:
-    # Interface tests in Chromium, against the backend on test:///default.
-    runs-on: ubuntu-latest
+    # Interface tests in Chromium, against the backend on test:///default. The Playwright of
+    # the engine of the window (package.json) does not know a more recent Ubuntu.
+    runs-on: ubuntu-24.04
     steps:
       - name: Install system packages
         run: sudo apt-get update && sudo apt-get install -y python3-libvirt python3-venv qemu-utils
