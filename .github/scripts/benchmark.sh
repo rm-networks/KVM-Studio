@@ -26,6 +26,12 @@ else
     sudo systemctl start libvirtd
     # QEMU runs under its own account: it must reach the images.
     chmod o+x "$HOME" "$folder"
+    # Nobody is there to type a password for the folder of the images.
+    sudo tee /etc/polkit-1/rules.d/50-benchmark.rules > /dev/null << 'RULE'
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("org.kvmstudio.helper.") == 0) return polkit.Result.YES;
+});
+RULE
     lscpu | grep "Model name"
     # A new session, for the groups.
     python=(sudo -u "$USER" env HOME="$HOME" PYTHONDONTWRITEBYTECODE=1
