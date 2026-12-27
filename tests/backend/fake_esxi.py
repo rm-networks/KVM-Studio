@@ -40,6 +40,8 @@ class FakeEsxi:
 
         self.cert, key = ensure_certificate(["127.0.0.1"], folder)
         self.api_type = "HostAgent"
+        # What it says of its datastore until it is asked to look again.
+        self.free = 90 * GIB
         self.sessions: set[str] = set()
         self.calls: list[str] = []
         # Method -> the fault it answers with, once.
@@ -104,6 +106,8 @@ class FakeEsxi:
             self.switches.append(arg("vswitchName"))
         elif method == "RemoveVirtualSwitch":
             self.switches.remove(arg("vswitchName"))
+        elif method == "RefreshDatastore":
+            self.free = 60 * GIB
         elif method == "AcquireTicket":
             return "<returnval><ticket>t1</ticket></returnval>"
         elif method == "RetrievePropertiesEx":
@@ -268,7 +272,7 @@ class FakeEsxi:
         elif kind == "Datastore" and target == "ha-host":
             summary = (
                 "<name>ds 1</name><accessible>true</accessible><type>VMFS</type>"
-                f"<capacity>{100 * GIB}</capacity><freeSpace>{60 * GIB}</freeSpace>"
+                f"<capacity>{100 * GIB}</capacity><freeSpace>{self.free}</freeSpace>"
             )
             rows = {"ds-1": {"summary": summary}}
         elif kind == "Datastore":

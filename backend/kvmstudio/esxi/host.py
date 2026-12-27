@@ -46,7 +46,12 @@ class PortGroup:
     management: bool
 
 
-def _datastores(client: EsxiClient) -> list[tuple[Ref, StorageUse]]:
+def _datastores(client: EsxiClient, *, fresh: bool = False) -> list[tuple[Ref, StorageUse]]:
+    """fresh: with the space left now. The server keeps an old figure until it is asked."""
+    if fresh:
+        for key in client.read(HOST, "name", through="datastore", of="Datastore"):
+            with contextlib.suppress(ApiException):  # an account that only reads may not
+                client.call("RefreshDatastore", ("Datastore", key))
     found = client.read(HOST, "summary", through="datastore", of="Datastore")
     rows = []
     for key, props in found.items():
@@ -85,7 +90,7 @@ def usage(client: EsxiClient) -> NodeUse:
         disk_used=0,
         disk_total=0,  # only its datastores count
         uptime=number(now, "uptime"),
-        storages=[use for _key, use in _datastores(client)],
+        storages=[use for _key, use in _datastores(client, fresh=True)],
     )
 
 
@@ -93,7 +98,8 @@ def resources(client: EsxiClient) -> NodeResources:
     hardware = client.value(HOST, "summary.hardware")
     return NodeResources(
         storages=[
-            Storage(s.name, s.content, s.total - s.used, s.total) for _k, s in _datastores(client)
+            Storage(s.name, s.content, s.total - s.used, s.total)
+            for _k, s in _datastores(client, fresh=True)
         ],
         bridges=[n.name for n in networks(client) if not n.management],
         isos=[i.volume for i in images(client)],
@@ -165,7 +171,7 @@ def prepare_file(
     """Check a file of this computer now; the returned job sends it."""
     if not file.is_file():
         raise ApiException(422, "esxi.bad_file", str(file))
-    use = next((s for _k, s in _datastores(client) if s.name == storage), None)
+    use = next((s for _k, s in _datastores(client, fresh=True) if s.name == storage), None)
     if use is None:
         raise ApiException(422, "pve.bad_value", f"no datastore {storage}")
     size, name = file.stat().st_size, stored_name(file.name)
