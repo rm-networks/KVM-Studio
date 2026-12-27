@@ -15,11 +15,21 @@ import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { useNotifier } from "../../components/notifier";
 import { usePlugins } from "../plugins/pluginStore";
-import { DEFAULT_PORT, ESXI_PORT, MAX_NAME, PEER_PORT, splitAddress } from "./address";
+import {
+  DEFAULT_PORT,
+  ESXI_PORT,
+  MAX_NAME,
+  PEER_PORT,
+  REALMS,
+  fullUser,
+  splitAddress,
+  splitUser,
+  typedRealm,
+} from "./address";
 
 type Kind = "pve" | "esxi" | "peer" | "plugin";
 const PORTS = { pve: DEFAULT_PORT, esxi: ESXI_PORT, peer: PEER_PORT };
-const USERS = { pve: "root@pam", esxi: "root", peer: "guest" };
+const USERS = { pve: "root", esxi: "root", peer: "guest" };
 const TEXTS = { pve: "pve", esxi: "esxi", peer: "peers", plugin: "plugins" } as const;
 
 interface Props {
@@ -57,9 +67,12 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
   const [address, setAddress] = useState(
     known ? (known.port === port ? known.host : `${known.host}:${known.port}`) : "",
   );
+  const before = kind === "pve" && server ? splitUser(server.username) : null;
   const [username, setUsername] = useState(
-    server?.username ?? (peer ? peer.user || USERS.peer : USERS.pve),
+    before?.user ?? server?.username ?? (peer ? peer.user || USERS.peer : USERS.pve),
   );
+  const [realm, setRealm] = useState<string>(before?.realm ?? REALMS[0]);
+  const typed = typedRealm(username);
   const [password, setPassword] = useState("");
   const [saved, setSaved] = useState(known?.saved ?? false);
   const [remember, setRemember] = useState(known?.saved ?? false);
@@ -108,7 +121,11 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
         : kind === "esxi"
           ? api.esxiConnect({ ...to, username, otp: null }).then(checked(onConnected))
           : api
-              .pveConnect({ ...to, username, otp: askOtp && otp ? otp : null })
+              .pveConnect({
+                ...to,
+                username: fullUser(username, realm),
+                otp: askOtp && otp ? otp : null,
+              })
               .then(checked(onConnected))
     ).catch((err: unknown) => {
       setBusy(false);
@@ -247,7 +264,7 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
                 id={`${form}-user`}
                 type="text"
                 value={username}
-                autoComplete="off"
+                autoComplete="username"
                 disabled={server !== undefined}
                 onChange={(e) => setUsername(e.target.value)}
               />
@@ -267,9 +284,29 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
                     type="password"
                     value={password}
                     placeholder={saved ? t("keyring.kept") : ""}
-                    autoComplete="off"
+                    autoComplete="current-password"
                     onChange={(e) => setPassword(e.target.value)}
                   />
+                </>
+              )}
+              {kind === "pve" && (
+                <>
+                  <label htmlFor={`${form}-realm`}>{t("pve.realm")}</label>
+                  <select
+                    id={`${form}-realm`}
+                    value={typed ?? realm}
+                    disabled={server !== undefined || typed !== null}
+                    onChange={(e) => setRealm(e.target.value)}
+                  >
+                    {REALMS.map((id) => (
+                      <option key={id} value={id}>
+                        {t(`pve.realms.${id}`)}
+                      </option>
+                    ))}
+                    {typed !== null && !REALMS.some((id) => id === typed) && (
+                      <option value={typed}>{typed}</option>
+                    )}
+                  </select>
                 </>
               )}
               {askOtp && (

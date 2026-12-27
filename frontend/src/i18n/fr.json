@@ -1890,6 +1890,11 @@
     "address": "Serveur",
     "username": "Nom d'utilisateur",
     "password": "Mot de passe",
+    "realm": "Realm",
+    "realms": {
+      "pam": "Authentification standard Linux PAM",
+      "pve": "Serveur d'authentification Proxmox VE"
+    },
     "secret": "Secret du jeton",
     "otp": "Code de vérification",
     "certificateUnknown": "Le certificat de {{host}} n'est pas signé par une autorité connue, comme sur la plupart des serveurs Proxmox VE. Rien n'a encore été envoyé.",

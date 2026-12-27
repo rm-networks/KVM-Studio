@@ -1890,6 +1890,11 @@
     "address": "Server",
     "username": "User name",
     "password": "Password",
+    "realm": "Realm",
+    "realms": {
+      "pam": "Linux PAM standard authentication",
+      "pve": "Proxmox VE authentication server"
+    },
     "secret": "Token secret",
     "otp": "Verification code",
     "certificateUnknown": "The certificate of {{host}} is not signed by a known authority, as on most Proxmox VE servers. Nothing was sent yet.",

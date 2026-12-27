@@ -12,6 +12,7 @@ import {
 import "../../i18n";
 import { DRAG_TYPE } from "../library/drag";
 import { splitAddress } from "./address";
+import { fullUser, splitUser } from "./address";
 import { ConnectDialog } from "./ConnectDialog";
 import { SettingsDialog } from "./SettingsDialog";
 import { CreateDialog } from "./CreateDialog";
@@ -259,6 +260,49 @@ describe("ConnectDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Faire confiance et continuer" }));
     await waitFor(() => expect(done).toHaveBeenCalledWith(server));
     expect(connect.mock.calls[1]?.[0].accepted_fingerprint).toBe(FINGERPRINT);
+  });
+
+  it("makes the account from the user name and the realm", async () => {
+    const connect = vi.spyOn(api, "pveConnect").mockResolvedValue(server);
+    const { unmount } = render(
+      <ConnectDialog onPeer={() => undefined} onConnected={() => {}} onClose={() => {}} />,
+    );
+    const user = screen.getByLabelText<HTMLInputElement>("Nom d'utilisateur");
+    const realm = screen.getByLabelText<HTMLSelectElement>("Realm");
+    expect([user.value, realm.value]).toEqual(["root", "pam"]);
+    fireEvent.change(user, { target: { value: "lea" } });
+    fireEvent.change(realm, { target: { value: "pve" } });
+    fill();
+    await waitFor(() => expect(connect.mock.calls[0]?.[0].username).toBe("lea@pve"));
+    unmount();
+    // A server known before: its account in two parts, and the same one sent.
+    render(
+      <ConnectDialog
+        server={{ ...server, username: "lea@pve" }}
+        onPeer={() => undefined}
+        onConnected={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByLabelText<HTMLInputElement>("Nom d'utilisateur").value).toBe("lea");
+    expect(screen.getByLabelText<HTMLSelectElement>("Realm").value).toBe("pve");
+    fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: "x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Se connecter" }));
+    await waitFor(() => expect(connect.mock.calls[1]?.[0].username).toBe("lea@pve"));
+  });
+
+  it("keeps an account typed whole, of another realm or a token", () => {
+    expect(fullUser(" root ", "pam")).toBe("root@pam");
+    expect(fullUser("lea@company", "pam")).toBe("lea@company");
+    expect(fullUser("root@pam!lab", "pve")).toBe("root@pam!lab");
+    expect(fullUser("root!lab", "pam")).toBe("root@pam!lab");
+    for (const whole of ["lea@company", "root@pam!lab"]) expect(splitUser(whole).user).toBe(whole);
+    render(<ConnectDialog onPeer={() => undefined} onConnected={() => {}} onClose={() => {}} />);
+    fireEvent.change(screen.getByLabelText("Nom d'utilisateur"), {
+      target: { value: "lea@company" },
+    });
+    const realm = screen.getByLabelText<HTMLSelectElement>("Realm");
+    expect([realm.value, realm.disabled]).toEqual(["company", true]);
   });
 
   it("asks for the verification code when the account has one", async () => {
