@@ -35,13 +35,16 @@ export function GuestLogin({ onLoggedIn }: { onLoggedIn: () => void }) {
 
   return (
     <main className="guest-login">
-      <form className="guest-login-box" onSubmit={submit}>
+      {/* Names, ids and a form that is sent: how a password manager knows them. */}
+      <form className="guest-login-box" method="post" action="/" onSubmit={submit}>
         <img src="/logo.png" alt="" width={48} height={48} />
         <h1>{APP_NAME}</h1>
         <p className="muted">{t("guest.intro")}</p>
         <label>
           {t("guest.name")}
           <input
+            id="username"
+            name="username"
             type="text"
             autoComplete="username"
             autoCapitalize="none"
@@ -54,6 +57,8 @@ export function GuestLogin({ onLoggedIn }: { onLoggedIn: () => void }) {
         <label>
           {t("guest.password")}
           <input
+            id="password"
+            name="password"
             type="password"
             autoComplete="current-password"
             value={password}
