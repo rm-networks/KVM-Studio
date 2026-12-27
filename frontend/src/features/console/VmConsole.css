@@ -94,3 +94,10 @@
   position: absolute;
   right: var(--space-1);
 }
+
+/* The pointer, while the console keeps the mouse. */
+.console-pointer {
+  position: fixed;
+  z-index: 3;
+  pointer-events: none;
+}

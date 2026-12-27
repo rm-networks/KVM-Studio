@@ -52,6 +52,9 @@ rendering = "auto"       # "auto" | "opengl" | "software", Windows only
 vm_tabs = false          # bar of the open VM tabs
 clipboard_notice = true  # bar over the console of a VM without copy and paste
 tutorials = true         # tutorial of a window, the first time it is opened
+vm_pointer = "dot"       # "dot" | "disc" | "arrow" | "cross" | "circle" | "none"
+vm_pointer_always = false  # also over the VMs that hand their own pointer over
+vm_mouse = "free"        # "free" | "locked": a click keeps the mouse in the VM until Ctrl+Alt
 
 [memory]
 # Warning, shown once, when the running VMs hold more host memory than this

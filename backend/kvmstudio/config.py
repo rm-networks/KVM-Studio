@@ -65,6 +65,10 @@ class WorkspaceSettings(_Section):
     close_reminder: bool = True
 
 
+VmPointer = Literal["dot", "disc", "arrow", "cross", "circle", "none"]
+VmMouse = Literal["free", "locked"]
+
+
 class UiSettings(_Section):
     theme: Literal["system", "light", "dark"] = "system"
     # English unless French is chosen; the desktop language is not looked at.
@@ -80,6 +84,11 @@ class UiSettings(_Section):
     clipboard_notice: bool = True
     # Tutorial of a window, the first time it is opened.
     tutorials: bool = True
+    # Pointer over the console of a VM that draws its own, or of every VM.
+    vm_pointer: VmPointer = "dot"
+    vm_pointer_always: bool = False
+    # Whether a click in a console keeps the mouse there until Ctrl+Alt.
+    vm_mouse: VmMouse = "free"
 
     @field_validator("language", mode="before")
     @classmethod

@@ -95,6 +95,9 @@ not KVM Studio. You find them again the next time it starts.
 | `vm_tabs` | `false` | Shows the bar of the open VM tabs. Without it, a VM is opened from the library or the Tabs menu. |
 | `clipboard_notice` | `true` | Shows a bar over the console of a VM whose copy and paste is off. The bar can also be closed for one VM. |
 | `tutorials` | `true` | Shows a short tutorial the first time the window of a recent feature is opened. **Help > Tutorials** plays them again, whatever this says. |
+| `vm_pointer` | `"dot"` | Pointer over the console of a VM that draws its own pointer, which follows the mouse a moment late: `"dot"`, `"disc"` (a larger dot), `"arrow"`, `"cross"`, `"circle"` or `"none"`. A VM that hands its pointer over (most Linux desktops) shows that one. |
+| `vm_pointer_always` | `false` | Shows `vm_pointer` over every VM, even one that hands its own pointer over. |
+| `vm_mouse` | `"free"` | `"free"`: the mouse goes in and out of the console, which has the keyboard once clicked. `"locked"`: a click in the console keeps the mouse and the keyboard in the VM until Ctrl+Alt. |
 
 ## [memory]
 

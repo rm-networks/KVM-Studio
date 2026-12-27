@@ -9,7 +9,7 @@ from .. import APP_NAME, __version__
 from ..auth.roles import only_vms
 from ..backend.errors import Denied, Unavailable
 from ..backend.types import KvmProblem, KvmState
-from ..config import Hotkey
+from ..config import Hotkey, VmMouse, VmPointer
 from ..context import Context, Mode
 from ..errors import ApiException
 from ..i18n import resolve
@@ -42,6 +42,9 @@ class UiPreferences(BaseModel):
     vm_tabs: bool
     clipboard_notice: bool
     tutorials: bool
+    vm_pointer: VmPointer
+    vm_pointer_always: bool
+    vm_mouse: VmMouse
     # None: the default list of the interface.
     hotkeys: list[Hotkey] | None
 
@@ -126,6 +129,9 @@ def info(ctx: Context, request: Request) -> AppInfo:
             vm_tabs=ctx.config.ui.vm_tabs,
             clipboard_notice=ctx.config.ui.clipboard_notice,
             tutorials=ctx.config.ui.tutorials,
+            vm_pointer=ctx.config.ui.vm_pointer,
+            vm_pointer_always=ctx.config.ui.vm_pointer_always,
+            vm_mouse=ctx.config.ui.vm_mouse,
             hotkeys=ctx.config.hotkeys,
         ),
         kvm=_kvm(state) if (state := ctx.backend.host.kvm()) is not None else None,

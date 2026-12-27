@@ -3994,6 +3994,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/server-folders/order": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Order
+     * @description The servers in the order they were given; the others come after.
+     */
+    get: operations["order_api_server_folders_order_get"];
+    /** Put In Order */
+    put: operations["put_in_order_api_server_folders_order_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/setup": {
     parameters: {
       query?: never;
@@ -7152,6 +7173,11 @@ export interface components {
        */
       confirmed: boolean;
     };
+    /** Order */
+    Order: {
+      /** Servers */
+      servers: string[];
+    };
     /** PackageState */
     PackageState: {
       /** Packaged */
@@ -8631,6 +8657,18 @@ export interface components {
       clipboard_notice: boolean;
       /** Tutorials */
       tutorials: boolean;
+      /**
+       * Vm Pointer
+       * @enum {string}
+       */
+      vm_pointer: "dot" | "disc" | "arrow" | "cross" | "circle" | "none";
+      /** Vm Pointer Always */
+      vm_pointer_always: boolean;
+      /**
+       * Vm Mouse
+       * @enum {string}
+       */
+      vm_mouse: "free" | "locked";
       /** Hotkeys */
       hotkeys: components["schemas"]["Hotkey"][] | null;
     };
@@ -8675,6 +8713,23 @@ export interface components {
        * @default true
        */
       tutorials: boolean;
+      /**
+       * Vm Pointer
+       * @default dot
+       * @enum {string}
+       */
+      vm_pointer: "dot" | "disc" | "arrow" | "cross" | "circle" | "none";
+      /**
+       * Vm Pointer Always
+       * @default false
+       */
+      vm_pointer_always: boolean;
+      /**
+       * Vm Mouse
+       * @default free
+       * @enum {string}
+       */
+      vm_mouse: "free" | "locked";
     };
     /** UninstallPlan */
     UninstallPlan: {
@@ -31627,6 +31682,165 @@ export interface operations {
             [key: string]: string;
           };
         };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  order_api_server_folders_order_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": string[];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  put_in_order_api_server_folders_order_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Order"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Unauthorized */
       401: {

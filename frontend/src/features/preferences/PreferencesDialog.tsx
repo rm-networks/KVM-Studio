@@ -23,6 +23,7 @@ import { features } from "../../platform/features";
 import { CloseDialog } from "../session/CloseDialog";
 import { SharingPrefs } from "../sharing/SharingPrefs";
 import { DEFAULT_HOTKEYS } from "../console/hotkeys";
+import { POINTERS, type PointerStyle } from "../console/pointerShapes";
 import { HotkeysPrefs } from "./HotkeysPrefs";
 import { IsoPicker } from "../iso-picker/IsoPicker";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
@@ -536,6 +537,46 @@ export function PreferencesDialog({ onClose, onSaved, onScan }: Props) {
                   onChange={(e) => update("ui", { ...config.ui, tutorials: e.target.checked })}
                 />
                 {t("prefs.tutorials")}
+              </label>
+            </Group>
+          )}
+          {config && section === "interface" && (
+            <Group title={t("prefs.consoleGroup")}>
+              {(["free", "locked"] as const).map((mouse) => (
+                <label className="prefs-check" key={mouse}>
+                  <input
+                    type="radio"
+                    checked={config.ui.vm_mouse === mouse}
+                    onChange={() => update("ui", { ...config.ui, vm_mouse: mouse })}
+                  />
+                  {t(mouse === "free" ? "prefs.mouseFree" : "prefs.mouseLocked")}
+                </label>
+              ))}
+              <label className="prefs-field prefs-inline">
+                <span>{t("prefs.vmPointer")}</span>
+                <select
+                  value={config.ui.vm_pointer}
+                  onChange={(e) =>
+                    update("ui", { ...config.ui, vm_pointer: e.target.value as PointerStyle })
+                  }
+                >
+                  {POINTERS.map((pointer) => (
+                    <option key={pointer} value={pointer}>
+                      {t(`prefs.pointer.${pointer}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="prefs-muted">{t("prefs.vmPointerHint")}</p>
+              <label className="prefs-check">
+                <input
+                  type="checkbox"
+                  checked={config.ui.vm_pointer_always}
+                  onChange={(e) =>
+                    update("ui", { ...config.ui, vm_pointer_always: e.target.checked })
+                  }
+                />
+                {t("prefs.vmPointerAlways")}
               </label>
             </Group>
           )}

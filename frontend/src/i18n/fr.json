@@ -1206,7 +1206,21 @@
     "updates": "Mises à jour",
     "updatesCheck": "Rechercher les mises à jour au démarrage",
     "updatesHint": "Lit le numéro de version sur la page du projet sur GitHub. Rien n'est envoyé sur cet ordinateur, et rien ne s'installe tout seul.",
-    "tutorials": "Afficher un court tutoriel à la première ouverture d'une fonction récente"
+    "tutorials": "Afficher un court tutoriel à la première ouverture d'une fonction récente",
+    "consoleGroup": "Souris dans les machines virtuelles",
+    "vmPointer": "Curseur",
+    "pointer": {
+      "dot": "Point",
+      "disc": "Gros point",
+      "arrow": "Flèche",
+      "cross": "Croix",
+      "circle": "Cercle",
+      "none": "Aucun"
+    },
+    "vmPointerHint": "Affiché quand la machine virtuelle dessine elle-même son curseur, qui suit la souris avec un léger retard.",
+    "vmPointerAlways": "L'afficher dans toutes les machines virtuelles, même celles qui transmettent leur curseur",
+    "mouseFree": "La souris entre et sort librement de la console",
+    "mouseLocked": "Un clic dans la console garde la souris et le clavier dans la machine virtuelle, jusqu'à Ctrl+Alt"
   },
   "iso": {
     "title": "Choisir une image ISO",

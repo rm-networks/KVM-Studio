@@ -171,6 +171,7 @@ def run(config: Config, config_path: Path | None = None, page: str | None = None
                 window.destroy()
 
         threading.Thread(target=watch_backend, daemon=True).start()
+        _allow_mouse_lock(importlib.import_module("webview.platforms.qt").BrowserView.WebPage)
         qt_guard.install(importlib.import_module("qtpy.QtWidgets"), resolve(config.ui.language))
         webview.start(gui="qt", icon=str(icon) if icon and icon.is_file() else None)
     finally:
@@ -179,6 +180,22 @@ def run(config: Config, config_path: Path | None = None, page: str | None = None
         exec_restart(keep_mode=not mode_chosen(config, config_path))
     _leave()
     return 0
+
+
+def _allow_mouse_lock(page: Any) -> None:
+    """Let a console keep the mouse: pywebview refuses it to every page.
+
+    The window never shows another page than ours.
+    """
+    answer = page.onFeaturePermissionRequested
+
+    def asked(self: Any, url: Any, feature: Any) -> None:
+        if feature == type(feature).MouseLock:
+            self.setFeaturePermission(url, feature, page.PermissionPolicy.PermissionGrantedByUser)
+        else:
+            answer(self, url, feature)
+
+    page.onFeaturePermissionRequested = asked
 
 
 def _leave() -> None:

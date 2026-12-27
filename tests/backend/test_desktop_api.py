@@ -206,3 +206,27 @@ def test_what_draws_the_window_on_windows(monkeypatch: pytest.MonkeyPatch) -> No
     assert desktop._drawing("auto", {}) == {"QSG_RHI_BACKEND": "opengl"}
     assert desktop._drawing("software", {}) == {"QT_QUICK_BACKEND": "software"}
     assert desktop._drawing("software", {"QSG_RHI_BACKEND": "d3d11"}) == {}
+
+
+def test_the_console_may_keep_the_mouse() -> None:
+    from enum import Enum
+    from types import SimpleNamespace
+
+    from kvmstudio.shell.desktop import _allow_mouse_lock
+
+    Feature = Enum("Feature", ["MouseLock", "Geolocation"])
+    answers: list[tuple[object, object]] = []
+
+    class Page:
+        PermissionPolicy = SimpleNamespace(PermissionGrantedByUser="granted")
+
+        def setFeaturePermission(self, _url: object, feature: object, policy: object) -> None:
+            answers.append((feature, policy))
+
+        def onFeaturePermissionRequested(self, url: object, feature: object) -> None:
+            self.setFeaturePermission(url, feature, "denied")
+
+    _allow_mouse_lock(Page)
+    Page().onFeaturePermissionRequested("url", Feature.MouseLock)
+    Page().onFeaturePermissionRequested("url", Feature.Geolocation)
+    assert answers == [(Feature.MouseLock, "granted"), (Feature.Geolocation, "denied")]

@@ -29,6 +29,7 @@ import {
   unregisterConsole,
   updateConsole,
 } from "./consoleRegistry";
+import { followMouse } from "./consoleMouse";
 import { pressCombo } from "./keys";
 import { socketUrl } from "./socketUrl";
 import { isShared, subscribeViewers, useViewers } from "./viewers";
@@ -269,9 +270,7 @@ function openScreen(
   rfb.focusOnClick = true;
   rfb.viewOnly = onlyLooks();
   rfb.background = "transparent";
-  // A guest that draws its own pointer shows it a moment late: a dot marks
-  // where the mouse is. Nothing changes when the guest hands its pointer over.
-  rfb.showDotCursor = true;
+  const mouse = followMouse(rfb, screen);
   const bridge = new ClipboardBridge(rfb, hostClipboard);
   const stopRepair = repairAfterMovement(rfb, () => isShared(uuid));
 
@@ -338,6 +337,7 @@ function openScreen(
     if (screen.contains(e.relatedTarget as Node | null)) return;
     updateConsole(uuid, { grabbed: false });
     takeKeys(false);
+    mouse.release();
     // noVNC lets the keys go when the window loses the focus, not when the rest
     // of the page takes it: Alt stayed down in the guest after Ctrl+Alt.
     (rfb as unknown as { _keyboard: { _allKeysUp(): void } })._keyboard._allKeysUp();
@@ -385,6 +385,7 @@ function openScreen(
     stopAutofit();
     stopViewers();
     stopRepair();
+    mouse.close();
     unregisterConsole(uuid);
     takeKeys(false);
     screen.removeEventListener("focusin", onFocus);

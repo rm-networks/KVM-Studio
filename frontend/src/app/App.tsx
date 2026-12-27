@@ -54,6 +54,7 @@ import { CloseDialog } from "../features/session/CloseDialog";
 import { type SnapshotKind, SnapshotRequest } from "../features/snapshots/SnapshotRequest";
 import { useConsole } from "../features/console/consoleRegistry";
 import { ClipboardNoticeContext } from "../features/console/clipboardNotice";
+import { setConsoleMouse } from "../features/console/consoleMouse";
 import { DEFAULT_HOTKEYS, HotkeysContext } from "../features/console/hotkeys";
 import { useCdroms } from "../features/vm/useCdroms";
 import { useUsb } from "../features/vm/useUsb";
@@ -196,6 +197,11 @@ function MainWindow() {
     if (info.ui.theme === "system") delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = info.ui.theme;
   }, [info, i18n]);
+
+  const ui = info?.ui;
+  useEffect(() => {
+    if (ui) setConsoleMouse(ui);
+  }, [ui]);
 
   const theme = info?.ui.theme;
   useEffect(() => (theme ? followTheme(theme) : undefined), [theme]);

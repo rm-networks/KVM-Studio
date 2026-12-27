@@ -1206,7 +1206,21 @@
     "updates": "Updates",
     "updatesCheck": "Check for updates at startup",
     "updatesHint": "Reads the version number on the page of the project on GitHub. Nothing about this computer is sent, and nothing is installed by itself.",
-    "tutorials": "Show a short tutorial the first time a recent feature is opened"
+    "tutorials": "Show a short tutorial the first time a recent feature is opened",
+    "consoleGroup": "Mouse in the virtual machines",
+    "vmPointer": "Pointer",
+    "pointer": {
+      "dot": "Dot",
+      "disc": "Large dot",
+      "arrow": "Arrow",
+      "cross": "Cross",
+      "circle": "Circle",
+      "none": "None"
+    },
+    "vmPointerHint": "Shown when the virtual machine draws its own pointer, which follows the mouse a moment late.",
+    "vmPointerAlways": "Show it in every virtual machine, even those that hand their pointer over",
+    "mouseFree": "The mouse goes in and out of the console freely",
+    "mouseLocked": "A click in the console keeps the mouse and the keyboard in the virtual machine, until Ctrl+Alt"
   },
   "iso": {
     "title": "Choose an ISO Image",
