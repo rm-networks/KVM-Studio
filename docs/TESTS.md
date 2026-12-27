@@ -1,4 +1,4 @@
-# Tests of 1.2.9
+# Tests of 1.3.0
 
 What was tested, how, and what was not. Two kinds of tests are told apart:
 
@@ -14,12 +14,28 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | This computer | Fedora 45, QEMU 11.1.3, libvirt 12.6 |
 | Proxmox VE | 9.3.1, one node, and a cluster of two nodes in VMs |
 | ESXi | 9.0.0, one host |
-| Windows 10 | with Npcap 1.90, and as a guest |
+| Windows 10 | with Npcap 1.90, and as a guest, of ESXi too |
 | Windows 11 | 25H2, as a computer with KVM Studio |
 | Ubuntu 26.04.1 | server, libvirt 12.0, QEMU 10.2, as a computer with KVM Studio |
 | Windows Server 2025 | the machine of the CI |
 | Guests | Debian 13.7, Debian 13 with Plasma, Fedora Server 44, Ubuntu Server 26.04.1, Windows 11 24H2 and Windows Server 2025 (evaluation) |
 | Two computers with KVM Studio | Debian 13, system libvirt with AppArmor, as VMs of the Proxmox VE server |
+
+## Real tests of 1.3.0
+
+| Test | Result |
+| --- | --- |
+| Files and a folder, with accents in their names, between this computer and a Debian and an Ubuntu of Proxmox VE | identical both ways |
+| The same with a Debian 13 with Plasma and a Windows 10 on ESXi | identical both ways. A wrong password, a folder without rights and a missing folder are refused with the reason. The password of the guest is in no file of KVM Studio |
+| Copy Text on ESXi: Plasma on Wayland, Windows 10 | accents, quotes, Chinese characters and 300,000 characters identical both ways |
+| Install Guest Tools on Proxmox VE, Ubuntu Server 26.04.1 | the CD is sent, the command installs, the agent answers. It found that the command needed a desktop: fixed |
+| Install Guest Tools on ESXi, Windows 10 | the CD of the server goes in, `setup.exe` installs, the window sees the tools answer |
+| Console of ESXi on a screen that does not move | still there after 39 seconds; it closed after about 20 before |
+| Update on Ubuntu 26.04.1 with a package of this version given an older number, from the window that proposes it | installs 1.2.9 from the repository and starts again by itself |
+| Setup of 1.3.0 on Windows 11 with 1.2.9 open | KVM Studio closes in four seconds, is replaced, and opens again. No message |
+| Sign-in to Proxmox VE with the realm list | `root` with Linux PAM, and an account made for the test with Proxmox VE. The wrong realm is refused. `root@pam` typed whole still works |
+| KeePassXC with its browser extension, in Chromium | the login page is recognised and filled, and so are the sign-in windows. KeePassXC as Secret Service keeps and gives back the password of a server. Its Auto-Type fills the window of KVM Studio |
+| Snapshots, full and linked clones, export, import, backups of a VM on and off, restored; each disk compared with the original | identical every time. An archive cut or changed by one bit is refused, and nothing is left behind. An export and a clone cancelled leave nothing |
 
 ## Real tests of 1.2.9
 
@@ -186,6 +202,10 @@ hardware. No graphics card was given to a VM.
 
 ## Not tested for real
 
+- In 1.3.0: the update from inside KVM Studio on Windows, from its button to the setup it downloads: only
+  the setup itself was. Copy Text with GNOME, or on X11. Guest tools installed on a Windows of
+  Proxmox VE with the CD sent to it. Realms other than `pam` and `pve`. Text in the console of
+  Proxmox VE was not tried again.
 - In 1.2.9: Windows 11 installed with the new TPM of the Windows version, and BitLocker in it.
   Threads per core on a Windows computer with an AMD CPU. A
   computer that only has Wi-Fi: only in the automatic tests. Files dropped with a real mouse
@@ -244,10 +264,10 @@ hardware. No graphics card was given to a VM.
 | Network editor, reservations, VLANs, routed networks | better | VLANs and routed networks on Linux only |
 | Network diagram and designer | better | |
 | Speed of the console | there | not measured again |
-| Copy and paste, display that follows, time | better | GNOME on Wayland, Windows display |
+| Copy and paste, display that follows, time | better | GNOME on Wayland, Windows display; through a window on ESXi |
 | Shared folders | better | Linux computers only; one folder in a Windows guest |
 | Notices that stay closed | there | |
-| Files in and out of guests | better | folders are sent, not fetched |
+| Files in and out of guests | better | servers included since 1.3.0; not for containers |
 | Easy Install | better | Windows, Ubuntu Server, Debian and Fedora Server only |
 | Diagnosis of the network | new | |
 | HTTPS sharing apart from web mode | there | |

@@ -1,6 +1,6 @@
 # Limitations
 
-What KVM Studio 1.2.9 does not do, or only in part. The differences of the Windows
+What KVM Studio 1.3.0 does not do, or only in part. The differences of the Windows
 version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 
 ## Virtual machines
@@ -42,7 +42,8 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 
 - Shared folders exist on Linux only, need virtiofsd 1.13 or later, and are added while
   the VM is off. A Windows guest takes WinFsp and shows only the first folder.
-- Files travel through the guest agent, slowly. It has to be installed.
+- Files travel through the guest agent, slowly. It has to be installed. Links inside a
+  fetched folder are left out.
 - A GNOME session on Wayland in a guest does not send its copied text to the computer:
   GNOME lets no program see the clipboard. Plasma and others do, with the guest tools.
 - The display of a Windows guest does not follow the window by itself.
@@ -73,6 +74,11 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 - Files dropped or pasted go to a server only from the window of KVM Studio, not from a
   browser, and folders are not taken. Proxmox VE takes disc images, disk images and
   container templates only: its API has no place for other files.
+- Files and text of a VM need its guest tools, and on ESXi an account of the guest. They are
+  not there for containers, nor for the VMs of another KVM Studio.
+- Copy Text on ESXi takes a Linux desktop with `wl-clipboard`, `xclip` or `xsel`, or Windows,
+  with the session of that account open and not locked. Text only, 1 MB at most.
+- ESXi has no tools CD for Linux: they come from the distribution.
 - ESXi under the free licence refuses every change. vCenter is not supported.
 - Copying a VM from Proxmox VE takes `root@pam` and a Linux computer.
 - A running VM moves between the nodes of one Proxmox VE cluster only. No copy of a running
@@ -101,6 +107,8 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 
 - The installer for Windows is not signed: that takes a certificate. The attestation of
   the build can be checked instead, see [WINDOWS.md](WINDOWS.md#installing).
+- An update from Help closes and opens the window of KVM Studio. In a browser, it ends the session:
+  the terminal shows a new link.
 - The repositories hold the latest release only.
 - The Flatpak has no root helper: no port forwarding, no repair of libvirt, no hiding of the
   interfaces from the network applet, no rights given on ISO folders, no update from Help,

@@ -82,14 +82,14 @@ runs QEMU with the hypervisor of Windows. On both, they keep running when KVM St
 **Servers and people**
 
 - Proxmox VE and ESXi: consoles, settings, new virtual machines, snapshots, networks,
-  files dropped on the server.
+  files dropped on the server, files and text to and from its machines.
 - The KVM Studio of a colleague, over HTTPS, in the same library.
 - Accounts for other people, kept to the machines you choose, or to looking only.
 
 **The application**
 
 - Native window or web interface, in English and French, with short tutorials.
-- An activity log, diagnostics, updates announced in Help.
+- An activity log, diagnostics, updates proposed at the start.
 
 What does not work, or not everywhere, is written down: [Limitations](docs/LIMITATIONS.md) and
 [KVM Studio on Windows](docs/WINDOWS.md).

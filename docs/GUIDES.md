@@ -99,8 +99,8 @@ card, drivers of the former hypervisor, or a Windows activation.
 
 ## Connecting to Proxmox VE
 
-1. File > Connect to Server, Proxmox VE. Type the address and the account, for
-   instance `root@pam`, or a token as `user@realm!token`.
+1. File > Connect to Server, Proxmox VE. Type the address and the user, for
+   instance `root`, and choose the realm. A token is typed whole: `user@realm!token`.
 2. Compare the fingerprint with the one in the web interface of the server: node >
    System > Certificates.
 3. The VMs appear under the server. Double-click the server for its page: load,
@@ -141,11 +141,14 @@ asks for the name, the storage or folder, and the network.
 ## Files in and out of a VM
 
 The VM has to run with the QEMU guest agent, which the guest tools install. VM >
-Copy Files sends several files and folders at once, or fetches several files. They are
+Copy Files sends or fetches several files and folders at once. They are
 compared once copied. A file that exists already is only replaced if you say so.
 
 Files travel through the agent, a few megabytes per second at best. For tens of
 gigabytes, share a folder.
+
+The VMs of a Proxmox VE or ESXi server have the same Copy Files, and Install Guest Tools for
+what it needs. See [SERVERS.md](SERVERS.md#files-and-text-of-a-vm).
 
 ## A folder shared with a VM
 

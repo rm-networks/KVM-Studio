@@ -66,7 +66,7 @@ export function GuestTextDialog({ name, server, vmid, tab, onClose }: Props) {
       open
       onOpenChange={(open) => !open && onClose()}
       title={t("guestText.title", { name })}
-      width={560}
+      width={620}
       buttons={
         <>
           <button

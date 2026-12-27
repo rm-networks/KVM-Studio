@@ -176,6 +176,13 @@ TPM 2.0 and Secure Boot on Windows, a bridged network by default (F-71), cores a
 files dropped on the servers (F-138), the designer in a tab, Breeze icons, and a finishing pass
 over the interface.
 
+## 1.3.0: done
+
+Files, folders and text to and from the VMs of Proxmox VE and ESXi, with their guest tools
+(F-140), a check at the start (F-139), updates proposed at the start that close and open KVM Studio by
+themselves (F-132), the realm of Proxmox VE in a list, and fields that password managers
+recognise.
+
 ## Next
 
 A signed installer for Windows. Without a certificate, SmartScreen warns.

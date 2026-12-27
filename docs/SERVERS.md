@@ -18,7 +18,9 @@ this computer. Each has its own connector and shows only what it can do.
 | Tasks and log | tasks, system journal | tasks, events | no |
 | Shell | yes | no | no |
 | Pools, users, permissions | yes | no | no |
-| Files of a running VM | yes, with the guest agent | no | no |
+| Files of a running VM | yes, with the guest agent | yes, with its guest tools | no |
+| Text to and from a running VM | copy and paste in the console | VM > Copy Text | copy and paste in the console |
+| Installing the guest tools | a CD sent to the server | the CD of the server for Windows, a command for Linux | from that computer |
 
 A server goes by its address, or by the display name given when connecting or with
 Rename in its menu. The Tasks tab shows what runs on it, with its progress.
@@ -37,7 +39,39 @@ files and asks for the storage; each one is then a task that can be cancelled.
 - A file of the same name is never replaced. A cancelled file leaves nothing on the server.
 - Delete in that tab only reaches disc images and what was sent: never the disk of a VM.
 
+## Files and text of a VM
+
+VM > Copy Files works for the running VMs of Proxmox VE and ESXi as it does for those of
+this computer: files and folders, both ways, compared once copied. Files can be dropped on
+the tab of the VM too. Nothing goes through a shared folder or a network of the VM: only
+through the server you are signed in to.
+
+| | Proxmox VE | ESXi |
+| --- | --- | --- |
+| In the guest | QEMU guest agent | open-vm-tools on Linux, the tools of the server on Windows |
+| Acts as | the system of the guest | the account of the guest you type |
+| Text | in the console, with `spice-vdagent` in the guest | VM > Copy Text |
+
+VM > Install Guest Tools brings what is missing:
+
+- **Proxmox VE.** The CD of KVM Studio is sent to a storage that takes ISO images and put in a
+  CD drive of the VM, an empty one or a new one. The agent option of the VM is turned on: when
+  it was off, or when a drive had to be added, the VM has to be shut down and started once.
+- **ESXi, Windows guest.** The server puts its own CD in: run `setup.exe` from it.
+- **ESXi, Linux guest.** The window gives the command that installs `open-vm-tools-desktop`,
+  `wl-clipboard` and `xclip` from the distribution.
+
+ESXi asks for an account of the guest at each operation. KVM Studio keeps its name and password
+in memory until it closes, and writes them nowhere. For Copy Text, this account must have
+its session open on the screen. ESXi locks a Windows session when the last console on it
+closes: leave the console open meanwhile. The console of ESXi carries no text by itself,
+which is why there is a window for it. One text holds 1 MB at most.
+
 ## Signing in
+
+For Proxmox VE, type the user and choose the realm in the list: Linux PAM (`pam`) or Proxmox
+VE (`pve`). For another realm, or a token, type the whole name: `user@realm` or
+`user@realm!token`. Servers saved by an older version are kept as they are.
 
 The certificate of a server is checked before the password leaves this
 computer. When no known authority signed it, KVM Studio shows its SHA-256
@@ -51,6 +85,14 @@ on Windows. KVM Studio writes it in none of its own files. The box only shows
 when there is a keyring; on Linux it takes `secret-tool` (package `libsecret` on
 Fedora, `libsecret-tools` on Debian and Ubuntu). Forgetting the server erases
 the password too.
+
+### Password managers
+
+- **In a browser** (web mode and LAN sharing), the login page and the sign-in windows name
+  their fields the way browsers expect. KeePassXC-Browser recognises and fills them.
+- **In the window of KVM Studio**, there is no browser extension. KeePassXC can be the Secret Service of the
+  session (its settings, Secret Service Integration): "Remember the password" then stores in
+  its database. Its Auto-Type works too: the fields are in the order user, password.
 
 A connection that drops is taken up again by itself, session included. While a
 server does not answer, its last known VMs stay in the library, greyed out.

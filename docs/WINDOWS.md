@@ -36,8 +36,9 @@ settings of the computer.
 
 The installer sees a KVM Studio already there and asks what to do: upgrade it, repair it
 when both are the same version, or uninstall it. VMs and settings are kept in every case.
-Shut the VMs down and close KVM Studio first: the installer refuses to replace programs in
-use.
+The installer closes KVM Studio by itself, and Help > Check for Updates opens it again once
+updated. VMs that run have to be shut down, since QEMU is replaced too: KVM Studio asks what to do
+with them. In web mode there is no window to close: end KVM Studio first.
 
 ## What differs from Linux
 

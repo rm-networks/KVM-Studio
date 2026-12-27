@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.3.0 (2026-12-27)
+
+Files and text to and from the virtual machines of your servers, and updates that take care of
+themselves.
+
+New:
+
+- Files and folders between this computer and the running VMs of Proxmox VE and ESXi, both
+  ways, compared once copied. Text too: in the console on Proxmox VE, with VM > Copy Text on
+  ESXi.
+- Install Guest Tools for these VMs: a CD sent to Proxmox VE, the CD of the server for a Windows on
+  ESXi, one command for a Linux.
+- A check at the start, in the background: programs, services and rights. A notice says what
+  is missing.
+- A newer version is proposed at the start. It can be skipped, or the check turned off in
+  Preferences.
+- The realm of a Proxmox VE account is chosen in a list. Saved servers are kept as they are.
+
+Better:
+
+- An update closes KVM Studio by itself and opens it again. The Windows setup no longer stops because
+  KVM Studio is open.
+- Whole folders come back from a VM, not only files.
+- The login page and the sign-in windows name their fields for password managers such as KeePassXC.
+
+Fixed:
+
+- Drop-down lists opened in the wrong place in dialogs.
+- The Network Lab Designer brought back a tab bar that had been turned off.
+- The console of an ESXi VM could freeze the whole window, and closed after twenty seconds of
+  a still screen.
+- A browser could keep the page of the former version after an update, or stay on a page whose
+  session was over.
+- The command of the guest tools failed on a Linux server without a desktop.
+
 ## 1.2.9 (2026-12-27)
 
 Windows 11 as it should be on a Windows computer, files dropped on the servers, a bridged

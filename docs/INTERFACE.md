@@ -84,7 +84,14 @@ done. Closing its window stops nothing.
 Help > Tutorials lists short tutorials. Each is a line at the top of the window it is about:
 it outlines what it talks about and goes on when the step is done. A window shows its own the
 first time it is opened, unless Preferences > Interface says otherwise. Help > Diagnostics
-and Check for Updates are owner only, and an available version is named in the menu, nowhere else.
+and Check for Updates are owner only.
+
+At its start, the application checks in the background what it needs and whether a newer
+version exists. Nothing waits for it. A notice says what is missing, and a window
+proposes the new version, until it is installed or skipped.
+
+A running VM of a Proxmox VE or ESXi server has Copy Files and Install Guest Tools in
+its menu, and Copy Text on ESXi.
 
 The menu entries are detailed in section 5 of the
 [specifications](SPECIFICATIONS.md).

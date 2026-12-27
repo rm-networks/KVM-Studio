@@ -625,7 +625,19 @@ Every route and console of these three is refused to a guest of LAN sharing.
 
 `services/guest_files.py` copies a file through the QEMU guest agent, in pieces
 of 48 KiB: larger ones make some agents hang. An existing file is never
-replaced without being asked, in the guest or here.
+replaced without being asked, in the guest or here. Folders are listed in the guest, then
+fetched file by file; a name that would leave the chosen folder is refused.
+
+The same service works for the VMs of Proxmox VE, through the agent calls of its API, and of ESXi,
+through its guest operations (`esxi/guest.py`): `ToolsGuest` offers the same methods as the
+agent. ESXi takes one operation at a time in a VM, so a busy one is waited for. The
+account of the guest comes with each request and is written nowhere, the activity log included.
+
+`esxi/guest_text.py` reads and sets the clipboard with a small command in the session of that
+account: `wl-copy` or `xclip` on Linux, PowerShell on Windows. The text goes through a
+temporary file that only the account reads, not through the command line.
+
+`pve/guest_tools.py` and `esxi/guest_tools.py` bring the tools to these VMs.
 
 ## Source tree
 
