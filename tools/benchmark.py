@@ -332,12 +332,18 @@ def of_the_guests(server: Server, image: Path, windows_iso: Path | None) -> dict
         network: dict[str, Any] = {}
         for to, address in (("computer", gateway), ("other_vm", two.address)):
             network[f"ping_{to}_ms"] = read_ping(one.run(PING.format(address)))
-        two.run("iperf3 -s -D")
-        said = one.run(f"iperf3 -c {two.address} -t {SECONDS} -O 1 -J")
-        report = json.loads(said[said.index("{") : said.rindex("}") + 1])
-        network["other_vm_gbit_s"] = round(
-            report["end"]["sum_received"]["bits_per_second"] / 1e9, 2
-        )
+        two.run("iperf3 -s -D; sleep 2")
+        for _ in range(3):
+            said = one.run(f"iperf3 -c {two.address} -t {SECONDS} -O 1 -J")
+            report = json.loads(said[said.index("{") : said.rindex("}") + 1])
+            if not report.get("error"):
+                break
+            print("iperf3:", report["error"], network, flush=True)
+            time.sleep(5)
+        else:
+            raise SystemExit("iperf3 does not reach the other VM")
+        received = report["end"]["sum_received"]["bits_per_second"]
+        network["other_vm_gbit_s"] = round(received / 1e9, 2)
         print("guest network", network, flush=True)
         linux = {
             "disk": disk,
