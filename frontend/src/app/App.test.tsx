@@ -48,6 +48,8 @@ function apiResponse(path: string): unknown {
   if (/^\/api\/(pve|esxi|peers|usb|plugins)(\/servers)?$/.test(path) || path.endsWith("/cdroms"))
     return [];
   if (path === "/api/host/usage") return { processor: {}, network: null };
+  if (path.startsWith("/api/labs/map")) return { networks: [], vms: [] };
+  if (path.startsWith("/api/labs/")) return [];
   if (path.endsWith("/linked-clones")) return { names: [] };
   return vms;
 }
@@ -240,6 +242,19 @@ describe("App", () => {
     expect(screen.queryAllByRole("tab")).toEqual([]);
     const row = screen.getByRole("treeitem", { name: /CLT-DEB13/ });
     expect(row.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("keeps the VM tab bar hidden with the network lab designer open", async () => {
+    mockFetch((path) => [
+      200,
+      path === "/api/info" ? { ...info, ui: { ...info.ui, vm_tabs: false } } : apiResponse(path),
+    ]);
+    render(<App />);
+    await screen.findByText("CLT-DEB13");
+    fireEvent.keyDown(screen.getByRole("menuitem", { name: "Outils" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Concepteur/ }));
+    await screen.findByRole("region", { name: "Concepteur de labo réseau" });
+    expect(screen.queryAllByRole("tab")).toEqual([]);
   });
 
   it("shows Home from My Computer when the VM tab bar is hidden", async () => {

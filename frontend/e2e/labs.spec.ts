@@ -36,7 +36,9 @@ test("a lab is imported, then a cable is pulled with the mouse", async ({ page }
   await page.getByRole("menuitem", { name: "Tools" }).click();
   await page.getByRole("menuitem", { name: "Network Lab Designer" }).click();
   const designer = page.getByRole("region", { name: "Network Lab Designer" });
-  await expect(page.getByRole("tab", { name: "Network Lab Designer" })).toBeVisible();
+  await expect(designer).toBeVisible();
+  // The bar of the tabs is off by default, and stays so.
+  await expect(page.getByRole("tab")).toHaveCount(0);
   // Its tutorial, the first time only; the steps are done along the way.
   await expect(designer.getByText("Step 1 of 5.")).toBeVisible();
   await designer.locator('input[type="file"]').setInputFiles({
@@ -99,7 +101,8 @@ test("a lab is imported, then a cable is pulled with the mouse", async ({ page }
     });
   await expect(designer.getByRole("heading", { name: /^kvmnet/ })).toBeVisible();
   await expect(designer.getByText("Step 2 of 5.")).toBeVisible();
-  await page.getByRole("tab", { name: "Network Lab Designer" }).getByRole("button").click();
+  await page.getByRole("menuitem", { name: "File" }).click();
+  await page.getByRole("menuitem", { name: /^Close Tab/ }).click();
   await expect(designer).toBeHidden();
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 });

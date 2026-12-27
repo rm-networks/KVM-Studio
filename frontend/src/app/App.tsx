@@ -371,8 +371,7 @@ function MainWindow() {
   const { devices: usb, reload: reloadUsb } = useUsb(currentVm);
   const vmConsole = useConsole(currentRemote ? activeTab : currentVm?.uuid);
   const allTabs = [HOME_TAB, ...openVms];
-  // The designer is not in the library: the bar is then the way back to it.
-  const tabBar = info?.ui.vm_tabs || openVms.includes(DESIGNER_TAB);
+  const tabBar = info?.ui.vm_tabs ?? false;
   const cycleTab = (delta: number) => {
     const at = allTabs.indexOf(activeTab);
     setActiveTab(allTabs[(at + delta + allTabs.length) % allTabs.length] ?? HOME_TAB);
