@@ -32,6 +32,7 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Install Guest Tools on ESXi, Windows 10 | the CD of the server goes in, `setup.exe` installs, the window sees the tools answer |
 | Console of ESXi on a screen that does not move | still there after 39 seconds; it closed after about 20 before |
 | Update on Ubuntu 26.04.1 with a package of this version given an older number, from the window that proposes it | installs 1.2.9 from the repository and starts again by itself |
+| Published 1.2.9 updated to the published 1.3.0 with Help > Check for Updates, on Ubuntu 26.04.1 and Windows 11 | installed in 18 seconds on Ubuntu, then restarted by hand. On Windows, 1.2.9 opens the setup, which closes KVM Studio by itself and goes to its end |
 | Setup of 1.3.0 on Windows 11 with 1.2.9 open | KVM Studio closes in four seconds, is replaced, and opens again. No message. The same when KVM Studio was started two seconds before |
 | The same setup with a VM running | the question of KVM Studio is in front; left running, the VM is not touched and the setup says why it stops. Two defects found there and fixed |
 | Sign-in to Proxmox VE with the realm list | `root` with Linux PAM, and an account made for the test with Proxmox VE. The wrong realm is refused. `root@pam` typed whole still works |
@@ -204,10 +205,11 @@ hardware. No graphics card was given to a VM.
 
 ## Not tested for real
 
-- In 1.3.0: the update from inside KVM Studio on Windows, from its button to the setup it downloads: only
-  the setup itself was. Copy Text with GNOME, or on X11. Guest tools installed on a Windows of
-  Proxmox VE with the CD sent to it. Realms other than `pam` and `pve`. Text in the console of
-  Proxmox VE was not tried again.
+- In 1.3.0: on Windows, the new update window, which starts the setup without its pages:
+  it will serve for the version after this one. The setup started that way was tried. Copy
+  Text with GNOME, or on X11. Guest tools installed on a Windows of Proxmox VE with the CD
+  sent to it. Realms other than `pam` and `pve`. Text in the console of Proxmox VE was not
+  tried again.
 - In 1.2.9: Windows 11 installed with the new TPM of the Windows version, and BitLocker in it.
   Threads per core on a Windows computer with an AMD CPU. A
   computer that only has Wi-Fi: only in the automatic tests. Files dropped with a real mouse
