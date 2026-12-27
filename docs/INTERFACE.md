@@ -75,7 +75,8 @@ opens the project page in the default browser. When the running VMs hold more
 host memory than the limit of Preferences > Memory, a notice says so once.
 
 Servers and other computers of the library can be put in folders, by drag and drop or
-with Move to Folder in their menu (owner only). Copies that were cut are offered again on
+with Move to Folder in their menu (owner only). Dropped above or below another server, a
+server takes that place. Copies that were cut are offered again on
 Home.
 
 Help > Activity (owner only) shows the operations under way and the log of what was

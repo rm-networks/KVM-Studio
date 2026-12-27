@@ -11,6 +11,7 @@
 - [Files in and out of a VM](#files-in-and-out-of-a-vm)
 - [A folder shared with a VM](#a-folder-shared-with-a-vm)
 - [A graphics card, or another PCI device, for a VM](#a-graphics-card-or-another-pci-device-for-a-vm)
+- [A USB device for a VM](#a-usb-device-for-a-vm)
 - [Snapshots and backups](#snapshots-and-backups)
 - [A lab that starts in order](#a-lab-that-starts-in-order)
 - [Troubleshooting](#troubleshooting)
@@ -180,6 +181,13 @@ some Intel systems `intel_iommu=on` in the options of the kernel.
 With the VM off: VM settings > Add > PCI device. Devices listed together go together. Those
 this computer uses are greyed out, with the reason. The device leaves this computer when
 the VM starts and comes back when it stops.
+
+## A USB device for a VM
+
+With the VM running: VM > Removable Devices, then the device. It leaves this computer and
+appears in the VM. The same entry gives it back, and so does stopping the VM. A device this
+computer uses, such as a mounted disk or the network card of its connection, is refused with the
+reason. On Windows, the menu first leads to [UsbDk](WINDOWS.md#usb-devices), the driver it takes.
 
 ## Snapshots and backups
 

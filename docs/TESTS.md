@@ -1,4 +1,4 @@
-# Tests of 1.3.0
+# Tests of 1.3.1
 
 What was tested, how, and what was not. Two kinds of tests are told apart:
 
@@ -20,6 +20,20 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Windows Server 2025 | the machine of the CI |
 | Guests | Debian 13.7, Debian 13 with Plasma, Fedora Server 44, Ubuntu Server 26.04.1, Windows 11 24H2 and Windows Server 2025 (evaluation) |
 | Two computers with KVM Studio | Debian 13, system libvirt with AppArmor, as VMs of the Proxmox VE server |
+
+## Real tests of 1.3.1
+
+| Test | Result |
+| --- | --- |
+| Launch from the application centre of Fedora, reproduced with the files of its package | it chose the first menu entry in alphabetical order, the uninstall assistant. KVM Studio is now the only one it sees |
+| Pointers and locked mouse in the window, on X11 and Wayland | each pointer shows; a click keeps the mouse and the keyboard, Ctrl+Alt gives them back |
+| Two servers dragged above and below one another | the order changes both ways and is written down |
+| Lock and unlock of a VM on Proxmox VE 9.3.1 | the server refuses to start a locked VM; unlocked, it starts |
+| Storage tab on Proxmox VE 9.3.1 | the volumes of each storage with their size and their VM; a click in Summary opens the right one |
+| Snapshot with the memory on the Windows of the CI, with its hypervisor on: Linux VM with UEFI, TPM, 4 CPUs | @SNAP@ |
+| USB disk given to a VM on Windows 10, with UsbDk 1.0.22 | @USB@ |
+| Images made for other software: an `.ova` for VMware, a `.vdi` and a `.vmdk` of MikroTik CHR 7.25.3 | imported, started, each gets an address |
+| Upgrade of the .deb from 1.3.0 on Ubuntu 26.04.1 | works; a VM and its snapshot are still there |
 
 ## Real tests of 1.3.0
 
