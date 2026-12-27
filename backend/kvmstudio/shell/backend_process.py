@@ -29,9 +29,9 @@ from .restart import RESTART_EXIT
 READY_PREFIX = "READY "
 # A console program started by a window must not open a console on Windows.
 NO_WINDOW: int = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-# Long: an antivirus reads every file of the program the first time. A process
-# that ends is noticed at once.
-START_TIMEOUT = 120.0
+# Long: an antivirus reads every file of the program the first time, and two minutes were
+# not enough on a slow disk. A process that ends is noticed at once.
+START_TIMEOUT = 300.0
 # Missing for that long, the program was removed.
 PROGRAM = Path(__file__).resolve()
 GONE_AFTER_S = 10.0
