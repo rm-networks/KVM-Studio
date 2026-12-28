@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.2
+
+Fixed:
+
+- On Windows, scripts and files never reached the VMs of the computer, nor came back from them: they
+  failed with "ask() got multiple values for argument 'path'". Those of the servers were not
+  concerned.
+
 ## 1.3.1 (2026-12-28)
 
 The Windows version catches up on snapshots and USB, Proxmox VE shows what fills its storages, and

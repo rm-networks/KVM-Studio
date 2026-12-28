@@ -265,8 +265,12 @@ class WindowsGuest:
             try:
                 if "ready" in self.run("'ready'"):
                     return
-            except SystemExit:
-                if time.monotonic() > end:
+            except SystemExit as exc:
+                # A defect of KVM Studio does not go away by waiting.
+                if time.monotonic() > end or "'task.failed'" in str(exc):
+                    if sys.platform != "win32":
+                        screen = ("screenshot", self.uuid, "windows-screen.png")
+                        program("virsh", "-c", "qemu:///system", *screen)
                     raise
             time.sleep(10)
 

@@ -21,11 +21,17 @@ class AgentRefused(AgentError):
 
 
 def ask(
-    path: Path, command: str, *, answer: bool = True, timeout: float = TIMEOUT, **arguments: Any
+    channel: Path,
+    command: str,
+    /,  # commands of the agent have a "path" of their own
+    *,
+    answer: bool = True,
+    timeout: float = TIMEOUT,
+    **arguments: Any,
 ) -> Any:
     """Run a command of the agent; AgentError when the guest has none."""
     try:
-        with local_socket.connect(path, timeout=TIMEOUT) as sock, sock.makefile("rb") as replies:
+        with local_socket.connect(channel, timeout=TIMEOUT) as sock, sock.makefile("rb") as replies:
             # The agent may still send the end of a reply nobody waited for.
             token = secrets.randbelow(2**31)
             sock.sendall(_line("guest-sync", {"id": token}))

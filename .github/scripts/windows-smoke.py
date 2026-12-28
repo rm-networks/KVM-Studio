@@ -191,6 +191,40 @@ def memory_snapshots(server: Server, uuid: str, guest: Guest) -> None:
     server.ask("DELETE", f"/vms/{uuid}/snapshots/running")
 
 
+def guest_agent(server: Server, uuid: str, guest: Guest, folder: Path) -> None:
+    step("guest agent: a script, a file to the guest and back")
+    guest.run(
+        "apk add -q --no-cache -X http://dl-cdn.alpinelinux.org/alpine/v3.25/main"
+        " -X http://dl-cdn.alpinelinux.org/alpine/v3.25/community qemu-guest-agent;"
+        " p=$(grep -l guest_agent /sys/class/virtio-ports/*/name | cut -d/ -f5);"
+        " mkdir -p /run /var/run; qemu-ga -d -m virtio-serial -p /dev/$p"
+    )
+    deadline = time.monotonic() + 60
+    while not server.ask("GET", f"/vms/{uuid}/agent")["responding"]:
+        if time.monotonic() > deadline:
+            raise SystemExit(f"no guest agent: {guest.run('ps; ls /dev/vport*')}")
+        time.sleep(1)
+    script = {"name": "smoke", "language": "sh", "body": "echo from $(hostname) $((40 + 2))"}
+    known = server.ask("POST", "/scripts", script)["id"]
+    target = {"target": {"where": "local", "vm": uuid}}
+    result = server.task("POST", f"/scripts/{known}/run", target)
+    print(result)
+    if "from localhost 42" not in result["output"]:
+        raise SystemExit("the script did not run in the guest")
+    server.ask("DELETE", f"/scripts/{known}")
+    sent, back = folder / "sent", folder / "back"
+    sent.mkdir()
+    back.mkdir()
+    data = os.urandom(300_000)
+    (sent / "été 1.bin").write_bytes(data)
+    asked = {"paths": [str(sent / "été 1.bin")], "folder": "/tmp"}  # noqa: S108
+    print(server.task("POST", f"/vms/{uuid}/files/send", asked))
+    asked = {"paths": ["/tmp/été 1.bin"], "folder": str(back)}  # noqa: S108
+    print(server.task("POST", f"/vms/{uuid}/files/fetch", asked))
+    if (back / "été 1.bin").read_bytes() != data:
+        raise SystemExit("the file came back different")
+
+
 def virtual_machine(server: Server, folder: Path) -> None:
     print(json.dumps(server.ask("GET", "/setup")["checks"]))
     images = folder / "ISO"
@@ -233,6 +267,7 @@ def virtual_machine(server: Server, folder: Path) -> None:
         raise SystemExit("the TPM does not work in the guest")
     guest.run("echo first-text | dd of=/dev/vda conv=sync,fsync")
     memory_snapshots(server, uuid, guest)
+    guest_agent(server, uuid, guest, folder)
     guest.off()
     step("snapshot, change, clone, go back")
     server.task("POST", f"/vms/{uuid}/snapshots", {"name": "before"})
