@@ -47,7 +47,7 @@ Rule of thumb for the memory: 2 GB for the computer, plus that of the VMs that r
 | --- | --- | --- | --- |
 | Windows 11 (24H2) | tested | expected | yes |
 | Windows 10 | tested | expected | yes |
-| Windows Server 2025 | tested | @WS@ | yes |
+| Windows Server 2025 | tested | expected | yes |
 | Windows Server 2016 to 2022 | expected | expected | yes |
 | Windows 8.1 and older | expected: "Other" profile, SATA disk, e1000e card | expected | no |
 | Debian 13 | tested | expected | yes |
