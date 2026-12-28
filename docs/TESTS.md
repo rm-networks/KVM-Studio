@@ -39,6 +39,7 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Setup of 1.3.1 over the published 1.3.0, on Windows 11 | the VM, its snapshot and its settings are still there |
 | Images made for other software: an `.ova` for VMware, a `.vdi` and a `.vmdk` of MikroTik CHR 7.25.3 | imported, started, each gets an address |
 | Snapshot of a running VM with UEFI on Ubuntu 26.04, by the CI | refused by libvirt: the UEFI of Ubuntu keeps its variables raw. The same with raw variables on Fedora. A [limitation](LIMITATIONS.md#virtual-machines), written down since |
+| Published 1.3.0 updated to the published 1.3.1 by the application, on Ubuntu 26.04.1 and Windows 11 | 29 seconds on Ubuntu, from the repository. On Windows, 1.3.0 proposes 1.3.1 at its start, downloads it, closes, and opens again in 1.3.1 after 75 seconds; the VM and its snapshots are still there. KVM Studio ran as administrator for this: nobody was there to answer the permission window of Windows. Left without an answer, it changes nothing and the update is proposed again |
 | Upgrade of the .deb from 1.3.0 on Ubuntu 26.04.1 | works; a VM and its snapshot are still there |
 
 ## Real tests of 1.3.0
@@ -230,8 +231,7 @@ hardware. No graphics card was given to a VM.
   hypervisor of its own on an AMD CPU. A Windows guest gone back to with its memory on a
   Windows computer. The Flatpak started from Discover: the choice Discover makes was
   reproduced with its files.
-- In 1.3.0: on Windows, the new update window, which starts the setup without its pages:
-  it will serve for the version after this one. The setup started that way was tried. Copy
+- In 1.3.0: Copy
   Text with GNOME, or on X11. Guest tools installed on a Windows of Proxmox VE with the CD
   sent to it. Realms other than `pam` and `pve`. Text in the console of Proxmox VE was not
   tried again.
