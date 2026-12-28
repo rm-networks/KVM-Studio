@@ -3,6 +3,9 @@
 A powered off VM keeps its disks. A running one also keeps its memory. The
 definition of the VM is kept as well: going back to a snapshot gives back the
 hardware it had, which the saved memory could not do without.
+
+A VM suspended when KVM Studio closes is such a snapshot too, which nobody sees:
+the next start goes back to it, then deletes it.
 """
 
 from __future__ import annotations
@@ -16,7 +19,7 @@ from typing import Any
 from ...services.tasks import Cancelled, Task
 from ..common import lost as lost_snapshots
 from ..common import qemu_img
-from ..errors import Conflict, Failed, Invalid, NotFound
+from ..errors import BackendError, Conflict, Failed, Invalid, NotFound
 from ..types import MAX_DESCRIPTION, Limits, LostSnapshot, Snapshot
 from . import command, kept_state
 from .runtime import Live, Runtime
@@ -24,6 +27,8 @@ from .store import Machine, SavedSnapshot, Store, from_json, to_json
 from .usb import connected_to
 from .vms import Vms
 
+# No snapshot of a person is called so: NAME_RE refuses it.
+SUSPENDED = ".suspended"
 NAME_RE = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}$")
 
 
@@ -49,11 +54,20 @@ def _find(machine: Machine, name: str) -> SavedSnapshot:
     raise NotFound("snapshot.not_found", f"no snapshot {name}")
 
 
+def _definition(machine: Machine) -> dict[str, Any]:
+    """The VM as a snapshot keeps it: without the others."""
+    kept = to_json(machine)
+    for key in ("snapshots", "current_snapshot", "suspended"):
+        kept.pop(key)
+    return kept
+
+
 class Snapshots:
     def __init__(self, store: Store, runtime: Runtime, vms: Vms) -> None:
         self._store = store
         self._runtime = runtime
         self._vms = vms
+        vms.suspension = self
 
     def all(self, uuid: str) -> list[Snapshot]:
         machine = self._store.get(uuid)
@@ -89,23 +103,22 @@ class Snapshots:
             raise Invalid("snapshot.bad_name", f"invalid snapshot name: {name!r}")
         if len(description) > MAX_DESCRIPTION:
             raise Invalid("snapshot.bad_description", "The description is too long")
-        self._no_linked_clones(uuid)
-        limits = self.limits(uuid)
-        if limits.raw_disks:
-            raise Conflict("snapshot.raw_disk", "Only qcow2 disks keep snapshots")
-        if limits.running:
-            if not memory:
-                raise Conflict(
-                    "snapshot.memory_required", "A running VM is only kept with its memory"
-                )
-            if connected_to(self._runtime, uuid):
-                raise Conflict("snapshot.usb_connected", "Disconnect its USB devices first")
-        machine = self._store.get(uuid)
-        if name in {s.name for s in machine.snapshots}:
+        if self._runtime.active(uuid) and not memory:
+            raise Conflict("snapshot.memory_required", "A running VM is only kept with its memory")
+        self._runtime.not_suspended(uuid)
+        self._check_can_keep(uuid)
+        if name in {s.name for s in self._store.get(uuid).snapshots}:
             raise Conflict("snapshot.exists", f"{name} already exists")
-        if not _images(machine):
-            raise Conflict("snapshot.no_disk", "The virtual machine has no disk")
         return name
+
+    def _check_can_keep(self, uuid: str) -> None:
+        self._no_linked_clones(uuid)
+        if self.limits(uuid).raw_disks:
+            raise Conflict("snapshot.raw_disk", "Only qcow2 disks keep snapshots")
+        if self._runtime.active(uuid) and connected_to(self._runtime, uuid):
+            raise Conflict("snapshot.usb_connected", "Disconnect its USB devices first")
+        if not _images(self._store.get(uuid)):
+            raise Conflict("snapshot.no_disk", "The virtual machine has no disk")
 
     def take(
         self, uuid: str, name: str, description: str, task: Task | None = None
@@ -119,9 +132,7 @@ class Snapshots:
             state = "shutoff"
             machine = self._store.get(uuid)
             self._take_off(machine, name)
-        kept = to_json(machine)
-        for key in ("snapshots", "current_snapshot"):
-            kept.pop(key)
+        kept = _definition(machine)
         with self._store.edit(uuid) as edited:
             edited.snapshots.append(
                 SavedSnapshot(
@@ -136,22 +147,90 @@ class Snapshots:
 
     def _take_running(self, live: Live, name: str, *, going: bool) -> None:
         """Stopped meanwhile: the files kept beside belong to the same moment."""
-        machine, uuid = live.machine, live.machine.uuid
+        uuid = live.machine.uuid
         # Held from the start: to stop, QEMU first writes what the disks still wait for.
         with live.qmp.held():
             try:
                 if going:
                     self._runtime.execute(uuid, "stop")
-                self._job(uuid, "snapshot-save", name, machine)
-                try:
-                    kept_state.keep(machine, name)
-                except OSError as exc:
-                    self._job(uuid, "snapshot-delete", name, machine)
-                    kept_state.drop(machine, name)
-                    raise Failed("snapshot.failed", str(exc)) from exc
+                self._save(live.machine, name)
             finally:
                 if going and self._runtime.active(uuid):
                     self._runtime.execute(uuid, "cont")
+
+    def _save(self, machine: Machine, name: str) -> None:
+        """The disks and the memory of a VM that stands still."""
+        self._job(machine.uuid, "snapshot-save", name, machine)
+        try:
+            kept_state.keep(machine, name)
+        except OSError as exc:
+            self._job(machine.uuid, "snapshot-delete", name, machine)
+            kept_state.drop(machine, name)
+            raise Failed("snapshot.failed", str(exc)) from exc
+
+    def suspend(self, uuid: str) -> None:
+        """Save the memory of a running VM and end it; resume() gives it back."""
+        live = self._runtime.live(uuid)
+        if live is None:
+            return
+        self._check_can_keep(uuid)
+        state = self._runtime.state(uuid)
+        with live.qmp.held():
+            try:
+                if state == "running":
+                    self._runtime.execute(uuid, "stop")
+                self._save(live.machine, SUSPENDED)
+            except BackendError:
+                if state == "running" and self._runtime.active(uuid):
+                    self._runtime.execute(uuid, "cont")
+                raise
+        kept = SavedSnapshot(
+            SUSPENDED, "", int(time.time()), state, None, _definition(live.machine)
+        )
+        # Ended first: a memory older than the disks would destroy them. Cut in between,
+        # the VM only starts as after a power cut.
+        self._runtime.stop(uuid)
+        with self._store.edit(uuid) as machine:
+            machine.suspended = kept
+
+    def resume(self, machine: Machine) -> None:
+        saved, uuid = machine.suspended, machine.uuid
+        if saved is None:
+            return
+        back = self._restored(machine, saved)
+        try:
+            kept_state.give_back(back, SUSPENDED)
+        except OSError as exc:
+            raise Failed("vm.resume_failed", str(exc)) from exc
+        self._runtime.start(back, paused=True)
+        try:
+            self._job(uuid, "snapshot-load", SUSPENDED, back)
+        except Failed as exc:
+            self._runtime.stop(uuid)
+            self._forget_suspended(uuid)
+            raise Failed("vm.resume_failed", exc.detail) from exc
+        # Before it goes on: from now on this memory is older than the disks.
+        self._forget_suspended(uuid)
+        if saved.state != "paused":
+            self._runtime.execute(uuid, "cont")
+
+    def _forget_suspended(self, uuid: str) -> None:
+        with self._store.edit(uuid) as machine:
+            machine.suspended = None
+        with contextlib.suppress(BackendError, qemu_img.QemuImgError):
+            self._drop(uuid, SUSPENDED)
+
+    def _drop(self, uuid: str, name: str) -> None:
+        """Take a snapshot out of the files of the VM."""
+        live = self._runtime.live(uuid)
+        machine = live.machine if live is not None else self._store.get(uuid)
+        if live is not None:
+            self._job(uuid, "snapshot-delete", name, machine)
+        else:
+            for path in _images(machine):
+                if name in qemu_img.snapshot_names(path):
+                    qemu_img.snapshot(path, "delete", name)
+        kept_state.drop(machine, name)
 
     def _take_off(self, machine: Machine, name: str) -> None:
         done: list[Path] = []
@@ -198,6 +277,8 @@ class Snapshots:
         snapshot = _find(machine, name)
         with_memory = snapshot.state != "shutoff"
         self._runtime.stop(uuid)
+        if machine.suspended is not None:
+            self._forget_suspended(uuid)
         back = self._restored(machine, snapshot)
         try:
             # With the memory, QEMU puts the disks back itself.
@@ -212,6 +293,7 @@ class Snapshots:
             for field in Machine.__dataclass_fields__:
                 setattr(edited, field, getattr(settled, field))
             edited.current_snapshot = name
+            edited.suspended = None
         if with_memory:
             self._runtime.start(back, paused=True)
             try:
@@ -241,16 +323,10 @@ class Snapshots:
         self._no_linked_clones(uuid)
         machine = self._store.get(uuid)
         gone = _find(machine, name)
-        live = self._runtime.live(uuid)
-        if live is not None:
-            self._job(uuid, "snapshot-delete", name, live.machine)
-        else:
-            try:
-                for path in _images(machine):
-                    if name in qemu_img.snapshot_names(path):
-                        qemu_img.snapshot(path, "delete", name)
-            except qemu_img.QemuImgError as exc:
-                raise Failed("snapshot.failed", str(exc)) from exc
+        try:
+            self._drop(uuid, name)
+        except qemu_img.QemuImgError as exc:
+            raise Failed("snapshot.failed", str(exc)) from exc
         kept_state.drop(from_json(gone.machine), name)
         kept_state.drop(machine, name)
         with self._store.edit(uuid) as edited:
@@ -269,7 +345,7 @@ class Snapshots:
     def lost(self, uuid: str) -> list[LostSnapshot]:
         machine = self._store.get(uuid)
         qcow2 = [p for p in _images(machine) if p.suffix.lower() not in (".raw", ".img")]
-        return lost_snapshots.find(qcow2, {s.name for s in machine.snapshots})
+        return lost_snapshots.find(qcow2, {SUSPENDED, *(s.name for s in machine.snapshots)})
 
     def delete_lost(self, uuid: str, name: str) -> None:
         self._no_linked_clones(uuid)

@@ -205,6 +205,11 @@ class Runtime:
     def active(self, uuid: str) -> bool:
         return uuid in self._live
 
+    def not_suspended(self, uuid: str) -> None:
+        """Its saved memory goes with its disks as they are: nothing else may write there."""
+        if self._store.get(uuid).suspended is not None:
+            raise Conflict("vm.suspended", "The memory of the virtual machine is saved")
+
     def state(self, uuid: str) -> DomainState:
         live = self._live.get(uuid)
         if live is None:

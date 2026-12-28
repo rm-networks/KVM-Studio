@@ -320,6 +320,7 @@ class Creation:
         running = self._runtime.active(uuid)
         if not running:
             not_running_elsewhere(self._runtime.sockets(uuid).control)
+            self._runtime.not_suspended(uuid)
         if running and not live:
             not_running(self._runtime, uuid)
         sources, targets = [], []

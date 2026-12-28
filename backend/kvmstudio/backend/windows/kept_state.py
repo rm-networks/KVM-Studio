@@ -85,7 +85,7 @@ def drop(machine: Machine, snapshot: str) -> None:
 
 def remove(machine: Machine) -> None:
     """Everything, with what a former setting left there."""
-    for snapshot in machine.snapshots:
+    for snapshot in [*machine.snapshots, *([machine.suspended] if machine.suspended else [])]:
         drop(machine, snapshot.name)
     files = {Path(f) for f in (machine.nvram, machine.tpm) if f}
     names = [variables_name(machine.name, secure_boot=s) for s in (True, False)]

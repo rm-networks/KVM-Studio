@@ -86,6 +86,7 @@ class OptionsOf:
                 raise Conflict(
                     "options.must_be_off", "Power off the virtual machine to change this"
                 )
+            self._runtime.not_suspended(uuid)
             risky = firmware != now.firmware or (now.tpm and not tpm)
             if risky and now.installed and not change.confirmed:
                 raise Conflict(

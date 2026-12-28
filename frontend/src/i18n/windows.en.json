@@ -15,7 +15,7 @@
     "introFiles": "\"{{name}}\" will be removed from the library, and the files below will be permanently erased."
   },
   "close": {
-    "why": "Virtual machines keep running when {{app}} closes: QEMU runs them, not {{app}}. You find them again the next time it starts. Signing out of Windows or turning the computer off cuts them: shut them down first."
+    "why": "Virtual machines keep running when {{app}} closes: QEMU runs them, not {{app}}. You find them again the next time it starts. Signing out of Windows or turning the computer off cuts them: suspend them or shut them down first."
   },
   "clone": {
     "summaryHint": "The source is not changed. The firmware variables are copied."

@@ -90,6 +90,8 @@ class Machine:
     metadata: dict[str, str] = field(default_factory=dict)
     snapshots: list[SavedSnapshot] = field(default_factory=list)
     current_snapshot: str | None = None
+    # Its memory, saved when KVM Studio closed: the next start gives it back.
+    suspended: SavedSnapshot | None = None
     # Only while it runs, once a device came or went: the VM as QEMU was started,
     # and the slot of what was plugged since. A memory is only given back to a VM
     # that has everything at the same place.
@@ -122,6 +124,8 @@ def from_json(data: dict[str, Any]) -> Machine:
     values["nics"] = [Card(**n) for n in values.get("nics", [])]
     values["boot"] = [(kind, name) for kind, name in values.get("boot", [])]
     values["snapshots"] = [SavedSnapshot(**s) for s in values.get("snapshots", [])]
+    if values.get("suspended"):
+        values["suspended"] = SavedSnapshot(**values["suspended"])
     return Machine(**values)
 
 

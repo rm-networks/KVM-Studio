@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 
 from kvmstudio.backend.common import live_space
+from kvmstudio.backend.common.qemu_img import snapshot_names
 from kvmstudio.backend.errors import BackendError, Conflict, NotFound
 from kvmstudio.backend.types import NewVm, NicChoice, OptionsChange, ScanChoice
 from kvmstudio.backend.windows import WindowsBackend, live_copy, qmp, runtime, wire
@@ -111,6 +112,79 @@ def test_a_snapshot_gives_back_the_disks_and_the_hardware(
     assert [(s.name, s.current) for s in backend.snapshots.all(uuid)] == [("before", True)]
     backend.snapshots.delete(uuid, "before")
     assert backend.snapshots.all(uuid) == []
+
+
+def _registers(backend: WindowsBackend, uuid: str) -> str:
+    return str(backend._runtime.execute(uuid, "human-monitor-command",
+                                        **{"command-line": "info registers"}))  # fmt: skip
+
+
+@pytest.mark.parametrize("state", ["running", "paused"])
+def test_a_vm_suspended_at_the_end_goes_on_at_its_next_start(
+    backend: WindowsBackend, config: Config, state: str
+) -> None:
+    uuid = backend.creation.create(config, new_vm("asleep"))
+    backend.vms.power(uuid, "start")
+    backend.hardware.add_nic(uuid, "kvmnet8", "virtio")
+    if state == "paused":
+        time.sleep(1)
+        backend.vms.power(uuid, "pause")
+        before = _registers(backend, uuid)
+    assert backend.vms.stop_running("suspend") == [("asleep", None)]
+    assert backend._runtime.state(uuid) == "shutoff"
+    assert backend.snapshots.all(uuid) == [], "nobody took a snapshot"
+    assert backend.snapshots.lost(uuid) == []
+    # Nothing else may write to its disks meanwhile.
+    for change in (
+        lambda: backend.disks.expand(config, uuid, "vda", 2),
+        lambda: backend.disks.remove(config, uuid, "vda", delete_file=True),
+        lambda: backend.snapshots.check_new(uuid, "now", "", False),
+        lambda: backend.vms.set_template(uuid, True),
+        lambda: backend.options.update(uuid, OptionsChange(tpm=True)),
+    ):
+        with pytest.raises(Conflict) as refused:
+            change()
+        assert refused.value.code == "vm.suspended"
+    backend.vms.rename(uuid, "awake")
+    backend.vms.power(uuid, "start")
+    assert backend._runtime.state(uuid) == state
+    if state == "paused":
+        assert _registers(backend, uuid) == before
+    machine = backend.store.get(uuid)
+    assert machine.suspended is None
+    assert len(machine.nics) == 2
+    backend.vms.power(uuid, "poweroff")
+    disk = Path(str(machine.drives("disk")[0].path))
+    assert snapshot_names(disk) == set()
+
+
+def test_a_saved_memory_that_cannot_be_read_does_not_hold_the_vm(
+    backend: WindowsBackend, config: Config
+) -> None:
+    uuid = backend.creation.create(config, new_vm("lost"))
+    backend.vms.power(uuid, "start")
+    backend.vms.stop_running("suspend")
+    machine = backend.store.get(uuid)
+    disk = Path(str(machine.drives("disk")[0].path))
+    qemu_img("snapshot", "-d", ".suspended", str(disk))
+    with pytest.raises(BackendError) as failed:
+        backend.vms.power(uuid, "start")
+    assert failed.value.code == "vm.resume_failed"
+    backend.vms.power(uuid, "start")
+    assert backend._runtime.state(uuid) == "running"
+
+
+def test_a_vm_with_a_saved_memory_goes_back_to_a_snapshot(
+    backend: WindowsBackend, config: Config
+) -> None:
+    uuid = backend.creation.create(config, new_vm("back"))
+    backend.snapshots.take(uuid, "first", "")
+    backend.vms.power(uuid, "start")
+    backend.vms.stop_running("suspend")
+    backend.snapshots.revert(uuid, "first")
+    machine = backend.store.get(uuid)
+    assert machine.suspended is None
+    assert snapshot_names(Path(str(machine.drives("disk")[0].path))) == {"first"}
 
 
 def test_the_files_of_a_vm_go_as_soon_as_it_is_off(backend: WindowsBackend, config: Config) -> None:

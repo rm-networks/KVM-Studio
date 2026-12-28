@@ -5,10 +5,11 @@ from __future__ import annotations
 import contextlib
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Protocol
 
 from ...paths import rebased, resolve
 from ..common import qemu_img
-from ..errors import BackendError, Conflict, Unsupported
+from ..errors import BackendError, Conflict
 from ..types import CloseAction, DirectBoot, DiskRef, DomainSummary, PowerAction, VmFiles, VmRecord
 from . import kept_state
 from .runtime import Runtime
@@ -30,12 +31,22 @@ def disk_ref(disk: Disk) -> DiskRef:
 def not_running(runtime: Runtime, uuid: str) -> None:
     if runtime.active(uuid):
         raise Conflict("vm.not_shut_off", "Power the virtual machine off first")
+    runtime.not_suspended(uuid)
+
+
+class Suspension(Protocol):
+    """What keeps the memory of a VM while it is off (see snapshots.py)."""
+
+    def suspend(self, uuid: str) -> None: ...
+
+    def resume(self, machine: Machine) -> None: ...
 
 
 class Vms:
     def __init__(self, store: Store, runtime: Runtime) -> None:
         self._store = store
         self._runtime = runtime
+        self.suspension: Suspension | None = None
 
     def _summary(self, machine: Machine) -> DomainSummary:
         live = self._runtime.live(machine.uuid)
@@ -173,6 +184,11 @@ class Vms:
         return not self._runtime.active(uuid) and not self._runtime.stopped(uuid)
 
     def power(self, uuid: str, action: PowerAction) -> None:
+        if action == "start" and self.suspension and not self._runtime.active(uuid):
+            machine = self._store.get(uuid)
+            if machine.suspended is not None:
+                self.suspension.resume(machine)
+                return
         self._runtime.power(uuid, action)
 
     def rename(self, uuid: str, name: str) -> None:
@@ -190,9 +206,10 @@ class Vms:
         for uuid, name in self.running():
             failure: BackendError | None = None
             try:
-                if action == "suspend":
-                    raise Unsupported("vm.no_suspend", "Suspending is not available here")
-                self._runtime.power(uuid, action)
+                if action != "suspend":
+                    self._runtime.power(uuid, action)
+                elif self.suspension is not None:
+                    self.suspension.suspend(uuid)
             except BackendError as exc:
                 failure = exc
             result.append((name, failure))

@@ -15,7 +15,7 @@
     "introFiles": "« {{name}} » sera retirée de la bibliothèque, et les fichiers ci-dessous seront définitivement effacés."
   },
   "close": {
-    "why": "Les machines virtuelles continuent de tourner quand {{app}} se ferme : c'est QEMU qui les fait tourner, pas {{app}}. Vous les retrouvez au prochain lancement. Fermer la session Windows ou éteindre l'ordinateur les coupe : éteignez-les d'abord."
+    "why": "Les machines virtuelles continuent de tourner quand {{app}} se ferme : c'est QEMU qui les fait tourner, pas {{app}}. Vous les retrouvez au prochain lancement. Fermer la session Windows ou éteindre l'ordinateur les coupe : suspendez-les ou éteignez-les d'abord."
   },
   "clone": {
     "summaryHint": "La source n'est pas modifiée. Les variables du firmware sont copiées."

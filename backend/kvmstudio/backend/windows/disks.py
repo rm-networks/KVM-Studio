@@ -75,6 +75,7 @@ class Disks:
                 arguments = {"node-name": command.node_name(target), "size": gib * GIB}
                 self._runtime.execute(uuid, "block_resize", **arguments)
             else:
+                self._runtime.not_suspended(uuid)
                 qemu_img.resize(path, disk.format, gib * GIB)
         except (qemu_img.QemuImgError, Failed) as exc:
             raise Conflict("disk.resize_failed", str(exc)) from exc
@@ -193,6 +194,7 @@ class Disks:
         # The snapshots of the VM still need the file.
         if delete_file and (machine.snapshots or not self._deletable(config, uuid, path)):
             raise Conflict("disk.not_deletable", f"the file of {target} cannot be deleted")
+        self._runtime.not_suspended(uuid)
         live = self._runtime.live(uuid)
         if live is not None:
             self._unplug(live, target)

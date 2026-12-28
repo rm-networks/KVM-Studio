@@ -552,7 +552,7 @@ def _follow(machine: Machine, name: str, new_name: str) -> bool:
     for card in machine.nics:
         if card.network == name:
             card.network, used = new_name, True
-    for snapshot in machine.snapshots:
+    for snapshot in [*machine.snapshots, *([machine.suspended] if machine.suspended else [])]:
         for kept in snapshot.machine.get("nics", []):
             if kept["network"] == name:
                 kept["network"], used = new_name, True
