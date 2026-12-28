@@ -31,13 +31,12 @@ def ask(
 ) -> Any:
     """Run a command of the agent; AgentError when the guest has none."""
     try:
-        with local_socket.connect(channel, timeout=TIMEOUT) as sock, sock.makefile("rb") as replies:
+        with local_socket.connect(channel, timeout=timeout) as sock, sock.makefile("rb") as replies:
             # The agent may still send the end of a reply nobody waited for.
             token = secrets.randbelow(2**31)
             sock.sendall(_line("guest-sync", {"id": token}))
             while json.loads(replies.readline() or b"null").get("return") != token:
                 pass
-            sock.settimeout(timeout)
             sock.sendall(_line(command, arguments))
             if not answer:
                 return None

@@ -20,7 +20,7 @@ import pytest
 from kvmstudio.backend.common import live_space
 from kvmstudio.backend.errors import BackendError, Conflict, NotFound
 from kvmstudio.backend.types import NewVm, NicChoice, OptionsChange, ScanChoice
-from kvmstudio.backend.windows import WindowsBackend, live_copy, qmp, wire
+from kvmstudio.backend.windows import WindowsBackend, live_copy, qmp, runtime, wire
 from kvmstudio.backend.windows.command import Sockets, build, device_id
 from kvmstudio.backend.windows.runtime import Runtime
 from kvmstudio.backend.windows.store import Card, Disk, Machine, from_json, to_json
@@ -355,6 +355,25 @@ def test_the_consoles_answer(backend: WindowsBackend, config: Config) -> None:
         assert screen.recv(12).startswith(b"RFB 003.")
     assert backend.display.info(uuid).live == ["vnc"]
     assert backend.guest_tools.agent_responds(uuid) is False
+
+
+def test_a_guest_without_an_agent_is_left_alone(
+    backend: WindowsBackend, config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    uuid = backend.creation.create(config, new_vm("silent"))
+    backend.vms.power(uuid, "start")
+    # Nobody there would read it: the connections would pile up.
+    monkeypatch.setattr(runtime, "ask", lambda *_, **__: pytest.fail("the channel was used"))
+    with pytest.raises(Conflict) as err:
+        backend.guest_tools.ask_agent(uuid, "guest-exec", {"path": "sh"})
+    assert err.value.code == "guest.no_agent"
+    # Once a guest has opened it, it is asked.
+    opened = [{"label": "agent", "frontend-open": True}]
+    with monkeypatch.context() as patch:
+        patch.setattr(Runtime, "execute", lambda *_, **__: opened)
+        patch.setattr(runtime, "ask", lambda _channel, command, **given: (command, given))
+        asked = backend.guest_tools.ask_agent(uuid, "guest-exec", {"path": "sh"})
+    assert asked == ("guest-exec", {"timeout": 30.0, "path": "sh"})
 
 
 def test_vms_of_a_folder_are_brought_in(

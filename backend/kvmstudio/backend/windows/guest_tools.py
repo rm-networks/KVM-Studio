@@ -8,10 +8,10 @@ from typing import Any
 from ...config import Config
 from ...errors import ApiException
 from ..common.tools_cd import LINUX_COMMAND, build_iso, checked_virtio_iso, tools_dir, virtio_iso
-from ..errors import Conflict
+from ..errors import BackendError, Conflict
 from ..profiles import PROFILES
 from ..types import GuestFamily, GuestToolsState
-from .agent import AgentError, AgentRefused, ask
+from .agent import AgentError, AgentRefused
 from .hardware import HardwareOf
 from .runtime import Runtime
 from .store import Machine, Store
@@ -43,8 +43,8 @@ class GuestTools:
         if not self._runtime.active(uuid):
             return False
         try:
-            ask(self._runtime.sockets(uuid).agent, "guest-ping")
-        except AgentError:
+            self._runtime.ask_agent(uuid, "guest-ping")
+        except (AgentError, BackendError):
             return False
         return True
 
@@ -53,8 +53,7 @@ class GuestTools:
         if not self._runtime.active(uuid):
             raise Conflict("guest.no_agent", "The virtual machine is not running")
         try:
-            path = self._runtime.sockets(uuid).agent
-            return ask(path, command, timeout=AGENT_TIMEOUT, **arguments)
+            return self._runtime.ask_agent(uuid, command, timeout=AGENT_TIMEOUT, **arguments)
         except AgentRefused as exc:
             raise Conflict("guest.refused", str(exc)) from exc
         except AgentError as exc:

@@ -20,6 +20,7 @@ from ..errors import BackendError, Conflict, Failed
 from ..events import EventSink, VmEvent, VmEventKind
 from ..types import DirectBoot, DomainState, PowerAction
 from . import command, kept_state, live_copy, process
+from .agent import AgentError, ask
 from .command import Engine, Sockets
 from .qmp import Qmp, QmpBusy, QmpClosed, QmpError, QmpLate
 from .store import Card, Machine, Store, from_json, to_json, write_json
@@ -311,11 +312,20 @@ class Runtime:
         ended = ended or self._ended.get(uuid)
         return ended is None or ended.wait(timeout)
 
-    def _reboot(self, uuid: str) -> None:
-        from .agent import AgentError, ask
+    def ask_agent(self, uuid: str, command: str, /, **options: Any) -> Any:
+        """A command to the guest agent; AgentError when none has opened its channel.
 
+        Nobody reads what is sent before that: the connections would pile up, until Windows
+        refuses the next ones.
+        """
+        channels = self.execute(uuid, "query-chardev")
+        if not any(c["label"] == "agent" and c["frontend-open"] for c in channels):
+            raise AgentError("QEMU guest agent is not connected")
+        return ask(self.sockets(uuid).agent, command, **options)
+
+    def _reboot(self, uuid: str) -> None:
         try:
-            ask(self.sockets(uuid).agent, "guest-shutdown", answer=False, mode="reboot")
+            self.ask_agent(uuid, "guest-shutdown", answer=False, mode="reboot")
         except AgentError:
             ended = self._ended.get(uuid)
             self.execute(uuid, "system_powerdown")

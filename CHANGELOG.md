@@ -10,6 +10,8 @@ Fixed:
 - A script run in a very busy VM was declared failed, and stopped, as soon as the guest agent
   answered late once. KVM Studio now insists for two minutes while the script goes on, and says so
   when a restart of the VM cut it.
+- On Windows, the guest agent is only talked to once the guest has opened its channel. KVM Studio
+  tried before that too, and the connections piled up; it also gave a busy agent two seconds only.
 
 ## 1.3.1 (2026-12-28)
 

@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any
 from ...services.tasks import Task
 from ..common.live_space import empty_images
 from ..errors import BackendError, Failed
-from . import agent
+from .agent import AgentError
 from .command import node_name
 
 if TYPE_CHECKING:
@@ -29,17 +29,17 @@ _FREEZE_S = 30.0
 
 
 def _begin(runtime: Runtime, uuid: str, actions: list[dict[str, Any]]) -> None:
-    channel, frozen = runtime.sockets(uuid).agent, False
-    with contextlib.suppress(agent.AgentError):
-        agent.ask(channel, "guest-fsfreeze-freeze", timeout=_FREEZE_S)
+    frozen = False
+    with contextlib.suppress(AgentError):
+        runtime.ask_agent(uuid, "guest-fsfreeze-freeze", timeout=_FREEZE_S)
         frozen = True
     try:
         # One transaction: every disk is copied as it is at the same instant.
         runtime.execute(uuid, "transaction", actions=actions)
     finally:
         if frozen:
-            with contextlib.suppress(agent.AgentError):
-                agent.ask(channel, "guest-fsfreeze-thaw", timeout=_FREEZE_S)
+            with contextlib.suppress(AgentError):
+                runtime.ask_agent(uuid, "guest-fsfreeze-thaw", timeout=_FREEZE_S)
 
 
 def _follow(runtime: Runtime, uuid: str, names: set[str], task: Task) -> None:
