@@ -330,7 +330,9 @@ def of_the_guests(server: Server, image: Path, windows_iso: Path | None) -> dict
             media = server.ask("GET", "/easy-install/media?iso=" + quote(str(windows_iso)))
             # The one the window of Easy Install proposes.
             edition = next(e for e in media["editions"] if EDITION in e["name"])
-            print(edition["name"], "guest tools:", media["guest_tools"], flush=True)
+            print(edition["name"], flush=True)
+            if not media["guest_tools"]:
+                raise SystemExit("no guest tools for Windows: its agent would never answer")
             vm = {**WINDOWS, "iso": str(windows_iso), "edition": edition["index"]}
             made.append(server.ask("POST", "/easy-install", vm)["uuid"])
             return {"windows": of_windows(server, made[-1], one)}
@@ -410,6 +412,11 @@ def main() -> None:
     if given.windows_iso:
         windows_iso = images / "windows-server.iso"
         given.windows_iso.rename(windows_iso)
+    virtio_iso = None
+    if given.virtio_iso:
+        # KVM Studio only takes it from a library.
+        virtio_iso = images / "virtio-win.iso"
+        given.virtio_iso.rename(virtio_iso)
     found: dict[str, Any] = {
         "kvm_studio": __version__,
         "system": platform.platform(),
@@ -424,8 +431,8 @@ def main() -> None:
         server.ask("POST", "/preferences/iso-libraries", library)
         preferences = server.ask("GET", "/preferences")["config"]
         preferences["storage"]["vm_default_location"] = str(folder)
-        if given.virtio_iso:
-            preferences["defaults"]["virtio_win_iso"] = str(given.virtio_iso.resolve())
+        if virtio_iso:
+            preferences["defaults"]["virtio_win_iso"] = str(virtio_iso)
         server.ask("PUT", "/preferences", preferences)
         if not any(n["name"] == NETWORK for n in server.ask("GET", "/networks")):
             print(server.ask("POST", "/setup/networks"), flush=True)
