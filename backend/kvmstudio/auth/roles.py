@@ -91,8 +91,6 @@ GUEST_FORBIDDEN: list[tuple[frozenset[str] | None, re.Pattern[str]]] = [
     (None, re.compile(r"^/api/activity$")),
     (None, re.compile(r"^/api/keyring$")),
     (None, re.compile(r"^/api/tasks$")),
-    # How busy the host is.
-    (None, re.compile(r"^/api/host/usage$")),
     # The host's file manager, on the host's screen.
     (None, re.compile(r"^/api/library/folders/open$")),
 ]
@@ -100,7 +98,7 @@ GUEST_FORBIDDEN: list[tuple[frozenset[str] | None, re.Pattern[str]]] = [
 
 # What an account kept to some VMs reaches: to read, then of each of its VMs.
 _LIMITED_READS = re.compile(
-    r"^/api/(info|profiles|profiles/guess|host|host/summary|networks|isos|isos/access"
+    r"^/api/(info|profiles|profiles/guess|host|host/summary|host/usage|networks|isos|isos/access"
     r"|library|vms|tasks/[^/]+)$"
 )
 _LIMITED_CANCEL = re.compile(r"^/api/tasks/[^/]+/cancel$")

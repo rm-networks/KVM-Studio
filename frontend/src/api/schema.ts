@@ -8892,7 +8892,7 @@ export interface components {
        * Way
        * @enum {string}
        */
-      way: "repository" | "setup" | "page";
+      way: "repository" | "new_repository" | "setup" | "page";
       /** Command */
       command: string;
       /** Running */

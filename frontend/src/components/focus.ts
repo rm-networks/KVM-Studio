@@ -12,3 +12,8 @@ export function focusFirstField(event: Event, body: string, primary: string) {
   const button = content.querySelector<HTMLElement>(`${primary}:not(:disabled)`);
   (field ?? button ?? content).focus();
 }
+
+/** A click beside a window leaves it there: only its buttons, its cross and Escape close it. */
+export function staysOpen(event: Event | CustomEvent) {
+  event.preventDefault();
+}

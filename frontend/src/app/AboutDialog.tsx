@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { X } from "../icons";
 import { APP_NAME } from "../brand";
 import "../components/Dialog.css";
-import { focusFirstField } from "../components/focus";
+import { focusFirstField, staysOpen } from "../components/focus";
 import { useDragMove } from "../components/useDragMove";
 import "./AboutDialog.css";
 
@@ -24,6 +24,7 @@ export function AboutDialog({ open, onOpenChange, version }: Props) {
         <Dialog.Content
           className="dialog"
           style={{ ...drag.style, width: "min(460px, calc(100vw - 32px))" }}
+          onPointerDownOutside={staysOpen}
           onOpenAutoFocus={(e) => focusFirstField(e, ".dialog-body", ".dialog-buttons .button")}
         >
           <div className="dialog-titlebar" onPointerDown={drag.onPointerDown}>

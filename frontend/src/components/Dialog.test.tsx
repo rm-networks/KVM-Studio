@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { Dialog } from "./Dialog";
 
@@ -28,5 +28,21 @@ describe("Dialog", () => {
     rerender(view(false));
     rerender(view(true));
     expect(screen.getByRole("dialog").style.inset).toBe("0px 0px 0px 0px");
+  });
+
+  it("stays when something beside it is clicked", async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <Dialog open onOpenChange={onOpenChange} title="Préférences" buttons={null}>
+        body
+      </Dialog>,
+    );
+    // Radix listens a moment after it opens.
+    await new Promise((done) => setTimeout(done, 10));
+    fireEvent.pointerDown(document.querySelector(".dialog-overlay") as Element);
+    fireEvent.click(document.querySelector(".dialog-overlay") as Element);
+    expect(onOpenChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

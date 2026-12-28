@@ -706,7 +706,7 @@ function MainWindow() {
                             onEasyInstall={openEasyInstall}
                             onConnect={pve ? () => pve.connect() : undefined}
                             manages={info != null && !guest}
-                            showUsage={info != null && !guest && activeTab === HOME_TAB}
+                            showUsage={info != null && activeTab === HOME_TAB}
                           />
                         </div>
                         {/* VM tabs stay mounted so their console keeps its connection. */}

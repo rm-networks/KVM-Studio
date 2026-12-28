@@ -2731,6 +2731,7 @@
     "terminal": "The same in a terminal:",
     "way": {
       "repository": "The package manager of this system installs it, with an administrator password. {{app}} then starts again by itself: the virtual machines go on.",
+      "new_repository": "{{app}} was installed from a file. Its signed repository is added to this system, which then installs the update, with an administrator password. The next ones also come with the updates of the system. {{app}} starts again by itself: the virtual machines go on.",
       "setup": "The installer is downloaded and compared with its published checksum. {{app}} then closes, is updated, and opens again by itself.",
       "page": "This installation does not come from the repository of {{app}}: download the package from its page. The installation guide explains how to add the repository."
     },

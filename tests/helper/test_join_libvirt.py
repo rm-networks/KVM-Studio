@@ -309,6 +309,24 @@ def test_upgrade_package_with_dnf(repository: Path) -> None:
     ]
 
 
+def test_upgrade_package_adds_the_repository_for_a_package_from_a_file(repository: Path) -> None:
+    _answer, ran, asked = call(UPGRADE)
+    assert ran[0] == ["rpm", "-q", "--quiet", "kvm-studio"]
+    assert ran[2][4:6] == ["dnf", "upgrade"]
+    assert asked == ["org.kvmstudio.helper.upgrade-package"]
+    # The very file the project publishes.
+    script = Path(__file__).parents[2] / "packaging" / "repository.sh"
+    published = script.read_text().split('kvm-studio.repo" <<EOF\n')[1].split("EOF")[0]
+    site = "https://rm-networks.github.io/KVM-Studio"
+    assert (repository / "dnf.repo").read_text() == published.replace("$url", site)
+
+
+def test_upgrade_package_refused_adds_no_repository(repository: Path) -> None:
+    answer, ran, _ = call(UPGRADE, allow=False)
+    assert (answer["error"], ran) == ("not_authorized", [])
+    assert not (repository / "dnf.repo").exists()
+
+
 def test_upgrade_package_without_the_repository_runs_nothing(repository: Path) -> None:
     (repository / "dpkg.list").touch()
     answer, ran, _asked = call(UPGRADE)

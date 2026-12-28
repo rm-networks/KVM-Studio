@@ -3,7 +3,7 @@ import type { PointerEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import "./Wizard.css";
-import { focusFirstField } from "./focus";
+import { focusFirstField, staysOpen } from "./focus";
 import { useDragMove } from "./useDragMove";
 
 interface Props {
@@ -76,6 +76,7 @@ export function Wizard({ name, mode = "dialog", width = 680, onCancel, ...frame 
           className="wizard wizard-dialog"
           style={{ ...drag.style, width: `min(${width}px, calc(100vw - 32px))` }}
           aria-describedby={undefined}
+          onPointerDownOutside={staysOpen}
           aria-label={name}
           onOpenAutoFocus={(e) =>
             focusFirstField(e, ".wizard-content", ".wizard-footer .button-primary")

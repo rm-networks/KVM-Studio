@@ -6256,6 +6256,17 @@
       "title": "Name",
       "type": "string"
      },
+     "nested": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nested"
+     },
      "notes": {
       "title": "Notes",
       "type": "string"
@@ -6311,6 +6322,7 @@
      "boot",
      "clipboard",
      "video",
+     "nested",
      "reset_nvram_pending",
      "notes"
     ],
@@ -6385,6 +6397,17 @@
        }
       ],
       "title": "Firmware"
+     },
+     "nested": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nested"
      },
      "on_crash": {
       "anyOf": [
@@ -10799,6 +10822,7 @@
      "way": {
       "enum": [
        "repository",
+       "new_repository",
        "setup",
        "page"
       ],

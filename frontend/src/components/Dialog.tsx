@@ -6,7 +6,7 @@ import { X } from "../icons";
 import { Tutorial } from "../features/tutorials/Tutorial";
 import type { TutorialId } from "../features/tutorials/tutorials";
 import "./Dialog.css";
-import { focusFirstField } from "./focus";
+import { focusFirstField, staysOpen } from "./focus";
 import { useDragMove } from "./useDragMove";
 
 interface Props {
@@ -43,6 +43,7 @@ export function Dialog({
           className="dialog"
           style={{ ...drag.style, width: `min(${width}px, calc(100vw - 32px))` }}
           aria-describedby={undefined}
+          onPointerDownOutside={staysOpen}
           onOpenAutoFocus={(e) =>
             focusFirstField(e, ".dialog-body", ".dialog-buttons .button-primary")
           }

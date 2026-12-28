@@ -111,7 +111,8 @@ def test_what_is_open_is_named_and_the_rest_is_closed(shared: Shared) -> None:
         assert answer.status_code == 403, (method, path, answer.status_code)
     assert opened == {
         ("GET", "/api/info"), ("GET", "/api/profiles"), ("GET", "/api/profiles/guess"),
-        ("GET", "/api/host"), ("GET", "/api/host/summary"), ("GET", "/api/networks"),
+        ("GET", "/api/host"), ("GET", "/api/host/summary"), ("GET", "/api/host/usage"),
+        ("GET", "/api/networks"),
         ("GET", "/api/isos"), ("GET", "/api/isos/access"), ("GET", "/api/library"),
         ("GET", "/api/vms"), ("GET", "/api/tasks/{task_id}"),
         ("POST", "/api/tasks/{task_id}/cancel"),

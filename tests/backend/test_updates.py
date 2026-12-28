@@ -220,3 +220,21 @@ class _Answer:
 
 def _open_file(request: Any, **_: object) -> _Answer:
     return _Answer(Path(request.full_url.removeprefix("file://")).read_bytes())
+
+
+def test_fedora_without_the_repository_is_updated_too(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for name in ("APT_SOURCE", "DNF_SOURCE", "DPKG_RECORD", "IMAGE_MARK", "PACMAN_RECORDS"):
+        monkeypatch.setattr(linux_updates, name, tmp_path / name)
+    monkeypatch.setattr(linux_updates, "installed_from_package", lambda: True)
+    monkeypatch.setattr(linux_updates.shutil, "which", lambda name: f"/usr/bin/{name}")
+    assert (linux_updates.way(), linux_updates.command()) == ("new_repository", "")
+    (tmp_path / "IMAGE_MARK").touch()  # rpm-ostree
+    assert linux_updates.way() == "page"
+    (tmp_path / "IMAGE_MARK").unlink()
+    (tmp_path / "DPKG_RECORD").touch()  # dnf is there, but installed nothing
+    assert linux_updates.way() == "page"
+    (tmp_path / "DPKG_RECORD").unlink()
+    (tmp_path / "DNF_SOURCE").touch()
+    assert linux_updates.way() == "repository"

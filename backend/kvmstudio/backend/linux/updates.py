@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
@@ -18,14 +19,26 @@ UNIT = "kvm-studio-upgrade"
 APT_SOURCE = Path("/etc/apt/sources.list.d/kvm-studio.sources")
 DNF_SOURCE = Path("/etc/yum.repos.d/kvm-studio.repo")
 DPKG_RECORD = Path("/var/lib/dpkg/info/kvm-studio.list")
+# A system made of images: rpm-ostree, not dnf, installs there.
+IMAGE_MARK = Path("/run/ostree-booted")
 PACMAN_RECORDS = Path("/var/lib/pacman/local")
 WAIT_S = 900
 
 
-def way() -> Literal["repository", "page"]:
+def _from_a_file() -> bool:
+    """dnf installed the package from a file: the helper adds the repository first."""
+    if not installed_from_package() or DNF_SOURCE.exists() or IMAGE_MARK.exists():
+        return False
+    others = DPKG_RECORD.exists() or any(PACMAN_RECORDS.glob("kvm-studio-[0-9]*"))
+    return not others and shutil.which("dnf") is not None
+
+
+def way() -> Literal["repository", "new_repository", "page"]:
     """pacman is left to the person: it upgrades the whole system or nothing."""
     known = (DPKG_RECORD.exists() and APT_SOURCE.is_file()) or DNF_SOURCE.is_file()
-    return "repository" if known and installed_from_package() else "page"
+    if known and installed_from_package():
+        return "repository"
+    return "new_repository" if _from_a_file() else "page"
 
 
 def command() -> str:
@@ -34,7 +47,7 @@ def command() -> str:
         return ""
     if any(PACMAN_RECORDS.glob("kvm-studio-[0-9]*")):
         return "sudo pacman -Syu"
-    if way() == "page":
+    if way() != "repository":
         return ""
     if DPKG_RECORD.exists():
         return "sudo apt update && sudo apt install --only-upgrade kvm-studio"

@@ -30,8 +30,9 @@ class UpdateState(BaseModel):
     checked: float
     automatic: bool
     page: str
-    # How it is updated: the repository of the system, the setup for Windows, or by hand.
-    way: Literal["repository", "setup", "page"]
+    # How it is updated: the repository of the system, or that one once added, the setup for
+    # Windows, or by hand.
+    way: Literal["repository", "new_repository", "setup", "page"]
     # What to type in a terminal, when there is something to type.
     command: str
     running: bool

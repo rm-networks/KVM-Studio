@@ -2731,6 +2731,7 @@
     "terminal": "La même chose dans un terminal :",
     "way": {
       "repository": "Le gestionnaire de paquets de ce système l'installe, avec un mot de passe administrateur. {{app}} redémarre ensuite tout seul : les machines virtuelles continuent.",
+      "new_repository": "{{app}} a été installé à partir d'un fichier. Son dépôt signé est ajouté à ce système, qui installe ensuite la mise à jour, avec un mot de passe administrateur. Les suivantes arriveront aussi avec les mises à jour du système. {{app}} redémarre tout seul : les machines virtuelles continuent.",
       "setup": "L'installateur est téléchargé et comparé à sa somme de contrôle publiée. {{app}} se ferme ensuite, se met à jour et se rouvre tout seul.",
       "page": "Cette installation ne vient pas du dépôt de {{app}} : téléchargez le paquet depuis sa page. Le guide d'installation explique comment ajouter le dépôt."
     },
