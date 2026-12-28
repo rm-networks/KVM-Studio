@@ -76,8 +76,8 @@ describe("SendFilesDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Envoyer" }));
     await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
     expect(send.mock.calls).toEqual([
-      ["s1", "pve", "nas", "/data/debian.iso"],
-      ["s1", "pve", "local", "/data/vm.ova"],
+      ["s1", "pve", { storage: "nas", path: "/data/debian.iso", accepted_key: null }],
+      ["s1", "pve", { storage: "local", path: "/data/vm.ova", accepted_key: null }],
     ]);
     expect(onClose).toHaveBeenCalled();
   });

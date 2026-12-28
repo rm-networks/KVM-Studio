@@ -12,11 +12,14 @@ export function TaskTrackerProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const { notify, notifyError } = useNotifier();
   const [tasks, setTasks] = useState<TrackedTask[]>([]);
+  // Those over since the last time nothing ran: the whole does not go backwards.
+  const [over, setOver] = useState(0);
   const endings = useRef(new Map<string, (info: TaskInfo) => void>());
 
   const finish = useCallback(
     (task: TrackedTask, info: TaskInfo) => {
       setTasks((list) => list.filter((x) => x.info.id !== info.id));
+      setOver((n) => n + 1);
       if (info.state === "done")
         notify(typeof task.doneTitle === "string" ? task.doneTitle : task.doneTitle(info.result));
       else if (info.state === "cancelled") notify(t("tasks.cancelled", { label: task.label }));
@@ -46,6 +49,13 @@ export function TaskTrackerProvider({ children }: { children: ReactNode }) {
     api.cancelTask(id).catch(() => undefined);
   }, []);
 
+  if (tasks.length === 0 && over > 0) setOver(0);
+  const known = over > 0 || tasks.some(({ info }) => info.progress > 0);
+  const overall =
+    tasks.length > 0 && known
+      ? tasks.reduce((sum, { info }) => sum + info.progress, over) / (tasks.length + over)
+      : null;
+
   useEffect(() => {
     if (tasks.length === 0) return;
     const timer = setTimeout(() => {
@@ -59,6 +69,7 @@ export function TaskTrackerProvider({ children }: { children: ReactNode }) {
           })
           .catch((err: unknown) => {
             setTasks((list) => list.filter((x) => x.info.id !== task.info.id));
+            setOver((n) => n + 1);
             notifyError(task.label, err);
           });
       }
@@ -67,7 +78,7 @@ export function TaskTrackerProvider({ children }: { children: ReactNode }) {
   }, [tasks, finish, notifyError]);
 
   return (
-    <TaskTrackerContext.Provider value={{ tasks, track, cancel }}>
+    <TaskTrackerContext.Provider value={{ tasks, overall, track, cancel }}>
       {children}
     </TaskTrackerContext.Provider>
   );

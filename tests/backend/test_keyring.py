@@ -93,3 +93,29 @@ def test_a_locked_keyring_does_not_keep_from_connecting(
     assert (answer["connected"], answer["saved"]) == (True, False)
     with pytest.raises(ApiException, match="locked"):
         keyring.read("x")
+
+
+def test_another_account_takes_the_place_of_the_one_of_a_server(
+    studio: Studio, pve: FakePve, held: Path
+) -> None:
+    http = studio.http
+    studio.connect()
+    (server,) = http.get("/api/pve/servers").json()
+    body = {"host": server["host"], "port": server["port"], "server": server["id"]}
+    root = {**body, "username": server["username"], "password": PASSWORD, "remember": True}
+    assert http.post("/api/pve/servers", json=root).json()["saved"] is True
+    http.post(f"/api/pve/servers/{server['id']}/disconnect")
+
+    # The password kept is not the one of this account.
+    other = {**body, "username": "autre@pam"}
+    assert code(http.post("/api/pve/servers", json=other)) == "keyring.nothing"
+    answer = http.post("/api/pve/servers", json={**other, "password": PASSWORD}).json()
+    assert (answer["id"], answer["username"]) == (server["id"], "autre@pam")
+    assert [s["username"] for s in http.get("/api/pve/servers").json()] == ["autre@pam"]
+    # Not asked to be kept: the one before does not stay under its name.
+    assert answer["saved"] is False
+    assert json.loads(held.read_text()) == {}
+
+    studio.connect()  # root again, as another line of the list
+    taken = {**root, "server": server["id"]}
+    assert code(http.post("/api/pve/servers", json=taken)) == "pve.already_listed"

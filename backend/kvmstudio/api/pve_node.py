@@ -8,9 +8,12 @@ from typing import Literal
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
+from ..context import Context
 from ..pve import node as nodes
+from ..pve import transfer
 from ..pve import vms as remote
 from ..pve.client import PveClient
+from ..pve.servers import Servers
 from ..services.tasks import TaskRegistry
 from .clone import TaskInfo, task_info
 
@@ -113,6 +116,8 @@ class ImageUpload(BaseModel):
     storage: str
     # A file of this computer.
     path: str = Field(max_length=4096)
+    # The SSH key of the server, shown and accepted: files go straight to their storage.
+    accepted_key: str | None = None
 
 
 class ImageDownload(BaseModel):
@@ -159,10 +164,20 @@ def images(request: Request, server_id: str, node: str) -> list[PveImage]:
 
 
 @router.post("/nodes/{node}/images", status_code=202)
-def send_image(request: Request, server_id: str, node: str, body: ImageUpload) -> TaskInfo:
+def send_image(
+    ctx: Context, request: Request, server_id: str, node: str, body: ImageUpload
+) -> TaskInfo:
     """Send a file of this computer to the server: follow /tasks/{id}."""
+    servers: Servers = request.app.state.pve_servers
+    client, server = servers.client(server_id), servers.server(server_id)
     job = nodes.prepare_file(
-        _client(request, server_id), node, body.storage, Path(body.path).expanduser()
+        client,
+        node,
+        body.storage,
+        Path(body.path).expanduser(),
+        lambda content: transfer.sender(
+            servers, server, ctx.backend, client, node, body.accepted_key, content
+        ),
     )
     registry: TaskRegistry = request.app.state.tasks
     return task_info(registry.start("pve_image", job))

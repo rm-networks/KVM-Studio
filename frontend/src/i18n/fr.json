@@ -561,7 +561,8 @@
       "same_node": "La machine virtuelle est déjà sur ce nœud.",
       "bad_file": "Proxmox VE n'a pas de stockage pour ce type de fichier. Il accepte ISO, IMG, OVA, QCOW2, RAW, VMDK et TAR (modèles de conteneur).",
       "file_exists": "Le serveur a déjà un fichier de ce nom.",
-      "storage_refuses": "Ce stockage n'accepte pas ce type de fichier. Ses types de contenu se choisissent sur le serveur (Centre de données > Stockage)."
+      "storage_refuses": "Ce stockage n'accepte pas ce type de fichier. Ses types de contenu se choisissent sur le serveur (Centre de données > Stockage).",
+      "already_listed": "Ce compte du serveur est déjà dans la liste."
     },
     "options": {
       "no_folder": "Le dossier de cette machine virtuelle est introuvable.",
@@ -1792,7 +1793,14 @@
     "progress": "{{label}} : {{percent}} %",
     "cancel": "Annuler : {{label}}",
     "cancelling": "{{label}} : annulation…",
-    "cancelled": "{{label}} : annulé"
+    "cancelled": "{{label}} : annulé",
+    "title": "Opérations en cours",
+    "stopAll": "Tout arrêter",
+    "history": "Activité…",
+    "none": "Rien n'est en cours.",
+    "count_one": "{{count}} opération en cours",
+    "count_other": "{{count}} opérations en cours",
+    "overall": "Toutes les opérations"
   },
   "kvm": {
     "title": "KVM n'est pas disponible"
@@ -2278,7 +2286,8 @@
     "allocated": "Taille",
     "inUse": "Occupé",
     "noVolumes": "Rien sur ce stockage.",
-    "thinHint": "Ici, un disque n'occupe que ce qui y est écrit : sa taille est ce qu'il peut occuper au plus."
+    "thinHint": "Ici, un disque n'occupe que ce qui y est écrit : sa taille est ce qu'il peut occuper au plus.",
+    "otherCpus": "Autres modèles"
   },
   "guestText": {
     "title": "Copier du texte : {{name}}",

@@ -342,9 +342,11 @@ def test_the_server_writes_a_file_from_where_it_stands(tmp_path: Path) -> None:
             env={"PATH": f"{tools}:/usr/bin:/bin"}, timeout=20, check=True,
         ).stdout  # fmt: skip
 
-    assert run(b"first ") == b"0\n"
-    assert run(b"second") == b"6\n"
-    assert file.read_bytes() == b"first second"
+    block = b"a" * 2**20
+    # It goes on from a whole block: what was cut in the middle of one is sent again.
+    assert run(block + b"cut ") == b"0\n"
+    assert run(b"whole") == b"1048576\n"
+    assert file.read_bytes() == block + b"whole"
 
 
 @pytest.fixture

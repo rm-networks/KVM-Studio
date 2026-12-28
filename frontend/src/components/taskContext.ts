@@ -13,6 +13,8 @@ export interface TrackedTask {
 
 export interface TaskTracker {
   tasks: TrackedTask[];
+  /** Of all of them together, with those already over; null when none says where it is. */
+  overall: number | null;
   track: (
     info: TaskInfo,
     label: string,
@@ -24,6 +26,7 @@ export interface TaskTracker {
 
 export const TaskTrackerContext = createContext<TaskTracker>({
   tasks: [],
+  overall: null,
   track: () => {},
   cancel: () => {},
 });

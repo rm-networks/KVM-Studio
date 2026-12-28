@@ -16,7 +16,7 @@ from ..errors import ApiException
 from ..services.tasks import Cancelled, Task
 from . import vms as remote
 from .client import PveClient
-from .upload import Content, check_room, send_file, stored_name
+from .upload import Content, check_room, stored_name
 
 NodePower = Literal["reboot", "shutdown"]
 # What a storage takes from a file, by the end of its name.
@@ -213,8 +213,12 @@ def content_of(name: str) -> Content | None:
     return next((c for c, ends in FILE_CONTENT.items() if name.lower().endswith(ends)), None)
 
 
+# Gives what sends a file of this kind, once the person accepted the key it may need.
+Deliver = Callable[[Content], Callable[[Task, str, Path, Callable[[float], None]], str]]
+
+
 def prepare_file(
-    client: PveClient, node: str, storage: str, file: Path
+    client: PveClient, node: str, storage: str, file: Path, deliver: Deliver
 ) -> Callable[[Task], dict[str, Any]]:
     """Check a file of this computer now; the returned job sends it."""
     remote.check_id(node)
@@ -230,12 +234,18 @@ def prepare_file(
     if any(f.name == name for f in _files(client, node, storage, content)):
         raise ApiException(409, "pve.file_exists", name)
     check_room(client, node, storage, file.stat().st_size)
+    send = deliver(content)
 
     def job(task: Task) -> dict[str, Any]:
         def tell(part: float) -> None:
             task.report(0.98 * part, file.name)
 
-        return {"volume": send_file(client, task, node, storage, content, file, tell)}
+        try:
+            return {"volume": send(task, storage, file, tell)}
+        except BaseException:
+            with contextlib.suppress(ApiException):  # nothing half sent stays
+                delete_file(client, node, f"{storage}:{content}/{name}")
+            raise
 
     return job
 

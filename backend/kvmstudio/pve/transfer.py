@@ -38,7 +38,7 @@ from . import ssh
 from . import vms as remote
 from .client import PveClient
 from .servers import Server, Servers
-from .upload import check_room, checksum, send_file
+from .upload import Content, check_room, checksum, send_file, stored_name
 
 # Highest number of disks Proxmox VE takes on each bus.
 _SLOTS: dict[remote.Bus, int] = {"scsi": 31, "virtio": 16, "sata": 6, "ide": 4}
@@ -122,18 +122,19 @@ def _reader(
 _Send = Callable[[Task, str, Path, Tell], str]
 
 
-def _sender(
+def sender(
     servers: Servers,
     server: Server,
     backend: Backend,
     client: PveClient,
     node: str,
     accepted_key: str | None,
+    content: Content = "import",
 ) -> _Send:
     """Over SSH when root can: a broken connection is then taken up where it was."""
 
     def through_the_api(task: Task, storage: str, file: Path, tell: Tell) -> str:
-        return send_file(client, task, node, storage, "import", file, tell)
+        return send_file(client, task, node, storage, content, file, tell)
 
     if (
         client.is_token
@@ -152,7 +153,7 @@ def _sender(
 
     def over_ssh(task: Task, storage: str, file: Path, tell: Tell) -> str:
         volume, size, patience = (
-            f"{storage}:import/{file.name}",
+            f"{storage}:{content}/{stored_name(file.name)}",
             file.stat().st_size,
             Patience(task),
         )
@@ -328,7 +329,7 @@ def to_server(
     space = working_space(config, source)
     staging = import_storage(client, node).name
     source.unlock()
-    deliver = _sender(servers, server, backend, client, node, accepted_key)
+    deliver = sender(servers, server, backend, client, node, accepted_key)
 
     form = remote.definition(
         remote.NewRemoteVm(

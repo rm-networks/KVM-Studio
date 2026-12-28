@@ -335,7 +335,7 @@ def send_file(
 def file_sum(address: str, key: str, password: str, volume: str) -> str:
     """SHA-1 of a file of the server, read again from its disk."""
     with _login(address, key, password) as (_work, start):
-        proc = start([], f'{_file_of(volume)}; sha1sum < "$p"')
+        proc = start([], f'{_file_of(volume)}; exec nice -n 19 ionice -c 3 sha1sum < "$p"')
         try:
             if proc.stdout is None:  # never: it is a pipe
                 raise ApiException(500, "pve.ssh_failed", "no output from ssh")
@@ -353,8 +353,14 @@ def _file_of(volume: str) -> str:
 def _write_script(volume: str) -> str:
     """Says how much of the file is there, then writes what comes at that place."""
     return (
-        f'{_file_of(volume)}; [ -e "$p" ] || : > "$p" || exit 1; s=$(stat -c %s "$p"); echo "$s"; '
-        'exec dd of="$p" bs=1M iflag=fullblock oflag=seek_bytes seek="$s" conv=notrunc status=none'
+        f'{_file_of(volume)}; [ -e "$p" ] || : > "$p" || exit 1; '
+        # From a whole block: writes past the memory take nothing else.
+        's=$(($(stat -c %s "$p") / 1048576 * 1048576)); echo "$s"; '
+        # Past the memory of the server where the storage can: a large file would fill it
+        # with writes to come, and a slow disk would then hold everything else up.
+        'f=seek_bytes; dd if=/dev/null of="$p" oflag=direct conv=notrunc status=none 2>/dev/null '
+        "&& f=seek_bytes,direct; "
+        'exec dd of="$p" bs=1M iflag=fullblock oflag="$f" seek="$s" conv=notrunc status=none'
     )
 
 

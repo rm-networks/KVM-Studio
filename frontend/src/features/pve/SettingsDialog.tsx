@@ -18,10 +18,11 @@ import { ErrorMessage } from "../../components/ErrorMessage";
 import { MemoryField } from "../../components/MemoryField";
 import { openLink } from "../../platform/links";
 import { AddRemoteDisk, RemoveRemoteDrive } from "./DriveDialogs";
+import { CpuTypeField } from "./CpuTypeField";
 import { NicFields } from "./NicFields";
 import { type RemoteVm, webAddress } from "./pveContext";
 import { type Values, changeOf, draftOf } from "./remoteDraft";
-import { CPU_MODELS, DISPLAYS, asError, isEsxiName, isRemoteName } from "./useNode";
+import { DISPLAYS, asError, isEsxiName, isRemoteName } from "./useNode";
 import "../vm-settings/VmSettings.css";
 
 interface Props {
@@ -342,18 +343,12 @@ export function SettingsDialog({ remote, onSaved, onClose }: Props) {
                     <>
                       {" "}
                       <label htmlFor="pve-cpu">{t("pve.cpuType")}</label>
-                      <input
+                      <CpuTypeField
                         id="pve-cpu"
-                        type="text"
-                        list="pve-cpus"
                         value={draft.cpu}
-                        onChange={(e) => set({ cpu: e.target.value })}
+                        models={node?.cpu_models ?? []}
+                        onChange={(cpu) => set({ cpu })}
                       />
-                      <datalist id="pve-cpus">
-                        {[...CPU_MODELS, ...(node?.cpu_models ?? [])].map((m) => (
-                          <option key={m} value={m} />
-                        ))}
-                      </datalist>
                     </>
                   )}
                 </div>

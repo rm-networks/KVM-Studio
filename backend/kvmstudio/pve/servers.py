@@ -124,8 +124,11 @@ class Connections(ABC, Generic[C]):
         *,
         otp: str | None = None,
         accepted: str | None = None,
+        instead: str | None = None,
     ) -> Server:
         """Sign in, and remember the server.
+
+        instead: the server of the list this account takes the place of the one of.
 
         accepted: fingerprint of the certificate the user was shown and agreed
         to. Without it a certificate nobody vouches for ends the attempt before
@@ -133,6 +136,12 @@ class Connections(ABC, Generic[C]):
         """
         host, username = check_host(host), self._username(username)
         known = self.known(host, port, username)
+        if instead is not None and (known is None or known.id != instead):
+            if known is not None:
+                raise ApiException(409, "pve.already_listed", f"{username} @ {host}")
+            known = self.server(instead)
+            if (known.host, known.port) != (host, port):
+                raise ApiException(422, "pve.bad_value", f"{host} is not {known.host}")
         certificate = known.certificate if known else None
         shown = self._certificate(host, port, certificate)
         if shown is not None:

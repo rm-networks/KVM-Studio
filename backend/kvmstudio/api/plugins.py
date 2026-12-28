@@ -137,7 +137,12 @@ def connect(request: Request, body: PluginConnect) -> PveServer:
     activity.about(body.host)
     if not servers.kind.password:
         server = servers.connect(
-            body.host, body.port, body.username, "", accepted=body.accepted_fingerprint
+            body.host,
+            body.port,
+            body.username,
+            "",
+            accepted=body.accepted_fingerprint,
+            instead=body.server,
         )
         return shown_server(servers, server)
     return shown_server(servers, signed_in(servers, body))

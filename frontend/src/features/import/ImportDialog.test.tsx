@@ -68,7 +68,7 @@ describe("ImportDialog", () => {
     const track = vi.fn();
     const onClose = vi.fn();
     render(
-      <TaskTrackerContext.Provider value={{ tasks: [], track, cancel: () => {} }}>
+      <TaskTrackerContext.Provider value={{ overall: null, tasks: [], track, cancel: () => {} }}>
         <ImportDialog
           path="/data/vm.ova"
           library={null}

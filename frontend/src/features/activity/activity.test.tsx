@@ -75,7 +75,7 @@ describe("ActivityDialog", () => {
     const cancel = vi.fn();
     const tasks = [{ info: copy, label: "Copie de FW", doneTitle: "", cancelling: false }];
     render(
-      <TaskTrackerContext.Provider value={{ tasks, track: () => {}, cancel }}>
+      <TaskTrackerContext.Provider value={{ overall: null, tasks, track: () => {}, cancel }}>
         <ActivityDialog onClose={() => {}} />
       </TaskTrackerContext.Provider>,
     );

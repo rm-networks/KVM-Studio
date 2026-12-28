@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import { X } from "../icons";
 import type { AppInfo, VmSummary } from "../api/client";
+import { TaskMeter } from "../components/TaskMeter";
 import { useTasks } from "../components/taskContext";
 import { progressText } from "../features/activity/progress";
 import type { ConsoleHandle } from "../features/console/consoleRegistry";
@@ -15,8 +16,8 @@ interface Props {
   /** The server the active tab is about; null for this computer. */
   connection?: Connection | null;
   vmConsole: ConsoleHandle | null;
-  /** Opens the details of what is under way. */
-  onActivity?: () => void;
+  /** Opens the list of what is under way. */
+  onTasks?: () => void;
 }
 
 export function StatusBar({
@@ -25,10 +26,10 @@ export function StatusBar({
   libvirtLost,
   connection = null,
   vmConsole,
-  onActivity,
+  onTasks,
 }: Props) {
   const { t } = useTranslation();
-  const { tasks, cancel } = useTasks();
+  const { tasks } = useTasks();
   const vms = connection ? connection.vms : localVms;
   const running = vms?.filter((vm) => vm.state === "running").length ?? 0;
 
@@ -41,57 +42,57 @@ export function StatusBar({
           {vmConsole.grabbed ? t("status.release") : t("status.grabHint")}
         </span>
       )}
-      {tasks.map(({ info, label, cancelling }) => {
-        // No percentage when libvirt gives none (internal snapshots): a moving bar.
-        const known = info.progress > 0;
-        const text = cancelling
-          ? t("tasks.cancelling", { label })
-          : known
-            ? t("tasks.progress", { label, percent: Math.round(info.progress * 100) })
-            : label;
-        return (
-          <span key={info.id} className="statusbar-task">
-            {onActivity ? (
-              <button
-                type="button"
-                className="statusbar-details"
-                title={progressText(info, t)}
-                onClick={onActivity}
-              >
-                {text}
-              </button>
-            ) : (
-              <span>{text}</span>
-            )}
-            <span
-              className={known ? "statusbar-meter" : "statusbar-meter statusbar-meter-busy"}
-              role="progressbar"
-              aria-label={label}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={known ? Math.round(info.progress * 100) : undefined}
-            >
-              <span style={known ? { width: `${info.progress * 100}%` } : undefined} />
-            </span>
-            <button
-              type="button"
-              className="icon-button statusbar-cancel"
-              aria-label={t("tasks.cancel", { label })}
-              title={t("tasks.cancel", { label })}
-              disabled={cancelling}
-              onClick={() => cancel(info.id)}
-            >
-              <X />
-            </button>
-          </span>
-        );
-      })}
+      {tasks.length > 0 && <TasksPart onOpen={onTasks} />}
       {vms && (
         <span>
           {t("status.vmCount", { count: vms.length })}, {t("status.running", { count: running })}
         </span>
       )}
     </footer>
+  );
+}
+
+/** The operation under way, or how far all of them are when there are several. */
+function TasksPart({ onOpen }: { onOpen?: () => void }) {
+  const { t } = useTranslation();
+  const { tasks, overall, cancel } = useTasks();
+  const only = tasks.length === 1 ? tasks[0] : undefined;
+  // No percentage when libvirt gives none (internal snapshots): a moving bar.
+  const part = only ? only.info.progress || null : overall;
+  const label = only ? only.label : t("tasks.count", { count: tasks.length });
+  const text = only?.cancelling
+    ? t("tasks.cancelling", { label })
+    : part !== null
+      ? t("tasks.progress", { label, percent: Math.round(part * 100) })
+      : label;
+  return (
+    <span className="statusbar-task">
+      {onOpen ? (
+        <button
+          type="button"
+          className="statusbar-details"
+          title={only ? progressText(only.info, t) : tasks.map((task) => task.label).join("\n")}
+          onClick={onOpen}
+        >
+          {text}
+        </button>
+      ) : (
+        <span>{text}</span>
+      )}
+      <TaskMeter label={label} part={part} />
+      {only && (
+        <button
+          type="button"
+          className="icon-button statusbar-cancel"
+          aria-label={t("tasks.cancel", { label })}
+          title={t("tasks.cancel", { label })}
+          disabled={only.cancelling}
+          onClick={() => cancel(only.info.id)}
+        >
+          <X />
+        </button>
+      )}
+    </span>
   );
 }
 

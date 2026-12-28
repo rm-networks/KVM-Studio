@@ -111,6 +111,8 @@ class ConnectRequest(BaseModel):
     otp: str | None = Field(default=None, max_length=64)
     # The certificate the user was shown and accepted.
     accepted_fingerprint: str | None = None
+    # The server of the list to sign in to again, with this account or another one.
+    server: str | None = Field(default=None, max_length=64)
 
 
 class ServerName(BaseModel):
@@ -235,10 +237,18 @@ def signed_in(servers: Connections[Any], body: ConnectRequest) -> Server:
     who = body.host, body.port, body.username
 
     def connect(password: str) -> Server:
-        return servers.connect(*who, password, otp=body.otp, accepted=body.accepted_fingerprint)
+        return servers.connect(
+            *who,
+            password,
+            otp=body.otp,
+            accepted=body.accepted_fingerprint,
+            instead=body.server,
+        )
 
-    known = servers.known(*who)
-    return keyring.sign_in(known, body.password, body.remember, connect, servers.mark_saved)
+    known, remember = servers.known(*who), body.remember
+    if known is None and body.server is not None:
+        remember = bool(remember)  # the password kept is the one of the account before
+    return keyring.sign_in(known, body.password, remember, connect, servers.mark_saved)
 
 
 def forgotten(servers: Connections[Any], server_id: str) -> None:

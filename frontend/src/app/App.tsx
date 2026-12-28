@@ -89,6 +89,7 @@ import { storeGuestLanguage } from "../i18n";
 import { formatSize, nameUnits } from "../i18n/units";
 import { filePicker } from "../platform/folders";
 import { ActivityDialog } from "../features/activity/ActivityDialog";
+import { TasksDialog } from "../features/activity/TasksDialog";
 import { BackupsDialog } from "../features/backups/BackupsDialog";
 import { ImportDialog } from "../features/import/ImportDialog";
 import { AboutDialog } from "./AboutDialog";
@@ -138,6 +139,7 @@ function MainWindow() {
   const [layout, setLayout] = useState<Layout>({ library: true, toolbar: true, statusBar: true });
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
   const [activityOpen, setActivityOpen] = useState(false);
+  const [tasksOpen, setTasksOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [networkEditorOpen, setNetworkEditorOpen] = useState(false);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
@@ -763,7 +765,7 @@ function MainWindow() {
                         libvirtLost={libvirtLost}
                         connection={connectionOf(activeTab, pve, peers)}
                         vmConsole={activeTab !== HOME_TAB ? vmConsole : null}
-                        onActivity={guest ? undefined : () => setActivityOpen(true)}
+                        onTasks={() => setTasksOpen(true)}
                       />
                     )}
                     {tutorialsOpen && (
@@ -791,6 +793,19 @@ function MainWindow() {
                           setProposal("over");
                           sessionStorage.setItem(PROPOSED, "yes");
                         }}
+                      />
+                    )}
+                    {tasksOpen && (
+                      <TasksDialog
+                        onActivity={
+                          guest
+                            ? undefined
+                            : () => {
+                                setTasksOpen(false);
+                                setActivityOpen(true);
+                              }
+                        }
+                        onClose={() => setTasksOpen(false)}
                       />
                     )}
                     {activityOpen && <ActivityDialog onClose={() => setActivityOpen(false)} />}

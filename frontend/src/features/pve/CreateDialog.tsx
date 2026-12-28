@@ -7,12 +7,12 @@ import { ErrorMessage } from "../../components/ErrorMessage";
 import { MemoryField } from "../../components/MemoryField";
 import { useNotifier } from "../../components/notifier";
 import { shownName } from "./address";
+import { CpuTypeField } from "./CpuTypeField";
 import { NodeFields } from "./NodeFields";
 import {
   BUSES,
   ESXI_BUSES,
   ESXI_NICS,
-  CPU_MODELS,
   DISPLAYS,
   NIC_MODELS,
   diskStorages,
@@ -332,18 +332,12 @@ export function CreateDialog({ server, onCreated, onClose }: Props) {
             <>
               {" "}
               <label htmlFor="pve-more-cpu">{t("pve.cpuType")}</label>
-              <input
+              <CpuTypeField
                 id="pve-more-cpu"
-                type="text"
-                list="pve-more-cpus"
                 value={more.cpu}
-                onChange={(e) => set({ cpu: e.target.value })}
+                models={resources?.cpu_models ?? []}
+                onChange={(cpu) => set({ cpu })}
               />
-              <datalist id="pve-more-cpus">
-                {[...CPU_MODELS, ...(resources?.cpu_models ?? [])].map((m) => (
-                  <option key={m} value={m} />
-                ))}
-              </datalist>
               {pick("machine", t("pve.machine"), more.machine, [
                 ["q35", "q35"],
                 ["i440fx", "i440fx"],

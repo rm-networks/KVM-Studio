@@ -1,9 +1,11 @@
-import { render, screen } from "@testing-library/react";
-import { beforeAll, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { beforeAll, expect, it, vi } from "vitest";
 
-import type { AppInfo, PeerInfo, PveServer, PveVm, VmSummary } from "../api/client";
+import type { AppInfo, TaskInfo, PeerInfo, PveServer, PveVm, VmSummary } from "../api/client";
+import { type TaskTracker, TaskTrackerContext } from "../components/taskContext";
 import { NotificationProvider } from "../components/Notifications";
 import { TaskTrackerProvider } from "../components/TaskTracker";
+import { TasksDialog } from "../features/activity/TasksDialog";
 import type { PeersActions } from "../features/peers/peersContext";
 import type { PveActions } from "../features/pve/pveContext";
 import i18n from "../i18n";
@@ -87,4 +89,43 @@ it("says when a server does not answer or is not connected", () => {
 it("is about the other KVM Studio on the tab of one of its machines", () => {
   show("kvm:0a1b2c3d:11111111-2222-3333-4444-555555555555");
   expect(screen.getByText("KVM Studio, anna")).toBeTruthy();
+});
+
+const task = (id: string, progress: number) => ({
+  info: { id, state: "running", progress, phase: "" } as unknown as TaskInfo,
+  label: `Copy of ${id}`,
+  doneTitle: "",
+  cancelling: false,
+});
+const withTasks = (tracker: Partial<TaskTracker>, children: React.ReactNode) =>
+  render(
+    <TaskTrackerContext.Provider
+      value={{ tasks: [], overall: null, track: () => {}, cancel: () => {}, ...tracker }}
+    >
+      {children}
+    </TaskTrackerContext.Provider>,
+  );
+
+it("sums up several operations, and opens their list", () => {
+  const onTasks = vi.fn();
+  withTasks(
+    { tasks: [task("web", 0.2), task("db", 0.6)], overall: 0.4 },
+    <StatusBar info={info} vms={[]} libvirtLost={false} vmConsole={null} onTasks={onTasks} />,
+  );
+  expect(screen.queryByText(/Copy of/)).toBeNull();
+  fireEvent.click(screen.getByText("2 operations in progress: 40 %"));
+  expect(onTasks).toHaveBeenCalled();
+});
+
+it("stops one operation, or all of them", () => {
+  const cancel = vi.fn();
+  withTasks(
+    { tasks: [task("web", 0.2), task("db", 0.6)], overall: 0.4, cancel },
+    <TasksDialog onClose={() => {}} />,
+  );
+  expect(screen.getByRole("progressbar", { name: "Copy of db" }).ariaValueNow).toBe("60");
+  fireEvent.click(screen.getAllByRole("button", { name: "Cancel" })[1] as HTMLElement);
+  expect(cancel.mock.calls).toEqual([["db"]]);
+  fireEvent.click(screen.getByRole("button", { name: "Stop All" }));
+  expect(cancel.mock.calls.slice(1)).toEqual([["web"], ["db"]]);
 });

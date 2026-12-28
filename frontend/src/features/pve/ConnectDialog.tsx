@@ -42,6 +42,7 @@ interface Props {
   onClose: () => void;
 }
 
+const REFUSED = ["keyring.nothing", "pve.login_failed", "peers.login_failed"];
 const FINGERPRINT = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/;
 
 /** File > Connect to Server: who signs in, then whether the server is the right one. */
@@ -103,6 +104,7 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
       accepted_fingerprint: fingerprint ?? null,
       remember: keyring ? remember : null,
     };
+    const again = { server: server?.id ?? null };
     const checked = <T extends PveServer | PeerInfo>(done: (on: T) => void) => {
       return async (on: T) => {
         const wanted = name.trim();
@@ -116,13 +118,14 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
       ? api.connectPeer({ ...to, user: username }).then(checked(onPeer))
       : kind === "plugin"
         ? api
-            .pluginConnect({ ...to, plugin: chosen, username, otp: null })
+            .pluginConnect({ ...to, ...again, plugin: chosen, username, otp: null })
             .then(checked(onConnected))
         : kind === "esxi"
-          ? api.esxiConnect({ ...to, username, otp: null }).then(checked(onConnected))
+          ? api.esxiConnect({ ...to, ...again, username, otp: null }).then(checked(onConnected))
           : api
               .pveConnect({
                 ...to,
+                ...again,
                 username: fullUser(username, realm),
                 otp: askOtp && otp ? otp : null,
               })
@@ -130,7 +133,8 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
     ).catch((err: unknown) => {
       setBusy(false);
       setUnknown(null);
-      if (!password) setSaved(false); // the one kept does not do: ask for it
+      // The one kept does not do: ask for it.
+      if (!password && err instanceof ApiError && REFUSED.includes(err.code)) setSaved(false);
       const failure = err instanceof ApiError ? err : new ApiError(0, "http.error", String(err));
       if (
         failure.code === "pve.unknown_certificate" ||
@@ -151,10 +155,13 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
       connect(unknown.fingerprint);
     } else connect();
   };
+  const account = kind === "pve" ? fullUser(username, realm) : username.trim();
+  // The password kept is the one of the account it was given with.
+  const kept = saved && (!server || account === server.username);
   const ready =
     address.trim() &&
     username.trim() &&
-    (password || saved || noPassword) &&
+    (password || kept || noPassword) &&
     (!askOtp || otp) &&
     !busy;
 
@@ -265,7 +272,6 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
                 type="text"
                 value={username}
                 autoComplete="username"
-                disabled={server !== undefined}
                 onChange={(e) => setUsername(e.target.value)}
               />
               {!noPassword && (
@@ -283,7 +289,7 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
                     id={`${form}-password`}
                     type="password"
                     value={password}
-                    placeholder={saved ? t("keyring.kept") : ""}
+                    placeholder={kept ? t("keyring.kept") : ""}
                     autoComplete="current-password"
                     onChange={(e) => setPassword(e.target.value)}
                   />
@@ -295,7 +301,7 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
                   <select
                     id={`${form}-realm`}
                     value={typed ?? realm}
-                    disabled={server !== undefined || typed !== null}
+                    disabled={typed !== null}
                     onChange={(e) => setRealm(e.target.value)}
                   >
                     {REALMS.map((id) => (

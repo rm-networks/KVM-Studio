@@ -5,7 +5,7 @@ import { type ActivityEntry, ApiError, api } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { useTasks } from "../../components/taskContext";
-import { progressText } from "./progress";
+import { RunningTasks } from "./RunningTasks";
 import "./ActivityDialog.css";
 
 const REFRESH_MS = 5000;
@@ -13,7 +13,7 @@ const REFRESH_MS = 5000;
 /** Help > Activity: the operations under way, and what was done before. */
 export function ActivityDialog({ onClose }: { onClose: () => void }) {
   const { t, i18n } = useTranslation();
-  const { tasks, cancel } = useTasks();
+  const { tasks } = useTasks();
   const [entries, setEntries] = useState<ActivityEntry[] | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [failedOnly, setFailedOnly] = useState(false);
@@ -65,48 +65,7 @@ export function ActivityDialog({ onClose }: { onClose: () => void }) {
     >
       {running > 0 && (
         <section className="activity-running" aria-label={t("activity.running")}>
-          {tasks.map(({ info, label, cancelling }) => {
-            const known = info.progress > 0;
-            const percent = Math.round(info.progress * 100);
-            const here = t("activity.thisComputer");
-            return (
-              <div key={info.id} className="activity-task">
-                <div className="activity-task-text">
-                  <strong>{label}</strong>
-                  {(info.source || info.destination) && (
-                    <span className="muted">
-                      {t("activity.route", {
-                        from: info.source || here,
-                        to: info.destination || here,
-                      })}
-                    </span>
-                  )}
-                  <span className="muted">
-                    {cancelling ? t("activity.cancelling") : progressText(info, t)}
-                  </span>
-                </div>
-                {known && <span className="activity-percent">{percent} %</span>}
-                <span
-                  className={known ? "statusbar-meter" : "statusbar-meter statusbar-meter-busy"}
-                  role="progressbar"
-                  aria-label={label}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={known ? percent : undefined}
-                >
-                  <span style={known ? { width: `${info.progress * 100}%` } : undefined} />
-                </span>
-                <button
-                  type="button"
-                  className="button"
-                  disabled={cancelling}
-                  onClick={() => cancel(info.id)}
-                >
-                  {t("common.cancel")}
-                </button>
-              </div>
-            );
-          })}
+          <RunningTasks />
         </section>
       )}
       {error && <ErrorMessage error={error} />}

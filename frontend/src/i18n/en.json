@@ -561,7 +561,8 @@
       "same_node": "The virtual machine is already on this node.",
       "bad_file": "Proxmox VE has no storage for this kind of file. It takes ISO, IMG, OVA, QCOW2, RAW, VMDK and TAR (container templates).",
       "file_exists": "The server already has a file with this name.",
-      "storage_refuses": "This storage does not accept this kind of file. Its content types are chosen on the server (Datacenter > Storage)."
+      "storage_refuses": "This storage does not accept this kind of file. Its content types are chosen on the server (Datacenter > Storage).",
+      "already_listed": "This account of the server is already in the list."
     },
     "options": {
       "no_folder": "The folder of this virtual machine is missing.",
@@ -1792,7 +1793,14 @@
     "progress": "{{label}}: {{percent}} %",
     "cancel": "Cancel: {{label}}",
     "cancelling": "{{label}}: cancelling…",
-    "cancelled": "{{label}}: cancelled"
+    "cancelled": "{{label}}: cancelled",
+    "title": "Operations in Progress",
+    "stopAll": "Stop All",
+    "history": "Activity…",
+    "none": "Nothing is running.",
+    "count_one": "{{count}} operation in progress",
+    "count_other": "{{count}} operations in progress",
+    "overall": "All operations"
   },
   "kvm": {
     "title": "KVM is not available"
@@ -2278,7 +2286,8 @@
     "allocated": "Size",
     "inUse": "In use",
     "noVolumes": "Nothing on this storage.",
-    "thinHint": "A disk only takes the room of what is written in it here: its size is the most it can take."
+    "thinHint": "A disk only takes the room of what is written in it here: its size is the most it can take.",
+    "otherCpus": "Other models"
   },
   "guestText": {
     "title": "Copy Text: {{name}}",

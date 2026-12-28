@@ -95,7 +95,9 @@ def send_file(
             upid = client.upload(path, fields, file, on_sent, name=name)
             break
         except ApiException as exc:
-            if exc.code != "pve.unreachable":
+            # A disk that cannot keep up: the server could not even start its own task.
+            overloaded = "start worker failed" in exc.detail
+            if exc.code != "pve.unreachable" and not overloaded:
                 raise
             if pause is None:
                 raise ApiException(503, "pve.upload_cut", exc.detail) from exc

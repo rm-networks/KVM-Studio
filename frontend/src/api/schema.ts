@@ -5103,6 +5103,8 @@ export interface components {
       otp?: string | null;
       /** Accepted Fingerprint */
       accepted_fingerprint?: string | null;
+      /** Server */
+      server?: string | null;
     };
     /** ConsoleKey */
     ConsoleKey: {
@@ -5549,6 +5551,8 @@ export interface components {
       otp?: string | null;
       /** Accepted Fingerprint */
       accepted_fingerprint?: string | null;
+      /** Server */
+      server?: string | null;
     };
     /** EsxiFetchFile */
     EsxiFetchFile: {
@@ -6126,6 +6130,8 @@ export interface components {
       storage: string;
       /** Path */
       path: string;
+      /** Accepted Key */
+      accepted_key?: string | null;
     };
     /** ImportDisk */
     ImportDisk: {
@@ -7410,6 +7416,8 @@ export interface components {
       otp?: string | null;
       /** Accepted Fingerprint */
       accepted_fingerprint?: string | null;
+      /** Server */
+      server?: string | null;
       /** Plugin */
       plugin: string;
     };

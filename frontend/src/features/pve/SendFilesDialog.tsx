@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, isEsxiId, type PveServer } from "../../api/client";
+import { ApiError, api, isEsxiId, type PveServer } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { useNotifier } from "../../components/notifier";
@@ -9,6 +9,8 @@ import { useTasks } from "../../components/taskContext";
 import { baseName } from "../../platform/paths";
 import { shownName } from "./address";
 import { type FileContent, contentOf } from "./fileContent";
+import { type UnknownKey, unknownKey } from "./sshKey";
+import { SshKeyNote } from "./SshKeyNote";
 import { useNode } from "./useNode";
 
 interface Props {
@@ -25,6 +27,9 @@ export function SendFilesDialog({ server, paths, onSent, onClose }: Props) {
   const { notifyError } = useNotifier();
   const { nodes, node, setNode, resources, error } = useNode(server.id);
   const [chosen, setChosen] = useState<Partial<Record<FileContent, string>>>({});
+  // The files not started yet, once the server showed a key to accept.
+  const [waiting, setWaiting] = useState<{ key: UnknownKey; from: number } | null>(null);
+  const [busy, setBusy] = useState(false);
   const esxi = isEsxiId(server.id);
 
   const files = paths.map((path) => {
@@ -40,16 +45,28 @@ export function SendFilesDialog({ server, paths, onSent, onClose }: Props) {
   const ready = files.filter((f) => f.storage !== undefined);
 
   const send = async () => {
-    onClose();
-    for (const { path, name, storage } of ready) {
+    setBusy(true);
+    for (const [i, { path, name, storage }] of ready.entries()) {
+      if (waiting && i < waiting.from) continue;
       const title = t("pve.imageTask", { name });
       try {
-        const task = await api.pveSendImage(server.id, node, storage ?? "", path);
+        const task = await api.pveSendImage(server.id, node, {
+          storage: storage ?? "",
+          path,
+          accepted_key: waiting?.key.fingerprint ?? null,
+        });
         track(task, title, t("pve.imageDone", { name, host: shownName(server) }), onSent);
       } catch (err) {
+        const key = err instanceof ApiError ? unknownKey(err) : null;
+        if (key) {
+          setWaiting({ key, from: i });
+          setBusy(false);
+          return;
+        }
         notifyError(title, err);
       }
     }
+    onClose();
   };
 
   return (
@@ -62,11 +79,11 @@ export function SendFilesDialog({ server, paths, onSent, onClose }: Props) {
         <>
           <button
             type="button"
-            className="button button-primary"
-            disabled={ready.length === 0}
+            className={waiting?.key.changed ? "button button-danger" : "button button-primary"}
+            disabled={ready.length === 0 || busy}
             onClick={() => void send()}
           >
-            {t("pve.send")}
+            {t(waiting ? "pve.trust" : "pve.send")}
           </button>
           <button type="button" className="button" onClick={onClose}>
             {t("common.cancel")}
@@ -74,8 +91,9 @@ export function SendFilesDialog({ server, paths, onSent, onClose }: Props) {
         </>
       }
     >
+      {waiting && <SshKeyNote unknown={waiting.key} />}
       {error && <ErrorMessage error={error} />}
-      {nodes.length > 1 && (
+      {!waiting && nodes.length > 1 && (
         <div className="form">
           <label htmlFor="send-node">{t("pve.node")}</label>
           <select id="send-node" value={node} onChange={(e) => setNode(e.target.value)}>
@@ -85,7 +103,7 @@ export function SendFilesDialog({ server, paths, onSent, onClose }: Props) {
           </select>
         </div>
       )}
-      <table className="table">
+      <table className="table" hidden={waiting !== null}>
         <thead>
           <tr>
             <th>{t("pve.fileName")}</th>

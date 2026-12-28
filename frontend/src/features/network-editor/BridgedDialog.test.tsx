@@ -27,7 +27,12 @@ describe("bridged network", () => {
     let end: ((info: TaskInfo) => void) | undefined;
     render(
       <TaskTrackerContext.Provider
-        value={{ tasks: [], cancel: () => {}, track: (_i, _l, _d, onEnd) => (end = onEnd) }}
+        value={{
+          overall: null,
+          tasks: [],
+          cancel: () => {},
+          track: (_i, _l, _d, onEnd) => (end = onEnd),
+        }}
       >
         <BridgedDialog name="kvmnet0" card={null} onDone={() => {}} onClose={() => {}} />
       </TaskTrackerContext.Provider>,

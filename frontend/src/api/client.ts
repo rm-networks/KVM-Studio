@@ -553,8 +553,11 @@ export const api = {
     ),
   pveImages: (server: string, node: string) =>
     request<PveImage[]>("GET", `${pveNodePath(server, node)}/images`),
-  pveSendImage: (server: string, node: string, storage: string, path: string) =>
-    request<TaskInfo>("POST", `${pveNodePath(server, node)}/images`, { storage, path }),
+  pveSendImage: (
+    server: string,
+    node: string,
+    body: { storage: string; path: string; accepted_key?: string | null },
+  ) => request<TaskInfo>("POST", `${pveNodePath(server, node)}/images`, body),
   pveFetchImage: (
     server: string,
     node: string,

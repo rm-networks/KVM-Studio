@@ -52,3 +52,9 @@
   overflow-wrap: anywhere;
   user-select: text;
 }
+
+.activity-overall {
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}

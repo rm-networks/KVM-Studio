@@ -1,0 +1,36 @@
+.task-meter {
+  position: relative;
+  width: 80px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.task-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.task-meter-busy > span {
+  width: 30%;
+  animation: task-busy 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes task-busy {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(233%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-meter-busy > span {
+    width: 100%;
+    animation: none;
+    opacity: 0.5;
+  }
+}
