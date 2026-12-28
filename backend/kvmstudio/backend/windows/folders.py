@@ -155,32 +155,37 @@ class Server:
 
     def __init__(self) -> None:
         self._open: dict[str, socket.socket] = {}
-        self._wanted: set[str] = set()
+        # What stands for each start of a VM: only its own thread goes on.
+        self._wanted: dict[str, object] = {}
         self._lock = threading.Lock()
 
     def start(self, machine: Machine, path: Path) -> None:
         with self._lock:
             if not machine.folders or machine.uuid in self._wanted:
                 return
-            self._wanted.add(machine.uuid)
+            start = self._wanted[machine.uuid] = object()
         shares = webdav.Shares(list(machine.folders))
-        threading.Thread(target=self._keep, args=(machine.uuid, path, shares), daemon=True).start()
+        threading.Thread(
+            target=self._keep, args=(machine.uuid, start, path, shares), daemon=True
+        ).start()
 
-    def _keep(self, uuid: str, path: Path, shares: webdav.Shares) -> None:
-        while uuid in self._wanted:
+    def _keep(self, uuid: str, start: object, path: Path, shares: webdav.Shares) -> None:
+        # A VM that goes back to a snapshot starts again at once, with a thread of its own.
+        while self._wanted.get(uuid) is start:
             try:
                 sock = local_socket.connect(path)
             except OSError:
                 time.sleep(RETRY_S)
                 continue
             with self._lock:
-                if uuid not in self._wanted:
+                if self._wanted.get(uuid) is not start:
                     sock.close()
                     return
                 self._open[uuid] = sock
             Channel(sock, shares).run()
             with self._lock:
-                self._open.pop(uuid, None)
+                if self._open.get(uuid) is sock:
+                    del self._open[uuid]
             sock.close()
 
     def again(self, uuid: str) -> None:
@@ -193,7 +198,7 @@ class Server:
 
     def stop(self, uuid: str) -> None:
         with self._lock:
-            self._wanted.discard(uuid)
+            self._wanted.pop(uuid, None)
         self.again(uuid)
 
 

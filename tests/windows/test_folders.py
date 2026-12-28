@@ -17,7 +17,9 @@ from lxml import etree
 
 from kvmstudio.backend.common.webdav import Shares
 from kvmstudio.backend.types import SharedFolder
-from kvmstudio.backend.windows.folders import HEAD, Channel
+from kvmstudio.backend.windows import local_socket
+from kvmstudio.backend.windows.folders import HEAD, RETRY_S, Channel, Server
+from kvmstudio.backend.windows.store import Machine
 
 LOCK = (
     b'<?xml version="1.0"?><D:lockinfo xmlns:D="DAV:"><D:lockscope><D:exclusive/></D:lockscope>'
@@ -326,3 +328,35 @@ def test_a_connection_serves_many_requests(guest: Guest) -> None:
             answer.read()
             assert answer.status == status
     link.close()
+
+
+def test_a_vm_started_again_at_once_has_one_connection(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """As when it goes back to a snapshot: the former connection is not made again."""
+    ends: list[tuple[socket.socket, socket.socket]] = []
+    there = True
+
+    def connect(path: Path) -> socket.socket:
+        if not there:
+            raise ConnectionRefusedError
+        ends.append(socket.socketpair())
+        return ends[-1][0]
+
+    monkeypatch.setattr(local_socket, "connect", connect)
+    machine = Machine("a", "a", 64, 1, "q35", folders=[SharedFolder("Work", str(tmp_path), False)])
+    server = Server()
+    server.start(machine, tmp_path)
+    wait_for(lambda: len(ends) == 1)
+    there = False
+    ends[0][1].close()  # QEMU ends, and the connection is tried again a little later
+    time.sleep(RETRY_S / 5)
+    server.stop("a")
+    there = True
+    server.start(machine, tmp_path)
+    time.sleep(RETRY_S * 1.5)
+    assert len(ends) == 2
+    server.stop("a")
+    for pair in ends:
+        for end in pair:
+            end.close()
