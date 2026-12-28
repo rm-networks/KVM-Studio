@@ -380,6 +380,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-26.04, windows-2025]
+        guest: [linux, windows]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     steps:
@@ -392,7 +393,7 @@ jobs:
 
       - name: Measure
         shell: bash
-        run: .github/scripts/benchmark.sh
+        run: .github/scripts/benchmark.sh ${{ matrix.guest }}
 
   flatpak:
     # The app and its tools; libvirt stays the one of the computer.

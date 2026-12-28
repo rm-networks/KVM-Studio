@@ -39,6 +39,8 @@ Fixed:
   KVM Studio.
 - On Windows, a SCSI disk could not be added to a running VM once its last one had been
   removed.
+- The window that takes a snapshot gave a wrong reason when it refused a VM with UEFI on Debian,
+  Ubuntu and Arch Linux. It is a [limit of their UEFI](docs/LIMITATIONS.md#virtual-machines).
 - On a computer with a slow disk, KVM Studio gave up its first start after two minutes. It now
   waits five.
 

@@ -1,13 +1,18 @@
 #!/bin/bash
-# Install KVM Studio on this runner and measure its VMs, a Windows Server included.
+# benchmark.sh linux|windows: install KVM Studio on this runner and measure VMs of that kind.
 set -euo pipefail
 
 windows="https://go.microsoft.com/fwlink/?linkid=2293312&clcid=0x409&culture=en-us&country=us"
 virtio=https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso
 folder=$HOME/bench
 mkdir "$folder"
-curl -fsSL --retry 3 -o "$folder/virtio-win.iso" "$virtio"
-curl -fsSL --retry 3 -o "$folder/windows.iso" "$windows"
+guest=()
+if [ "$1" = windows ]; then
+    curl -fsSL --retry 3 -o "$folder/virtio-win.iso" "$virtio"
+    curl -fsSL --retry 3 -o "$folder/windows.iso" "$windows"
+    guest=(--windows-iso "$folder/windows.iso" --virtio-iso "$folder/virtio-win.iso")
+fi
+df -h "$folder"
 
 if [ "${RUNNER_OS:-}" = Windows ]; then
     curl -fsSLO https://github.com/axboe/fio/releases/download/fio-3.43/fio-3.43-x64.msi
@@ -38,5 +43,4 @@ RULE
         PYTHONPATH=/opt/kvm-studio/lib:/opt/kvm-studio/vendor /usr/bin/python3)
     tools=()
 fi
-"${python[@]}" tools/benchmark.py --folder "$folder" "${tools[@]}" \
-    --windows-iso "$folder/windows.iso" --virtio-iso "$folder/virtio-win.iso"
+"${python[@]}" tools/benchmark.py --folder "$folder" "${tools[@]}" "${guest[@]}"

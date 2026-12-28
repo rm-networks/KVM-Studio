@@ -214,8 +214,10 @@ def processor_seconds(uuid: str) -> float:
     raise SystemExit(f"no QEMU for {uuid}")
 
 
-def memory_snapshot(server: Server, uuid: str) -> dict[str, float]:
+def memory_snapshot(server: Server, uuid: str) -> dict[str, float] | None:
     """Seconds to keep a running VM with its memory, and to go back to it."""
+    if server.ask("GET", f"/vms/{uuid}/snapshots/limits")["raw_nvram"]:
+        return None  # the UEFI of this distribution allows no snapshot, see LIMITATIONS.md
     start = time.monotonic()
     server.task("POST", f"/vms/{uuid}/snapshots", {"name": "bench", "memory": True})
     kept = time.monotonic()
@@ -276,11 +278,6 @@ def of_windows(server: Server, uuid: str, other: Guest) -> dict[str, Any]:
     print("windows installed, minutes", round((time.monotonic() - start) / 60), flush=True)
     address = guest.run(PREPARE).split()[-1]
     time.sleep(180)  # what it does at its first start
-    disk = {}
-    for job in JOBS:
-        options = fio_options(job, "bench.tmp", "windowsaio")
-        disk[job] = read_fio(guest.run(f"cd C:\\; & 'C:\\Program Files\\fio\\fio.exe' {options}"))
-        print("windows", job, disk[job], flush=True)
     seven = "& 'C:\\Program Files\\7-Zip\\7z.exe' b -mmt{}"
     cpu = {n: read_7z(guest.run(seven.format(n))) for n in (1, VCPUS)}
     print("windows cpu", cpu, flush=True)
@@ -294,6 +291,11 @@ def of_windows(server: Server, uuid: str, other: Guest) -> dict[str, Any]:
     if "kept" not in guest.run("Get-Content C:\\mark.txt; (Get-Date).ToString()"):
         raise SystemExit("Windows did not come back from its snapshot")
     print("windows at rest, ping, snapshot", at_rest, ping, snapshot, flush=True)
+    disk = {}
+    for job in JOBS:
+        options = fio_options(job, "bench.tmp", "windowsaio")
+        disk[job] = read_fio(guest.run(f"cd C:\\; & 'C:\\Program Files\\fio\\fio.exe' {options}"))
+        print("windows", job, disk[job], flush=True)
     return {
         "disk": disk,
         "cpu_mips": cpu,
@@ -304,9 +306,10 @@ def of_windows(server: Server, uuid: str, other: Guest) -> dict[str, Any]:
 
 
 def of_the_guests(server: Server, image: Path, windows_iso: Path | None) -> dict[str, Any]:
+    """Two Linux VMs, or a Windows Server that one of them pings."""
     made: list[str] = []
     try:
-        for name in ("bench-1", "bench-2"):
+        for name in ("bench-1", "bench-2") if windows_iso is None else ("bench-1",):
             vm = {
                 "name": name, "profile": "firewall", "disk_gib": 4, "memory_mib": 1024,
                 "vcpus": VCPUS, "uefi": True, "tpm": False, "iso": str(image),
@@ -314,7 +317,12 @@ def of_the_guests(server: Server, image: Path, windows_iso: Path | None) -> dict
             }  # fmt: skip
             made.append(server.ask("POST", "/vms", vm)["uuid"])
             server.ask("POST", f"/vms/{made[-1]}/power/start")
-        one, two = (Guest(server, uuid) for uuid in made)
+        one = Guest(server, made[0])
+        if windows_iso is not None:
+            vm = {**WINDOWS, "iso": str(windows_iso)}
+            made.append(server.ask("POST", "/easy-install", vm)["uuid"])
+            return {"windows": of_windows(server, made[-1], one)}
+        two = Guest(server, made[1])
         # Written once: the first write to a new disk also makes its file grow.
         one.run(
             f"dd if=/dev/urandom of=/dev/vda bs=1M count={int(SIZE[:-1]) * 1024} oflag=direct", 600
@@ -353,14 +361,10 @@ def of_the_guests(server: Server, image: Path, windows_iso: Path | None) -> dict
             "network": network,
             "snapshot": memory_snapshot(server, one.uuid),
         }
-        one.back()
+        if linux["snapshot"]:
+            one.back()
         print("guest snapshot", linux["snapshot"], flush=True)
-        if windows_iso is None:
-            return {"linux": linux}
-        server.ask("POST", f"/vms/{two.uuid}/power/poweroff")
-        uuid = server.ask("POST", "/easy-install", {**WINDOWS, "iso": str(windows_iso)})["uuid"]
-        made.append(uuid)
-        return {"linux": linux, "windows": of_windows(server, uuid, one)}
+        return {"linux": linux}
     finally:
         for uuid in made:
             # The reason of a stop halfway comes first, before what cannot be deleted.
@@ -379,7 +383,7 @@ def main() -> None:
     options.add_argument("--fio", default="fio")
     options.add_argument("--sevenzip", default="7z")
     options.add_argument("--iso", type=Path, help="Alpine virt, when already there")
-    options.add_argument("--windows-iso", type=Path, help="Windows Server, evaluation")
+    options.add_argument("--windows-iso", type=Path, help="measure this Windows Server instead")
     options.add_argument("--virtio-iso", type=Path, help="virtio-win.iso, with --windows-iso")
     given = options.parse_args()
     folder = given.folder.expanduser().resolve()

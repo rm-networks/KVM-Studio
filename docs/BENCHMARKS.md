@@ -20,8 +20,8 @@ On Windows, with the Python of the installation:
 & "C:\Program Files\KVM Studio\python\python.exe" tools\benchmark.py --folder C:\bench --fio "C:\Program Files\fio\fio.exe" --sevenzip "C:\Program Files\7-Zip\7z.exe"
 ```
 
-With `--windows-iso` (the evaluation of Windows Server) and `--virtio-iso`, it installs a Windows
-Server too, which takes half an hour more. Close everything else first.
+With `--windows-iso` (the evaluation of Windows Server) and `--virtio-iso`, it installs and measures
+a Windows Server instead, which takes an hour. Close everything else first.
 
 The CI does the same on two of its machines when the message of a commit holds the word
 "benchmark": the figures above come from there, and the log of the run is public.

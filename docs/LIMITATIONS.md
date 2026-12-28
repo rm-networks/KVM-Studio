@@ -18,6 +18,10 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
   minutes late.
 - Snapshots are inside the qcow2 disk: none on raw disks, none on a VM whose disks
   back linked clones.
+- On Debian, Ubuntu and Arch Linux, no snapshot of a VM with UEFI, Windows 11 included. libvirt
+  takes them only when the UEFI variables are in the qcow2 format, and the UEFI these
+  distributions package keeps them raw. A VM with a BIOS has its snapshots, and backups work for
+  all. Fedora and Windows are not concerned.
 - With a QEMU older than 10.1 (Debian 13), a running VM that has copy and paste takes no
   snapshot, automatic ones included, and is not suspended: QEMU refuses.
 - On Windows, threads per core are given to a VM on computers with an Intel CPU. With an

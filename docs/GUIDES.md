@@ -193,6 +193,7 @@ reason. On Windows, the menu first leads to [UsbDk](WINDOWS.md#usb-devices), the
 
 A snapshot is a point to come back to. It lives inside the disk of the VM, so it is
 lost with that disk. VM > Snapshot Manager takes them, by hand or automatically.
+On Debian, Ubuntu and Arch Linux, [a VM with UEFI takes none](LIMITATIONS.md#virtual-machines).
 
 A backup is a whole copy in another folder, best on another disk. VM > Backups sets
 the folder, how often, and how many to keep. Check reads a backup again and

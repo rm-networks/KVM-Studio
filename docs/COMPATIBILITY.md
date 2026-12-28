@@ -78,8 +78,8 @@ Rule of thumb for the memory: 2 GB for the computer, plus that of the VMs that r
 | Bridged network, wired | yes | with Npcap | yes |
 | Routed networks, VLANs, DHCP reservations | yes | no | yes |
 | Port forwarding | yes | yes | no |
-| Snapshots, VM off | yes | yes | yes |
-| Snapshots with the memory, automatic snapshots | yes | yes | yes, only while it is open |
+| Snapshots, VM off | yes, [except UEFI on Debian, Ubuntu and Arch](LIMITATIONS.md#virtual-machines) | yes | as on Linux |
+| Snapshots with the memory, automatic snapshots | the same | yes | the same, only while it is open |
 | USB devices of the computer | yes | with [UsbDk](WINDOWS.md#usb-devices) | yes |
 | PCI devices, shared folders | yes | no | yes |
 | Virtual machines inside a VM | yes | [a setting of the VM](WINDOWS.md#virtual-machines-inside-a-vm) | yes |

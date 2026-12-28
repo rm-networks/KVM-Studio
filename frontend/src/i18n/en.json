@@ -1759,7 +1759,7 @@
     "memoryHint": "Without the memory, restoring the snapshot is like pulling the plug of the VM.",
     "memoryRequired": "libvirt only takes a snapshot of a running VM together with its memory (internal snapshots). Shut the VM down to take one of its disks alone.",
     "rawDisks": "libvirt cannot take an internal snapshot: these disks are not in the qcow2 format: {{disks}}.",
-    "rawNvram": "libvirt cannot take an internal snapshot: the UEFI variables of this VM are in a raw file (VMs created before qcow2 NVRAM).",
+    "rawNvram": "No snapshot of this VM: libvirt needs its UEFI variables in the qcow2 format. The UEFI of Debian, Ubuntu and Arch Linux keeps them in a raw file, and so do older VMs. VM > Backups works.",
     "tpmOff": "The VM is powered off: the snapshot does not hold the state of its TPM (libvirt limit).",
     "started": "Snapshot of {{name}}",
     "edit": "Name and description…",

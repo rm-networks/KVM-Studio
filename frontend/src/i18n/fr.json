@@ -1759,7 +1759,7 @@
     "memoryHint": "Sans la mémoire, la restauration revient à un arrêt brutal de la VM.",
     "memoryRequired": "libvirt ne prend l'instantané d'une VM allumée qu'avec sa mémoire (instantanés internes). Éteignez la VM pour n'enregistrer que ses disques.",
     "rawDisks": "libvirt ne peut pas prendre d'instantané interne : ces disques ne sont pas au format qcow2 : {{disks}}.",
-    "rawNvram": "libvirt ne peut pas prendre d'instantané interne : les variables UEFI de cette VM sont dans un fichier brut (VM créée avant la NVRAM qcow2).",
+    "rawNvram": "Pas d'instantané de cette VM : libvirt veut ses variables UEFI au format qcow2. L'UEFI de Debian, Ubuntu et Arch Linux les garde dans un fichier brut, les VM plus anciennes aussi. VM > Sauvegardes fonctionne.",
     "tpmOff": "La VM est éteinte : l'instantané ne contient pas l'état de son TPM (limite de libvirt).",
     "started": "Instantané de {{name}}",
     "edit": "Nom et description…",
