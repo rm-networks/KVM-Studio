@@ -28,6 +28,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from websockets.sync.client import connect
 
@@ -40,9 +41,12 @@ MIRROR = "http://dl-cdn.alpinelinux.org/alpine/v3.25"
 FIO = "https://github.com/axboe/fio/releases/download/fio-3.43/fio-3.43-x64.msi"
 SEVENZIP = "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-x64.msi"
 VCPUS = 2
+EDITION = os.environ.get("BENCH_EDITION", "Desktop Experience")
 SIZE = os.environ.get("BENCH_SIZE", "2G")
 # The NAT network the first-run assistant makes.
 NETWORK = os.environ.get("BENCH_NETWORK", "kvmnet8")
+# What a Windows that does not answer shows.
+SCREEN = Path("windows-screen.png").resolve()
 PING = "ping -q -c 100 -i 0.1 {}"
 SECONDS = int(os.environ.get("BENCH_SECONDS", "10"))
 # name: what fio is asked. Direct: the memory of the measured system does not count.
@@ -269,7 +273,7 @@ class WindowsGuest:
                 # A defect of KVM Studio does not go away by waiting.
                 if time.monotonic() > end or "'task.failed'" in str(exc):
                     if sys.platform != "win32":
-                        screen = ("screenshot", self.uuid, "windows-screen.png")
+                        screen = ("screenshot", self.uuid, str(SCREEN))
                         program("virsh", "-c", "qemu:///system", *screen)
                     raise
             time.sleep(10)
@@ -323,7 +327,11 @@ def of_the_guests(server: Server, image: Path, windows_iso: Path | None) -> dict
             server.ask("POST", f"/vms/{made[-1]}/power/start")
         one = Guest(server, made[0])
         if windows_iso is not None:
-            vm = {**WINDOWS, "iso": str(windows_iso)}
+            media = server.ask("GET", "/easy-install/media?iso=" + quote(str(windows_iso)))
+            # The one the window of Easy Install proposes.
+            edition = next(e for e in media["editions"] if EDITION in e["name"])
+            print(edition["name"], "guest tools:", media["guest_tools"], flush=True)
+            vm = {**WINDOWS, "iso": str(windows_iso), "edition": edition["index"]}
             made.append(server.ask("POST", "/easy-install", vm)["uuid"])
             return {"windows": of_windows(server, made[-1], one)}
         two = Guest(server, made[1])

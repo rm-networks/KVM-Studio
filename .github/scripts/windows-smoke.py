@@ -193,6 +193,10 @@ def memory_snapshots(server: Server, uuid: str, guest: Guest) -> None:
 
 def guest_agent(server: Server, uuid: str, guest: Guest, folder: Path) -> None:
     step("guest agent: a script, a file to the guest and back")
+    # Asked long before it is there, as when Windows installs itself: it still answers later.
+    for _ in range(30):
+        if server.ask("GET", f"/vms/{uuid}/agent")["responding"]:
+            raise SystemExit("an agent answers before it is installed")
     guest.run(
         "apk add -q --no-cache -X http://dl-cdn.alpinelinux.org/alpine/v3.25/main"
         " -X http://dl-cdn.alpinelinux.org/alpine/v3.25/community qemu-guest-agent;"
