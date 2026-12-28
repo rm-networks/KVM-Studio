@@ -477,6 +477,11 @@ path is resolved, links and junctions included, and refused when it leaves its f
 gives a meaning to (`CON`, `file:stream`) are not files. A file is written beside the one it
 replaces, which stays whole when the copy is cut. The same folders are refused as on Linux.
 
+When the guest leaves the channel, maybe in the middle of a frame, KVM Studio leaves its connection too and
+makes a new one. Two things of Windows matter there: `shutdown` does not wake a thread that reads, so the
+socket is really closed (`local_socket.leave`), and QEMU did not see that the other end had left before
+it read the socket again, when the guest was already talking (`qemu-socket-hangup.patch`).
+
 ## Snapshots with the memory on Windows
 
 QEMU refuses them under the hypervisor of Windows (WHPX), for two reasons

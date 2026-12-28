@@ -74,6 +74,33 @@ def test_the_folders_are_served_again_when_the_guest_comes_back(tmp_path: Path) 
         proc.wait()
 
 
+@needs_qemu
+def test_qemu_sees_at_once_that_a_connection_was_left(
+    machine: tuple[subprocess.Popen[bytes], Path], tmp_path: Path
+) -> None:
+    """While the guest reads nothing: its first words would go to the connection that is over."""
+    qmp = Qmp(machine[1])
+    address = {"type": "unix", "data": {"path": str(tmp_path / "f")}}
+    backend = {"type": "socket", "data": {"addr": address, "server": True, "wait": False}}
+    qmp.execute("chardev-add", id="folders", backend=backend)
+
+    def left() -> bool:
+        [name] = [c["filename"] for c in qmp.execute("query-chardev") if c["label"] == "folders"]
+        return str(name).startswith("disconnected")
+
+    def wait(state: bool) -> bool:
+        deadline = time.monotonic() + 5
+        while left() is not state and time.monotonic() < deadline:
+            time.sleep(0.02)
+        return left() is state
+
+    sock = local_socket.connect(tmp_path / "f")
+    assert wait(False)
+    local_socket.leave(sock)
+    assert wait(True)
+    qmp.close()
+
+
 def _connection(server: Server, former: object) -> object:
     """The connection the folders are served on, once it is not the former one."""
     deadline = time.monotonic() + 20
