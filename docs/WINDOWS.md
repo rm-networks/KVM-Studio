@@ -46,17 +46,18 @@ there is no window to close: end KVM Studio first.
 | | On Windows |
 | --- | --- |
 | Snapshots | Like on Linux, with the memory of a running VM. The VM is stopped while its memory is written, and its USB devices have to be disconnected first. |
-| Suspending VMs on close | Not available: they keep running, or are shut down. |
+| Suspending VMs on close | Like on Linux. The memory of the VM goes into its qcow2 disks until its next start; a VM with a raw disk or a connected USB device cannot be suspended. |
 | USB devices of the host | With UsbDk, [see below](#usb-devices). |
-| PCI devices, shared folders | Not available. |
-| Bridged networks | With Npcap, see below. |
-| Other networks | NAT and host-only, with DHCP and port forwarding. No network card is added to Windows. |
+| PCI devices | Not available: Windows lends no PCI device to QEMU. The function it has for that belongs to Hyper-V, on Windows Server only. |
+| Shared folders | With spice-webdavd in the guest, [see below](#shared-folders). |
+| Bridged and routed networks | With Npcap, see below. |
+| Other networks | NAT and host-only, with DHCP, reservations, VLANs and port forwarding. No network card is added to Windows. |
 | Host-only networks | Between VMs only: Windows itself is not on them. |
-| Proxmox VE | Copying a VM from a Proxmox VE server, to this computer or to another server, is not available. The rest works, copies from ESXi and from another KVM Studio included. |
+| Proxmox VE | Like on Linux. A disk sent to a server starts again from its beginning when the connection is cut; one that comes from a server goes on where it was. |
 | Uninstall | See below. |
 
 VMs keep running when KVM Studio closes. Signing out of Windows or shutting it
-down cuts them like a power failure: shut them down first. A VM set to start
+down cuts them like a power failure: suspend them or shut them down first. A VM set to start
 automatically starts when you sign in, not when the computer starts.
 
 ## TPM and Secure Boot
@@ -91,8 +92,8 @@ option to get these snapshots: Windows only loses that protection.
 Windows lends no USB device to a program. [UsbDk](https://github.com/daynix/UsbDk/releases/latest),
 a free driver KVM Studio does not include, does:
 
-1. VM > Removable Devices > Install UsbDk opens its page. Download the `x64.msi` file, run it, and restart
-   Windows if it asks.
+1. VM > Removable Devices > Install UsbDk downloads its installer from its official page,
+   checks it, and opens it. Restart Windows if it asks.
 2. VM > Removable Devices then lists the devices. Tick one: Windows no longer sees it, the
    running VM does.
 3. Tick it again, or stop the VM, and Windows has it back.
@@ -100,6 +101,31 @@ a free driver KVM Studio does not include, does:
 A drive that Windows shows (`E:`) is closed properly first. When a program still uses one of its
 files, the device stays with Windows and the window says so. A network card this computer is
 connected through is refused.
+
+## Shared folders
+
+VM settings > Add > Shared folder, while the VM is off, gives it a folder of this computer. The
+files go through a channel of the VM, without any network, and are served by KVM Studio: the
+folder is there while KVM Studio is open.
+
+In a Linux guest, install the `spice-webdavd` package and restart the VM. The address
+`dav://localhost:9843/` opens the folders in the file manager. In a terminal, with `davfs2`:
+
+```bash
+sudo mount -t davfs http://localhost:9843/ /mnt
+```
+
+In a Windows guest, install spice-webdavd from
+[spice-space.org](https://www.spice-space.org/download/windows/spice-webdavd/): the folders show
+up as a network drive. Windows only copies files under 50 MB from such a drive. To lift that, type this in a
+command prompt opened as administrator, then restart the guest:
+
+```bat
+reg add HKLM\SYSTEM\CurrentControlSet\Services\WebClient\Parameters /v FileSizeLimitInBytes /t REG_DWORD /d 0xffffffff /f
+```
+
+The guest only reaches what is inside the folder, even through a link. Whoever writes there from the VM does it with your
+rights: share a folder made for that.
 
 ## Networks
 
@@ -116,16 +142,20 @@ that process also gives them addresses and reaches the outside in your name:
 A forwarded port on 127.0.0.1 needs nothing more. On any other address, Windows
 asks once whether QEMU may pass its firewall.
 
+A card can be put in a VLAN, or carry several, on a network with VLANs ticked. This
+computer, its DHCP server and its NAT serve the cards without one.
+
 ### Bridged networks
 
 The VMs of a bridged network are on the same network as this computer. Windows lets no
 program do that alone: it takes [Npcap](https://npcap.com), a free driver signed by
-Microsoft, which KVM Studio neither ships nor installs.
+Microsoft. Its licence lets no other program include it, nor install it without its windows.
 
-1. Install Npcap with its default options. "Restrict Npcap driver's access to
-   Administrators only" has to stay unticked.
-2. In the Virtual Network Editor, Add Bridged asks for a wired card. With Npcap there
-   before the first start of KVM Studio, the assistant makes `kvmnet0` by itself.
+1. In the Virtual Network Editor, Add Bridged > Install Npcap downloads its installer from
+   npcap.com, checks it, and opens it. Keep the default options: "Restrict Npcap driver's
+   access to Administrators only" has to stay unticked.
+2. Add Bridged then lists the wired cards. With Npcap there before the first start of KVM
+   Studio, the assistant makes `kvmnet0` by itself.
 
 The card keeps its address and its settings, and no bridge is made in Windows: removing
 the network or KVM Studio leaves nothing to put back. As on Linux, a VM and this
@@ -133,6 +163,16 @@ computer do not reach each other through that network, and Wi-Fi cards are not o
 
 With Npcap open to every account, any program you run can read and send frames on the
 network. If that matters on this computer, forward a port on `0.0.0.0` instead.
+
+### Routed networks
+
+On a routed network, the VMs reach the outside with their own addresses. It takes Npcap too.
+KVM Studio passes the traffic on between the VMs and the network card of the default route, and
+answers for the gateway. The settings of Windows do not change.
+
+The other computers need a way back: on your router, add a route to the subnet of the
+VMs through the address of this computer. Without it, the VMs send and never get an answer. This
+computer itself reaches the VMs through that router too.
 
 ## Backups while KVM Studio is closed
 

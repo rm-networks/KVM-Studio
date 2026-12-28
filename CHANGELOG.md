@@ -2,6 +2,30 @@
 
 ## 1.3.2
 
+The Windows version gets most of what only Linux had: routed networks, VLANs, address
+reservations, shared folders, suspension and copies from Proxmox VE.
+
+New:
+
+- On Windows, VMs are suspended when KVM Studio closes, and go on where they were at their next
+  start.
+- On Windows, VLANs, address reservations, the choice of the gateway given to the VMs, and NAT
+  networks without a DHCP server.
+- On Windows, routed networks, with the free Npcap driver.
+- On Windows, folders of the computer shared with a VM, with spice-webdavd in the guest.
+- On Windows, disks copied from a Proxmox VE server, to this computer or to another server. A copy that is
+  cut goes on where it was.
+- On Windows, Npcap and UsbDk install from KVM Studio: it downloads their own installer, checks it and
+  opens it.
+- On Linux, the update window has its Update button for a package installed without the repository too:
+  KVM Studio adds the repository, then updates.
+- The page of another KVM Studio opened in a browser shows the use of that computer to the
+  accounts that see all its VMs.
+
+Better:
+
+- A click beside a window such as About no longer closes it.
+
 Fixed:
 
 - On Windows, scripts and files never reached the VMs of the computer, nor came back from them: they

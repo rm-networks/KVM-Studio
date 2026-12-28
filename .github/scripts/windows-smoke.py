@@ -41,6 +41,31 @@ for at, word in ((0x80, 0x180), (0x84, 0xC00), (0x88, 0x08007B01), (0x4C, 1)): r
 time.sleep(1); print('TPM answers', r(0x84).value >> 8)
 EOT
 apk add -q --no-cache -X http://dl-cdn.alpinelinux.org/alpine/v3.25/main python3; python3 tpm.py"""
+# What spice-webdavd does in a guest: one connection, cut into frames.
+ASK_FOLDER = r"""cat > dav.py << EOT
+import glob, os, struct, sys
+name = next(n for n in glob.glob('/sys/class/virtio-ports/*/name')
+            if 'webdav' in open(n).read())
+port = os.open('/dev/' + name.split('/')[4], os.O_RDWR)
+def ask(client, text):
+    os.write(port, struct.pack('<qH', client, len(text)) + text)
+    said = b''
+    while True:
+        head = b''
+        while len(head) < 10: head += os.read(port, 10 - len(head))
+        _, size = struct.unpack('<qH', head)
+        if not size: return said
+        data = b''
+        while len(data) < size: data += os.read(port, size - len(data))
+        said += data
+end = b' HTTP/1.1\r\nConnection: close\r\n'
+said = ask(1, b'GET /Shared/hello.txt' + end + b'\r\n')
+print('read', said.split(b'\r\n\r\n')[1].decode())
+said = ask(2, b'PUT /Shared/back.txt' + end + b'Content-Length: 4\r\n\r\nback')
+print('written', said.split()[1].decode())
+print('outside', ask(3, b'GET /Shared/..%5c..%5cconfig.toml' + end + b'\r\n').split()[1].decode())
+EOT
+python3 dav.py"""
 # Emulated, a guest takes several minutes to start.
 BOOT_SECONDS = 600
 
@@ -229,6 +254,53 @@ def guest_agent(server: Server, uuid: str, guest: Guest, folder: Path) -> None:
         raise SystemExit("the file came back different")
 
 
+def shared_folder(guest: Guest, shared: Path) -> None:
+    step("shared folder")
+    said = guest.run(ASK_FOLDER)
+    print(said)
+    for wanted in ("read from Windows", "written 201", "outside 404"):
+        if wanted not in said:
+            raise SystemExit(f"shared folder: no {wanted!r}")
+    if (shared / "back.txt").read_text() != "back":
+        raise SystemExit("what the guest wrote in the shared folder is not there")
+
+
+def addresses(server: Server, uuid: str, guest: Guest, lease: str) -> None:
+    step("an address kept for a card, then a VLAN")
+    mac = server.ask("GET", f"/vms/{uuid}/hardware")["nics"][0]["mac"]
+    kept = {"reservations": [{"mac": mac, "ip": f"{lease}77", "name": "smoke"}]}
+    server.ask("PUT", "/networks/kvmnet8/reservations", kept)
+    said = guest.run("udhcpc -n -q -i eth0; wget -qO- http://example.com")
+    print(said)
+    if f"lease of {lease}77" not in said or "Example Domain" not in said:
+        raise SystemExit("the address kept for the card was not given")
+    nat = next(n for n in server.ask("GET", "/networks") if n["name"] == "kvmnet8")
+    settings = {"kind": "nat", "subnet": nat["subnet"], "dhcp": nat["dhcp"], "vlans": True}
+    server.ask("PUT", "/networks/kvmnet8", settings)
+    for vlans, expected in (([10], False), ([], True)):
+        server.ask("PATCH", f"/vms/{uuid}/nics/{mac}", {"vlans": vlans})
+        said = guest.run("udhcpc -n -q -t 3 -i eth0")
+        print(said)
+        if (f"lease of {lease}77" in said) is not expected:
+            raise SystemExit(f"DHCP in the VLANs {vlans}: {not expected}")
+
+
+def suspended(server: Server, uuid: str, guest: Guest) -> None:
+    step("suspended when KVM Studio closes, then back")
+    guest.run("echo awake > /tmp/asleep")
+    print(server.ask("POST", "/session/running/suspend"))
+    if server.state(uuid) != "shutoff":
+        raise SystemExit("the VM still runs")
+    if server.ask("GET", f"/vms/{uuid}/snapshots"):
+        raise SystemExit("the suspension shows as a snapshot")
+    server.ask("POST", f"/vms/{uuid}/power/start")
+    guest.back()
+    said = guest.run("cat /tmp/asleep; wget -qO- http://example.com")
+    print(said)
+    if "awake" not in said or "Example Domain" not in said:
+        raise SystemExit("the VM did not go on where it was")
+
+
 def virtual_machine(server: Server, folder: Path) -> None:
     print(json.dumps(server.ask("GET", "/setup")["checks"]))
     images = folder / "ISO"
@@ -249,6 +321,11 @@ def virtual_machine(server: Server, folder: Path) -> None:
         "nics": [{"network": "kvmnet8", "model": "virtio"}],
     }  # fmt: skip
     uuid = server.ask("POST", "/vms", vm)["uuid"]
+    shared = folder / "Dossier partagé"
+    shared.mkdir()
+    (shared / "hello.txt").write_text("from Windows")
+    given = {"name": "Shared", "path": str(shared)}
+    server.ask("POST", f"/vms/{uuid}/passthrough/folders", given)
     step("start")
     guest = Guest(server, uuid)
     with server.socket(f"/vms/{uuid}/console") as display:
@@ -271,6 +348,9 @@ def virtual_machine(server: Server, folder: Path) -> None:
         raise SystemExit("the TPM does not work in the guest")
     guest.run("echo first-text | dd of=/dev/vda conv=sync,fsync")
     memory_snapshots(server, uuid, guest)
+    shared_folder(guest, shared)
+    suspended(server, uuid, guest)
+    addresses(server, uuid, guest, lease)
     guest_agent(server, uuid, guest, folder)
     guest.off()
     step("snapshot, change, clone, go back")

@@ -469,6 +469,14 @@ stays closed, and no device node can be made. The folder has to belong to the pe
 the whole home folder, the VM library, and a folder that contains either are refused. An
 ISO library is shared read only.
 
+QEMU has no virtiofs on Windows. A folder goes there through a virtio serial port of the VM,
+named as SPICE names it (`org.spice-space.webdav.0`): spice-webdavd listens on 127.0.0.1:9843 in
+the guest and sends each connection cut into frames. `backend/windows/folders.py` puts the connections back together and
+`backend/common/webdav.py` answers them, a WebDAV server with nothing but the shared folders. Every
+path is resolved, links and junctions included, and refused when it leaves its folder; the names Windows
+gives a meaning to (`CON`, `file:stream`) are not files. A file is written beside the one it
+replaces, which stays whole when the copy is cut. The same folders are refused as on Linux.
+
 ## Snapshots with the memory on Windows
 
 QEMU refuses them under the hypervisor of Windows (WHPX), for two reasons
@@ -483,6 +491,31 @@ A memory only goes back to a VM that has every device where it was. A VM whose d
 went while it ran therefore keeps, in its snapshot, the definition it was started with and the
 slot of what was added (`Machine.started`, `Machine.slots`). The files next to the disks (TPM,
 variables of Secure Boot) are copied while the VM is stopped.
+
+The suspension of a VM when KVM Studio closes is such a snapshot, under a name nobody can give
+(`.suspended`), kept in `Machine.suspended`. The next start loads it and deletes it before the VM
+goes on, since its disks change from there. Until then, whatever would write to these disks is refused.
+
+## Networks on Windows
+
+The switch of a network is a QEMU without a machine: a hub whose ports are the VMs, the user mode
+network (libslirp) and, when there is one, the process that reaches a card of the computer. Our QEMU adds
+two things to it, in `packaging/windows/qemu`:
+
+- `qemu-hub-vlans.patch`: a port of the hub takes a list of VLANs, with the rules of a bridge
+  of Linux. One VLAN goes without its tag, several go with it, none only passes what has no tag.
+- `slirp-dhcp.patch`: the DHCP server of libslirp reads a file (`KVMSTUDIO_DHCP`) at each
+  request: whether it answers, the end of the range, the gateway it announces and the reservations. A
+  change applies without touching the VMs.
+
+`backend/windows/router.py` is the gateway of a routed network, in a process of its own. It answers ARP for
+the gateway, passes the IPv4 packets on between the switch and the card of the default route, opened
+with Npcap, and finds the MAC addresses on both sides. It only passes packets whose source is in the subnet of the
+network, and it learns an address only from an answer to its own question. What is meant for this computer goes
+through the router of the local network, since a frame sent by Npcap never comes back to Windows.
+
+`backend/windows/drivers.py` downloads the installers of Npcap and UsbDk from their own sites, only opens
+them when their SHA-256 is the one written there, and leaves the rest to the person.
 
 ## Bridged networks on Windows
 
@@ -509,7 +542,8 @@ for the local half of a copy.
 - `transfer.py`: to a server, each disk is flattened to a temporary qcow2 in
   the library, uploaded and imported (`import-from`). From a server, `ssh.py`
   runs `qemu-nbd --read-only` there on a private socket forwarded by OpenSSH,
-  and `qemu-img convert` reads it. The export ends with the connection. The
+  and `qemu-img convert` reads it. The OpenSSH of Windows forwards no such socket: the disk is
+  then on a port of 127.0.0.1, which only opens to a TLS key made for that copy. The export ends with the connection. The
   password goes to ssh through `SSH_ASKPASS` and the environment of that
   process, never on a command line; the host key is checked against the one
   the user accepted, in a known_hosts file made for the occasion.

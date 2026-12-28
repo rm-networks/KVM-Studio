@@ -1,6 +1,6 @@
 # Limitations
 
-What KVM Studio 1.3.1 does not do, or only in part. The differences of the Windows
+What KVM Studio 1.3.2 does not do, or only in part. The differences of the Windows
 version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 
 ## Virtual machines
@@ -47,8 +47,9 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 
 ## Between the computer and its VMs
 
-- Shared folders exist on Linux only, need virtiofsd 1.13 or later, and are added while
-  the VM is off. A Windows guest takes WinFsp and shows only the first folder.
+- Shared folders are added while the VM is off. On Linux they need virtiofsd 1.13 or later, and
+  a Windows guest takes WinFsp and shows only the first folder. On Windows they need
+  spice-webdavd in the guest, and KVM Studio open; they are slower, and keep no link.
 - Files travel through the guest agent, slowly. It has to be installed. Links inside a
   fetched folder are left out.
 - A GNOME session on Wayland in a guest does not send its copied text to the computer:
@@ -59,12 +60,12 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 
 ## Networks
 
-- No bridged network over Wi-Fi: use NAT there. On Windows, bridged networks need Npcap.
+- No bridged network over Wi-Fi: use NAT there. On Windows, bridged and routed networks need Npcap.
 - A VM and its computer do not reach each other through a bridged network.
-- VLANs need Linux and libvirt 11.0 or later (Debian 13, Ubuntu 26.04 and Fedora have it,
+- On Linux, VLANs need libvirt 11.0 or later (Debian 13, Ubuntu 26.04 and Fedora have it,
   Ubuntu 24.04 has not). On a network with VLANs, a card can only send with its own address: no nested
   hypervisor with bridged VMs, no CARP. They are not available on bridged networks.
-- Routed networks need Linux, and a route on the router of the local network.
+- Routed networks need a route on the router of the local network.
 
 ## Labs, scripts and plugins
 

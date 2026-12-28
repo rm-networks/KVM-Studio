@@ -2126,6 +2126,10 @@
       "title": "Dhcp Reservations",
       "type": "boolean"
      },
+     "dhcp_settings": {
+      "title": "Dhcp Settings",
+      "type": "boolean"
+     },
      "easy_install": {
       "title": "Easy Install",
       "type": "boolean"
@@ -2181,6 +2185,7 @@
      "suspend",
      "snapshots_with_memory",
      "network_addressing",
+     "dhcp_settings",
      "bridged_network",
      "routed_network",
      "vlans",
@@ -10135,7 +10140,8 @@
        "sending",
        "receiving",
        "creating",
-       "copying"
+       "copying",
+       "installing"
       ],
       "title": "Phase",
       "type": "string"
@@ -35751,6 +35757,113 @@
      }
     },
     "summary": "Status",
+    "tags": [
+     "setup"
+    ]
+   }
+  },
+  "/api/setup/drivers/{name}": {
+   "post": {
+    "description": "Windows: download a free driver from its own site and open its installer.",
+    "operationId": "install_driver_api_setup_drivers__name__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "enum": [
+        "npcap",
+        "usbdk"
+       ],
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Install Driver",
     "tags": [
      "setup"
     ]
