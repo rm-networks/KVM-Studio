@@ -14,7 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from kvmstudio.app import create_app
-from kvmstudio.backend.types import DiskRef
+from kvmstudio.backend.types import DiskRef, ServedDisk
 from kvmstudio.config import Config
 from kvmstudio.errors import ApiException
 from kvmstudio.pve import client as pve_client
@@ -352,13 +352,13 @@ def served(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[tuple[str, .
     asked: list[tuple[str, ...]] = []
 
     @contextmanager
-    def volume(address: str, key: str, password: str, name: str, fmt: str) -> Iterator[Path]:
+    def volume(address: str, key: str, password: str, name: str, fmt: str) -> Iterator[ServedDisk]:
         asked.append((address, key, password, name, fmt))
         if "broken" in name:
             raise ApiException(502, "pve.ssh_failed", "gone")
         file = tmp_path / "served"
         file.write_bytes(b"remote disk")
-        yield file
+        yield ServedDisk(socket=file)
 
     def send(_a: str, _k: str, _p: str, volume: str, file: Path, on_sent: Any) -> None:
         sent[volume] = file.read_bytes()

@@ -7,6 +7,7 @@ import contextlib
 import os
 import shutil
 import signal
+import socket as socket_module
 import subprocess
 import sys
 import time
@@ -18,6 +19,8 @@ import pytest
 
 from kvmstudio.backend.common import storage as storage_module
 from kvmstudio.backend.common.storage import Storage
+from kvmstudio.backend.errors import BackendError
+from kvmstudio.backend.types import ServedDisk
 from kvmstudio.errors import ApiException
 from kvmstudio.pve import ssh, transfer
 from kvmstudio.services import patience, unfinished
@@ -134,16 +137,16 @@ def test_a_download_is_taken_up(
     pve.add(100, name="web", scsi0="local:100/a.qcow2,size=1G", scsi1="local:100/b.qcow2,size=1G")
     pve.tasks = [{"upid": "UPID:1", "type": "vzdump"}, {"upid": "UPID:0", "type": "qmstart"}]
     base = studio.connect()
-    copy, held = studio.backend.storage.copy_from_socket, []
+    copy, held = studio.backend.storage.copy_served, []
 
-    def cut(socket: Path, dest: Path, fmt: str, tell: Any, count: int, on_held: Any) -> None:
+    def cut(disk: ServedDisk, dest: Path, fmt: str, tell: Any, count: int, on_held: Any) -> None:
         held.append((dest.name, count))
         if len(held) == 2:
             on_held(5)
             raise ApiException(503, "pve.unreachable", "cut")
-        copy(socket, dest, fmt, tell, count, on_held)
+        copy(disk, dest, fmt, tell, count, on_held)
 
-    monkeypatch.setattr(studio.backend.storage, "copy_from_socket", cut)
+    monkeypatch.setattr(studio.backend.storage, "copy_served", cut)
     body = {"name": "Back", "accepted_key": ssh.key_fingerprint(SSH_KEY)}
     task = studio.finish(studio.http.post(f"{base}/vms/100/download", json=body))
     assert (task["state"], task["error_code"]) == ("failed", "pve.unreachable")
@@ -166,7 +169,7 @@ def test_a_copy_that_was_cut_is_given_up(
     def cut(*_a: Any) -> None:
         raise ApiException(503, "pve.unreachable", "cut")
 
-    monkeypatch.setattr(studio.backend.storage, "copy_from_socket", cut)
+    monkeypatch.setattr(studio.backend.storage, "copy_served", cut)
     body = {"name": "Back", "accepted_key": ssh.key_fingerprint(SSH_KEY)}
     studio.finish(studio.http.post(f"{base}/vms/100/download", json=body))
     assert (library / "Back").is_dir()
@@ -237,10 +240,10 @@ def test_a_disk_is_written_from_the_last_part_that_is_safe(
             raise ApiException(503, "pve.unreachable", "cut")
 
     with pytest.raises(ApiException):
-        Storage().copy_from_socket(socket, dest, fmt, stop, 0, held.append)
+        Storage().copy_served(ServedDisk(socket=socket), dest, fmt, stop, 0, held.append)
     assert held == [0, 2 * MIB, 4 * MIB]
     parts: list[float] = []
-    Storage().copy_from_socket(socket, dest, fmt, parts.append, held[-1], held.append)
+    Storage().copy_served(ServedDisk(socket=socket), dest, fmt, parts.append, held[-1], held.append)
     assert held[3:] == [6 * MIB, 8 * MIB, 9 * MIB]
     assert min(parts) >= 4 / 9
     same = subprocess.run(  # noqa: S603
@@ -251,8 +254,43 @@ def test_a_disk_is_written_from_the_last_part_that_is_safe(
     # A file that was damaged meanwhile is made again.
     dest.write_bytes(b"nothing")
     held.clear()
-    Storage().copy_from_socket(socket, dest, fmt, parts.append, 4 * MIB, held.append)
+    Storage().copy_served(ServedDisk(socket=socket), dest, fmt, parts.append, 4 * MIB, held.append)
     assert held[0] == 2 * MIB
+
+
+@pytest.mark.skipif(shutil.which("qemu-nbd") is None, reason="no qemu-nbd")
+def test_a_disk_on_a_port_is_only_read_with_its_key(tmp_path: Path) -> None:
+    """As on Windows, where ssh brings the disk to a port that any program reaches."""
+    raw, keys, others = tmp_path / "a.raw", tmp_path / "keys", tmp_path / "others"
+    raw.write_bytes(bytes(range(256)) * 4096)
+    for folder, key in ((keys, "11" * 32), (others, "22" * 32)):
+        folder.mkdir()
+        (folder / "keys.psk").write_text(f"kvmstudio:{key}\n")
+    port = ssh._free_port()
+    server = subprocess.Popen(  # noqa: S603
+        [QEMU_NBD, "--object", f"tls-creds-psk,id=key,endpoint=server,dir={keys}",
+         "--tls-creds", "key", "--read-only", "--persistent", "--bind=127.0.0.1",
+         f"--port={port}", "-f", "raw", str(raw)]
+    )  # fmt: skip
+    try:
+        for _ in range(200):
+            with contextlib.suppress(OSError), socket_module.create_connection(("127.0.0.1", port)):
+                break
+            time.sleep(0.02)
+        dest = tmp_path / "b.raw"
+        Storage().copy_served(
+            ServedDisk(port=port, keys=keys, key_name="kvmstudio"),
+            dest, "raw", lambda _part: None, 0, lambda _held: None,
+        )  # fmt: skip
+        assert dest.read_bytes() == raw.read_bytes()
+        with pytest.raises(BackendError):
+            Storage().copy_served(
+                ServedDisk(port=port, keys=others, key_name="kvmstudio"),
+                tmp_path / "c.raw", "raw", lambda _part: None, 0, lambda _held: None,
+            )  # fmt: skip
+    finally:
+        server.terminate()
+        server.wait(10)
 
 
 def _process(program: str, argument: str) -> int | None:

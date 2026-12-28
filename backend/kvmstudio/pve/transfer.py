@@ -112,8 +112,8 @@ def _reader(
         held: int,
         on_held: Callable[[int], None],
     ) -> None:
-        with ssh.remote_volume(address, key, client.secret, volume, fmt) as socket:
-            backend.storage.copy_from_socket(socket, dest, dest_fmt, tell, held, on_held)
+        with ssh.remote_volume(address, key, client.secret, volume, fmt) as served:
+            backend.storage.copy_served(served, dest, dest_fmt, tell, held, on_held)
 
     return copy
 
@@ -139,6 +139,7 @@ def _sender(
         client.is_token
         or client.username != "root@pam"
         or not backend.capabilities.remote_disk_copy
+        or not ssh.SENDS
     ):
         return through_the_api
     address = _address(client, node)

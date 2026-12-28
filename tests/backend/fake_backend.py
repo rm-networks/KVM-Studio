@@ -76,6 +76,7 @@ from kvmstudio.backend.types import (
     Reservation,
     ScanChoice,
     ScanOutcome,
+    ServedDisk,
     SharedFolder,
     Snapshot,
     UninstallChoices,
@@ -383,16 +384,16 @@ class FakeStorage:
         dest.write_bytes(Path(src).read_bytes())
         on_progress(1.0)
 
-    def copy_from_socket(
+    def copy_served(
         self,
-        socket: Path,
+        disk: ServedDisk,
         dest: Path,
         fmt: str,
         on_progress: Callable[[float], None],
         held: int,
         on_held: Callable[[int], None],
     ) -> None:
-        dest.write_bytes(socket.read_bytes())
+        dest.write_bytes(disk.socket.read_bytes() if disk.socket else b"")
         on_progress(1.0)
 
     def read_appliance(self, path: Path) -> Appliance:

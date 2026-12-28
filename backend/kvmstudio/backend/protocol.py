@@ -62,6 +62,7 @@ from .types import (
     Reservation,
     ScanChoice,
     ScanOutcome,
+    ServedDisk,
     SharedFolder,
     Snapshot,
     UninstallChoices,
@@ -221,16 +222,16 @@ class StorageFacet(Protocol):
     ) -> None:
         """convert(), telling how far it went (0 to 1); on_progress may raise to stop it."""
 
-    def copy_from_socket(
+    def copy_served(
         self,
-        socket: Path,
+        disk: ServedDisk,
         dest: Path,
         fmt: str,
         on_progress: Callable[[float], None],
         held: int,
         on_held: Callable[[int], None],
     ) -> None:
-        """The same, from a disk served on a local socket (NBD).
+        """The same, from a disk served to this computer (NBD).
 
         It goes on after the held bytes a copy that was cut left in dest;
         on_held hears how many are safely there.

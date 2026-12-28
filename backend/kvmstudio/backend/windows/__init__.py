@@ -52,6 +52,7 @@ CAPABILITIES = Capabilities(
     easy_install=True,
     serial_console=True,
     account_setup=True,
+    remote_disk_copy=True,
 )
 
 

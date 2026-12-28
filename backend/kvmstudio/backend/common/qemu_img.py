@@ -134,11 +134,21 @@ def _as(fmt: str | None) -> list[str]:
     return ["-f", fmt] if fmt else []
 
 
+def _with(objects: tuple[str, ...]) -> list[str]:
+    """What an image needs beside its name, such as the key of a served disk."""
+    return [arg for described in objects for arg in ("--object", described)]
+
+
 def image_info(
-    path: Path | str, fmt: str | None, timeout: float = TIMEOUT
+    path: Path | str,
+    fmt: str | None,
+    timeout: float = TIMEOUT,
+    *,
+    objects: tuple[str, ...] = (),
 ) -> dict[str, Any] | None:
     try:
-        info = json.loads(_run(["info", "--output=json", "-U", *_as(fmt), str(path)], timeout))
+        args = ["info", *_with(objects), "--output=json", "-U", *_as(fmt), str(path)]
+        info = json.loads(_run(args, timeout))
     except (QemuImgError, subprocess.SubprocessError, OSError, ValueError):
         return None
     return info if isinstance(info, dict) else None
@@ -190,6 +200,7 @@ def convert_progress(
     *,
     options: str | None = None,
     into: bool = False,
+    objects: tuple[str, ...] = (),
 ) -> None:
     """convert(), telling on_progress how far it went (0 to 1).
 
@@ -197,7 +208,7 @@ def convert_progress(
     exception goes on; the partial file is the caller's to remove.
     into: dest is there already, and holds nothing where src has nothing.
     """
-    args = [_qemu_img(), "convert", "-p", *_as(src_fmt)]
+    args = [_qemu_img(), "convert", *_with(objects), "-p", *_as(src_fmt)]
     args += ["-n", "--target-is-zero"] if into else ["-O", fmt]
     if options:
         args += ["-o", options]

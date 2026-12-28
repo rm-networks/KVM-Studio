@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from ..errors import BackendError, Failed
-from ..types import Appliance, ForeignDisk
+from ..types import Appliance, ForeignDisk, ServedDisk
 from . import appliance, foreign, qemu_img
 from .causes import known_cause
 
@@ -29,6 +29,22 @@ def _part_of(image: dict[str, Any], offset: int = 0, size: int | None = None) ->
     if size is not None:
         part["size"] = size
     return "json:" + json.dumps(part)
+
+
+def _served(disk: ServedDisk) -> tuple[dict[str, Any], tuple[str, ...]]:
+    """Such a disk as QEMU names it, and the object that holds its key."""
+    source: dict[str, Any] = {"driver": "nbd", "reconnect-delay": RECONNECT_S}
+    if disk.socket is not None:
+        return {**source, "server": {"type": "unix", "path": str(disk.socket)}}, ()
+    server = {"type": "inet", "host": "127.0.0.1", "port": str(disk.port)}
+    key = {
+        "qom-type": "tls-creds-psk",
+        "id": "key",
+        "endpoint": "client",
+        "username": disk.key_name,
+        "dir": str(disk.keys),
+    }
+    return {**source, "server": server, "tls-creds": "key"}, (json.dumps(key),)
 
 
 def _failure(exc: Exception) -> BackendError:
@@ -71,22 +87,18 @@ class Storage:
     ) -> None:
         self._copy(src, src_fmt, dest, fmt, on_progress)
 
-    def copy_from_socket(
+    def copy_served(
         self,
-        socket: Path,
+        disk: ServedDisk,
         dest: Path,
         fmt: str,
         on_progress: Callable[[float], None],
         held: int,
         on_held: Callable[[int], None],
     ) -> None:
-        served = {
-            "driver": "nbd",
-            "server": {"type": "unix", "path": str(socket)},
-            "reconnect-delay": RECONNECT_S,
-        }
+        served, secrets = _served(disk)
         made = {"driver": fmt, "file": {"driver": "file", "filename": str(dest)}}
-        info = qemu_img.image_info(_part_of(served), None)
+        info = qemu_img.image_info(_part_of(served), None, objects=secrets)
         size = int(info["virtual-size"]) if info else 0
         if not size:
             raise Failed("storage.failed", f"{dest.name}: the disk served cannot be read")
@@ -108,6 +120,7 @@ class Storage:
                     fmt,
                     tell,
                     into=True,
+                    objects=secrets,
                 )
                 held += count
                 _to_disk(dest)

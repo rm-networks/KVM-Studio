@@ -795,6 +795,20 @@ class UninstallReport:
     deleted_settings: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class ServedDisk:
+    """A disk served to this computer (NBD): on a local socket, or on a port of 127.0.0.1.
+
+    On a port, which any program reaches, both ends prove they hold the key of the
+    folder keys (a keys.psk file, as QEMU reads it).
+    """
+
+    socket: Path | None = None
+    port: int = 0
+    keys: Path | None = None
+    key_name: str = ""
+
+
 KeepReason = Literal["no_library", "outside_library", "iso", "shared", "backing", "not_a_file"]
 
 

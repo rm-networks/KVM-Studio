@@ -5,8 +5,13 @@ volume read only on a private socket (qemu-nbd), SSH carries that socket here,
 and qemu copies it, skipping what is empty. It takes root, like everything
 that reads a disk of the server.
 
+The ssh of Windows only carries network ports. There the disk comes through a port
+of this computer that any program can reach, so its two ends prove to each other
+that they hold a key made for this copy, and what goes through is encrypted.
+
 A disk sent through the API starts again when the connection breaks. Over SSH it
-is written straight to its storage, and goes on from what is there.
+is written straight to its storage, and goes on from what is there (not on
+Windows: see SENDS).
 """
 
 from __future__ import annotations
@@ -19,13 +24,16 @@ import os
 import secrets
 import shlex
 import shutil
+import socket
 import subprocess
+import sys
 import tempfile
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from ..backend.types import ServedDisk
 from ..errors import ApiException
 
 SSH_TIMEOUT = 15
@@ -33,7 +41,14 @@ RETRY_S = 1.0
 BLOCK = 1024 * 1024
 # What ssh ends with when the connection fails, and not the script.
 _SSH_FAILED = 255
+# A console program started by a window must not open a console on Windows.
+NO_WINDOW: int = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _PASSWORD = "KVMSTUDIO_SSH_PASSWORD"  # noqa: S105 - the name of a variable
+
+# The ssh of Windows takes about 2 MiB a second on its input: too slow for a disk.
+SENDS = sys.platform != "win32"
+# Who the server lets read a disk it serves with a key.
+_KEY_NAME = "kvmstudio"
 
 # Activates the volume (an LVM volume of a stopped VM may not be), prints its path.
 _VOLUME_PATH = (
@@ -56,6 +71,8 @@ def _tool(name: str) -> str:
 
 def host_key(address: str) -> str:
     """The ed25519 key the server shows now: "ssh-ed25519 AAAA..."."""
+    if sys.platform == "win32":
+        return _key_seen_by_ssh(address)
     try:
         out = subprocess.run(  # noqa: S603
             [_tool("ssh-keyscan"), "-T", str(SSH_TIMEOUT), "-t", "ed25519", "--", address],
@@ -73,6 +90,51 @@ def host_key(address: str) -> str:
     raise ApiException(503, "pve.ssh_unreachable", f"{address} does not answer on SSH")
 
 
+def _key_seen_by_ssh(address: str) -> str:
+    """The same, noted by ssh itself: the ssh-keyscan of Windows fails with recent servers."""
+    with tempfile.TemporaryDirectory(prefix="kvmstudio-") as work:
+        seen = Path(work) / "known_hosts"
+        options = {
+            "UserKnownHostsFile": _quoted(seen),
+            "GlobalKnownHostsFile": os.devnull,
+            "HashKnownHosts": "no",
+            "HostKeyAlgorithms": "ssh-ed25519",
+            "StrictHostKeyChecking": "accept-new",
+            # Nobody logs in: the key comes before that.
+            "PreferredAuthentications": "none",
+            "ConnectTimeout": SSH_TIMEOUT,
+        }
+        command = [*_ssh(options), "-l", "root", "--", address, "exit"]
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            subprocess.run(  # noqa: S603
+                command,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=SSH_TIMEOUT + 5,
+                check=False,
+                creationflags=NO_WINDOW,
+            )
+        lines = seen.read_text(encoding="ascii").splitlines() if seen.exists() else []
+    for line in lines:
+        parts = line.split()
+        if len(parts) == 3 and parts[1] == "ssh-ed25519":
+            return f"{parts[1]} {parts[2]}"
+    raise ApiException(503, "pve.ssh_unreachable", f"{address} does not answer on SSH")
+
+
+def _quoted(path: Path) -> str:
+    """A path in an option of ssh, which would cut it at its spaces."""
+    return f'"{path.as_posix()}"'
+
+
+def _ssh(options: dict[str, object]) -> list[str]:
+    command = [_tool("ssh"), "-F", "none", "-T"]
+    for option, value in options.items():
+        command += ["-o", f"{option}={value}"]
+    return command
+
+
 def key_fingerprint(key: str) -> str:
     """As ssh-keygen -l prints it."""
     try:
@@ -82,17 +144,42 @@ def key_fingerprint(key: str) -> str:
     return "SHA256:" + base64.b64encode(hashlib.sha256(blob).digest()).decode().rstrip("=")
 
 
-def _remote_script(folder: str, volume: str, fmt: str) -> str:
-    """Exports the volume until our end of the connection closes."""
+def _remote_script(folder: str, volume: str, fmt: str, *, keyed: bool = False) -> str:
+    """Exports the volume until our end of the connection closes.
+
+    keyed: only to who holds the key that is the first line of the input.
+    """
     d, v, f = shlex.quote(folder), shlex.quote(volume), shlex.quote(fmt)
+    take = f"read -r k; printf '{_KEY_NAME}:%s\\n' \"$k\" > {d}/keys.psk; " if keyed else ""
+    only = f"--object tls-creds-psk,id=key,endpoint=server,dir={d} --tls-creds key "
     return (
         f"umask 077; mkdir {d} || exit 1; "
         f"trap '[ -f {d}/pid ] && kill \"$(cat {d}/pid)\"; rm -rf {d}' EXIT; "
+        f"{take}"
         f"p=$(perl -MPVE::Storage -e {shlex.quote(_VOLUME_PATH)} {v}) || exit 1; "
-        f"qemu-nbd --read-only --persistent --fork --pid-file={d}/pid "
+        f"qemu-nbd {only if keyed else ''}--read-only --persistent --fork --pid-file={d}/pid "
         f'--socket={d}/nbd -f {f} "$p" || exit 1; '
         "echo ready; cat > /dev/null"
     )
+
+
+def _ask_pass(folder: Path) -> Path:
+    """The program ssh asks for the password, which it finds in its environment."""
+    if sys.platform == "win32":
+        program = folder / "askpass.cmd"
+        # !name! and not %name%: cmd would run what a password holds, such as &.
+        lines = [
+            "@echo off",
+            "chcp 65001 > nul",
+            "setlocal EnableDelayedExpansion",
+            f"echo(!{_PASSWORD}!",
+        ]
+        program.write_bytes("".join(f"{line}\r\n" for line in lines).encode("ascii"))
+        return program
+    program = folder / "askpass"
+    program.write_text(f"#!/bin/sh\nprintf '%s\\n' \"${_PASSWORD}\"\n", encoding="ascii")
+    program.chmod(0o700)
+    return program
 
 
 # Starts ssh with these options, for this script to run on the server.
@@ -106,12 +193,10 @@ def _login(address: str, key: str, password: str) -> Iterator[tuple[Path, _Start
     try:
         name = "kvmstudio-server"
         (work / "known_hosts").write_text(f"{name} {key}\n", encoding="ascii")
-        askpass = work / "askpass"
-        askpass.write_text(f"#!/bin/sh\nprintf '%s\\n' \"${_PASSWORD}\"\n", encoding="ascii")
-        askpass.chmod(0o700)
-        options = {
-            "UserKnownHostsFile": work / "known_hosts",
-            "GlobalKnownHostsFile": "/dev/null",
+        askpass = _ask_pass(work)
+        options: dict[str, object] = {
+            "UserKnownHostsFile": _quoted(work / "known_hosts"),
+            "GlobalKnownHostsFile": os.devnull,
             "HostKeyAlias": name,
             "HostKeyAlgorithms": "ssh-ed25519",
             "StrictHostKeyChecking": "yes",
@@ -125,9 +210,7 @@ def _login(address: str, key: str, password: str) -> Iterator[tuple[Path, _Start
             "ForwardAgent": "no",
             "ControlPath": "none",
         }
-        base = [_tool("ssh"), "-F", "none", "-T"]
-        for option, value in options.items():
-            base += ["-o", f"{option}={value}"]
+        base = _ssh(options)
         env = {
             **os.environ,
             "SSH_ASKPASS": str(askpass),
@@ -142,6 +225,7 @@ def _login(address: str, key: str, password: str) -> Iterator[tuple[Path, _Start
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 env=env,
+                creationflags=NO_WINDOW,
             )
 
         yield work, start
@@ -149,20 +233,46 @@ def _login(address: str, key: str, password: str) -> Iterator[tuple[Path, _Start
         shutil.rmtree(work, ignore_errors=True)
 
 
-@contextmanager
-def remote_volume(address: str, key: str, password: str, volume: str, fmt: str) -> Iterator[Path]:
-    """The local socket (NBD) serving volume, for as long as the block runs.
+def _free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
 
-    When the connection breaks it is made again behind the same socket, where
+
+def _served(work: Path) -> tuple[ServedDisk, str]:
+    """Where the disk will be read on this computer, and its key when it has one."""
+    if sys.platform != "win32":
+        return ServedDisk(socket=work / "nbd"), ""
+    key = secrets.token_hex(32)
+    keys = work / "keys"
+    keys.mkdir()
+    (keys / "keys.psk").write_bytes(f"{_KEY_NAME}:{key}\n".encode("ascii"))
+    return ServedDisk(port=_free_port(), keys=keys, key_name=_KEY_NAME), key
+
+
+@contextmanager
+def remote_volume(
+    address: str, key: str, password: str, volume: str, fmt: str
+) -> Iterator[ServedDisk]:
+    """volume, served on this computer (NBD) for as long as the block runs.
+
+    When the connection breaks it is made again behind the same place, where
     the one who reads (qemu) comes back by itself.
     """
     with _login(address, key, password) as (work, start):
-        local = work / "nbd"
+        served, secret = _served(work)
 
         def connect() -> subprocess.Popen[bytes]:
-            local.unlink(missing_ok=True)
+            if served.socket is not None:
+                served.socket.unlink(missing_ok=True)
+            here = served.socket or f"127.0.0.1:{served.port}"
             remote = f"/run/kvmstudio-{secrets.token_hex(8)}"
-            made = start(["-L", f"{local}:{remote}/nbd"], _remote_script(remote, volume, fmt))
+            script = _remote_script(remote, volume, fmt, keyed=bool(secret))
+            made = start(["-L", f"{here}:{remote}/nbd"], script)
+            if secret and made.stdin is not None:
+                with contextlib.suppress(OSError):  # what ssh says of it comes next
+                    made.stdin.write(f"{secret}\n".encode("ascii"))
+                    made.stdin.flush()
             _first_line(made, address)
             return made
 
@@ -179,7 +289,7 @@ def remote_volume(address: str, key: str, password: str, volume: str, fmt: str) 
         keeper = threading.Thread(target=keep, name="ssh-volume", daemon=True)
         keeper.start()
         try:
-            yield local
+            yield served
         finally:
             over.set()
             keeper.join()

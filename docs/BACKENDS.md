@@ -15,7 +15,7 @@ read-only facets, each grouping the operations of one area:
 | --- | --- |
 | `host` | `info`, `hardware`, `kvm`, `memory_used_by_vms` |
 | `vms` | `summaries`, `files`, `records`, `record`, `set_metadata`, `rebase_files`, `repoint_disks`, `adopt_copies`, `undefine`, `snapshot_count`, `firmware_variables`, `set_firmware_variables`, `set_template`, `linked_clones`, `first_start`, `press_enter`, `ended_by_itself`, `power`, `rename`, `running`, `stop_running` |
-| `storage` | `format_from_name`, `backing_files`, `image_info`, `rebase_unsafe`, `convert`, `copy_with_progress`, `copy_from_socket` |
+| `storage` | `format_from_name`, `backing_files`, `image_info`, `rebase_unsafe`, `convert`, `copy_with_progress`, `copy_served` |
 | `creation` | `create`, `prepare_clone`, `prepare_export` |
 | `hardware` | `get`, `set_cpu_memory`, `set_notes`, `add_nic`, `update_nic`, `new_mac`, `remove_nic`, `add_cdrom`, `remove_cdrom`, `set_media` |
 | `disks` | `size`, `expand`, `default_dir`, `add`, `remove` |
