@@ -9,7 +9,6 @@ from __future__ import annotations
 import contextlib
 import itertools
 import json
-import socket
 import threading
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -140,8 +139,7 @@ class Qmp:
     def close(self) -> None:
         """Leave the process running and forget it."""
         self._on_close = None
-        with contextlib.suppress(OSError):
-            self._sock.shutdown(socket.SHUT_RDWR)
+        local_socket.leave(self._sock)
         if threading.current_thread() is not self._reader:
             self._reader.join(timeout=5)
 

@@ -7,6 +7,7 @@ Python, which uses it as any other.
 
 from __future__ import annotations
 
+import contextlib
 import socket
 import sys
 from pathlib import Path
@@ -23,6 +24,20 @@ def connect(path: Path, timeout: float | None = None) -> socket.socket:
     sock = _connect(name)
     sock.settimeout(timeout)
     return sock
+
+
+def leave(sock: socket.socket) -> None:
+    """Close a connection that another thread reads, and wake that thread.
+
+    On Windows, shutdown does not wake it, and Python keeps the socket open as long as
+    a file made from it is: the socket itself must be closed.
+    """
+    with contextlib.suppress(OSError):
+        sock.shutdown(socket.SHUT_RDWR)
+    handle = sock.detach()
+    if handle != -1:
+        with contextlib.suppress(OSError):
+            socket.close(handle)
 
 
 if sys.platform == "win32":

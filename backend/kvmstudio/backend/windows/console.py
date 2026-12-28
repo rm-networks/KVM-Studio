@@ -41,9 +41,7 @@ class SocketSerial:
         if self._closed:
             return
         self._closed = True
-        with contextlib.suppress(OSError):
-            self._sock.shutdown(socket.SHUT_RDWR)
-        self._sock.close()
+        local_socket.leave(self._sock)
 
 
 class Console:

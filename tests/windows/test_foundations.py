@@ -11,8 +11,11 @@ from pathlib import Path
 
 import pytest
 
+from kvmstudio.backend.types import SharedFolder
 from kvmstudio.backend.windows import firmware, local_socket
+from kvmstudio.backend.windows.folders import Server
 from kvmstudio.backend.windows.qmp import Qmp, QmpClosed, QmpError
+from kvmstudio.backend.windows.store import Machine
 
 QEMU = shutil.which("qemu-system-x86_64")
 needs_qemu = pytest.mark.skipif(QEMU is None, reason="QEMU is not installed")
@@ -44,8 +47,42 @@ def test_qmp_runs_commands_and_reports_refusals(
     with pytest.raises(QmpError) as refused:
         qmp.execute("netdev_del", id="absent")
     assert "absent" in str(refused.value)
+    started = time.monotonic()
     qmp.close()
+    # Windows does not wake a thread that reads by itself: this took 5 s for every VM.
+    assert time.monotonic() - started < 2
     assert machine[0].poll() is None, "closing the channel leaves the process running"
+
+
+@needs_qemu
+def test_the_folders_are_served_again_when_the_guest_comes_back(tmp_path: Path) -> None:
+    path = tmp_path / "f"
+    proc = subprocess.Popen(  # noqa: S603
+        [str(QEMU), "-machine", "none", "-nodefaults", "-display", "none",
+         "-chardev", f"socket,id=folders,path={path},server=on,wait=off"],
+    )  # fmt: skip
+    vm = Machine("a", "a", 64, 1, "q35", folders=[SharedFolder("Work", str(tmp_path), False)])
+    server = Server()
+    try:
+        server.start(vm, path)
+        first = _connection(server, None)
+        server.again("a")
+        assert _connection(server, first) is not None
+    finally:
+        server.stop("a")
+        proc.kill()
+        proc.wait()
+
+
+def _connection(server: Server, former: object) -> object:
+    """The connection the folders are served on, once it is not the former one."""
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        now = server._open.get("a")
+        if now not in (None, former):
+            return now
+        time.sleep(0.02)
+    return None
 
 
 @needs_qemu

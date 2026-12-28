@@ -193,8 +193,7 @@ class Server:
         with self._lock:
             sock = self._open.get(uuid)
             if sock is not None:
-                with contextlib.suppress(OSError):
-                    sock.shutdown(socket.SHUT_RDWR)
+                local_socket.leave(sock)
 
     def stop(self, uuid: str) -> None:
         with self._lock:
