@@ -1,0 +1,205 @@
+--- a/net/hub.c
++++ b/net/hub.c
+@@ -17,6 +17,8 @@
+ #include "qapi/util.h"
+ #include "net/net.h"
+ #include "clients.h"
++#include "net/eth.h"
++#include "qemu/bswap.h"
+ #include "hub.h"
+ #include "qemu/iov.h"
+ #include "qemu/error-report.h"
+@@ -35,8 +37,16 @@
+     NetHub *hub;
+     int id;
+     bool listed;
++    /* Whether the port only takes the frames of its VLANs, and those. */
++    bool filtered;
++    int num_vlans;
++    uint16_t *vlans;
+ } NetHubPort;
+ 
++#define VLAN_AT   12  /* after the two addresses */
++#define VLAN_LEN  4
++#define VLAN_MASK 0xfff
++
+ struct NetHub {
+     int id;
+     QLIST_ENTRY(NetHub) next;
+@@ -46,11 +56,94 @@
+ 
+ static QLIST_HEAD(, NetHub) hubs = QLIST_HEAD_INITIALIZER(&hubs);
+ 
++static bool net_hub_port_has_vlan(const NetHubPort *port, uint16_t vlan)
++{
++    for (int i = 0; i < port->num_vlans; i++) {
++        if (port->vlans[i] == vlan) {
++            return true;
++        }
++    }
++    return false;
++}
++
++/* The VLAN of a frame that comes from this port (0: none), -1 to drop it. */
++static int net_hub_frame_vlan(const NetHubPort *port, bool tagged, uint16_t tag)
++{
++    if (port->num_vlans > 1) {
++        return tagged && net_hub_port_has_vlan(port, tag) ? tag : -1;
++    }
++    if (port->num_vlans == 1) {
++        return !tagged || tag == port->vlans[0] ? port->vlans[0] : -1;
++    }
++    return tagged ? -1 : 0;
++}
++
++/* From a port with VLANs (or without one, among them) to the others. */
++static void net_hub_receive_vlan(NetHub *hub, NetHubPort *source_port,
++                                 const uint8_t *buf, size_t len)
++{
++    g_autofree uint8_t *with = NULL;
++    g_autofree uint8_t *without = NULL;
++    size_t with_len, without_len;
++    NetHubPort *port;
++    uint16_t tag = 0;
++    bool has_tag;
++    int vlan;
++
++    if (len < VLAN_AT + 2) {
++        return;
++    }
++    has_tag = len >= VLAN_AT + VLAN_LEN + 2 &&
++              lduw_be_p(buf + VLAN_AT) == ETH_P_VLAN;
++    if (has_tag) {
++        tag = lduw_be_p(buf + VLAN_AT + 2) & VLAN_MASK;
++    }
++    /* A tag of VLAN 0 only carries a priority. */
++    vlan = net_hub_frame_vlan(source_port, tag != 0, tag);
++    if (vlan < 0) {
++        return;
++    }
++
++    without_len = has_tag ? len - VLAN_LEN : len;
++    without = g_malloc(without_len);
++    memcpy(without, buf, VLAN_AT);
++    memcpy(without + VLAN_AT, buf + len - (without_len - VLAN_AT),
++           without_len - VLAN_AT);
++
++    with_len = without_len + VLAN_LEN;
++    with = g_malloc(with_len);
++    memcpy(with, buf, VLAN_AT);
++    stw_be_p(with + VLAN_AT, ETH_P_VLAN);
++    stw_be_p(with + VLAN_AT + 2, vlan);
++    memcpy(with + VLAN_AT + VLAN_LEN, without + VLAN_AT,
++           without_len - VLAN_AT);
++
++    QLIST_FOREACH(port, &hub->ports, next) {
++        if (port == source_port) {
++            continue;
++        }
++        if (!port->filtered) {
++            qemu_send_packet(&port->nc, buf, len);
++        } else if (port->num_vlans > 1) {
++            if (vlan && net_hub_port_has_vlan(port, vlan)) {
++                qemu_send_packet(&port->nc, with, with_len);
++            }
++        } else if (vlan == (port->num_vlans ? port->vlans[0] : 0)) {
++            qemu_send_packet(&port->nc, without, without_len);
++        }
++    }
++}
++
+ static ssize_t net_hub_receive(NetHub *hub, NetHubPort *source_port,
+                                const uint8_t *buf, size_t len)
+ {
+     NetHubPort *port;
+ 
++    if (source_port->filtered) {
++        net_hub_receive_vlan(hub, source_port, buf, len);
++        return len;
++    }
++
+     QLIST_FOREACH(port, &hub->ports, next) {
+         if (port == source_port) {
+             continue;
+@@ -67,6 +160,14 @@
+     NetHubPort *port;
+     ssize_t len = iov_size(iov, iovcnt);
+ 
++    if (source_port->filtered) {
++        g_autofree uint8_t *buf = g_malloc(len);
++
++        iov_to_buf(iov, iovcnt, 0, buf, len);
++        net_hub_receive_vlan(hub, source_port, buf, len);
++        return len;
++    }
++
+     QLIST_FOREACH(port, &hub->ports, next) {
+         if (port == source_port) {
+             continue;
+@@ -134,6 +235,9 @@
+         QLIST_REMOVE(port, next);
+         port->listed = false;
+     }
++    g_free(port->vlans);
++    port->vlans = NULL;
++    port->num_vlans = 0;
+ }
+ 
+ static NetClientInfo net_hub_port_info = {
+@@ -255,6 +359,7 @@
+ {
+     const NetdevHubPortOptions *hubport;
+     NetClientState *hubpeer = NULL;
++    NetClientState *nc;
+ 
+     assert(netdev->type == NET_CLIENT_DRIVER_HUBPORT);
+     assert(!peer);
+@@ -268,7 +373,24 @@
+         }
+     }
+ 
+-    net_hub_add_port(hubport->hubid, name, hubpeer);
++    for (uint16List *v = hubport->vlans; v; v = v->next) {
++        if (v->value < 1 || v->value > 4094) {
++            error_setg(errp, "a VLAN is a number from 1 to 4094");
++            return -1;
++        }
++    }
++
++    nc = net_hub_add_port(hubport->hubid, name, hubpeer);
++
++    if (hubport->has_vlans) {
++        NetHubPort *port = DO_UPCAST(NetHubPort, nc, nc);
++
++        port->filtered = true;
++        for (uint16List *v = hubport->vlans; v; v = v->next) {
++            port->vlans = g_renew(uint16_t, port->vlans, port->num_vlans + 1);
++            port->vlans[port->num_vlans++] = v->value;
++        }
++    }
+ 
+     return 0;
+ }
+--- a/qapi/net.json
++++ b/qapi/net.json
+@@ -604,12 +604,19 @@
+ # @netdev: used to connect hub to a netdev instead of a device
+ #     (since 2.12)
+ #
++# @vlans: the 802.1Q VLANs of the port.  One: its frames have no tag
++#     and belong to that VLAN.  Several: its frames carry the tag of
++#     one of them.  An empty list: its frames have no tag and only
++#     reach the ports without a VLAN.  Absent: the port takes every
++#     frame as it is.  (since 11.2)
++#
+ # Since: 1.2
+ ##
+ { 'struct': 'NetdevHubPortOptions',
+   'data': {
+     'hubid':     'int32',
+-    '*netdev':    'str' } }
++    '*netdev':    'str',
++    '*vlans':     ['uint16'] } }
+ 
+ ##
+ # @NetdevNetmapOptions:

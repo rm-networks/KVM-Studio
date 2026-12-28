@@ -774,6 +774,9 @@ export const api = {
   setup: () => request<SetupStatus>("GET", "/api/setup"),
   joinLibvirtGroup: () =>
     request<{ libvirt_group: GroupState }>("POST", "/api/setup/libvirt-group"),
+  /** Windows: a free driver, from its own site. */
+  installDriver: (name: "npcap" | "usbdk") =>
+    request<TaskInfo>("POST", `/api/setup/drivers/${name}`),
   createDefaultNetworks: () => request<string[]>("POST", "/api/setup/networks"),
   updateState: () => request<UpdateState>("GET", "/api/updates"),
   tutorials: () => request<Tutorials>("GET", "/api/tutorials"),

@@ -34,9 +34,13 @@
   },
   "networks": {
     "hostOnlyLabel": "Host-only (private network between the VMs, cut off from the host and the Internet)",
-    "gatewayNat": "The first address of the network is the gateway and the DNS server of the VMs.",
+    "gatewayNat": "The address of this computer on the network is the gateway and the DNS server of the VMs.",
     "hostIpNat": "The gateway is also the DNS server of the VMs. It gives them access to this computer: a service listening on 127.0.0.1 here answers them at the gateway's address.",
-    "forwardHint": "Connections to the host address and port go to the VM address and port. 127.0.0.1 only reaches the host itself; 0.0.0.0 every address of the host, once Windows lets QEMU through its firewall."
+    "forwardHint": "Connections to the host address and port go to the VM address and port. 127.0.0.1 only reaches the host itself; 0.0.0.0 every address of the host, once Windows lets QEMU through its firewall.",
+    "gatewayNone": "No gateway",
+    "gatewayHost": "The address of this computer",
+    "routedHint": "This computer passes the traffic on without changing addresses. Your router needs a route to this subnet through this computer. Needs Npcap.",
+    "vlansHint": "Each adapter can then be put in a VLAN, or carry several."
   },
   "snapshots": {
     "takeRunning": "The VM is running: it stands still while its disks and its memory are saved, then goes on.",
@@ -105,5 +109,12 @@
     "repair": "Turn On",
     "repairing": "Turning on…",
     "repairHint": "Turns on the hypervisor of Windows, after the approval of an administrator. The computer then has to restart."
+  },
+  "folders": {
+    "intro": "The virtual machine reads and writes in this folder of the computer, without going through the network, while {{app}} is open.",
+    "mount": "In the virtual machine (Linux), install the spice-webdavd package, then open this address in the file manager:",
+    "mountCommand": "dav://localhost:9843/{{name}}",
+    "windows": "On Windows, install spice-webdavd, from spice-space.org: the shared folders show up as a network drive. Windows only copies files under 50 MB from there, until this is typed in a command prompt opened as administrator and the virtual machine restarted:",
+    "windowsCommand": "reg add HKLM\\SYSTEM\\CurrentControlSet\\Services\\WebClient\\Parameters /v FileSizeLimitInBytes /t REG_DWORD /d 0xffffffff /f"
   }
 }

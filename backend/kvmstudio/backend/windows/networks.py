@@ -4,15 +4,17 @@ network that a running VM uses (see switch.py).
 A switch starts with the first card plugged into it and ends with the last
 one: a network without a running VM costs nothing.
 
-QEMU's user mode network decides some settings: its DHCP server gives 16
-addresses, a NAT network always has it, and a host-only network announces no
-gateway. The host has no address of its own on these networks.
+QEMU's user mode network gives the addresses, the names and the NAT. It reads the
+settings of its DHCP server in a file, at each request: the range, the gateway it
+announces and the reservations change without a restart. The host has no address of
+its own on these networks.
 """
 
 from __future__ import annotations
 
 import contextlib
 import ipaddress
+import itertools
 import json
 import logging
 import socket
@@ -28,6 +30,7 @@ from ..common.network_rules import (
     RESERVED_NUMBERS,
     bridged_default,
     check_card,
+    check_reservations,
     check_spec,
     fit_range,
 )
@@ -40,6 +43,7 @@ from ..types import (
     DefaultNetwork,
     DhcpRange,
     EditableKind,
+    GatewayMode,
     HostCard,
     NetworkInfo,
     NetworkSpec,
@@ -48,7 +52,7 @@ from ..types import (
     default_dhcp,
     default_gateway,
 )
-from . import wire
+from . import router, wire
 from .qmp import QmpBusy
 from .store import Card, Machine, Store, write_json
 from .switch import Forward, Joined, Switch, Uplink
@@ -56,7 +60,8 @@ from .system import Adapter
 
 log = logging.getLogger(__name__)
 
-DHCP_LEASES = 16
+# What the table of slirp holds (slirp-dhcp.patch).
+DHCP_LEASES = 256
 MAX_FORWARDS = 256
 MAX_DESCRIPTION = 200
 
@@ -77,33 +82,63 @@ class Network:
     forwards: list[dict[str, Any]] = field(default_factory=list)
     # Bridged only: the card of the computer it joins (Adapter.id).
     card: str | None = None
+    vlans: bool = False
+    gateway: GatewayMode | None = None
+    gateway_ip: str | None = None
+    reservations: list[dict[str, str]] = field(default_factory=list)
 
     @property
     def bridge(self) -> str:
         return f"{BRIDGE_PREFIX}{self.number}"
 
+    def own_addresses(self) -> list[ipaddress.IPv4Address]:
+        """Those of the DNS server and, on a routed network, of slirp itself."""
+        if self.subnet is None or self.host_ip is None:
+            return []
+        host = ipaddress.IPv4Address(self.host_ip)
+        start, end = (ipaddress.IPv4Address(a) for a in self.dhcp or (host, host))
+        free = (
+            a
+            for a in ipaddress.IPv4Network(self.subnet).hosts()
+            if a != host and not start <= a <= end
+        )
+        return list(itertools.islice(free, 2 if self.kind == "routed" else 1))
+
     def uplink(self) -> Uplink | None:
         """What QEMU needs to serve addresses; None for a bare switch."""
-        if self.subnet is None or self.host_ip is None or self.dhcp is None:
+        if self.subnet is None or self.host_ip is None:
             return None
         subnet = ipaddress.IPv4Network(self.subnet)
         host = ipaddress.IPv4Address(self.host_ip)
-        start, end = (ipaddress.IPv4Address(a) for a in self.dhcp)
-        # The DNS server needs an address of its own, that no VM will be given.
-        dns = next(a for a in subnet.hosts() if a != host and not start <= a <= end)
-        return Uplink(subnet, host, dns, start, isolated=self.kind == "host_only")
+        own = self.own_addresses()
+        # Without a server slirp still wants a first address: any other than its own.
+        first = next(a for a in reversed([*itertools.islice(subnet.hosts(), 4)])
+                     if a not in (host, *own))  # fmt: skip
+        start = ipaddress.IPv4Address(self.dhcp[0]) if self.dhcp else first
+        if self.kind == "routed":
+            gateway = ipaddress.IPv4Interface(f"{host}/{subnet.prefixlen}")
+            mac = router.gateway_mac(self.uuid)
+            return Uplink(subnet, own[1], own[0], start, False, gateway, mac)
+        return Uplink(subnet, host, own[0], start, isolated=self.kind == "host_only")
+
+    def dhcp_settings(self) -> str:
+        """What slirp reads (see slirp-dhcp.patch)."""
+        if self.dhcp is None:
+            return "off\n"
+        mode = self.gateway or default_gateway(self.kind)
+        gateway = {"host": self.host_ip, "custom": self.gateway_ip}.get(mode) or "none"
+        lines = [f"end {self.dhcp[1]}", f"gateway {gateway}"]
+        lines += [f"host {r['mac']} {r['ip']} {r['name']}".rstrip() for r in self.reservations]
+        return "".join(f"{line}\n" for line in lines)
 
 
 def fitted(spec: NetworkSpec) -> NetworkSpec:
     """The settings as this backend can keep them, checked."""
-    if spec.kind == "routed" or spec.vlans:
-        raise Unsupported("net.not_here", "Routed networks and VLANs are not available here")
-    if spec.kind == "nat" and spec.dhcp is None:
-        raise Unsupported("net.nat_needs_dhcp", "A NAT network always has DHCP here")
-    if spec.gateway not in (None, default_gateway(spec.kind)):
-        raise Unsupported("net.gateway_fixed", "The announced gateway cannot be changed here")
-    # An address without a DHCP server would be nobody's.
-    served = spec.dhcp is not None
+    if spec.kind == "routed":
+        wire.available()
+    vlans = spec.vlans
+    # On a host-only network, an address without a DHCP server would be nobody's.
+    served = spec.dhcp is not None or spec.kind != "host_only"
     spec = fit_range(
         NetworkSpec(
             spec.kind,
@@ -111,17 +146,21 @@ def fitted(spec: NetworkSpec) -> NetworkSpec:
             served,
             spec.dhcp,
             spec.host_ip if served else None,
+            spec.gateway if served else None,
+            spec.gateway_ip if served else None,
         )
     )
     check_spec(spec)
+    spec = replace(spec, vlans=vlans)
     if spec.dhcp is None or spec.subnet is None:
         return spec
     start = ipaddress.IPv4Address(spec.dhcp.start)
     end = min(ipaddress.IPv4Address(spec.dhcp.end), start + (DHCP_LEASES - 1))
-    host = spec.host_address()
-    if all(a == host or start <= a <= end for a in spec.subnet.hosts()):
-        raise Invalid("net.bad_dhcp", "Leave one address outside the DHCP range, for DNS")
-    return NetworkSpec(spec.kind, spec.subnet, True, DhcpRange(str(start), str(end)), str(host))
+    host, needed = spec.host_address(), 2 if spec.kind == "routed" else 1
+    free = (a for a in spec.subnet.hosts() if a != host and not start <= a <= end)
+    if len(list(itertools.islice(free, needed))) < needed:
+        raise Invalid("net.bad_dhcp", "Leave an address outside the DHCP range, for DNS")
+    return replace(spec, dhcp=DhcpRange(str(start), str(end)), host_ip=str(host))
 
 
 class Networks:
@@ -269,8 +308,14 @@ class Networks:
         with self._edit(name) as network:
             _editable(network)
             self._check_overlap(spec, name)
-            before = network.uplink()
+            before, tagged = network.uplink(), network.vlans
             _apply(network, spec)
+            if network.reservations:
+                try:
+                    _check_reserved(network, network.reservations)
+                except Invalid:
+                    # They are of the former subnet, or of a server that is gone.
+                    network.reservations = []
             # A rule leads to an address of the former subnet: it leads nowhere now.
             if spec.kind != "nat" or spec.subnet is None:
                 network.forwards = []
@@ -279,9 +324,15 @@ class Networks:
                     f for f in network.forwards if ipaddress.IPv4Address(f["vm_ip"]) in spec.subnet
                 ]
             switch = self._switches.get(name)
-            if switch is not None and network.uplink() != before:
-                switch.set_uplink(network.uplink())
+            if switch is None:
+                return
+            self._write_dhcp(network)
+            if (network.uplink(), network.vlans) != (before, tagged):
+                switch.set_uplink(network.uplink(), filtered=network.vlans)
                 self._open_ports(switch, network)
+            if network.vlans != tagged:
+                for card in self._running_cards(name):
+                    switch.set_vlans(card.mac, _tags(network, card))
 
     def host_cards(self) -> list[HostCard]:
         wire.available()
@@ -296,7 +347,7 @@ class Networks:
             raise Invalid("net.bad_name", f"invalid network name: {name}")
         check_card(card, self.host_cards())
         adapter = next(a for a in self._adapters() if a.name == card)
-        wire.check(_device(adapter.id), adapter.mac)
+        wire.check(wire.device_name(adapter.id), adapter.mac)
         with self._lock:
             networks = self._load()
             network = next((n for n in networks if n.name == name), None)
@@ -316,8 +367,8 @@ class Networks:
         adapter = next((a for a in self._adapters() if a.id == network.card), None)
         if adapter is None:
             raise Conflict("net.no_card", f"{network.name}: the network card is not there")
-        wire.check(_device(adapter.id), adapter.mac)
-        return Joined(_device(adapter.id), adapter.mac)
+        wire.check(wire.device_name(adapter.id), adapter.mac)
+        return Joined(wire.device_name(adapter.id), adapter.mac)
 
     def rename(self, name: str, new_name: str) -> None:
         if not NAME_RE.match(new_name):
@@ -364,11 +415,40 @@ class Networks:
             self._save(networks)
 
     def reservations(self, name: str) -> list[Reservation]:
-        _named(self._load(), name)
-        return []
+        found = [Reservation(**r) for r in _named(self._load(), name).reservations]
+        return sorted(found, key=lambda r: ipaddress.IPv4Address(r.ip))
 
     def set_reservations(self, name: str, wanted: list[Reservation]) -> None:
-        raise Unsupported("net.no_reservations", "QEMU's own DHCP server keeps no address")
+        with self._edit(name) as network:
+            _editable(network)
+            rows = [{**asdict(r), "mac": r.mac.lower()} for r in wanted]
+            _check_reserved(network, rows)
+            network.reservations = rows
+            if name in self._switches:
+                self._write_dhcp(network)
+
+    def _dhcp_file(self, network: Network) -> Path:
+        return self._control(network).with_suffix(".dhcp")
+
+    def _write_dhcp(self, network: Network) -> None:
+        """Whole or not at all: slirp may read it at this moment."""
+        path = self._dhcp_file(network)
+        partial = path.with_suffix(".tmp")
+        partial.write_text(network.dhcp_settings(), encoding="ascii", newline="\n")
+        partial.replace(path)
+
+    def has_vlans(self, name: str) -> bool:
+        return _named(self._load(), name).vlans
+
+    def _running_cards(self, name: str) -> list[Card]:
+        return [c for m in self._running() for c in m.nics if c.network == name]
+
+    def change_vlans(self, card: Card) -> None:
+        """Those of a card of a running VM, which stays plugged."""
+        with self._lock:
+            switch = self._switches.get(card.network)
+            if switch is not None:
+                switch.set_vlans(card.mac, _tags(_named(self._load(), card.network), card))
 
     def create_default(self, name: str) -> None:
         kind, number = DEFAULTS[name]
@@ -470,7 +550,7 @@ class Networks:
             network = _named(self._load(), card.network)
             if not network.active:
                 raise Conflict("libvirt.invalid_state", f"network {network.name} is not active")
-            self._switch(network).plug(card.mac)
+            self._switch(network).plug(card.mac, _tags(network, card))
             self._plugged[card.mac] = network.name
 
     def unplug(self, card: Card) -> None:
@@ -502,13 +582,22 @@ class Networks:
         if left is not None:
             left.stop()
         uplink = self._uplink(network)
-        switch = Switch.start(self._program, control, control.with_suffix(".log"), uplink)
+        self._write_dhcp(network)
+        switch = Switch.start(
+            self._program,
+            control,
+            control.with_suffix(".log"),
+            uplink,
+            filtered=network.vlans,
+            dhcp=self._dhcp_file(network),
+        )
         self._switches[network.name] = switch
         self._open_ports(switch, network)
         # A switch that crashed: the VMs come back to the new one by themselves.
+        cards = {c.mac: c for c in self._running_cards(network.name)}
         for mac, name in self._plugged.items():
             if name == network.name:
-                switch.plug(mac)
+                switch.plug(mac, _tags(network, cards.get(mac)))
         return switch
 
     def find_running(self) -> None:
@@ -564,9 +653,19 @@ def _editable(network: Network) -> None:
         raise Conflict("net.not_editable", f"{network.name} is not a host-only or NAT network")
 
 
-def _device(adapter: str) -> str:
-    """The name Npcap gives to a card."""
-    return rf"\Device\NPF_{adapter}"
+def _tags(network: Network, card: Card | None) -> tuple[int, ...] | None:
+    """The VLANs of a card on this network; None when it has none at all."""
+    return tuple(card.vlans if card is not None else ()) if network.vlans else None
+
+
+def _check_reserved(network: Network, rows: list[dict[str, str]]) -> None:
+    if network.dhcp is None:
+        raise Invalid("net.no_dhcp", "This network has no DHCP server")
+    check_reservations([Reservation(**r) for r in rows], network.subnet, network.host_ip)
+    own = {str(a) for a in network.own_addresses()}
+    for row in rows:
+        if row["ip"] in own:
+            raise Invalid("net.bad_reservation", f"{row['ip']} is the one of the DNS server")
 
 
 def _apply(network: Network, spec: NetworkSpec) -> None:
@@ -574,6 +673,8 @@ def _apply(network: Network, spec: NetworkSpec) -> None:
     network.subnet = str(spec.subnet) if spec.subnet else None
     network.host_ip = spec.host_ip
     network.dhcp = (spec.dhcp.start, spec.dhcp.end) if spec.dhcp else None
+    network.vlans = spec.vlans
+    network.gateway, network.gateway_ip = spec.gateway, spec.gateway_ip
 
 
 def _info(network: Network, users: tuple[str, ...]) -> NetworkInfo:
@@ -581,7 +682,7 @@ def _info(network: Network, users: tuple[str, ...]) -> NetworkInfo:
         name=network.name,
         uuid=network.uuid,
         kind=network.kind,
-        forward_mode={"nat": "nat", "bridged": "bridge"}.get(network.kind),
+        forward_mode={"nat": "nat", "routed": "route", "bridged": "bridge"}.get(network.kind),
         bridge=network.bridge if network.kind != "bridged" else None,
         active=network.active,
         autostart=network.autostart,
@@ -590,7 +691,9 @@ def _info(network: Network, users: tuple[str, ...]) -> NetworkInfo:
         host_ip=network.host_ip,
         dhcp=DhcpRange(*network.dhcp) if network.dhcp else None,
         used_by=users,
-        gateway=default_gateway(network.kind),
+        gateway=network.gateway or default_gateway(network.kind),
+        gateway_ip=network.gateway_ip,
+        vlans=network.vlans,
     )
 
 

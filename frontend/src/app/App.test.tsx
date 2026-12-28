@@ -16,6 +16,7 @@ const info = {
     suspend: true,
     snapshots_with_memory: true,
     network_addressing: true,
+    dhcp_settings: true,
     bridged_network: true,
     easy_install: true,
     dhcp_reservations: true,

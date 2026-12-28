@@ -22,6 +22,7 @@ from ..types import DirectBoot, DomainState, PowerAction
 from . import command, kept_state, live_copy, process
 from .agent import AgentError, ask
 from .command import Engine, Sockets
+from .folders import Server
 from .qmp import Qmp, QmpBusy, QmpClosed, QmpError, QmpLate
 from .store import Card, Machine, Store, from_json, to_json, write_json
 
@@ -75,6 +76,7 @@ class Runtime:
         self._program = program
         self._engine = engine
         self._wiring = wiring
+        self._folders = Server()
         self._live: dict[str, Live] = {}
         self._ended: dict[str, threading.Event] = {}
         # Powered off from here, not by their system.
@@ -100,6 +102,10 @@ class Runtime:
         """From the reading thread of the VM: nothing here may wait for QEMU."""
         live = self._live.get(uuid)
         if live is None:
+            return
+        if name == "VSERPORT_CHANGE":
+            if data.get("id") == "folders" and not data.get("open"):
+                self._folders.again(uuid)
             return
         if name == "RESET":
             if data.get("guest"):
@@ -135,6 +141,7 @@ class Runtime:
             live = self._live.pop(uuid, None)
             ended = self._ended.pop(uuid, None)
             self._started_file(uuid).unlink(missing_ok=True)
+        self._folders.stop(uuid)
         if live is not None:
             for card in live.machine.nics:
                 with contextlib.suppress(BackendError):
@@ -189,6 +196,7 @@ class Runtime:
                     continue
                 self._live[uuid] = Live(qmp, machine, _STATES.get(status, "unknown"))
                 self._ended[uuid] = threading.Event()
+                self._folders.start(machine, self.sockets(uuid).folders)
                 found.append(uuid)
         # QEMU answers to one program at a time: nobody else is making these copies.
         for uuid in found:
@@ -276,7 +284,7 @@ class Runtime:
                 for card in machine.nics:
                     self._wiring.plug(card)
                     plugged.append(card)
-                for path in (sockets.display, sockets.serial, sockets.agent):
+                for path in (sockets.display, sockets.serial, sockets.agent, sockets.folders):
                     path.unlink(missing_ok=True)
                 # Paused until it is known here: no event of its start is lost.
                 args = [self._program, *command.build(machine, engine, sockets), "-S"]
@@ -287,6 +295,7 @@ class Runtime:
                 self._stopped.discard(uuid)
                 self._ended[uuid] = threading.Event()
                 self.save_live(self._live[uuid])
+                self._folders.start(machine, sockets.folders)
                 for card in machine.nics:
                     if not card.connected:
                         self.execute(uuid, "set_link", name=command.card_id(card.mac), up=False)
@@ -348,6 +357,7 @@ class Runtime:
             self._live.clear()
             self._ended.clear()
         for live in lives:
+            self._folders.stop(live.machine.uuid)
             live.qmp.close()
 
 

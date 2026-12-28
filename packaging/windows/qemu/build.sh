@@ -13,7 +13,9 @@
 # saved with its memory: QEMU refuses, because it does not keep all of its state.
 # qemu-usb-usbdk.patch takes the USB devices of the host through UsbDk, a driver that
 # lends any of them without replacing its own. qemu-slirp-hub.patch keeps the gateway of a
-# network out of what its VMs say to one another.
+# network out of what its VMs say to one another. qemu-hub-vlans.patch gives VLANs to the
+# ports of the switch that joins the VMs. slirp-dhcp.patch takes the reservations, the
+# range and the gateway of the DHCP server from a file.
 #
 # The sources are checked against the hashes below: those of the tar files, as
 # the forges do not always compress them the same way. Needs the packages of
@@ -60,6 +62,7 @@ fetch "https://download.qemu.org/qemu-$QEMU.tar.xz" $QEMU_SHA256 qemu
 
 # The user mode network of the NAT and host-only networks.
 cd "$work/slirp"
+[ -d build ] || patch -p1 < "$here/slirp-dhcp.patch"
 [ -d build ] || meson setup build --cross-file /usr/share/mingw/toolchain-mingw64.meson \
     --prefix "$root" --libdir lib --buildtype release -Ddefault_library=static
 ninja -C build install
@@ -89,6 +92,7 @@ if [ ! -d build ]; then
     patch -p1 < "$here/qemu-whpx-snapshot.patch"
     patch -p1 < "$here/qemu-usb-usbdk.patch"
     patch -p1 < "$here/qemu-slirp-hub.patch"
+    patch -p1 < "$here/qemu-hub-vlans.patch"
     mkdir build
 fi
 cd build

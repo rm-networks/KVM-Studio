@@ -19,12 +19,15 @@ from pathlib import Path
 from typing import Any
 
 from ..errors import Conflict, Failed
-from . import process, wire
+from . import process, router, wire
 from .command import Sockets
 from .qmp import Qmp, QmpClosed, QmpError
 
 HUB = 1
 UPLINK = "uplink"
+ROUTER = "router"
+# Where slirp reads the settings of its DHCP server (slirp-dhcp.patch).
+DHCP_FILE = "KVMSTUDIO_DHCP"
 LISTEN_S = 10.0
 LISTEN_POLL_S = 0.005
 
@@ -54,6 +57,9 @@ class Uplink:
     dhcp_start: ipaddress.IPv4Address
     # A host-only network: the VMs reach neither the host nor anything beyond.
     isolated: bool
+    # A routed network: the address of the VMs' gateway, and its card.
+    router: ipaddress.IPv4Interface | None = None
+    router_mac: bytes = b""
 
     def netdev(self) -> dict[str, Any]:
         return {
@@ -77,10 +83,11 @@ class Joined:
 
 
 class Switch:
-    def __init__(self, qmp: Qmp, sockets: Path) -> None:
+    def __init__(self, qmp: Qmp, control: Path) -> None:
         self._qmp = qmp
         self._wire: subprocess.Popen[bytes] | None = None
-        self._sockets = sockets
+        self._control = control
+        self._sockets = control.parent
 
     @classmethod
     def start(
@@ -90,16 +97,22 @@ class Switch:
         log: Path,
         uplink: Uplink | Joined | None,
         on_close: Callable[[], None] | None = None,
+        *,
+        filtered: bool = False,
+        dhcp: Path | None = None,
     ) -> Switch:
+        """filtered: its cards may have VLANs. dhcp: the settings of its DHCP server."""
         args = [program, "-machine", "none", "-nodefaults", "-no-user-config", "-display", "none"]
         args += ["-chardev", f"socket,id=control,path={str(control).replace(',', ',,')},"
                  "server=on,wait=off", "-mon", "chardev=control,mode=control"]  # fmt: skip
-        switch = cls(process.launch(args, control, log, on_close=on_close), control.parent)
+        settings = {DHCP_FILE: str(dhcp)} if dhcp is not None else None
+        qmp = process.launch(args, control, log, on_close=on_close, settings=settings)
+        switch = cls(qmp, control)
         try:
             if isinstance(uplink, Joined):
                 switch.join(uplink, control.with_suffix(".u"))
             else:
-                switch.set_uplink(uplink)
+                switch.set_uplink(uplink, filtered=filtered)
         except Failed:
             switch.stop()
             raise
@@ -109,11 +122,21 @@ class Switch:
     def closed(self) -> bool:
         return self._qmp.closed
 
-    def set_uplink(self, uplink: Uplink | None) -> None:
+    def set_uplink(self, uplink: Uplink | None, *, filtered: bool = False) -> None:
         """Change the address, DHCP and NAT; the cards stay plugged."""
+        untagged: tuple[int, ...] | None = () if filtered else None
         self._leave(UPLINK)
-        if uplink is not None:
-            self._join(UPLINK, uplink.netdev())
+        self._leave(ROUTER)
+        if uplink is None:
+            return
+        self._join(UPLINK, uplink.netdev(), untagged)
+        if uplink.router is not None:
+            path = self._control.with_suffix(".r")
+            with contextlib.suppress(FileNotFoundError):
+                path.unlink()
+            self._join(ROUTER, _listening(ROUTER, path), untagged)
+            command = router.command(path, uplink.router_mac, uplink.router)
+            self._wire = process.accompany(command, path.parent, path.with_suffix(".router.log"))
 
     def join(self, card: Joined, path: Path) -> None:
         with contextlib.suppress(FileNotFoundError):
@@ -126,19 +149,25 @@ class Switch:
     @classmethod
     def find(cls, control: Path, on_close: Callable[[], None] | None = None) -> Switch | None:
         qmp = process.attach(control, on_close=on_close)
-        return cls(qmp, control.parent) if qmp is not None else None
+        return cls(qmp, control) if qmp is not None else None
 
-    def _join(self, name: str, netdev: dict[str, Any]) -> None:
-        """Create a network end and plug it into the hub."""
+    def _join(
+        self, name: str, netdev: dict[str, Any], vlans: tuple[int, ...] | None = None
+    ) -> None:
+        """Create a network end and plug it into the hub (vlans: see plug)."""
         try:
             self._qmp.execute("netdev_add", **netdev)
             if netdev["type"] == "stream":
                 self._wait_for_listening(name)
-            self._qmp.execute(
-                "netdev_add", type="hubport", id=f"hub-{name}", hubid=HUB, netdev=name
-            )
+            self._plug_in(name, vlans)
         except (QmpError, QmpClosed) as exc:
             raise Failed("libvirt.error", str(exc)) from exc
+
+    def _plug_in(self, name: str, vlans: tuple[int, ...] | None) -> None:
+        port: dict[str, Any] = {"id": f"hub-{name}", "hubid": HUB, "netdev": name}
+        if vlans is not None:
+            port["vlans"] = list(vlans)
+        self._qmp.execute("netdev_add", type="hubport", **port)
 
     def _wait_for_listening(self, name: str) -> None:
         """QEMU says yes before it listens, and ends if a frame or a removal comes first."""
@@ -162,12 +191,24 @@ class Switch:
             with contextlib.suppress(QmpError, QmpClosed):
                 self._qmp.execute("netdev_del", id=part)
 
-    def plug(self, mac: str) -> None:
-        """Listen for the card; its VM connects by itself, now or when it starts."""
+    def plug(self, mac: str, vlans: tuple[int, ...] | None = None) -> None:
+        """Listen for the card; its VM connects by itself, now or when it starts.
+
+        vlans: those of the card, none for the untagged part of a network with VLANs;
+        None when the network has none.
+        """
         path = Sockets(self._sockets, "").card(mac)
         with contextlib.suppress(OSError):
             path.unlink()
-        self._join(_end(mac), _listening(_end(mac), path))
+        self._join(_end(mac), _listening(_end(mac), path), vlans)
+
+    def set_vlans(self, mac: str, vlans: tuple[int, ...] | None) -> None:
+        """The same for a card already there, whose VM stays connected."""
+        try:
+            self._qmp.execute("netdev_del", id=f"hub-{_end(mac)}")
+            self._plug_in(_end(mac), vlans)
+        except (QmpError, QmpClosed) as exc:
+            raise Failed("libvirt.error", str(exc)) from exc
 
     def unplug(self, mac: str) -> None:
         self._leave(_end(mac))

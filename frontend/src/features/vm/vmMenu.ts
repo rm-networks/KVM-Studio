@@ -2,9 +2,8 @@ import { createContext, useContext } from "react";
 import { useTranslation } from "react-i18next";
 
 import { isPeerId, type CdromDevice, type UsbDevice, type VmSummary } from "../../api/client";
-import { USBDK_URL } from "../../brand";
 import { type MenuEntry, item, sep, sub } from "../../components/menuModel";
-import { openLink } from "../../platform/links";
+import { useDriver } from "../../components/useDriver";
 import { baseName } from "../../platform/paths";
 import { onlyLooks, onlySomeVms } from "../../platform/viewer";
 import { useConsole } from "../console/consoleRegistry";
@@ -58,6 +57,7 @@ export function useVmMenu(
   const vmConsole = useConsole(vm?.uuid);
   const hotkeys = useHotkeys();
   const plugins = usePlugins();
+  const installDriver = useDriver();
   // A VM of another KVM Studio: nothing that involves the files of this computer.
   const here = vm === null || !isPeerId(vm.uuid);
   const m = (key: string) => t(`menu.${key}`);
@@ -113,7 +113,7 @@ export function useVmMenu(
   removable.push(...usbEntries);
   if (needsUsbDriver) {
     if (removable.length) removable.push(sep);
-    removable.push(item(m("usbDriver"), undefined, () => openLink(USBDK_URL)));
+    removable.push(item(m("usbDriver"), undefined, () => installDriver("usbdk")));
   }
 
   const offered: MenuEntry[] = plugins.flatMap((plugin) =>

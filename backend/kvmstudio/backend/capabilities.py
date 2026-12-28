@@ -35,8 +35,10 @@ class Capabilities:
     iso_access_fix: bool = False
     # A running VM saved to disk, resumed at its next start.
     suspend: bool = False
-    # Network details to choose: the gateway, the host adapter, a NAT without DHCP.
+    # This computer has a card of its own on the virtual networks, or not, as chosen.
     network_addressing: bool = False
+    # The gateway a network announces is chosen, and a NAT may be without DHCP.
+    dhcp_settings: bool = False
     # A network joining a card of this computer: the VMs are on its local network.
     bridged_network: bool = False
     # A network whose VMs are reached, without address translation, by a route.

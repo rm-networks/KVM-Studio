@@ -8,14 +8,15 @@ import logging
 import os
 import pwd
 import shutil
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 import libvirt
 
 from ..common.network_rules import bridged_default
-from ..errors import BackendError
-from ..types import Check, DefaultNetwork, GroupState
+from ..errors import BackendError, Unsupported
+from ..types import Check, DefaultNetwork, DriverName, GroupState
 from . import helper_client
 from . import networks as net
 from .check import network_manager_rule
@@ -26,6 +27,10 @@ from .sandbox import host_group, in_flatpak
 from .uninstall import installed_from_package
 
 LIBVIRT_GROUP = "libvirt"
+
+if TYPE_CHECKING:
+    from ...services.tasks import Task
+
 log = logging.getLogger(__name__)
 
 
@@ -172,3 +177,6 @@ class Setup:
     def create_default_networks(self) -> list[str]:
         """Create the missing default networks; their names."""
         return create_default_networks(self._conn)
+
+    def install_driver(self, name: DriverName) -> Callable[[Task], dict[str, Any]]:
+        raise Unsupported("driver.unknown", f"{name}: only on Windows")

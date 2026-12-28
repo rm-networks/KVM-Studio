@@ -3,15 +3,24 @@ from __future__ import annotations
 import os
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 from ..backend import BackendError
-from ..backend.types import BridgeProblem, Check, CheckId, CheckLevel, EditableKind, GroupState
+from ..backend.types import (
+    BridgeProblem,
+    Check,
+    CheckId,
+    CheckLevel,
+    DriverName,
+    EditableKind,
+    GroupState,
+)
 from ..config import Config
 from ..context import Context
 from ..paths import library_root
+from .clone import TaskInfo, task_info
 
 router = APIRouter(prefix="/setup", tags=["setup"])
 
@@ -92,6 +101,13 @@ async def join_libvirt_group(ctx: Context) -> GroupResult:
         return GroupResult(libvirt_group=ctx.backend.setup.grant_account_access())
 
     return await run_in_threadpool(run)
+
+
+@router.post("/drivers/{name}", status_code=202)
+async def install_driver(ctx: Context, request: Request, name: DriverName) -> TaskInfo:
+    """Windows: download a free driver from its own site and open its installer."""
+    work = ctx.backend.setup.install_driver(name)
+    return task_info(request.app.state.tasks.start("driver", work, name))
 
 
 @router.post("/networks")

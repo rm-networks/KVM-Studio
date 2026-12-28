@@ -22,7 +22,9 @@ from .unfinished import Asked, Leftovers
 log = logging.getLogger(__name__)
 
 # What a copy is doing. "" when the operation has a single one.
-Phase = Literal["", "checking", "converting", "sending", "receiving", "creating", "copying"]
+Phase = Literal[
+    "", "checking", "converting", "sending", "receiving", "creating", "copying", "installing"
+]
 State = Literal["running", "done", "failed", "cancelled"]
 # Finished tasks are kept a while for the client to read their outcome.
 KEEP_FINISHED = 20

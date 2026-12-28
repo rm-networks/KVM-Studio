@@ -9,7 +9,6 @@ person who shares it.
 
 from __future__ import annotations
 
-import os
 import re
 import subprocess
 from pathlib import Path
@@ -18,8 +17,8 @@ import libvirt
 from lxml import etree
 
 from ...config import Config
-from ...paths import library_root
-from ..errors import Conflict, Denied, Invalid, NotFound, Unsupported
+from ..common.folder_rules import check_folder, check_name
+from ..errors import Conflict, NotFound, Unsupported
 from ..types import SharedFolder
 from .connection import LibvirtConnection
 from .hardware import domain_xml
@@ -27,8 +26,6 @@ from .hardware import domain_xml
 PROGRAM = Path("/usr/bin/kvm-studio-virtiofsd")
 # The first one that translates the accounts of the guest.
 OLDEST = (1, 13)
-# What the guest gives to `mount`; the kernel keeps 36 bytes of it.
-NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$")
 
 
 def check_program(program: Path = PROGRAM) -> None:
@@ -43,29 +40,6 @@ def check_program(program: Path = PROGRAM) -> None:
     found = re.search(r"(\d+)\.(\d+)", said)
     if found is None or (int(found[1]), int(found[2])) < OLDEST:
         raise Unsupported("folder.old_virtiofsd", said.strip())
-
-
-def check_folder(config: Config, path: str) -> tuple[Path, bool]:
-    """The real folder, and whether it can only be read."""
-    folder = Path(path)
-    if not folder.is_absolute():
-        raise Invalid("folder.not_absolute", f"{path} is not an absolute path")
-    folder = folder.resolve()
-    if not folder.is_dir():
-        raise NotFound("folder.not_found", f"{folder} is not a folder")
-    if folder.stat().st_uid != os.getuid() or os.getuid() == 0:
-        raise Denied("folder.not_yours", f"{folder} belongs to another account")
-    # Keys, passwords and settings are there: a folder inside is enough.
-    if Path.home().resolve().is_relative_to(folder):
-        raise Denied("folder.home", f"{folder} holds the whole home folder")
-    root = library_root(config)
-    if root is not None:
-        library = root.resolve()
-        # A guest would rewrite the disks of the others.
-        if folder.is_relative_to(library) or library.is_relative_to(folder):
-            raise Denied("folder.library", f"{folder} holds virtual machines")
-    isos = [i.path.resolve() for i in config.iso_libraries]
-    return folder, any(folder.is_relative_to(i) or i.is_relative_to(folder) for i in isos)
 
 
 def _shared(root: etree._Element) -> list[etree._Element]:
@@ -114,8 +88,7 @@ def _share_memory(root: etree._Element) -> None:
 def add(
     conn: LibvirtConnection, config: Config, uuid: str, name: str, path: str, *, read_only: bool
 ) -> SharedFolder:
-    if not NAME_RE.match(name):
-        raise Invalid("folder.bad_name", f"invalid name: {name}")
+    check_name(name)
     folder, only_read = check_folder(config, path)
     check_program()
 

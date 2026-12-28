@@ -7,6 +7,7 @@ closing the application, or a crash of it, stops no VM.
 from __future__ import annotations
 
 import contextlib
+import os
 import subprocess
 import sys
 import time
@@ -32,8 +33,12 @@ def launch(
     log: Path,
     on_event: Event | None = None,
     on_close: Callable[[], None] | None = None,
+    settings: dict[str, str] | None = None,
 ) -> Qmp:
-    """Start QEMU and return its control channel; an error with what it wrote."""
+    """Start QEMU and return its control channel; an error with what it wrote.
+
+    settings: what is added to its environment.
+    """
     log.parent.mkdir(parents=True, exist_ok=True)
     # A socket file left by a process that crashed keeps the next one from listening.
     with contextlib.suppress(FileNotFoundError):
@@ -48,6 +53,7 @@ def launch(
             # QEMU looks for its own files in the current folder first: never one
             # that others write to, nor System32, whose "en-US" it takes for a keymap.
             cwd=control.parent,
+            env={**os.environ, **(settings or {})},
             **_detached(),
         )
     deadline = time.monotonic() + START_TIMEOUT

@@ -32,6 +32,7 @@ from .types import (
     DisplayState,
     DomainSummary,
     Drive,
+    DriverName,
     EnvironmentCheck,
     ExportFormat,
     ForeignDisk,
@@ -577,6 +578,9 @@ class SetupFacet(Protocol):
 
     def create_default_networks(self) -> list[str]:
         """Create the missing default networks; their names."""
+
+    def install_driver(self, name: DriverName) -> Callable[[Task], dict[str, Any]]:
+        """Bring the installer of a free driver, which the person goes through."""
 
 
 class UninstallFacet(Protocol):

@@ -17,6 +17,7 @@ const windows: Features = {
   suspend: false,
   snapshots_with_memory: true,
   network_addressing: false,
+  dhcp_settings: false,
   bridged_network: false,
   routed_network: false,
   vlans: false,

@@ -12,6 +12,7 @@ import pytest
 from lxml import etree
 
 from kvmstudio.backend import Conflict, Denied, Invalid, NotFound, Unsupported
+from kvmstudio.backend.common import folder_rules
 from kvmstudio.backend.linux import folders, pci
 from kvmstudio.config import Config, IsoLibrary
 
@@ -161,9 +162,9 @@ def config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Config:
 
 def test_which_folders_can_be_shared(config: Config, tmp_path: Path) -> None:
     home = tmp_path / "home"
-    assert folders.check_folder(config, str(home / "work")) == (home / "work", False)
+    assert folder_rules.check_folder(config, str(home / "work")) == (home / "work", False)
     # ISO libraries are only read, whoever asks.
-    assert folders.check_folder(config, str(home / "iso")) == (home / "iso", True)
+    assert folder_rules.check_folder(config, str(home / "iso")) == (home / "iso", True)
     (home / "work" / "way").symlink_to(home / "KVM-Studio")
     for path, error in (
         (str(home), Denied),
@@ -176,7 +177,7 @@ def test_which_folders_can_be_shared(config: Config, tmp_path: Path) -> None:
         ("work", Invalid),
     ):
         with pytest.raises(error):
-            folders.check_folder(config, path)
+            folder_rules.check_folder(config, path)
 
 
 def test_a_folder_is_shared_then_not(

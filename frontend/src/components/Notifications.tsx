@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { X } from "../icons";
 import { ApiError } from "../api/client";
 import { diagnosticsFor } from "../platform/diagnostics";
+import { driverInstaller } from "../platform/drivers";
 import { hostClipboard } from "../platform/hostClipboard";
 import { ErrorReason } from "./ErrorReason";
 import { errorDetails } from "./errorDetails";
@@ -106,6 +107,18 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
                 <p>{errorText(n.error.code)}</p>
                 <ErrorReason error={n.error} />
                 <div className="notice-actions">
+                  {driverInstaller(n.error.code) && (
+                    <button
+                      type="button"
+                      className="button"
+                      onClick={() => {
+                        dismiss(n.id);
+                        driverInstaller(n.error?.code ?? "")?.install();
+                      }}
+                    >
+                      {t("drivers.install", { name: driverInstaller(n.error.code)?.name })}
+                    </button>
+                  )}
                   {diagnosticsFor(n.error.code) && (
                     <button
                       type="button"

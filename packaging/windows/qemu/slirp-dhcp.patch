@@ -1,0 +1,264 @@
+--- a/src/bootp.c
++++ b/src/bootp.c
+@@ -40,13 +40,100 @@
+ 
+ #define DPRINTF(...) DEBUG_RAW_CALL(__VA_ARGS__)
+ 
+-static BOOTPClient *get_new_addr(Slirp *slirp, struct in_addr *paddr,
++/*
++ * What KVM Studio says of a network, in the file KVMSTUDIO_DHCP names. It is read
++ * at each request, so that a change needs no restart:
++ *
++ *   off                                      no DHCP server
++ *   end 192.168.8.200                        the last address given by itself
++ *   gateway 192.168.8.1                      the one announced; "none" for none
++ *   host 52:54:00:12:34:56 192.168.8.50 web  a reservation, and a name if any
++ */
++typedef struct {
++    bool off;
++    bool gateway_set;
++    struct in_addr gateway; /* 0: none */
++    uint32_t end; /* 0: no limit */
++    bool reserved; /* for the client that asks */
++    struct in_addr address;
++    char name[64];
++    uint32_t taken[1024]; /* the reservations of the others */
++    int num_taken;
++} Settings;
++
++static void read_settings(Settings *set, const uint8_t *macaddr)
++{
++    const char *path = g_getenv("KVMSTUDIO_DHCP");
++    g_autofree char *text = NULL;
++    char **lines;
++    int i;
++
++    memset(set, 0, sizeof(*set));
++    if (!path || !g_file_get_contents(path, &text, NULL, NULL))
++        return;
++    lines = g_strsplit(text, "\n", -1);
++    for (i = 0; lines[i]; i++) {
++        unsigned int m[6];
++        char word[16], name[64] = "";
++        struct in_addr addr;
++        uint8_t mac[ETH_ALEN];
++        int j;
++
++        if (g_str_has_prefix(lines[i], "off")) {
++            set->off = true;
++        } else if (sscanf(lines[i], "end %15[0-9.]", word) == 1 &&
++                   inet_pton(AF_INET, word, &addr) == 1) {
++            set->end = ntohl(addr.s_addr);
++        } else if (g_str_has_prefix(lines[i], "gateway none")) {
++            set->gateway_set = true;
++        } else if (sscanf(lines[i], "gateway %15[0-9.]", word) == 1 &&
++                   inet_pton(AF_INET, word, &addr) == 1) {
++            set->gateway_set = true;
++            set->gateway = addr;
++        } else if (sscanf(lines[i],
++                          "host %2x:%2x:%2x:%2x:%2x:%2x %15[0-9.] %63[A-Za-z0-9.-]",
++                          &m[0], &m[1], &m[2], &m[3], &m[4], &m[5], word,
++                          name) >= 7 &&
++                   inet_pton(AF_INET, word, &addr) == 1) {
++            for (j = 0; j < ETH_ALEN; j++)
++                mac[j] = m[j];
++            if (!memcmp(mac, macaddr, ETH_ALEN)) {
++                set->reserved = true;
++                set->address = addr;
++                g_strlcpy(set->name, name, sizeof(set->name));
++            } else if (set->num_taken < (int)G_N_ELEMENTS(set->taken)) {
++                set->taken[set->num_taken++] = ntohl(addr.s_addr);
++            }
++        }
++    }
++    g_strfreev(lines);
++}
++
++/* Whether the address of this place in the table may be given to anyone. */
++static bool is_free(Slirp *slirp, const Settings *set, int i)
++{
++    uint32_t addr = ntohl(slirp->vdhcp_startaddr.s_addr) + i;
++    int j;
++
++    if (set->end && addr > set->end)
++        return false;
++    for (j = 0; j < set->num_taken; j++) {
++        if (set->taken[j] == addr)
++            return false;
++    }
++    return true;
++}
++
++static BOOTPClient *get_new_addr(Slirp *slirp, const Settings *set,
++                                 struct in_addr *paddr,
+                                  const uint8_t *macaddr)
+ {
+     BOOTPClient *bc;
+     int i;
+ 
+     for (i = 0; i < NB_BOOTP_CLIENTS; i++) {
++        if (!is_free(slirp, set, i))
++            continue;
+         bc = &slirp->bootp_clients[i];
+         if (!bc->allocated || !memcmp(macaddr, bc->macaddr, 6))
+             goto found;
+@@ -59,14 +146,16 @@
+     return bc;
+ }
+ 
+-static BOOTPClient *request_addr(Slirp *slirp, const struct in_addr *paddr,
++static BOOTPClient *request_addr(Slirp *slirp, const Settings *set,
++                                 const struct in_addr *paddr,
+                                  const uint8_t *macaddr)
+ {
+     uint32_t req_addr = ntohl(paddr->s_addr);
+     uint32_t dhcp_addr = ntohl(slirp->vdhcp_startaddr.s_addr);
+     BOOTPClient *bc;
+ 
+-    if (req_addr >= dhcp_addr && req_addr < (dhcp_addr + NB_BOOTP_CLIENTS)) {
++    if (req_addr >= dhcp_addr && req_addr < (dhcp_addr + NB_BOOTP_CLIENTS) &&
++        is_free(slirp, set, req_addr - dhcp_addr)) {
+         bc = &slirp->bootp_clients[req_addr - dhcp_addr];
+         if (!bc->allocated || !memcmp(macaddr, bc->macaddr, 6)) {
+             bc->allocated = 1;
+@@ -76,14 +165,15 @@
+     return NULL;
+ }
+ 
+-static BOOTPClient *find_addr(Slirp *slirp, struct in_addr *paddr,
+-                              const uint8_t *macaddr)
++static BOOTPClient *find_addr(Slirp *slirp, const Settings *set,
++                              struct in_addr *paddr, const uint8_t *macaddr)
+ {
+     BOOTPClient *bc;
+     int i;
+ 
+     for (i = 0; i < NB_BOOTP_CLIENTS; i++) {
+-        if (!memcmp(macaddr, slirp->bootp_clients[i].macaddr, 6))
++        if (is_free(slirp, set, i) &&
++            !memcmp(macaddr, slirp->bootp_clients[i].macaddr, 6))
+             goto found;
+     }
+     return NULL;
+@@ -152,6 +242,10 @@
+                         const uint8_t *bp_end)
+ {
+     BOOTPClient *bc = NULL;
++    BOOTPClient reserved;
++    Settings set;
++    struct in_addr gateway;
++    const char *hostname;
+     struct mbuf *m;
+     struct bootp_t *rbp;
+     struct sockaddr_in saddr, daddr;
+@@ -179,6 +273,10 @@
+     /* Get client's hardware address from bootp request */
+     memcpy(client_ethaddr, bp->bp_hwaddr, ETH_ALEN);
+ 
++    read_settings(&set, client_ethaddr);
++    if (set.off)
++        return;
++
+     m = m_get(slirp);
+     if (!m) {
+         return;
+@@ -189,16 +287,25 @@
+     m->m_data += sizeof(struct udpiphdr);
+     memset(rbp, 0, sizeof(struct bootp_t) + DHCP_OPT_LEN);
+ 
+-    if (dhcp_msg_type == DHCPDISCOVER) {
++    if (set.reserved) {
++        /* Another address asked for is refused: the client then starts again. */
++        if (dhcp_msg_type == DHCPDISCOVER || preq_addr.s_addr == htonl(0L) ||
++            preq_addr.s_addr == set.address.s_addr) {
++            bc = &reserved;
++            daddr.sin_addr = set.address;
++        } else {
++            daddr.sin_addr.s_addr = 0xffffffff;
++        }
++    } else if (dhcp_msg_type == DHCPDISCOVER) {
+         if (preq_addr.s_addr != htonl(0L)) {
+-            bc = request_addr(slirp, &preq_addr, client_ethaddr);
++            bc = request_addr(slirp, &set, &preq_addr, client_ethaddr);
+             if (bc) {
+                 daddr.sin_addr = preq_addr;
+             }
+         }
+         if (!bc) {
+         new_addr:
+-            bc = get_new_addr(slirp, &daddr.sin_addr, client_ethaddr);
++            bc = get_new_addr(slirp, &set, &daddr.sin_addr, client_ethaddr);
+             if (!bc) {
+                 DPRINTF("no address left\n");
+                 return;
+@@ -206,7 +313,7 @@
+         }
+         memcpy(bc->macaddr, client_ethaddr, ETH_ALEN);
+     } else if (preq_addr.s_addr != htonl(0L)) {
+-        bc = request_addr(slirp, &preq_addr, client_ethaddr);
++        bc = request_addr(slirp, &set, &preq_addr, client_ethaddr);
+         if (bc) {
+             daddr.sin_addr = preq_addr;
+             memcpy(bc->macaddr, client_ethaddr, ETH_ALEN);
+@@ -215,7 +322,7 @@
+             daddr.sin_addr.s_addr = 0xffffffff;
+         }
+     } else {
+-        bc = find_addr(slirp, &daddr.sin_addr, bp->bp_hwaddr);
++        bc = find_addr(slirp, &set, &daddr.sin_addr, bp->bp_hwaddr);
+         if (!bc) {
+             /* if never assigned, behaves as if it was already
+                assigned (windows fix because it remembers its address) */
+@@ -275,12 +382,19 @@
+         memcpy(q, &slirp->vnetwork_mask, 4);
+         q += 4;
+ 
+-        if (!slirp->restricted) {
++        gateway = saddr.sin_addr;
++        if (set.gateway_set)
++            gateway = set.gateway;
++        else if (slirp->restricted)
++            gateway.s_addr = 0;
++        if (gateway.s_addr) {
+             *q++ = RFC1533_GATEWAY;
+             *q++ = 4;
+-            memcpy(q, &saddr.sin_addr, 4);
++            memcpy(q, &gateway, 4);
+             q += 4;
++        }
+ 
++        if (!slirp->restricted) {
+             *q++ = RFC1533_DNS;
+             *q++ = 4;
+             memcpy(q, &slirp->vnameserver_addr, 4);
+@@ -293,15 +407,16 @@
+         memcpy(q, &val, 4);
+         q += 4;
+ 
+-        if (*slirp->client_hostname) {
+-            val = strlen(slirp->client_hostname);
++        hostname = *set.name ? set.name : slirp->client_hostname;
++        if (*hostname) {
++            val = strlen(hostname);
+             if (q + val + 2 >= end) {
+                 g_warning("DHCP packet size exceeded, "
+                           "omitting host name option.");
+             } else {
+                 *q++ = RFC1533_HOSTNAME;
+                 *q++ = val;
+-                memcpy(q, slirp->client_hostname, val);
++                memcpy(q, hostname, val);
+                 q += val;
+             }
+         }
+--- a/src/bootp.h
++++ b/src/bootp.h
+@@ -123,7 +123,7 @@
+     uint8_t macaddr[6];
+ } BOOTPClient;
+ 
+-#define NB_BOOTP_CLIENTS 16
++#define NB_BOOTP_CLIENTS 256
+ 
+ /* Process a bootp packet from the guest */
+ void bootp_input(struct mbuf *m);

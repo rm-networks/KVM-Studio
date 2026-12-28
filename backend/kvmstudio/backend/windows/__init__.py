@@ -26,9 +26,10 @@ from .command import Engine
 from .console import Console, Display
 from .creation import Creation
 from .disks import Disks
+from .folders import Folders
 from .guest_tools import GuestTools
 from .hardware import HardwareOf
-from .host import Folders, Host, Isos, Pci, Platform, Setup
+from .host import Host, Isos, Pci, Platform, Setup
 from .networks import Networks
 from .options import OptionsOf
 from .programs import Programs, version_of
@@ -48,12 +49,17 @@ CAPABILITIES = Capabilities(
     linked_clones=True,
     live_backup=True,
     bridged_network=True,
+    dhcp_settings=True,
+    routed_network=True,
+    vlans=True,
+    dhcp_reservations=True,
     usb_passthrough=True,
     easy_install=True,
     serial_console=True,
     account_setup=True,
     suspend=True,
     remote_disk_copy=True,
+    shared_folders=True,
 )
 
 
@@ -169,7 +175,7 @@ class WindowsBackend:
         self.options = OptionsOf(store, runtime)
         self.usb = Usb(runtime, bus, system.adapters)
         self.pci = Pci()
-        self.folders = Folders()
+        self.folders = Folders(store, runtime)
         self.snapshots = Snapshots(store, runtime, self.vms)
         self.networks = networks
         self.platform = Platform(system)

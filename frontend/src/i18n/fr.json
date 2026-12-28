@@ -325,7 +325,7 @@
       "bad_reservation": "Cette adresse ne peut pas être réservée : hors du réseau, déjà prise, ou carte présente deux fois.",
       "no_dhcp": "Ce réseau n'a pas de DHCP.",
       "no_reservations": "Le DHCP de ce système ne réserve pas d'adresse.",
-      "needs_npcap": "Un réseau ponté demande Npcap, un pilote gratuit que {{app}} ne fournit pas. Installez-le depuis npcap.com en gardant les options par défaut, puis rouvrez cette fenêtre.",
+      "needs_npcap": "Les réseaux pontés et routés demandent Npcap, un pilote gratuit que sa licence interdit de fournir avec {{app}}.",
       "card_closed": "La carte réseau ne peut pas être ouverte. Si Npcap a été installé pour les administrateurs seulement, réinstallez-le sans cette option.",
       "not_active": "Le réseau de cette machine virtuelle est arrêté. Démarrez-le dans Édition > Éditeur de réseaux virtuels.",
       "no_bridge": "Le pont réseau de cette machine virtuelle n'existe pas sur cet ordinateur. Choisissez un autre réseau dans ses paramètres.",
@@ -742,6 +742,10 @@
       "changed": "Les fichiers de ce plugin ont changé entre-temps : regardez-le à nouveau avant de l'activer.",
       "failed": "Le plugin a répondu : {{detail}}",
       "no_action": "Ce plugin ne sait pas faire cela avec une machine virtuelle."
+    },
+    "driver": {
+      "unknown": "Ce pilote ne sert à rien sur ce système.",
+      "not_installed": "L'installation n'est pas allée au bout. Relancez-la en gardant les options par défaut."
     }
   },
   "about": {
@@ -2367,6 +2371,7 @@
       "converting": "Préparation du disque",
       "sending": "Envoi",
       "receiving": "Réception",
+      "installing": "Installation",
       "creating": "Création de la machine virtuelle",
       "copying": "Copie des disques"
     },
@@ -2614,7 +2619,9 @@
     "rights": "Depuis la machine virtuelle, on y écrit avec vos droits.",
     "asRoot": "Ce dossier n'a pas été partagé par {{app}} : la machine virtuelle y a les droits de root.",
     "mount": "Dans la machine virtuelle (Linux), ouvrez un terminal et tapez :",
+    "mountCommand": "sudo mount -t virtiofs {{name}} /mnt",
     "windows": "Sous Windows, installez WinFsp et les outils invités VirtIO, puis tapez ceci une fois dans une invite de commandes ouverte en administrateur. Le dossier apparaît comme un lecteur ; avec plusieurs dossiers, seul le premier apparaît.",
+    "windowsCommand": "sc config VirtioFsSvc start= auto && sc start VirtioFsSvc",
     "confirmRemove": "Arrêter de partager ce dossier ? Ses fichiers restent sur cet ordinateur."
   },
   "pci": {
@@ -3120,5 +3127,12 @@
     "coresAndThreads_other": "{{count}} cœurs, {{threads}} threads",
     "host": "L'hôte a {{cores}} cœurs et {{threads}} threads.",
     "hostThreads": "L'hôte a {{threads}} threads."
+  },
+  "drivers": {
+    "install": "Installer {{name}}…",
+    "hint": "{{app}} le télécharge depuis son site officiel, puis son propre installateur s'ouvre : gardez les options par défaut.",
+    "installing": "Installation de {{name}}",
+    "installed": "{{name}} est installé",
+    "failed": "{{name}} n'a pas été installé"
   }
 }

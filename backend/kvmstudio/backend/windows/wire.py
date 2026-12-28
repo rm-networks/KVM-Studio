@@ -14,11 +14,12 @@ from __future__ import annotations
 import contextlib
 import ctypes
 import os
+import socket
 import struct
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from ctypes import POINTER, byref, c_char_p, c_int, c_long, c_uint, c_void_p
 from pathlib import Path
 from typing import Protocol
@@ -68,6 +69,11 @@ class Card(Protocol):
         """The cards of the VMs: frames for them, and for everyone, are read."""
 
     def close(self) -> None: ...
+
+
+def device_name(adapter: str) -> str:
+    """The name Npcap gives to a card (Adapter.id)."""
+    return rf"\Device\NPF_{adapter}"
 
 
 def available() -> None:
@@ -155,8 +161,12 @@ class PcapCard:
         # What the computer and the VMs send themselves is read too, unless refused.
         sent = " or ".join(f"ether src {a}" for a in [self._own.hex(":"), *cards])
         wanted = " or ".join(["ether multicast", *(f"ether dst {a}" for a in cards)])
+        self.take(f"not ({sent}) and ({wanted})")
+
+    def take(self, wanted: str) -> None:
+        """Only these frames are read (in the words of tcpdump)."""
         program = _Program()
-        text = f"not ({sent}) and ({wanted})".encode()
+        text = wanted.encode()
         if self._pcap.pcap_compile(self._handle, byref(program), text, 1, 0xFFFFFFFF) != 0:
             raise Failed("net.card_closed", self._error())
         try:
@@ -199,7 +209,7 @@ class PcapCard:
             self._pcap.pcap_close(handle)
 
 
-def _sum(*parts: bytes) -> bytes:
+def checksum(*parts: bytes) -> bytes:
     """The checksum of IP and TCP."""
     data = b"".join(parts)
     if len(data) % 2:
@@ -234,7 +244,7 @@ def segments(frame: bytes) -> list[bytes]:
         if v4:
             total = struct.pack("!HH", len(ip) + length, (number + at // room) & 0xFFFF)
             new_ip = ip[:2] + total + ip[6:10] + b"\0\0" + ip[12:]
-            new_ip = new_ip[:10] + _sum(new_ip) + new_ip[12:]
+            new_ip = new_ip[:10] + checksum(new_ip) + new_ip[12:]
             ends = ip[12:20]
         else:
             new_ip = ip[:4] + struct.pack("!H", length) + ip[6:]
@@ -242,9 +252,27 @@ def segments(frame: bytes) -> list[bytes]:
         flags = tcp[13] if at + room >= len(data) else tcp[13] & ~_FIN_PSH
         new_tcp = tcp[:4] + struct.pack("!I", (sequence + at) & 0xFFFFFFFF) + tcp[8:13]
         new_tcp += bytes([flags]) + tcp[14:16]
-        check = _sum(ends, struct.pack("!II", 6, length), new_tcp, b"\0\0", tcp[18:], part)
+        check = checksum(ends, struct.pack("!II", 6, length), new_tcp, b"\0\0", tcp[18:], part)
         out.append(head + new_ip + new_tcp + check + tcp[18:] + part)
     return out
+
+
+def batches(receive: Callable[[int], bytes]) -> Iterator[list[bytes]]:
+    """The frames of the switch, those that came together; ends with the switch."""
+    held = b""
+    while data := receive(CHUNK):
+        held += data
+        frames, at = [], 0
+        while len(held) >= (start := at + 4):
+            end = start + int.from_bytes(held[at:start], "big")
+            if end - start > SNAP:
+                return  # this is no switch any more
+            if len(held) < end:
+                break
+            frames.append(held[start:end])
+            at = end
+        held = held[at:]
+        yield frames
 
 
 class Wire:
@@ -260,19 +288,7 @@ class Wire:
 
     def from_switch(self, receive: Callable[[int], bytes]) -> None:
         """Pass on what the VMs send; returns when the switch is gone."""
-        held = b""
-        while data := receive(CHUNK):
-            held += data
-            frames, at = [], 0
-            while len(held) >= (start := at + 4):
-                end = start + int.from_bytes(held[at:start], "big")
-                if end - start > SNAP:
-                    return  # this is no switch any more
-                if len(held) < end:
-                    break
-                frames.append(held[start:end])
-                at = end
-            held = held[at:]
+        for frames in batches(receive):
             if frames := [f for f in frames if self._allowed(f)]:
                 self._send(frames)
 
@@ -323,23 +339,27 @@ def check(device: str, own: bytes) -> None:
     PcapCard(device, own).close()
 
 
-def command(socket: Path, device: str, own: bytes) -> list[str]:
+def command(path: Path, device: str, own: bytes) -> list[str]:
     program = f"import sys; from {__name__} import main; main(sys.argv[1:])"
-    return [sys.executable, "-P", "-c", program, str(socket), device, own.hex()]
+    return [sys.executable, "-P", "-c", program, str(path), device, own.hex()]
 
 
-def main(arguments: list[str]) -> None:
-    path, device, own = Path(arguments[0]), arguments[1], bytes.fromhex(arguments[2])
+def connect(path: Path) -> socket.socket:
+    """The end of the switch that waits for us."""
     deadline = time.monotonic() + CONNECT_S
     while True:
         try:
-            sock = local_socket.connect(path)
-            break
+            return local_socket.connect(path)
         except OSError:
             # QEMU listens a little after it says so.
             if time.monotonic() > deadline:
                 raise
             time.sleep(0.05)
+
+
+def main(arguments: list[str]) -> None:
+    path, device, own = Path(arguments[0]), arguments[1], bytes.fromhex(arguments[2])
+    sock = connect(path)
     wire = Wire(lambda: PcapCard(device, own), own)
     threading.Thread(target=wire.from_card, args=(sock.sendall,), daemon=True).start()
     with contextlib.suppress(OSError):

@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, ApiError, type HostCard } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
+import { useDriver } from "../../components/useDriver";
+import { DRIVERS, driverFor } from "../../platform/drivers";
 
 interface Props {
   name: string;
@@ -21,9 +23,13 @@ export function BridgedDialog({ name, card, onDone, onClose }: Props) {
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
+  const installDriver = useDriver();
+  const [installing, setInstalling] = useState(false);
+
+  const load = useCallback(() => {
     api.hostCards().then(
       (found) => {
+        setError(null);
         setCards(found);
         setChosen((now) => now ?? found.find((c) => !c.wireless)?.name ?? null);
       },
@@ -33,6 +39,7 @@ export function BridgedDialog({ name, card, onDone, onClose }: Props) {
       },
     );
   }, []);
+  useEffect(load, [load]);
 
   const save = () => {
     if (chosen === null) return;
@@ -42,6 +49,17 @@ export function BridgedDialog({ name, card, onDone, onClose }: Props) {
       if (err instanceof ApiError) setError(err);
     });
   };
+  const driver = error && driverFor(error.code);
+  const onDriver = driver
+    ? {
+        name: DRIVERS[driver],
+        busy: installing,
+        install: () => {
+          setInstalling(true);
+          installDriver(driver, load, () => setInstalling(false));
+        },
+      }
+    : undefined;
   const wifiOnly = cards !== null && cards.length > 0 && cards.every((c) => c.wireless);
   const details = (c: HostCard) =>
     c.wireless
@@ -88,12 +106,12 @@ export function BridgedDialog({ name, card, onDone, onClose }: Props) {
             {c.description || c.name} <span className="muted">{details(c)}</span>
           </label>
         ))}
-        {cards?.length === 0 && <p className="muted">{t("networks.bridged.none")}</p>}
+        {cards?.length === 0 && !driver && <p className="muted">{t("networks.bridged.none")}</p>}
       </fieldset>
       <p className="muted">
         {t(wifiOnly ? "networks.bridged.wifiOnly" : "networks.bridged.hostHint")}
       </p>
-      {error && <ErrorMessage error={error} />}
+      {error && <ErrorMessage error={error} onDriver={onDriver} />}
     </Dialog>
   );
 }

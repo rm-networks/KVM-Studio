@@ -50,6 +50,7 @@ CAPABILITIES = Capabilities(
     package_removal=True,
     suspend=True,
     network_addressing=True,
+    dhcp_settings=True,
     bridged_network=True,
     routed_network=True,
     vlans=True,

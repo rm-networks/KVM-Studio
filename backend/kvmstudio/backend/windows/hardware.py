@@ -12,7 +12,8 @@ import time
 from pathlib import Path
 
 from ..common.cpu import check_threads
-from ..errors import BackendError, Conflict, Invalid, NotFound, Unsupported
+from ..common.network_rules import check_vlans
+from ..errors import BackendError, Conflict, Invalid, NotFound
 from ..profiles import NicModel
 from ..types import MAX_NICS, Drive, Hardware, Nic
 from . import command
@@ -31,7 +32,7 @@ def drive(disk: Disk) -> Drive:
 
 
 def _nic(card: Card) -> Nic:
-    return Nic(card.mac, card.network, card.model, None, card.connected)
+    return Nic(card.mac, card.network, card.model, None, card.connected, tuple(card.vlans))
 
 
 def _card(machine: Machine, mac: str) -> Card:
@@ -159,30 +160,45 @@ class HardwareOf:
         connected: bool | None = None,
         vlans: tuple[int, ...] | None = None,
     ) -> bool:
-        if vlans:
-            raise Unsupported("net.no_vlans_here", "VLANs are not available here")
         if network is not None:
             self._networks.check_known(network)
         restart = False
         with self._store.edit(uuid) as machine:
             card = _card(machine, mac)
+            if vlans is not None:
+                vlans = check_vlans(vlans)
+            tags = tuple(card.vlans) if vlans is None else vlans
+            if tags and not self._networks.has_vlans(network or card.network):
+                if vlans:
+                    raise Conflict("net.no_vlans", f"VLANs are off on {network or card.network}")
+                vlans = ()  # those of the former network mean nothing on this one
             live = self._runtime.live(uuid)
             if live is not None:
                 with contextlib.suppress(NotFound):
                     running = _card(live.machine, mac)
                     restart = model is not None and model != running.model
-                    self._change_live(live, running, network, connected)
+                    self._change_live(live, running, network, connected, vlans)
             if network is not None:
                 card.network = network
             if model is not None:
                 card.model = model
             if connected is not None:
                 card.connected = connected
+            if vlans is not None:
+                card.vlans = list(vlans)
         return restart
 
     def _change_live(
-        self, live: Live, card: Card, network: str | None, connected: bool | None
+        self,
+        live: Live,
+        card: Card,
+        network: str | None,
+        connected: bool | None,
+        vlans: tuple[int, ...] | None,
     ) -> None:
+        tags = card.vlans
+        if vlans is not None:
+            card.vlans = list(vlans)
         if network is not None and network != card.network:
             former = card.network
             self._networks.unplug(card)
@@ -190,9 +206,11 @@ class HardwareOf:
             try:
                 self._networks.plug(card)
             except BackendError:
-                card.network = former
+                card.network, card.vlans = former, tags
                 self._networks.plug(card)
                 raise
+        elif card.vlans != tags:
+            self._networks.change_vlans(card)
         if connected is not None and connected != card.connected:
             self._runtime.execute(
                 live.machine.uuid, "set_link", name=command.card_id(card.mac), up=connected

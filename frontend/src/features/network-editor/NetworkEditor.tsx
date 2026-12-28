@@ -229,8 +229,7 @@ export function NetworkEditor({
         : t("networks.kind.other", { mode: n.forward_mode ?? "?" });
 
   const cidr = draft ? joinCidr(draft.ip, draft.mask) : null;
-  // Without a choice of addressing, every network has its own DHCP server and
-  // a NAT cannot do without it.
+  // Without a choice of addressing, this computer has no card of its own on the network.
   const { network_addressing: addressing } = features();
   const effectiveAdapter = draft
     ? !addressing || draft.kind !== "host_only" || draft.hostAdapter
@@ -486,29 +485,33 @@ export function NetworkEditor({
                     {t("networks.hostAdapter")}
                   </label>
                 )}
-                {effectiveAdapter && cidr !== null && (addressing || draft.dhcpEnabled) && (
-                  <div className={addressing ? "net-grid net-indent" : "net-grid"}>
-                    <label title={hostIpHint}>
-                      {t("networks.hostIp")}
-                      <input
-                        type="text"
-                        value={draft.hostIp}
-                        placeholder={firstHost(cidr)}
-                        onChange={(e) => edit({ hostIp: e.target.value })}
-                      />
-                    </label>
-                    {addressing && network.bridge && (
-                      <span className="muted net-host-card">
-                        {t("networks.bridgeName", { bridge: network.bridge })}
-                      </span>
-                    )}
-                  </div>
-                )}
+                {effectiveAdapter &&
+                  cidr !== null &&
+                  (addressing || draft.dhcpEnabled || draft.kind !== "host_only") && (
+                    <div className={addressing ? "net-grid net-indent" : "net-grid"}>
+                      <label title={hostIpHint}>
+                        {t("networks.hostIp")}
+                        <input
+                          type="text"
+                          value={draft.hostIp}
+                          placeholder={firstHost(cidr)}
+                          onChange={(e) => edit({ hostIp: e.target.value })}
+                        />
+                      </label>
+                      {addressing && network.bridge && (
+                        <span className="muted net-host-card">
+                          {t("networks.bridgeName", { bridge: network.bridge })}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 <label className="check">
                   <input
                     type="checkbox"
                     checked={draft.dhcpEnabled && effectiveAdapter}
-                    disabled={!effectiveAdapter || (!addressing && draft.kind === "nat")}
+                    disabled={
+                      !effectiveAdapter || (!features().dhcp_settings && draft.kind === "nat")
+                    }
                     onChange={(e) => {
                       const range = cidr ? defaultDhcp(cidr) : null;
                       edit({
@@ -520,7 +523,7 @@ export function NetworkEditor({
                     }}
                   />
                   {t("networks.dhcp")}
-                  {addressing && draft.dhcpEnabled && effectiveAdapter && (
+                  {features().dhcp_settings && draft.dhcpEnabled && effectiveAdapter && (
                     <button
                       type="button"
                       className="button net-inline-button"

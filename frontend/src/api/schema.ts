@@ -4086,6 +4086,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/setup/drivers/{name}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Install Driver
+     * @description Windows: download a free driver from its own site and open its installer.
+     */
+    post: operations["install_driver_api_setup_drivers__name__post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/setup/networks": {
     parameters: {
       query?: never;
@@ -5635,6 +5655,8 @@ export interface components {
       snapshots_with_memory: boolean;
       /** Network Addressing */
       network_addressing: boolean;
+      /** Dhcp Settings */
+      dhcp_settings: boolean;
       /** Bridged Network */
       bridged_network: boolean;
       /** Routed Network */
@@ -8640,7 +8662,15 @@ export interface components {
        * @default
        * @enum {string}
        */
-      phase: "" | "checking" | "converting" | "sending" | "receiving" | "creating" | "copying";
+      phase:
+        | ""
+        | "checking"
+        | "converting"
+        | "sending"
+        | "receiving"
+        | "creating"
+        | "copying"
+        | "installing";
       /** Done Bytes */
       done_bytes?: number | null;
       /** Total Bytes */
@@ -32270,6 +32300,91 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  install_driver_api_setup_drivers__name__post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: "npcap" | "usbdk";
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TaskInfo"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
       /** @description Internal Server Error */

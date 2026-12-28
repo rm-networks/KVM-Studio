@@ -111,6 +111,11 @@ class _DeviceNumber(ctypes.Structure):
     ]
 
 
+def available() -> None:
+    """Raise what the person has to install, when it is missing."""
+    _library()
+
+
 def _library() -> ctypes.CDLL:
     try:
         # Its installer puts it there; a file of that name found elsewhere is not it.

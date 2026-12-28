@@ -20,6 +20,7 @@ from ..types import (
     Check,
     DefaultNetwork,
     Drive,
+    DriverName,
     EnvironmentCheck,
     GroupState,
     HostHardware,
@@ -30,10 +31,9 @@ from ..types import (
     KvmState,
     PciDevice,
     PciGroup,
-    SharedFolder,
     UpdateWay,
 )
-from . import updates
+from . import drivers, updates
 from .hardware import drive
 from .networks import Networks
 from .runtime import Runtime
@@ -223,21 +223,6 @@ class Pci:
         raise Unsupported("pci.unsupported", "PCI devices cannot be given here")
 
 
-class Folders:
-    """QEMU has no virtiofs on Windows."""
-
-    def all(self, uuid: str) -> list[SharedFolder]:
-        return []
-
-    def add(
-        self, config: Config, uuid: str, name: str, path: str, *, read_only: bool
-    ) -> SharedFolder:
-        raise Unsupported("folder.unsupported", "Folders cannot be shared here")
-
-    def remove(self, uuid: str, name: str) -> None:
-        raise Unsupported("folder.unsupported", "Folders cannot be shared here")
-
-
 class Setup:
     def __init__(self, system: System, networks: Networks, host: Callable[[], HostInfo]) -> None:
         self._system = system
@@ -299,3 +284,6 @@ class Setup:
             # The first start goes on: the network editor says why when asked.
             log.warning("no bridged network: %s", exc)
             return made
+
+    def install_driver(self, name: DriverName) -> Callable[[Task], dict[str, Any]]:
+        return drivers.install(name)

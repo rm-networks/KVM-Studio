@@ -30,14 +30,12 @@ def expected_sum(sums: str, name: str) -> str:
     raise Failed("update.damaged", f"{name} is not in SHA256SUMS")
 
 
-def download(version: str, folder: Path, task: Task) -> Path:
-    name = f"kvm-studio-{version}-x64-setup.exe"
+def save(url: str, path: Path, wanted: str, task: Task) -> None:
+    """Download a file, kept only when it has this SHA-256."""
     digest = hashlib.sha256()
-    path = folder / name
     try:
-        wanted = expected_sum(fetch(asset_of(version, "SHA256SUMS")).decode(), name)
         request = urllib.request.Request(  # noqa: S310
-            asset_of(version, name), headers={"User-Agent": "kvm-studio"}
+            url, headers={"User-Agent": "kvm-studio"}
         )
         with (
             urllib.request.urlopen(request, timeout=TIMEOUT_S, context=trusted()) as answer,  # noqa: S310
@@ -51,7 +49,7 @@ def download(version: str, folder: Path, task: Task) -> Path:
                 done += len(block)
                 task.measure("receiving", done, total)
                 task.report(done / total if total else 0.0)
-    except (OSError, UnicodeDecodeError) as exc:
+    except OSError as exc:
         path.unlink(missing_ok=True)
         raise Unavailable("update.unreachable", str(exc)) from exc
     except BaseException:
@@ -59,8 +57,17 @@ def download(version: str, folder: Path, task: Task) -> Path:
         raise
     if digest.hexdigest() != wanted:
         path.unlink(missing_ok=True)
-        raise Failed("update.damaged", name)
-    return path
+        raise Failed("update.damaged", path.name)
+
+
+def download(version: str, folder: Path, task: Task) -> Path:
+    name = f"kvm-studio-{version}-x64-setup.exe"
+    try:
+        wanted = expected_sum(fetch(asset_of(version, "SHA256SUMS")).decode(), name)
+    except (OSError, UnicodeDecodeError) as exc:
+        raise Unavailable("update.unreachable", str(exc)) from exc
+    save(asset_of(version, name), folder / name, wanted, task)
+    return folder / name
 
 
 def update(version: str, task: Task) -> dict[str, Any]:

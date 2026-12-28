@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import ipaddress
 import json
 import shutil
@@ -15,11 +16,12 @@ from uuid import uuid4
 import pytest
 
 from kvmstudio.backend import Conflict, Invalid, NotFound, Unsupported
-from kvmstudio.backend.types import DhcpRange, NetworkSpec, default_dhcp
+from kvmstudio.backend.types import DhcpRange, NetworkSpec, Reservation, default_dhcp
+from kvmstudio.backend.windows import router, wire
 from kvmstudio.backend.windows.networks import Networks
 from kvmstudio.backend.windows.store import Card, Machine, SavedSnapshot, Store
 
-from .test_switch import Cable
+from .test_switch import Cable, needs_ours
 
 QEMU = shutil.which("qemu-system-x86_64")
 needs_qemu = pytest.mark.skipif(QEMU is None, reason="QEMU is not installed")
@@ -80,7 +82,7 @@ def test_the_default_networks(lab: Lab) -> None:
     host_only, nat8 = lab.nets.all()
     assert (host_only.kind, host_only.subnet) == ("host_only", "192.168.102.0/24"), "101 is taken"
     assert (nat8.kind, nat8.subnet, nat8.host_ip) == ("nat", "192.168.108.0/24", "192.168.108.1")
-    assert nat8.dhcp == DhcpRange("192.168.108.128", "192.168.108.143"), "16 addresses are given"
+    assert nat8.dhcp == DhcpRange("192.168.108.128", "192.168.108.254")
     assert nat8.managed
     assert nat8.active
     lab.nets.restore_defaults()
@@ -94,18 +96,20 @@ def test_the_address_of_this_computer_is_chosen(lab: Lab) -> None:
     lab.nets.update("lab", spec)
     [found] = lab.nets.all()
     assert found.host_ip == "192.168.50.254"
-    assert found.dhcp == DhcpRange("192.168.50.128", "192.168.50.143")
+    assert found.dhcp == DhcpRange("192.168.50.128", "192.168.50.253")
     with pytest.raises(Invalid):
         lab.nets.update("lab", replace(spec, host_ip="10.0.0.1"))
 
 
-def test_what_this_backend_cannot_do_is_said(lab: Lab) -> None:
-    with pytest.raises(Unsupported):
-        lab.nets.create("lab", 2, NetworkSpec("nat", SUBNET, True, None))
-    with pytest.raises(Unsupported):
-        lab.nets.create(
-            "lab", 2, NetworkSpec("host_only", SUBNET, True, default_dhcp(SUBNET), gateway="host")
-        )
+def _no_npcap() -> None:
+    raise Unsupported("net.needs_npcap", "Npcap is not installed")
+
+
+def test_what_this_backend_cannot_do_is_said(lab: Lab, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(wire, "available", _no_npcap)
+    with pytest.raises(Unsupported) as missing:
+        lab.nets.create("lab", 2, NetworkSpec("routed", SUBNET, True, default_dhcp(SUBNET)))
+    assert missing.value.code == "net.needs_npcap"
     tiny = ipaddress.IPv4Network("192.168.50.0/30")
     with pytest.raises(Invalid):
         lab.nets.create(
@@ -265,3 +269,107 @@ def test_networks_are_found_again(lab: Lab) -> None:
     assert {n.name: n.active for n in lab.nets.all()} == {"idle": False, "lab": True}
     lab.nets.unplug(A)
     assert json.loads((lab.folder / "networks.json").read_text())["version"] == 1
+
+
+@needs_ours
+def test_the_addresses_kept_for_a_card(lab: Lab) -> None:
+    lab.nets.create("lab", 2, nat())
+    lab.nets.set_reservations("lab", [Reservation(A.mac, "192.168.50.40", "web")])
+    lab.nets.plug(A)
+    lab.nets.plug(B)
+    a, b = Cable(lab.folder, A.mac), Cable(lab.folder, B.mac)
+    assert a.dhcp() == ("192.168.50.40", "192.168.50.1", "web")
+    assert b.dhcp() == ("192.168.50.128", "192.168.50.1", None)
+    # Changed while they run; the address of one is never given to the other.
+    lab.nets.set_reservations("lab", [Reservation(A.mac, "192.168.50.128")])
+    assert (a.dhcp_offer(), b.dhcp_offer()) == ("192.168.50.128", "192.168.50.129")
+    assert lab.nets.reservations("lab") == [Reservation(A.mac, "192.168.50.128")]
+
+
+@needs_ours
+def test_the_gateway_that_is_announced(lab: Lab) -> None:
+    alone = NetworkSpec("host_only", SUBNET, True, default_dhcp(SUBNET))
+    lab.nets.create("lab", 2, alone)
+    lab.nets.plug(A)
+    cable = Cable(lab.folder, A.mac)
+    assert cable.dhcp() == ("192.168.50.128", None, None)
+    lab.nets.update("lab", replace(alone, gateway="custom", gateway_ip="192.168.50.254"))
+    assert cable.dhcp() == ("192.168.50.128", "192.168.50.254", None)
+    lab.nets.update("lab", NetworkSpec("nat", SUBNET, True, None))
+    assert cable.dhcp() is None
+
+
+@needs_ours
+def test_the_range_ends_where_it_was_told(lab: Lab) -> None:
+    lab.nets.create(
+        "lab", 2, NetworkSpec("nat", SUBNET, True, DhcpRange("192.168.50.20", "192.168.50.20"))
+    )
+    lab.nets.plug(A)
+    lab.nets.plug(B)
+    assert Cable(lab.folder, A.mac).dhcp_offer() == "192.168.50.20"
+    assert Cable(lab.folder, B.mac).dhcp_offer() is None
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        Reservation(A.mac, "192.168.50.1"),  # the gateway
+        Reservation(A.mac, "192.168.50.2"),  # the DNS server
+        Reservation(A.mac, "192.168.60.9"),
+        Reservation("nonsense", "192.168.50.9"),
+        Reservation(A.mac, "192.168.50.9", "a\nhost"),
+    ],
+)
+def test_a_bad_reservation_is_refused(lab: Lab, bad: Reservation) -> None:
+    lab.nets.create("lab", 2, nat())
+    with pytest.raises(Invalid):
+        lab.nets.set_reservations("lab", [bad])
+    assert lab.nets.reservations("lab") == []
+
+
+def test_reservations_go_with_their_subnet(lab: Lab) -> None:
+    lab.nets.create("lab", 2, nat())
+    lab.nets.set_reservations("lab", [Reservation(A.mac, "192.168.50.40")])
+    lab.nets.update("lab", replace(nat(), vlans=True))
+    assert len(lab.nets.reservations("lab")) == 1
+    assert lab.nets.all()[0].vlans
+    lab.nets.update("lab", nat(ipaddress.IPv4Network("192.168.60.0/24")))
+    assert lab.nets.reservations("lab") == []
+
+
+@needs_ours
+def test_vlans_are_turned_on_while_a_vm_runs(lab: Lab) -> None:
+    lab.nets.create("lab", 2, nat())
+    tagged = Card(A.mac, "lab", "virtio", vlans=[10])
+    lab.running = [lab.vm(tagged)]
+    lab.nets.plug(tagged)
+    cable = Cable(lab.folder, A.mac)
+    assert cable.dhcp_offer() == "192.168.50.128", "a VLAN means nothing on this network yet"
+    lab.nets.update("lab", replace(nat(), vlans=True))
+    assert cable.dhcp_offer() is None
+    tagged.vlans = []
+    lab.nets.change_vlans(tagged)
+    assert cable.dhcp_offer() == "192.168.50.128"
+
+
+@needs_ours
+def test_the_routed_network(lab: Lab, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Its gateway is the router, which this computer has not joined to any card here."""
+    monkeypatch.setattr(wire, "available", lambda: None)
+    lab.nets.create("lab", 2, NetworkSpec("routed", SUBNET, True, default_dhcp(SUBNET)))
+    [found] = lab.nets.all()
+    assert (found.kind, found.forward_mode) == ("routed", "route")
+    lab.nets.plug(A)
+    cable = Cable(lab.folder, A.mac)
+    assert cable.dhcp() == ("192.168.50.128", "192.168.50.1", None)
+    ask = router.arp(1, cable.mac, bytes([192, 168, 50, 128]), bytes(6),
+                     bytes([192, 168, 50, 1]), router.BROADCAST)  # fmt: skip
+    cable.sock.settimeout(1)
+    said = b""
+    for _ in range(20):  # its process takes a moment to be there
+        cable.send(ask)
+        with contextlib.suppress(TimeoutError):
+            said = cable.receive()
+        if said[12:14] == router.ARP and said[20:22] == b"\0\2":
+            break
+    assert said[22:28] == router.gateway_mac(found.uuid)

@@ -325,7 +325,7 @@
       "bad_reservation": "This address cannot be reserved: outside the network, already taken, or the adapter is there twice.",
       "no_dhcp": "This network has no DHCP.",
       "no_reservations": "DHCP on this system keeps no address.",
-      "needs_npcap": "A bridged network needs Npcap, a free driver that {{app}} does not include. Install it from npcap.com, keep the default options, then open this window again.",
+      "needs_npcap": "Bridged and routed networks need Npcap, a free driver whose licence does not let {{app}} include it.",
       "card_closed": "The network adapter cannot be opened. If Npcap was installed for administrators only, install it again without that option.",
       "not_active": "The network of this virtual machine is stopped. Start it in Edit > Virtual Network Editor.",
       "no_bridge": "The network bridge of this virtual machine does not exist on this computer. Choose another network in its settings.",
@@ -742,6 +742,10 @@
       "changed": "The files of this plugin changed meanwhile: look at it again before turning it on.",
       "failed": "The plugin answered: {{detail}}",
       "no_action": "This plugin cannot do that with a virtual machine."
+    },
+    "driver": {
+      "unknown": "This driver is not needed on this system.",
+      "not_installed": "The installation was not finished. Start it again, and keep the default options."
     }
   },
   "about": {
@@ -2367,6 +2371,7 @@
       "converting": "Preparing the disk",
       "sending": "Sending",
       "receiving": "Receiving",
+      "installing": "Installing",
       "creating": "Creating the virtual machine",
       "copying": "Copying the disks"
     },
@@ -2614,7 +2619,9 @@
     "rights": "Whoever writes there from the virtual machine does it with your rights.",
     "asRoot": "This folder was not shared by {{app}}: the virtual machine has the rights of root in it.",
     "mount": "In the virtual machine (Linux), open a terminal and type:",
+    "mountCommand": "sudo mount -t virtiofs {{name}} /mnt",
     "windows": "On Windows, install WinFsp and the VirtIO guest tools, then type this once in a command prompt opened as administrator. The folder shows up as a drive; with several folders, only the first one does.",
+    "windowsCommand": "sc config VirtioFsSvc start= auto && sc start VirtioFsSvc",
     "confirmRemove": "Stop sharing this folder? Its files stay on this computer."
   },
   "pci": {
@@ -3120,5 +3127,12 @@
     "coresAndThreads_other": "{{count}} cores, {{threads}} threads",
     "host": "The host has {{cores}} cores and {{threads}} threads.",
     "hostThreads": "The host has {{threads}} threads."
+  },
+  "drivers": {
+    "install": "Install {{name}}…",
+    "hint": "{{app}} downloads it from its official site, then its own installer opens: keep the default options.",
+    "installing": "Installation of {{name}}",
+    "installed": "{{name}} is installed",
+    "failed": "{{name}} was not installed"
   }
 }

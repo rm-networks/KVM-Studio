@@ -728,6 +728,8 @@ class Check:
     detail: str
 
 
+# Free drivers of Windows that the person installs.
+DriverName = Literal["npcap", "usbdk"]
 BridgeProblem = Literal["wifi", "no_card", "npcap"]
 
 

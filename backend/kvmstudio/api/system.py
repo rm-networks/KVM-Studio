@@ -57,6 +57,7 @@ class Features(BaseModel):
     suspend: bool
     snapshots_with_memory: bool
     network_addressing: bool
+    dhcp_settings: bool
     bridged_network: bool
     routed_network: bool
     vlans: bool
@@ -114,6 +115,7 @@ def info(ctx: Context, request: Request) -> AppInfo:
             suspend=able.suspend,
             snapshots_with_memory=able.snapshots_with_memory,
             network_addressing=able.network_addressing,
+            dhcp_settings=able.dhcp_settings,
             bridged_network=able.bridged_network,
             routed_network=able.routed_network,
             vlans=able.vlans and (host is None or host.vlans),

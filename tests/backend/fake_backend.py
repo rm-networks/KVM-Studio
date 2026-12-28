@@ -45,6 +45,7 @@ from kvmstudio.backend.types import (
     DomainState,
     DomainSummary,
     Drive,
+    DriverName,
     EnvironmentCheck,
     ExportFormat,
     ForeignDisk,
@@ -1152,6 +1153,9 @@ class FakeSetup:
 
     def create_default_networks(self) -> list[str]:
         return FakeNetworks(self._state).restore_defaults()
+
+    def install_driver(self, name: DriverName) -> Callable[[Task], dict[str, Any]]:
+        return lambda _task: {"driver": name}
 
 
 class FakeUninstall:

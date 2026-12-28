@@ -45,6 +45,8 @@ import { DiagnosticsDialog } from "../features/diagnostics/DiagnosticsDialog";
 import { UpdateDialog } from "../features/updates/UpdateDialog";
 import { useUpdate } from "../features/updates/useUpdate";
 import { setDiagnosticsOpener } from "../platform/diagnostics";
+import { setDriverInstaller } from "../platform/drivers";
+import { useDriver } from "../components/useDriver";
 import { ScanDialog } from "../features/scan/ScanDialog";
 import { EasyInstallDialog } from "../features/easy-install/EasyInstallDialog";
 import { features } from "../platform/features";
@@ -242,6 +244,11 @@ function MainWindow() {
     setDiagnosticsOpener(owner ? () => setDiagnosticsOpen(true) : null);
     return () => setDiagnosticsOpener(null);
   }, [owner]);
+  const installDriver = useDriver();
+  useEffect(() => {
+    setDriverInstaller(owner ? installDriver : null);
+    return () => setDriverInstaller(null);
+  }, [owner, installDriver]);
 
   // Preferences, Memory: the server says once when the running VMs go past the limit.
   useEffect(() => {

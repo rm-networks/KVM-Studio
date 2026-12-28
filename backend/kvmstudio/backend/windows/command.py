@@ -67,6 +67,10 @@ class Sockets:
     def agent(self) -> Path:
         return self._path("a")
 
+    @property
+    def folders(self) -> Path:
+        return self._path("f")
+
     def card(self, mac: str) -> Path:
         """The network the card is plugged into listens there."""
         return self.folder / f"{mac.replace(':', '')}.n"
@@ -270,6 +274,10 @@ def build(machine: Machine, engine: Engine, sockets: Sockets) -> list[str]:
     b.add("-chardev", _listen("agent", sockets.agent))
     b.json("-device", {"driver": "virtserialport", "chardev": "agent", "bus": "channels.0",
                        "name": "org.qemu.guest_agent.0"})  # fmt: skip
+    if machine.folders:
+        b.add("-chardev", _listen("folders", sockets.folders))
+        b.json("-device", {"driver": "virtserialport", "chardev": "folders", "id": "folders",
+                           "bus": "channels.0", "name": "org.spice-space.webdav.0"})  # fmt: skip
     if machine.serial:
         b.add("-chardev", _listen("serial", sockets.serial))
         b.json("-device", {"driver": "isa-serial", "chardev": "serial"})

@@ -19,7 +19,7 @@ from uuid import UUID
 
 from ...names import is_file_name
 from ..errors import Conflict, Invalid, NotFound
-from ..types import BootKind
+from ..types import BootKind, SharedFolder
 
 VERSION = 1
 
@@ -43,6 +43,8 @@ class Card:
     network: str
     model: str
     connected: bool = True
+    # 802.1Q: one VLAN the VM knows nothing of, or several whose tags it handles.
+    vlans: list[int] = field(default_factory=list)
 
 
 @dataclass(slots=True)
@@ -76,6 +78,7 @@ class Machine:
     tpm: str | None = None  # the file that keeps its state
     disks: list[Disk] = field(default_factory=list)
     nics: list[Card] = field(default_factory=list)
+    folders: list[SharedFolder] = field(default_factory=list)
     # Boot order: (kind, id) of the enabled devices.
     boot: list[tuple[BootKind, str]] = field(default_factory=list)
     boot_menu: bool = True
@@ -122,6 +125,7 @@ def from_json(data: dict[str, Any]) -> Machine:
         for d in values.get("disks", [])
     ]
     values["nics"] = [Card(**n) for n in values.get("nics", [])]
+    values["folders"] = [SharedFolder(**f) for f in values.get("folders", [])]
     values["boot"] = [(kind, name) for kind, name in values.get("boot", [])]
     values["snapshots"] = [SavedSnapshot(**s) for s in values.get("snapshots", [])]
     if values.get("suspended"):
