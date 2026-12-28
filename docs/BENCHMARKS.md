@@ -27,6 +27,20 @@ Both run Alpine Linux 3.25 with 1 GB of memory.
 | Transfer to another VM (iperf3) | | 20.3 Gbit/s |
 | Snapshot with the memory | | none with UEFI on Ubuntu: [why](LIMITATIONS.md#virtual-machines) |
 
+The same kind of machine with a Windows VM ([the run](https://github.com/rm-networks/KVM-Studio/actions/runs/52233427830)): Windows Server 2025
+with a desktop, 2 CPUs, 4 GB of memory, SATA disk and e1000e card.
+
+| | Computer | Windows VM |
+| --- | --- | --- |
+| Calculation, 1 thread (7-Zip, MIPS) | 6323 | 5293 |
+| Calculation, 2 threads | 13629 | 9375 |
+| Disk, large reads | 412 MB/s | 805 MB/s, partly from the memory of the computer |
+| Disk, large writes | 414 MB/s | 414 MB/s |
+| Disk, reads of 4 KB, 32 at a time | 19562 per second | 5014 per second |
+| Disk, writes of 4 KB, 32 at a time | 19440 per second | 5375 per second |
+| CPU used by the VM at rest | | 3.3 % of one CPU |
+| Ping from a Linux VM | | 0.36 ms |
+
 ## Windows: Windows Server 2025, Intel Xeon Platinum 8573C
 
 | | Computer | Linux VM |

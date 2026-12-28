@@ -224,12 +224,21 @@ hardware. No graphics card was given to a VM.
 | A VM kept in a closed home folder, Debian 13 | starts |
 | Installation of the .deb on a new Debian 13 | works |
 
+## Since 1.3.1, on the machines of the CI
+
+| Test | Result |
+| --- | --- |
+| A script run in a Linux VM of a Windows computer, a file sent to it and fetched back | they never worked on Windows: fixed. Now part of the automatic tests, with a real VM |
+| Easy Install of Windows Server 2025 on Ubuntu 26.04, with a desktop and without | both install themselves, and their guest agent answers |
+| The same on Windows Server 2025 | both install themselves. Not each time: in some runs the guest agent did not come within the hour, the reason is being looked for |
+| Snapshot with the memory of that Windows Server, on Windows | taken and gone back to, the file written before is there |
+| A script cut in that Windows Server | the message says that it was cut, with what it had written |
+
 ## Not tested for real
 
 - In 1.3.1: USB on Windows with other devices than a disk, and that disk was one made by QEMU,
   because these Windows computers are VMs. Snapshots with the memory of a guest with a
-  hypervisor of its own on an AMD CPU. A Windows guest gone back to with its memory on a
-  Windows computer. The Flatpak started from Discover: the choice Discover makes was
+  hypervisor of its own on an AMD CPU. The Flatpak started from Discover: the choice Discover makes was
   reproduced with its files.
 - In 1.3.0: Copy
   Text with GNOME, or on X11. Guest tools installed on a Windows of Proxmox VE with the CD
