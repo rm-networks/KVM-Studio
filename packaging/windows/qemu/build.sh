@@ -15,7 +15,9 @@
 # lends any of them without replacing its own. qemu-slirp-hub.patch keeps the gateway of a
 # network out of what its VMs say to one another. qemu-hub-vlans.patch gives VLANs to the
 # ports of the switch that joins the VMs. slirp-dhcp.patch takes the reservations, the
-# range and the gateway of the DHCP server from a file.
+# range and the gateway of the DHCP server from a file. qemu-socket-hangup.patch tells QEMU
+# at once that a program has left one of its sockets: the shared folders start again on a new
+# connection when the guest leaves their channel, and what it said first was lost.
 #
 # The sources are checked against the hashes below: those of the tar files, as
 # the forges do not always compress them the same way. Needs the packages of
@@ -93,6 +95,7 @@ if [ ! -d build ]; then
     patch -p1 < "$here/qemu-usb-usbdk.patch"
     patch -p1 < "$here/qemu-slirp-hub.patch"
     patch -p1 < "$here/qemu-hub-vlans.patch"
+    patch -p1 < "$here/qemu-socket-hangup.patch"
     mkdir build
 fi
 cd build

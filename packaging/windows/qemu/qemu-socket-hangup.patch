@@ -1,0 +1,20 @@
+--- a/io/channel-watch.c
++++ b/io/channel-watch.c
+@@ -135,8 +135,16 @@
+         FD_SET(ssource->socket, &xfds);
+     }
+     ssource->revents = 0;
++    if (ssource->condition & G_IO_HUP) {
++        /* select() does not tell that the other end has left. */
++        WSAPOLLFD end = { .fd = ssource->socket };
++
++        if (WSAPoll(&end, 1, 0) > 0 && (end.revents & (POLLHUP | POLLERR))) {
++            ssource->revents |= G_IO_HUP;
++        }
++    }
+     if (select(0, &rfds, &wfds, &xfds, &tv0) == 0) {
+-        return 0;
++        return ssource->revents;
+     }
+ 
+     if (FD_ISSET(ssource->socket, &rfds)) {
