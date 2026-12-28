@@ -36,10 +36,11 @@ The VM of the copies is a Debian 13 of 3 GB with its guest agent.
 | Backups of Proxmox VE: made, listed, restored as a new VM and over the VM they come from, deleted | all done. Restored over another VM: refused by the server |
 | Backup job created, run at once, turned off and on, deleted | done; only the number of backups asked for is kept |
 | Two VMs selected and backed up from the page, then Stop All | one overall progress, one for each; both stopped on the server, no VM left locked |
-| Disk of a VM moved from an LVM storage to a folder of Proxmox VE | done, qcow2 at its new place. With snapshots: refused by the server, and said so |
+| Disk of a VM moved from an LVM storage to a folder of Proxmox VE | done, qcow2 at its new place; with the VM on too, whose agent goes on answering. With snapshots: refused by the server, and said so |
 | Volumes, users and permissions of ESXi | listed, a user and a role made and removed |
 | Shell of ESXi | commands answer, it follows the size of the window, SSH is off again once closed |
 | Proxmox Datacenter Manager 1.2.2: certificate shown, wrong password refused, servers, VMs, load, tasks, options, snapshots, power, console, shell | all work through it |
+| Update of the published 1.3.2 to the package of 1.3.3, on Fedora 44 | the servers are still there with their names, and sign in without asking about their certificate again |
 | vCenter, with the simulator: sign-in, hosts, VMs, power, settings, snapshots, networks, datastores, files, new VM, move to another host, session ended by the server | all work with vcsim |
 
 ## Real tests of 1.3.2
