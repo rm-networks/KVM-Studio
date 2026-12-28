@@ -13,11 +13,15 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field, SecretStr
 
 from ..context import Context
-from ..esxi import devices, guest_text, guest_tools, host, transfer, vms
-from ..esxi.client import DEFAULT_PORT, EsxiClient, EsxiServers
+from ..errors import ApiException
+from ..esxi import access, devices, guest_text, guest_tools, host, transfer, vcenter, vms
+from ..esxi.client import DEFAULT_PORT, EsxiClient
 from ..esxi.guest import ToolsGuest
+from ..esxi.servers import EsxiServers
+from ..pve.access import Permission
+from ..pve.console import TERMINAL
 from ..pve.hardware import NicOptions, OptionsChange
-from ..pve.vms import ConsoleTickets, NewRemoteVm, RemoteVm
+from ..pve.vms import ConsoleTicket, ConsoleTickets, NewRemoteVm, RemoteVm
 from ..services import activity, guest_files
 from ..services.copies import from_computer, to_computer
 from ..services.tasks import Task, TaskRegistry
@@ -30,7 +34,9 @@ from .pve import (
     ConsoleKey,
     CreateRequest,
     DownloadRequest,
+    MigrateRequest,
     PowerRequest,
+    PveMigration,
     PveNode,
     PveServer,
     PveVm,
@@ -41,6 +47,7 @@ from .pve import (
     shown_server,
     signed_in,
 )
+from .pve_access import PveAccess, PveNewUser, PvePermissionChange
 from .pve_hardware import (
     PveDevice,
     PveDiskCreate,
@@ -52,7 +59,16 @@ from .pve_hardware import (
     PveSnapshot,
     PveSnapshotCreate,
 )
-from .pve_node import ImageUpload, NodePowerRequest, PveImage, PveLogRow, PveTask, PveUsage
+from .pve_node import (
+    ImageUpload,
+    NodePowerRequest,
+    PveImage,
+    PveLogRow,
+    PveTask,
+    PveUsage,
+    PveVolume,
+    TerminalKey,
+)
 
 router = APIRouter(prefix="/esxi/servers", tags=["esxi"])
 VM = "/{server_id}/vms/{vmid}"
@@ -93,7 +109,8 @@ def _client(request: Request, server_id: str) -> EsxiClient:
 
 def _vm(request: Request, server_id: str, vmid: int) -> tuple[EsxiClient, RemoteVm]:
     client = _client(request, server_id)
-    return client, vms.find(client, vmid)
+    vm = vms.find(client, vmid)
+    return client.on(vm.node), vm
 
 
 def _task(request: Request, kind: str, job: Callable[[Task], dict[str, object]]) -> TaskInfo:
@@ -138,46 +155,95 @@ def forget(request: Request, server_id: str) -> Response:
     return Response(status_code=NO_CONTENT)
 
 
-# The server itself; it is alone, so its only node is its own address.
+# The hosts: an ESXi server is alone, and its only node is its own address.
 
 
 @router.get("/{server_id}/nodes")
 def list_nodes(request: Request, server_id: str) -> list[str]:
-    return [_client(request, server_id).host]
+    return [place.node for place in _client(request, server_id).places()]
 
 
 @router.get(NODE)
 def node_resources(request: Request, server_id: str, node: str) -> PveNode:
-    found = host.resources(_client(request, server_id))
+    found = host.resources(_client(request, server_id).on(node))
     return PveNode.model_validate(found, from_attributes=True)
 
 
 @router.get(NODE + "/usage")
 def usage(request: Request, server_id: str, node: str) -> PveUsage:
-    return PveUsage.model_validate(host.usage(_client(request, server_id)), from_attributes=True)
+    return PveUsage.model_validate(
+        host.usage(_client(request, server_id).on(node)), from_attributes=True
+    )
 
 
 @router.get(NODE + "/tasks")
 def tasks(request: Request, server_id: str, node: str) -> list[PveTask]:
-    rows = host.tasks(_client(request, server_id))
+    rows = host.tasks(_client(request, server_id).on(node))
     return [PveTask.model_validate(r, from_attributes=True) for r in rows]
 
 
 @router.get(NODE + "/log")
 def log(request: Request, server_id: str, node: str) -> list[PveLogRow]:
-    rows = host.log(_client(request, server_id))
+    rows = host.log(_client(request, server_id).on(node))
     return [PveLogRow.model_validate(r, from_attributes=True) for r in rows]
 
 
 @router.post(NODE + "/power", status_code=NO_CONTENT)
 def node_power(request: Request, server_id: str, node: str, body: NodePowerRequest) -> Response:
-    host.power(_client(request, server_id), body.action)
+    host.power(_client(request, server_id).on(node), body.action)
+    return Response(status_code=NO_CONTENT)
+
+
+@router.get(NODE + "/storages/{storage}")
+def volumes(request: Request, server_id: str, node: str, storage: str) -> list[PveVolume]:
+    found = host.volumes(_client(request, server_id).on(node), storage)
+    return [PveVolume.model_validate(v, from_attributes=True) for v in found]
+
+
+@router.post(NODE + "/shell")
+def shell(ctx: Context, request: Request, server_id: str, node: str) -> TerminalKey:
+    """A terminal on the server, over SSH; the key goes to the console WebSocket at once."""
+    if not ctx.backend.capabilities.ssh_terminal:
+        raise ApiException(409, "copy.not_here", "Not on this system")
+    if _client(request, server_id).vcenter:
+        raise ApiException(409, "esxi.not_on_vcenter", node)
+    tickets: ConsoleTickets = request.app.state.pve_tickets
+    return TerminalKey(key=tickets.keep(server_id, ConsoleTicket(TERMINAL, "")))
+
+
+ACCESS = "/{server_id}/access"
+
+
+@router.get(ACCESS)
+def read_access(request: Request, server_id: str) -> PveAccess:
+    return PveAccess.model_validate(access.read(_client(request, server_id)), from_attributes=True)
+
+
+@router.post(ACCESS + "/users", status_code=NO_CONTENT)
+def create_user(request: Request, server_id: str, body: PveNewUser) -> Response:
+    activity.about(body.name)
+    access.create_user(_client(request, server_id), body.name, body.password, body.comment)
+    return Response(status_code=NO_CONTENT)
+
+
+@router.delete(ACCESS + "/users/{user}", status_code=NO_CONTENT)
+def delete_user(request: Request, server_id: str, user: str) -> Response:
+    activity.about(user)
+    access.delete_user(_client(request, server_id), user)
+    return Response(status_code=NO_CONTENT)
+
+
+@router.put(ACCESS + "/permissions", status_code=NO_CONTENT)
+def set_permission(request: Request, server_id: str, body: PvePermissionChange) -> Response:
+    activity.about(f"{body.who} {body.path} {body.role}")
+    wanted = Permission(body.path, body.kind, body.who, body.role, body.propagate)
+    access.set_permission(_client(request, server_id), wanted, body.given)
     return Response(status_code=NO_CONTENT)
 
 
 @router.get(NODE + "/images")
 def images(request: Request, server_id: str, node: str) -> list[PveImage]:
-    found = host.files_there(_client(request, server_id))
+    found = host.files_there(_client(request, server_id).on(node))
     return [PveImage.model_validate(i, from_attributes=True) for i in found]
 
 
@@ -185,37 +251,41 @@ def images(request: Request, server_id: str, node: str) -> list[PveImage]:
 def send_image(request: Request, server_id: str, node: str, body: ImageUpload) -> TaskInfo:
     """Send a file of this computer to the server: follow /tasks/{id}."""
     file = Path(body.path).expanduser()
-    job = host.prepare_file(_client(request, server_id), body.storage, file)
+    job = host.prepare_file(_client(request, server_id).on(node), body.storage, file)
     return _task(request, "pve_image", job)
 
 
 @router.delete(NODE + "/images", status_code=NO_CONTENT)
 def delete_image(request: Request, server_id: str, node: str, volume: str) -> Response:
-    host.delete_file(_client(request, server_id), volume)
+    host.delete_file(_client(request, server_id).on(node), volume)
     return Response(status_code=NO_CONTENT)
 
 
 @router.get("/{server_id}/networks")
-def networks(request: Request, server_id: str) -> list[EsxiNetwork]:
-    found = host.networks(_client(request, server_id))
+def networks(request: Request, server_id: str, node: str = "") -> list[EsxiNetwork]:
+    found = host.networks(_client(request, server_id).on(node))
     return [EsxiNetwork.model_validate(n, from_attributes=True) for n in found]
 
 
 @router.post("/{server_id}/networks", status_code=NO_CONTENT)
-def create_network(request: Request, server_id: str, body: EsxiNetworkCreate) -> Response:
-    host.create_network(_client(request, server_id), body.name, body.switch, body.vlan)
+def create_network(
+    request: Request, server_id: str, body: EsxiNetworkCreate, node: str = ""
+) -> Response:
+    host.create_network(_client(request, server_id).on(node), body.name, body.switch, body.vlan)
     return Response(status_code=NO_CONTENT)
 
 
 @router.put("/{server_id}/networks/{name}", status_code=NO_CONTENT)
-def change_network(request: Request, server_id: str, name: str, body: EsxiVlan) -> Response:
-    host.set_vlan(_client(request, server_id), name, body.vlan)
+def change_network(
+    request: Request, server_id: str, name: str, body: EsxiVlan, node: str = ""
+) -> Response:
+    host.set_vlan(_client(request, server_id).on(node), name, body.vlan)
     return Response(status_code=NO_CONTENT)
 
 
 @router.delete("/{server_id}/networks/{name}", status_code=NO_CONTENT)
-def delete_network(request: Request, server_id: str, name: str) -> Response:
-    host.delete_network(_client(request, server_id), name)
+def delete_network(request: Request, server_id: str, name: str, node: str = "") -> Response:
+    host.delete_network(_client(request, server_id).on(node), name)
     return Response(status_code=NO_CONTENT)
 
 
@@ -231,7 +301,7 @@ def list_vms(request: Request, server_id: str) -> list[PveVm]:
 @router.post("/{server_id}/vms", status_code=201)
 def create_vm(request: Request, server_id: str, body: CreateRequest) -> PveVm:
     activity.about(body.name)
-    made = vms.create(_client(request, server_id), NewRemoteVm(**body.model_dump()))
+    made = vms.create(_client(request, server_id).on(body.node), NewRemoteVm(**body.model_dump()))
     return PveVm.model_validate(made, from_attributes=True)
 
 
@@ -458,6 +528,26 @@ def delete_snapshot(request: Request, server_id: str, vmid: int, name: str) -> T
         return {"name": name}
 
     return _task(request, "pve_snapshot", job)
+
+
+@router.get(VM + "/migration")
+def migration(request: Request, server_id: str, vmid: int) -> PveMigration:
+    """The other hosts of a vCenter server a VM can go to."""
+    found = vcenter.plan(*_vm(request, server_id, vmid))
+    return PveMigration.model_validate(found, from_attributes=True)
+
+
+@router.post(VM + "/migrate", status_code=202)
+def migrate_vm(request: Request, server_id: str, vmid: int, body: MigrateRequest) -> TaskInfo:
+    """To another host, running or not: follow /tasks/{id}."""
+    client, vm = _vm(request, server_id, vmid)
+    activity.about(vm.name)
+
+    def job(task: Task) -> dict[str, object]:
+        vcenter.move(client, vm, body.node, body.storage, task)
+        return {"node": body.node, "name": vm.name}
+
+    return _task(request, "pve_migrate", job)
 
 
 # Copies

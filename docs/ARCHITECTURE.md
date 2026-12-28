@@ -583,6 +583,10 @@ source goes to any destination.
   sides have. Anything else is cleaned up; on a server, at the next connection.
 - ESXi refuses a disk in several pieces, so a disk sent there is one file. When its
   sending is cut, that disk starts again; the disks already sent are kept.
+- A VM that runs, or that takes its snapshots along, goes through `services/follow.py`. The source
+  gives states, the oldest first: each snapshot, then the present. Only what changed since the state
+  before is read, over NBD or SSH, and is laid at the destination in the same order. For a running VM,
+  the last state is read once it is off. The source is never changed, but for a temporary snapshot.
 - Between two KVM Studio, one side only answers requests (`services/handover.py`,
   `/api/handover`), so that a computer behind a firewall can still copy both ways.
   Disks travel as qcow2 in pieces with their place, which is how a cut copy goes
@@ -673,6 +677,15 @@ document type is refused, so no XML entity is ever expanded. Disks are read and
 sent under an HTTPS lease that has to be renewed; a lease that ends early removes
 the VM it was making. The console is the
 server's own WebSocket (`webmks` ticket), which speaks RFB.
+
+A vCenter speaks the same API with other names. `esxi/vcenter.py` is an `EsxiClient` for one of its
+hosts, which turns the fixed names of an ESXi server into the objects of that host as calls leave:
+nothing else in `esxi/` knows about it. Consoles and disks come from the host itself, whose
+certificate has to be the one the vCenter tells.
+
+`pve/pdm.py` does the same for a Proxmox Datacenter Manager: a `PveClient` for each of its servers,
+which turns the paths of Proxmox VE into its own. A path it does not hand on is refused before it
+is sent.
 
 ## Another KVM Studio
 

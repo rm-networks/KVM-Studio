@@ -421,9 +421,9 @@ def test_a_shell_key_is_good_once(studio: Studio, pve: FakePve) -> None:  # noqa
 
 def test_what_a_terminal_sends() -> None:
     assert console._typed("é\n".encode()) == b"0:3:\xc3\xa9\n"
-    assert console._resized('{"cols": 80, "rows": 24}') == b"1:80:24:"
+    assert console.sized('{"cols": 80, "rows": 24}') == (80, 24)
     for wrong in ("", "[]", '{"cols": 80}', '{"cols": 0, "rows": 24}'):
-        assert console._resized(wrong) is None
+        assert console.sized(wrong) is None
 
 
 def test_the_flags_of_a_display() -> None:

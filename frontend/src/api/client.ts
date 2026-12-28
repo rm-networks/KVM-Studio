@@ -32,6 +32,11 @@ export type EsxiNetwork = components["schemas"]["EsxiNetwork"];
 export type EsxiNetworkCreate = components["schemas"]["EsxiNetworkCreate"];
 /** A VM that moves while it runs, and with its snapshots. */
 type How = Partial<Pick<components["schemas"]["DownloadRequest"], "live" | "snapshots">>;
+export type PveBackup = components["schemas"]["PveBackup"];
+export type PveBackupJob = components["schemas"]["PveBackupJob"];
+export type PveBackupJobCreate = components["schemas"]["PveBackupJobCreate"];
+export type PveBackups = components["schemas"]["PveBackups"];
+export type ManagerConnect = components["schemas"]["ManagerConnect"];
 export type PveTransfer = components["schemas"]["TransferRequest"];
 export type PeerInfo = components["schemas"]["PeerInfo"];
 export type AccountChange = Pick<SharingAccount, "role"> &
@@ -252,11 +257,14 @@ export const isEsxiId = (server: string) => server.startsWith("esxi-");
 const PLUGIN_ID = /^plug-([a-z0-9_]+)-[0-9a-f]+$/;
 export const isPluginId = (server: string) => PLUGIN_ID.test(server);
 export const pluginOf = (server: string) => PLUGIN_ID.exec(server)?.[1] ?? "";
+/** A Datacenter Manager, or one of the servers it knows: "pdm-<number>.<name>". */
+export const isManagedId = (server: string) => server.startsWith("pdm-");
 const PLUGINS = "/api/plugins/servers";
 const PVE = "/api/pve/servers";
 const ESXI = "/api/esxi/servers";
 const pvePath = (server: string) =>
   `${isPluginId(server) ? PLUGINS : isEsxiId(server) ? ESXI : PVE}/${encodeURIComponent(server)}`;
+const onNode = (node: string) => `?node=${encodeURIComponent(node)}`;
 /** Where the console and the shell of a server are opened with the key it gave. */
 export const pveSocketPath = (server: string, key: string) =>
   `${pvePath(server)}/console?key=${encodeURIComponent(key)}`;
@@ -502,6 +510,12 @@ export const api = {
   pveServers: async () =>
     (await Promise.all([PVE, ESXI, PLUGINS].map((at) => request<PveServer[]>("GET", at)))).flat(),
   pveConnect: (body: PveConnect) => request<PveServer>("POST", PVE, body),
+  pdmConnect: (body: ManagerConnect) => request<PveServer>("POST", "/api/pve/managers", body),
+  pveMigrateElsewhere: (
+    server: string,
+    vmid: number,
+    body: { server: string; storage: string; bridge: string; keep: boolean },
+  ) => request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/remote-migrate`, body),
   esxiConnect: (body: EsxiConnect) => request<PveServer>("POST", ESXI, body),
   pluginConnect: (body: PluginConnect) => request<PveServer>("POST", PLUGINS, body),
   plugins: () => request<PluginList>("GET", "/api/plugins"),
@@ -512,13 +526,26 @@ export const api = {
   removePlugin: (id: string) => request<undefined>("DELETE", `/api/plugins/${id}`),
   pluginAction: (id: string, action: number, uuid: string) =>
     request<TaskInfo>("POST", `/api/plugins/${id}/actions/${action}`, { uuid }),
-  esxiNetworks: (server: string) => request<EsxiNetwork[]>("GET", `${pvePath(server)}/networks`),
-  esxiCreateNetwork: (server: string, body: EsxiNetworkCreate) =>
-    request<undefined>("POST", `${pvePath(server)}/networks`, body),
-  esxiChangeNetwork: (server: string, name: string, vlan: number) =>
-    request<undefined>("PUT", `${pvePath(server)}/networks/${encodeURIComponent(name)}`, { vlan }),
-  esxiDeleteNetwork: (server: string, name: string) =>
-    request<undefined>("DELETE", `${pvePath(server)}/networks/${encodeURIComponent(name)}`),
+  pluginServerAction: (
+    id: string,
+    action: number,
+    body: { server: string; vmid: number | null; unreachable: boolean },
+  ) => request<TaskInfo>("POST", `/api/plugins/${id}/server-actions/${action}`, body),
+  esxiNetworks: (server: string, node: string) =>
+    request<EsxiNetwork[]>("GET", `${pvePath(server)}/networks${onNode(node)}`),
+  esxiCreateNetwork: (server: string, node: string, body: EsxiNetworkCreate) =>
+    request<undefined>("POST", `${pvePath(server)}/networks${onNode(node)}`, body),
+  esxiChangeNetwork: (server: string, node: string, name: string, vlan: number) =>
+    request<undefined>(
+      "PUT",
+      `${pvePath(server)}/networks/${encodeURIComponent(name)}${onNode(node)}`,
+      { vlan },
+    ),
+  esxiDeleteNetwork: (server: string, node: string, name: string) =>
+    request<undefined>(
+      "DELETE",
+      `${pvePath(server)}/networks/${encodeURIComponent(name)}${onNode(node)}`,
+    ),
   pveAccess: (server: string) => request<PveAccess>("GET", `${pvePath(server)}/access`),
   pveCreatePool: (server: string, id: string, comment: string) =>
     request<undefined>("POST", `${pvePath(server)}/access/pools`, { id, comment }),
@@ -675,6 +702,39 @@ export const api = {
     request<undefined>("POST", `${pveVmPath(server, vmid)}/template`),
   pveClone: (server: string, vmid: number, body: PveCloneRequest) =>
     request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/clone`, body),
+  pveMoveDisk: (
+    server: string,
+    vmid: number,
+    key: string,
+    body: { digest: string; storage: string; format: "raw" | "qcow2" | null },
+  ) => request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/disks/${key}/move`, body),
+  pveBackups: (server: string, node: string) =>
+    request<PveBackups>("GET", `${pveNodePath(server, node)}/backups`),
+  pveBackup: (
+    server: string,
+    vmid: number,
+    body: { storage: string; mode: "snapshot" | "suspend" | "stop"; notes: string },
+  ) => request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/backup`, body),
+  pveRestore: (
+    server: string,
+    node: string,
+    body: { volume: string; storage: string | null; over: number | null },
+  ) => request<TaskInfo>("POST", `${pveNodePath(server, node)}/restore`, body),
+  pveDeleteBackup: (server: string, node: string, volume: string) =>
+    request<undefined>(
+      "DELETE",
+      `${pveNodePath(server, node)}/backups?volume=${encodeURIComponent(volume)}`,
+    ),
+  pveCreateBackupJob: (server: string, body: PveBackupJobCreate) =>
+    request<undefined>("POST", `${pvePath(server)}/backup-jobs`, body),
+  pveEnableBackupJob: (server: string, job: string, enabled: boolean) =>
+    request<undefined>("PUT", `${pvePath(server)}/backup-jobs/${encodeURIComponent(job)}`, {
+      enabled,
+    }),
+  pveDeleteBackupJob: (server: string, job: string) =>
+    request<undefined>("DELETE", `${pvePath(server)}/backup-jobs/${encodeURIComponent(job)}`),
+  pveRunBackupJob: (server: string, job: string) =>
+    request<TaskInfo>("POST", `${pvePath(server)}/backup-jobs/${encodeURIComponent(job)}/run`),
   pveMigration: (server: string, vmid: number) =>
     request<PveMigration>("GET", `${pveVmPath(server, vmid)}/migration`),
   pveMigrate: (server: string, vmid: number, body: { node: string; storage: string | null }) =>

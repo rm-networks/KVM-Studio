@@ -51,6 +51,7 @@ from .api import (
     preferences,
     pve,
     pve_access,
+    pve_backups,
     pve_hardware,
     pve_node,
     scan,
@@ -89,13 +90,14 @@ from .errors import (
     internal_error_handler,
     validation_error_handler,
 )
-from .esxi.client import EsxiServers
+from .esxi.servers import EsxiServers
 from .events import EventHub, events_socket
 from .frontend import find_frontend_dir
 from .limits import BodyLimit, SocketLimit, SocketOrigin, SocketSession
 from .peers.console import peer_serial, peer_vnc
 from .peers.peers import Peers
 from .pve.console import esxi_console, pve_console
+from .pve.pdm import PdmServers
 from .pve.servers import Servers
 from .pve.vms import ConsoleTickets
 from .security_headers import SecurityHeaders
@@ -157,6 +159,7 @@ def _routes() -> list[BaseRoute]:
     private.include_router(esxi.router)
     private.include_router(pve_node.router)
     private.include_router(pve_access.router)
+    private.include_router(pve_backups.router)
     private.include_router(pve_hardware.router)
     private.include_router(display.router)
     private.include_router(easy_install.router)
@@ -316,7 +319,8 @@ def create_app(
     app.state.updates = Updates()
     app.state.scripts = Scripts()
     app.state.plugins = Plugins()
-    app.state.pve_servers = Servers()
+    app.state.pdm_servers = PdmServers()
+    app.state.pve_servers = Servers(app.state.pdm_servers)
     app.state.esxi_servers = EsxiServers()
     app.state.pve_tickets = ConsoleTickets()
     # Open console connections by VM uuid (shared console, F-104).

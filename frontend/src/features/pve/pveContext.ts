@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 
 import {
   isEsxiId,
+  isManagedId,
   isPluginId,
   type PvePower,
   type PveServer,
@@ -10,6 +11,7 @@ import {
 } from "../../api/client";
 
 import { features } from "../../platform/features";
+import type { PluginOffer } from "../plugins/pluginStore";
 import type { Away } from "./away";
 
 /** A VM of a server, with the server it is on. */
@@ -52,6 +54,12 @@ export interface PveActions {
   clone: (remote: RemoteVm) => void;
   /** To another node of its cluster. */
   migrate: (remotes: RemoteVm[]) => void;
+  /** To another server of the same Datacenter Manager. */
+  elsewhere: (remote: RemoteVm) => void;
+  /** An action a plugin offers; asks first when it says so. */
+  plugin: (offer: PluginOffer, server: PveServer, vm: PveVm | null) => void;
+  /** On a storage of its server, now. */
+  backup: (remotes: RemoteVm[]) => void;
   /** Locked, the server refuses to start, change or delete it. */
   lock: (remote: RemoteVm, locked: boolean) => void;
   toTemplate: (remote: RemoteVm) => void;
@@ -89,19 +97,22 @@ export function findRemote(pve: PveActions | null, tab: string): RemoteVm | null
   return server && vm ? { server, vm } : null;
 }
 
+/** Whether VMs are copied to it: not through a manager, that hands no disk on. */
+export const takesCopies = (server: PveServer) =>
+  server.connected && !isPluginId(server.id) && !isManagedId(server.id);
+
 /** Whether the disks of its VMs can be read: from Proxmox VE, it takes tools this system may lack. */
 export const copiesFrom = (server: PveServer) =>
-  server.connected &&
-  !isPluginId(server.id) &&
-  (isEsxiId(server.id) || features().remote_disk_copy);
+  takesCopies(server) && (isEsxiId(server.id) || features().remote_disk_copy);
 
 /** Whether a VM of this server moves while it runs, and with its snapshots. */
-export const followed = (server: PveServer) =>
-  !isEsxiId(server.id) && !isPluginId(server.id) && features().follow_disks;
+export const followed = (server: PveServer) => !isPluginId(server.id) && features().follow_disks;
 
 /** The address of the web interface of a server. */
 export function webAddress(server: PveServer, vmid?: number): string {
   const host = server.host.includes(":") ? `[${server.host}]` : server.host;
+  if (isManagedId(server.id)) return `https://${host}:${server.port}`;
+  if (server.manager) return `https://${host}:${server.port}/ui`;
   if (isEsxiId(server.id)) {
     const at = vmid === undefined ? "" : `/vms/${vmid}`;
     return `https://${host}:${server.port}/ui/#/host${at}`;

@@ -6,6 +6,7 @@ import {
   api,
   type PveAccess,
   type PvePermission,
+  isEsxiId,
   type PveServer,
 } from "../../api/client";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -17,6 +18,10 @@ import { asError } from "./useNode";
 
 const MIN_PASSWORD = 8;
 const ROOT = "root@pam";
+/** Accounts an ESXi server needs for itself. */
+const ESXI_OWN = ["root", "dcui", "vpxuser"];
+const isOwn = (server: PveServer, user: string) =>
+  isEsxiId(server.id) ? ESXI_OWN.includes(user) : user === ROOT;
 
 /** A few fields and a button that asks the server. */
 function AskDialog({
@@ -138,14 +143,16 @@ function UserDialog({ server, onDone, onClose }: AskProps) {
           onChange={(e) => setComment(e.target.value)}
         />
       </div>
-      <p className="muted">{t("access.userHint", { min: MIN_PASSWORD })}</p>
+      <p className="muted">
+        {t(isEsxiId(server.id) ? "access.userHintEsxi" : "access.userHint", { min: MIN_PASSWORD })}
+      </p>
     </AskDialog>
   );
 }
 
 function PermissionDialog({ server, access, onDone, onClose }: AskProps & { access: PveAccess }) {
   const { t } = useTranslation();
-  const users = access.users.filter((u) => u.id !== ROOT);
+  const users = access.users.filter((u) => !isOwn(server, u.id));
   const paths = [
     "/",
     ...access.pools.map((p) => `/pool/${p.id}`),
@@ -154,7 +161,7 @@ function PermissionDialog({ server, access, onDone, onClose }: AskProps & { acce
   const [who, setWho] = useState(users[0]?.id ?? "");
   const [path, setPath] = useState(paths[1] ?? "/");
   const [role, setRole] = useState(
-    access.roles.includes("PVEVMUser") ? "PVEVMUser" : (access.roles[0] ?? ""),
+    ["PVEVMUser", "ReadOnly"].find((r) => access.roles.includes(r)) ?? access.roles[0] ?? "",
   );
   const names = new Map(access.members.map((m) => [`/vms/${m.vmid}`, m.name]));
   return (
@@ -190,7 +197,9 @@ function PermissionDialog({ server, access, onDone, onClose }: AskProps & { acce
           ))}
         </select>
       </div>
-      <p className="muted">{t("access.permissionHint")}</p>
+      <p className="muted">
+        {t(isEsxiId(server.id) ? "access.permissionHintEsxi" : "access.permissionHint")}
+      </p>
     </AskDialog>
   );
 }
@@ -200,7 +209,7 @@ type Removal =
   | { kind: "user"; name: string }
   | { kind: "permission"; name: string; permission: PvePermission };
 
-/** Pools, users and permissions of a Proxmox VE server. */
+/** Pools, users and permissions of a server. An ESXi one has no pools, and its users no switch. */
 export function AccessPanel({ server }: { server: PveServer }) {
   const { t } = useTranslation();
   const { notifyError } = useNotifier();
@@ -230,70 +239,80 @@ export function AccessPanel({ server }: { server: PveServer }) {
         ? api.pveDeleteUser(server.id, what.name)
         : api.pveSetPermission(server.id, what.permission, false)
     ).then(load);
+  // The users of a vCenter server come from its directory.
+  const makesUsers = server.manager !== "vcenter";
   const mine = server.username.split("!")[0];
   const ask = { server, onDone: done, onClose: () => setAsking(null) };
   return (
     <>
-      <section className="usage">
-        <h2 className="usage-title">{t("access.pools")}</h2>
-        <table className="table">
-          <tbody>
-            {access.pools.map((pool) => {
-              const inside = access.members.filter((m) => m.pool === pool.id);
-              return (
-                <tr key={pool.id}>
-                  <td>{pool.id}</td>
-                  <td className="muted">{pool.comment}</td>
-                  <td>{inside.map((m) => m.name).join(", ") || t("access.empty")}</td>
-                  <td>
-                    <div className="server-buttons">
-                      <button type="button" className="button" onClick={() => setFilling(pool.id)}>
-                        {t("access.members")}
-                      </button>
-                      <button
-                        type="button"
-                        className="button"
-                        disabled={inside.length > 0}
-                        onClick={() => setRemoving({ kind: "pool", name: pool.id })}
-                      >
-                        {t("esxi.delete")}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        <button type="button" className="button" onClick={() => setAsking("pool")}>
-          {t("access.newPool")}
-        </button>
-      </section>
+      {!isEsxiId(server.id) && (
+        <section className="usage">
+          <h2 className="usage-title">{t("access.pools")}</h2>
+          <table className="table">
+            <tbody>
+              {access.pools.map((pool) => {
+                const inside = access.members.filter((m) => m.pool === pool.id);
+                return (
+                  <tr key={pool.id}>
+                    <td>{pool.id}</td>
+                    <td className="muted">{pool.comment}</td>
+                    <td>{inside.map((m) => m.name).join(", ") || t("access.empty")}</td>
+                    <td>
+                      <div className="server-buttons">
+                        <button
+                          type="button"
+                          className="button"
+                          onClick={() => setFilling(pool.id)}
+                        >
+                          {t("access.members")}
+                        </button>
+                        <button
+                          type="button"
+                          className="button"
+                          disabled={inside.length > 0}
+                          onClick={() => setRemoving({ kind: "pool", name: pool.id })}
+                        >
+                          {t("esxi.delete")}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <button type="button" className="button" onClick={() => setAsking("pool")}>
+            {t("access.newPool")}
+          </button>
+        </section>
+      )}
       <section className="usage">
         <h2 className="usage-title">{t("access.users")}</h2>
         <table className="table">
           <tbody>
             {access.users.map((user) => {
-              const fixed = user.id === ROOT || user.id === mine;
+              const fixed = !makesUsers || isOwn(server, user.id) || user.id === mine;
               return (
                 <tr key={user.id}>
                   <td>{user.id}</td>
                   <td className="muted">{user.comment}</td>
                   <td>
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked={user.enabled}
-                        disabled={fixed}
-                        onChange={(e) =>
-                          void change(
-                            user.id,
-                            api.pveEnableUser(server.id, user.id, e.target.checked),
-                          )
-                        }
-                      />
-                      {t("access.enabled")}
-                    </label>
+                    {!isEsxiId(server.id) && (
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={user.enabled}
+                          disabled={fixed}
+                          onChange={(e) =>
+                            void change(
+                              user.id,
+                              api.pveEnableUser(server.id, user.id, e.target.checked),
+                            )
+                          }
+                        />
+                        {t("access.enabled")}
+                      </label>
+                    )}
                   </td>
                   <td>
                     {!fixed && (
@@ -311,9 +330,11 @@ export function AccessPanel({ server }: { server: PveServer }) {
             })}
           </tbody>
         </table>
-        <button type="button" className="button" onClick={() => setAsking("user")}>
-          {t("access.newUser")}
-        </button>
+        {makesUsers && (
+          <button type="button" className="button" onClick={() => setAsking("user")}>
+            {t("access.newUser")}
+          </button>
+        )}
       </section>
       <section className="usage">
         <h2 className="usage-title">{t("access.permissions")}</h2>
@@ -325,19 +346,21 @@ export function AccessPanel({ server }: { server: PveServer }) {
                 <td>{p.path === "/" ? t("access.everything") : p.path}</td>
                 <td>{p.role}</td>
                 <td>
-                  <button
-                    type="button"
-                    className="button"
-                    onClick={() =>
-                      setRemoving({
-                        kind: "permission",
-                        name: `${p.who}, ${p.role}`,
-                        permission: p,
-                      })
-                    }
-                  >
-                    {t("access.withdraw")}
-                  </button>
+                  {!(isEsxiId(server.id) && isOwn(server, p.who)) && (
+                    <button
+                      type="button"
+                      className="button"
+                      onClick={() =>
+                        setRemoving({
+                          kind: "permission",
+                          name: `${p.who}, ${p.role}`,
+                          permission: p,
+                        })
+                      }
+                    >
+                      {t("access.withdraw")}
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -346,7 +369,7 @@ export function AccessPanel({ server }: { server: PveServer }) {
         <button
           type="button"
           className="button"
-          disabled={access.users.every((u) => u.id === ROOT)}
+          disabled={access.users.every((u) => isOwn(server, u.id))}
           onClick={() => setAsking("permission")}
         >
           {t("access.newPermission")}

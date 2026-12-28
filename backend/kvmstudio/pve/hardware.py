@@ -333,6 +333,26 @@ def resize(client: PveClient, vm: RemoteVm, digest: str, key: str, size_gib: int
     client.wait(client.put(f"{path_of(vm)}/resize", form))
 
 
+def move_disk(
+    client: PveClient, vm: RemoteVm, digest: str, key: str, storage: str, disk_format: str | None
+) -> str:
+    """To another storage, while the VM runs too; the task. The first copy is erased."""
+    raw = _raw(client, vm)
+    _drive_of(raw, key)
+    if raw.get("parent"):
+        # The server would leave the first copy to its snapshots.
+        raise ApiException(409, "pve.moved_with_snapshots", key)
+    form: dict[str, Any] = {
+        "disk": key,
+        "storage": check_id(storage),
+        "digest": digest,
+        "delete": 1,
+    }
+    if disk_format:
+        form["format"] = disk_format
+    return str(client.post(f"{path_of(vm)}/move_disk", form))
+
+
 def remove_drive(client: PveClient, vm: RemoteVm, digest: str, key: str, *, erase: bool) -> None:
     """Take a drive out. erase: its data goes too, else the disk stays, unused."""
     raw = _raw(client, vm)

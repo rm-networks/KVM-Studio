@@ -25,7 +25,6 @@ from ..pve.client import (
     tls_context,
     unreachable,
 )
-from ..pve.servers import Connections
 
 DEFAULT_PORT = 443
 # The objects an ESXi server has once each, always under these names.
@@ -117,27 +116,59 @@ def file_path(datastore: str, path: str) -> str:
 class EsxiClient:
     """One signed in user of one server. Every call opens its own connection."""
 
+    # Whether it manages several hosts (see vcenter.py).
+    vcenter = False
+
     def __init__(
         self, host: str, port: int, username: str, secret: str, certificate: str | None
     ) -> None:
         self.host, self.port, self.username = host, port, username
         # In memory only: signs in again when the server ends the session.
-        self._secret = secret
+        self.secret = secret
         self.tls = tls_context(certificate)
         self._cookie = ""
         self._lock = threading.Lock()
 
     def login(self, otp: str | None = None) -> None:
-        about = self.call("RetrieveServiceContent", ("ServiceInstance", "ServiceInstance"))
-        if text(about, "returnval/about/apiType") != "HostAgent":
+        if self.api_type() != "HostAgent":
             raise ApiException(422, "esxi.not_a_host", "This server is not an ESXi host")
         self._sign_in()
+
+    def api_type(self) -> str:
+        """HostAgent for a host, VirtualCenter for what manages several."""
+        about = self.call("RetrieveServiceContent", ("ServiceInstance", "ServiceInstance"))
+        return text(about, "returnval/about/apiType")
+
+    @property
+    def node(self) -> str:
+        """The name of the host."""
+        return self.host
+
+    def beside(self) -> tuple[ET.Element, ...]:
+        """Where a new VM is made: its pool, and its host when there are several."""
+        return (ref("pool", POOL),)
+
+    def places(self) -> list[EsxiClient]:
+        """Each host it manages: itself."""
+        return [self]
+
+    def on(self, node: str) -> EsxiClient:
+        """The one of these names."""
+        del node
+        return self
+
+    def trust(self, address: str, thumbprint: str) -> None:
+        """What the certificate of another address is: a host only knows itself."""
+
+    def tls_of(self, host: str, port: int) -> ssl.SSLContext:
+        del host, port
+        return self.tls
 
     def _sign_in(self) -> None:
         self._send(
             "Login",
             ("SessionManager", "ha-sessionmgr"),
-            (el("userName", self.username), el("password", self._secret)),
+            (el("userName", self.username), el("password", self.secret)),
         )
 
     def headers(self) -> dict[str, str]:
@@ -228,8 +259,13 @@ class EsxiClient:
         answer = self.call("RetrievePropertiesEx", collector, *args)
         # Once the session has ended, the server answers with nothing instead of
         # an error. The host itself always has a name.
-        itself = target == HOST and paths == ("name",)
-        if answer.find("returnval") is None and not itself and not self.get(HOST, "name"):
+        itself = paths == ("name",) and through is None
+        # A vCenter server names it beside what it kept back.
+        ended = any(
+            kind_of(fault) == "NotAuthenticated"
+            for fault in answer.iterfind("returnval/objects/missingSet/fault/fault")
+        )
+        if ended or (answer.find("returnval") is None and not itself and not self._answers()):
             self._renew(cookie)
             answer = self.call("RetrievePropertiesEx", collector, *args)
         found: dict[str, dict[str, ET.Element]] = {}
@@ -245,9 +281,12 @@ class EsxiClient:
                 return found
             answer = self.call("ContinueRetrievePropertiesEx", collector, el("token", token))
 
+    def _answers(self) -> bool:
+        return bool(self.get(HOST, "name"))
+
     def get(self, target: Ref, *paths: str) -> dict[str, ET.Element]:
         """The properties of one object; one it does not have is absent."""
-        return self.read(target, *paths).get(target[1], {})
+        return next(iter(self.read(target, *paths).values()), {})
 
     def value(self, target: Ref, path: str) -> ET.Element:
         """A property the server always has; missing, the account may not read it."""
@@ -264,8 +303,12 @@ class EsxiClient:
         target: Ref,
         *args: ET.Element | None,
         tick: Callable[[], None] = lambda: None,
+        on_progress: Callable[[Ref, float], None] | None = None,
     ) -> ET.Element | None:
-        """A method that starts a task, followed to its end; what it made."""
+        """A method that starts a task, followed to its end; what it made.
+
+        on_progress hears of the task and how far it is; as tick, it may raise.
+        """
         task = ("Task", text(self.call(method, target, *args), "returnval"))
         since = time.monotonic()
         while True:
@@ -288,6 +331,8 @@ class EsxiClient:
                 name = kind_of(fault) if fault is not None else ""
                 status, code = _CODES.get(name, (409, "pve.task_failed"))
                 raise ApiException(status, code, text(error, "localizedMessage") or name)
+            if on_progress is not None:
+                on_progress(task, number(info, "progress") / 100)
             tick()
             time.sleep(_TASK_POLL)
 
@@ -326,6 +371,10 @@ class EsxiClient:
             if response.length:  # cut, which http.client says nothing of
                 raise http.client.IncompleteRead(b"", response.length)
 
+    def _way(self, where: str, timeout: float) -> tuple[http.client.HTTPSConnection, str]:
+        """The connection to ask on, and the path to ask for."""
+        return self._connection(timeout), where
+
     @contextlib.contextmanager
     def _answer(
         self,
@@ -334,7 +383,7 @@ class EsxiClient:
         body: Iterator[bytes] | None = None,
         headers: dict[str, str] | None = None,
     ) -> Iterator[http.client.HTTPResponse]:
-        conn = self._connection(timeout=SILENCE_S)
+        conn, where = self._way(where, SILENCE_S)
         try:
             conn.request(method, where, body, {**self.headers(), **(headers or {})})
             response = conn.getresponse()
@@ -347,19 +396,3 @@ class EsxiClient:
             raise unreachable(self.host, self.port, exc) from exc
         finally:
             conn.close()
-
-
-class EsxiServers(Connections[EsxiClient]):
-    FILE = "esxi.json"
-    ID_PREFIX = "esxi-"
-
-    def _open(
-        self, host: str, port: int, username: str, secret: str, certificate: str | None
-    ) -> EsxiClient:
-        return EsxiClient(host, port, username, secret, certificate)
-
-    def _username(self, name: str) -> str:
-        name = name.strip()
-        if not name or len(name) > 128 or not name.isprintable():
-            raise ApiException(422, "pve.bad_username", f"invalid user name: {name}")
-        return name

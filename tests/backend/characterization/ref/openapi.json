@@ -790,6 +790,18 @@
       ],
       "title": "Remember"
      },
+     "server": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Server"
+     },
      "username": {
       "maxLength": 128,
       "title": "Username",
@@ -1615,6 +1627,11 @@
       "title": "Folder",
       "type": "string"
      },
+     "live": {
+      "default": false,
+      "title": "Live",
+      "type": "boolean"
+     },
      "name": {
       "title": "Name",
       "type": "string"
@@ -1629,6 +1646,11 @@
        }
       ],
       "title": "Network"
+     },
+     "snapshots": {
+      "default": false,
+      "title": "Snapshots",
+      "type": "boolean"
      }
     },
     "required": [
@@ -1882,6 +1904,18 @@
        }
       ],
       "title": "Remember"
+     },
+     "server": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Server"
      },
      "username": {
       "maxLength": 128,
@@ -2138,6 +2172,10 @@
       "title": "Engine",
       "type": "string"
      },
+     "follow_disks": {
+      "title": "Follow Disks",
+      "type": "boolean"
+     },
      "live_backup": {
       "title": "Live Backup",
       "type": "boolean"
@@ -2164,6 +2202,10 @@
      },
      "snapshots_with_memory": {
       "title": "Snapshots With Memory",
+      "type": "boolean"
+     },
+     "ssh_terminal": {
+      "title": "Ssh Terminal",
       "type": "boolean"
      },
      "suspend": {
@@ -2194,7 +2236,9 @@
      "shared_folders",
      "dhcp_reservations",
      "live_backup",
-     "remote_disk_copy"
+     "remote_disk_copy",
+     "follow_disks",
+     "ssh_terminal"
     ],
     "title": "Features",
     "type": "object"
@@ -3455,6 +3499,17 @@
    },
    "ImageUpload": {
     "properties": {
+     "accepted_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accepted Key"
+     },
      "path": {
       "maxLength": 4096,
       "title": "Path",
@@ -5026,6 +5081,85 @@
      "size"
     ],
     "title": "LostSnapshot",
+    "type": "object"
+   },
+   "ManagerConnect": {
+    "properties": {
+     "accepted_fingerprint": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accepted Fingerprint"
+     },
+     "host": {
+      "maxLength": 255,
+      "title": "Host",
+      "type": "string"
+     },
+     "otp": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Otp"
+     },
+     "password": {
+      "default": "",
+      "maxLength": 1024,
+      "title": "Password",
+      "type": "string"
+     },
+     "port": {
+      "default": 8443,
+      "maximum": 65535.0,
+      "minimum": 1.0,
+      "title": "Port",
+      "type": "integer"
+     },
+     "remember": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Remember"
+     },
+     "server": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Server"
+     },
+     "username": {
+      "maxLength": 128,
+      "title": "Username",
+      "type": "string"
+     }
+    },
+    "required": [
+     "host",
+     "username"
+    ],
+    "title": "ManagerConnect",
     "type": "object"
    },
    "MapNic": {
@@ -6936,6 +7070,18 @@
       ],
       "title": "Remember"
      },
+     "server": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Server"
+     },
      "username": {
       "maxLength": 128,
       "title": "Username",
@@ -6976,6 +7122,13 @@
      "name": {
       "title": "Name",
       "type": "string"
+     },
+     "server_actions": {
+      "items": {
+       "$ref": "#/components/schemas/PluginServerAction"
+      },
+      "title": "Server Actions",
+      "type": "array"
      },
      "server_type": {
       "anyOf": [
@@ -7020,7 +7173,8 @@
      "error",
      "digest",
      "server_type",
-     "vm_actions"
+     "vm_actions",
+     "server_actions"
     ],
     "title": "PluginInfo",
     "type": "object"
@@ -7044,6 +7198,93 @@
      "plugins"
     ],
     "title": "PluginList",
+    "type": "object"
+   },
+   "PluginServerAction": {
+    "description": "Offered where each list that is not empty holds the server, or the VM.",
+    "properties": {
+     "button": {
+      "title": "Button",
+      "type": "boolean"
+     },
+     "confirm": {
+      "title": "Confirm",
+      "type": "string"
+     },
+     "kinds": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Kinds",
+      "type": "array"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "on": {
+      "enum": [
+       "server",
+       "vm"
+      ],
+      "title": "On",
+      "type": "string"
+     },
+     "servers": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Servers",
+      "type": "array"
+     },
+     "states": {
+      "items": {
+       "type": "string"
+      },
+      "title": "States",
+      "type": "array"
+     }
+    },
+    "required": [
+     "name",
+     "on",
+     "kinds",
+     "servers",
+     "states",
+     "confirm",
+     "button"
+    ],
+    "title": "PluginServerAction",
+    "type": "object"
+   },
+   "PluginServerActionRun": {
+    "properties": {
+     "server": {
+      "maxLength": 100,
+      "title": "Server",
+      "type": "string"
+     },
+     "unreachable": {
+      "default": false,
+      "title": "Unreachable",
+      "type": "boolean"
+     },
+     "vmid": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vmid"
+     }
+    },
+    "required": [
+     "server"
+    ],
+    "title": "PluginServerActionRun",
     "type": "object"
    },
    "PluginServerType": {
@@ -7379,6 +7620,269 @@
     "title": "PveAccess",
     "type": "object"
    },
+   "PveBackup": {
+    "properties": {
+     "created": {
+      "title": "Created",
+      "type": "integer"
+     },
+     "notes": {
+      "title": "Notes",
+      "type": "string"
+     },
+     "protected": {
+      "title": "Protected",
+      "type": "boolean"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     },
+     "storage": {
+      "title": "Storage",
+      "type": "string"
+     },
+     "vm": {
+      "title": "Vm",
+      "type": "boolean"
+     },
+     "vmid": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vmid"
+     },
+     "volume": {
+      "title": "Volume",
+      "type": "string"
+     }
+    },
+    "required": [
+     "volume",
+     "storage",
+     "vmid",
+     "vm",
+     "created",
+     "size",
+     "notes",
+     "protected"
+    ],
+    "title": "PveBackup",
+    "type": "object"
+   },
+   "PveBackupCreate": {
+    "properties": {
+     "mode": {
+      "default": "snapshot",
+      "enum": [
+       "snapshot",
+       "suspend",
+       "stop"
+      ],
+      "title": "Mode",
+      "type": "string"
+     },
+     "notes": {
+      "default": "",
+      "maxLength": 1024,
+      "title": "Notes",
+      "type": "string"
+     },
+     "storage": {
+      "title": "Storage",
+      "type": "string"
+     }
+    },
+    "required": [
+     "storage"
+    ],
+    "title": "PveBackupCreate",
+    "type": "object"
+   },
+   "PveBackupJob": {
+    "properties": {
+     "comment": {
+      "title": "Comment",
+      "type": "string"
+     },
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "mode": {
+      "title": "Mode",
+      "type": "string"
+     },
+     "next": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next"
+     },
+     "pool": {
+      "title": "Pool",
+      "type": "string"
+     },
+     "schedule": {
+      "title": "Schedule",
+      "type": "string"
+     },
+     "storage": {
+      "title": "Storage",
+      "type": "string"
+     },
+     "vmids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vmids"
+     }
+    },
+    "required": [
+     "id",
+     "enabled",
+     "schedule",
+     "next",
+     "storage",
+     "mode",
+     "vmids",
+     "pool",
+     "comment"
+    ],
+    "title": "PveBackupJob",
+    "type": "object"
+   },
+   "PveBackupJobChange": {
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "title": "PveBackupJobChange",
+    "type": "object"
+   },
+   "PveBackupJobCreate": {
+    "properties": {
+     "comment": {
+      "default": "",
+      "maxLength": 512,
+      "title": "Comment",
+      "type": "string"
+     },
+     "keep": {
+      "anyOf": [
+       {
+        "maximum": 1000.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Keep"
+     },
+     "mode": {
+      "default": "snapshot",
+      "enum": [
+       "snapshot",
+       "suspend",
+       "stop"
+      ],
+      "title": "Mode",
+      "type": "string"
+     },
+     "schedule": {
+      "maxLength": 128,
+      "title": "Schedule",
+      "type": "string"
+     },
+     "storage": {
+      "title": "Storage",
+      "type": "string"
+     },
+     "vmids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "maxItems": 1000,
+        "minItems": 1,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vmids"
+     }
+    },
+    "required": [
+     "schedule",
+     "storage"
+    ],
+    "title": "PveBackupJobCreate",
+    "type": "object"
+   },
+   "PveBackups": {
+    "properties": {
+     "backups": {
+      "items": {
+       "$ref": "#/components/schemas/PveBackup"
+      },
+      "title": "Backups",
+      "type": "array"
+     },
+     "jobs": {
+      "items": {
+       "$ref": "#/components/schemas/PveBackupJob"
+      },
+      "title": "Jobs",
+      "type": "array"
+     },
+     "storages": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Storages",
+      "type": "array"
+     }
+    },
+    "required": [
+     "storages",
+     "backups",
+     "jobs"
+    ],
+    "title": "PveBackups",
+    "type": "object"
+   },
    "PveCloneRequest": {
     "properties": {
      "full": {
@@ -7551,6 +8055,39 @@
      "size_gib"
     ],
     "title": "PveDiskCreate",
+    "type": "object"
+   },
+   "PveDiskMove": {
+    "properties": {
+     "digest": {
+      "title": "Digest",
+      "type": "string"
+     },
+     "format": {
+      "anyOf": [
+       {
+        "enum": [
+         "raw",
+         "qcow2"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Format"
+     },
+     "storage": {
+      "title": "Storage",
+      "type": "string"
+     }
+    },
+    "required": [
+     "digest",
+     "storage"
+    ],
+    "title": "PveDiskMove",
     "type": "object"
    },
    "PveDiskResize": {
@@ -8531,6 +9068,43 @@
     "title": "PvePoolMember",
     "type": "object"
    },
+   "PveRestore": {
+    "properties": {
+     "over": {
+      "anyOf": [
+       {
+        "minimum": 100.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Over"
+     },
+     "storage": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Storage"
+     },
+     "volume": {
+      "maxLength": 512,
+      "title": "Volume",
+      "type": "string"
+     }
+    },
+    "required": [
+     "volume"
+    ],
+    "title": "PveRestore",
+    "type": "object"
+   },
    "PveServer": {
     "properties": {
      "connected": {
@@ -8543,6 +9117,16 @@
      },
      "id": {
       "title": "Id",
+      "type": "string"
+     },
+     "manager": {
+      "default": "",
+      "enum": [
+       "",
+       "vcenter",
+       "pdm"
+      ],
+      "title": "Manager",
       "type": "string"
      },
      "name": {
@@ -8558,6 +9142,11 @@
       "default": false,
       "title": "Saved",
       "type": "boolean"
+     },
+     "through": {
+      "default": "",
+      "title": "Through",
+      "type": "string"
      },
      "username": {
       "title": "Username",
@@ -9148,6 +9737,38 @@
      "code"
     ],
     "title": "Redeem",
+    "type": "object"
+   },
+   "RemoteMigrateRequest": {
+    "description": "To another server of the same Datacenter Manager.",
+    "properties": {
+     "bridge": {
+      "maxLength": 100,
+      "title": "Bridge",
+      "type": "string"
+     },
+     "keep": {
+      "default": false,
+      "title": "Keep",
+      "type": "boolean"
+     },
+     "server": {
+      "maxLength": 100,
+      "title": "Server",
+      "type": "string"
+     },
+     "storage": {
+      "maxLength": 100,
+      "title": "Storage",
+      "type": "string"
+     }
+    },
+    "required": [
+     "server",
+     "storage",
+     "bridge"
+    ],
+    "title": "RemoteMigrateRequest",
     "type": "object"
    },
    "RemovedDisk": {
@@ -10141,7 +10762,10 @@
        "receiving",
        "creating",
        "copying",
-       "installing"
+       "installing",
+       "snapshot",
+       "stopping",
+       "starting"
       ],
       "title": "Phase",
       "type": "string"
@@ -10320,6 +10944,11 @@
       ],
       "title": "Bridge"
      },
+     "live": {
+      "default": false,
+      "title": "Live",
+      "type": "boolean"
+     },
      "name": {
       "title": "Name",
       "type": "string"
@@ -10331,6 +10960,11 @@
      "server": {
       "title": "Server",
       "type": "string"
+     },
+     "snapshots": {
+      "default": false,
+      "title": "Snapshots",
+      "type": "boolean"
      },
      "storage": {
       "title": "Storage",
@@ -10878,6 +11512,11 @@
       ],
       "title": "Bridge"
      },
+     "live": {
+      "default": false,
+      "title": "Live",
+      "type": "boolean"
+     },
      "name": {
       "title": "Name",
       "type": "string"
@@ -10885,6 +11524,11 @@
      "node": {
       "title": "Node",
       "type": "string"
+     },
+     "snapshots": {
+      "default": false,
+      "title": "Snapshots",
+      "type": "boolean"
      },
      "storage": {
       "title": "Storage",
@@ -12634,6 +13278,422 @@
     ]
    }
   },
+  "/api/esxi/servers/{server_id}/access": {
+   "get": {
+    "operationId": "read_access_api_esxi_servers__server_id__access_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PveAccess"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Read Access",
+    "tags": [
+     "esxi"
+    ]
+   }
+  },
+  "/api/esxi/servers/{server_id}/access/permissions": {
+   "put": {
+    "operationId": "set_permission_api_esxi_servers__server_id__access_permissions_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PvePermissionChange"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Set Permission",
+    "tags": [
+     "esxi"
+    ]
+   }
+  },
+  "/api/esxi/servers/{server_id}/access/users": {
+   "post": {
+    "operationId": "create_user_api_esxi_servers__server_id__access_users_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PveNewUser"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Create User",
+    "tags": [
+     "esxi"
+    ]
+   }
+  },
+  "/api/esxi/servers/{server_id}/access/users/{user}": {
+   "delete": {
+    "operationId": "delete_user_api_esxi_servers__server_id__access_users__user__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "user",
+      "required": true,
+      "schema": {
+       "title": "User",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Delete User",
+    "tags": [
+     "esxi"
+    ]
+   }
+  },
   "/api/esxi/servers/{server_id}/disconnect": {
    "post": {
     "operationId": "disconnect_api_esxi_servers__server_id__disconnect_post",
@@ -12741,6 +13801,16 @@
        "title": "Server Id",
        "type": "string"
       }
+     },
+     {
+      "in": "query",
+      "name": "node",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Node",
+       "type": "string"
+      }
      }
     ],
     "responses": {
@@ -12843,6 +13913,16 @@
       "required": true,
       "schema": {
        "title": "Server Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "node",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Node",
        "type": "string"
       }
      }
@@ -12959,6 +14039,16 @@
        "title": "Name",
        "type": "string"
       }
+     },
+     {
+      "in": "query",
+      "name": "node",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Node",
+       "type": "string"
+      }
      }
     ],
     "responses": {
@@ -13059,6 +14149,16 @@
       "required": true,
       "schema": {
        "title": "Name",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "node",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Node",
        "type": "string"
       }
      }
@@ -13941,6 +15041,242 @@
      }
     },
     "summary": "Node Power",
+    "tags": [
+     "esxi"
+    ]
+   }
+  },
+  "/api/esxi/servers/{server_id}/nodes/{node}/shell": {
+   "post": {
+    "description": "A terminal on the server, over SSH; the key goes to the console WebSocket at once.",
+    "operationId": "shell_api_esxi_servers__server_id__nodes__node__shell_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "node",
+      "required": true,
+      "schema": {
+       "title": "Node",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TerminalKey"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Shell",
+    "tags": [
+     "esxi"
+    ]
+   }
+  },
+  "/api/esxi/servers/{server_id}/nodes/{node}/storages/{storage}": {
+   "get": {
+    "operationId": "volumes_api_esxi_servers__server_id__nodes__node__storages__storage__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "node",
+      "required": true,
+      "schema": {
+       "title": "Node",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "storage",
+      "required": true,
+      "schema": {
+       "title": "Storage",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PveVolume"
+         },
+         "title": "Response Volumes Api Esxi Servers  Server Id  Nodes  Node  Storages  Storage  Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Volumes",
     "tags": [
      "esxi"
     ]
@@ -16601,6 +17937,240 @@
      }
     },
     "summary": "Get Hardware",
+    "tags": [
+     "esxi"
+    ]
+   }
+  },
+  "/api/esxi/servers/{server_id}/vms/{vmid}/migrate": {
+   "post": {
+    "description": "To another host, running or not: follow /tasks/{id}.",
+    "operationId": "migrate_vm_api_esxi_servers__server_id__vms__vmid__migrate_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "vmid",
+      "required": true,
+      "schema": {
+       "title": "Vmid",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MigrateRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Migrate Vm",
+    "tags": [
+     "esxi"
+    ]
+   }
+  },
+  "/api/esxi/servers/{server_id}/vms/{vmid}/migration": {
+   "get": {
+    "description": "The other hosts of a vCenter server a VM can go to.",
+    "operationId": "migration_api_esxi_servers__server_id__vms__vmid__migration_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "vmid",
+      "required": true,
+      "schema": {
+       "title": "Vmid",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PveMigration"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Migration",
     "tags": [
      "esxi"
     ]
@@ -25806,6 +27376,128 @@
     ]
    }
   },
+  "/api/plugins/{plugin_id}/server-actions/{number}": {
+   "post": {
+    "description": "An action of a plugin, on a server or one of its VMs; its answer is in the result.",
+    "operationId": "act_on_server_api_plugins__plugin_id__server_actions__number__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "plugin_id",
+      "required": true,
+      "schema": {
+       "title": "Plugin Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "number",
+      "required": true,
+      "schema": {
+       "title": "Number",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PluginServerActionRun"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Act On Server",
+    "tags": [
+     "plugins"
+    ]
+   }
+  },
   "/api/preferences": {
    "get": {
     "operationId": "get_api_preferences_get",
@@ -26374,6 +28066,108 @@
     "summary": "Guess",
     "tags": [
      "create"
+    ]
+   }
+  },
+  "/api/pve/managers": {
+   "post": {
+    "description": "Sign in to a Proxmox Datacenter Manager: its servers join the list.",
+    "operationId": "connect_manager_api_pve_managers_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ManagerConnect"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PveServer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Connect Manager",
+    "tags": [
+     "pve"
     ]
    }
   },
@@ -27597,6 +29391,439 @@
     ]
    }
   },
+  "/api/pve/servers/{server_id}/backup-jobs": {
+   "post": {
+    "operationId": "create_job_api_pve_servers__server_id__backup_jobs_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PveBackupJobCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Create Job",
+    "tags": [
+     "pve"
+    ]
+   }
+  },
+  "/api/pve/servers/{server_id}/backup-jobs/{job}": {
+   "delete": {
+    "operationId": "delete_job_api_pve_servers__server_id__backup_jobs__job__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "job",
+      "required": true,
+      "schema": {
+       "title": "Job",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Delete Job",
+    "tags": [
+     "pve"
+    ]
+   },
+   "put": {
+    "operationId": "change_job_api_pve_servers__server_id__backup_jobs__job__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "job",
+      "required": true,
+      "schema": {
+       "title": "Job",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PveBackupJobChange"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Change Job",
+    "tags": [
+     "pve"
+    ]
+   }
+  },
+  "/api/pve/servers/{server_id}/backup-jobs/{job}/run": {
+   "post": {
+    "description": "Now, without waiting for its time: follow /tasks/{id}.",
+    "operationId": "run_job_api_pve_servers__server_id__backup_jobs__job__run_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "job",
+      "required": true,
+      "schema": {
+       "title": "Job",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Run Job",
+    "tags": [
+     "pve"
+    ]
+   }
+  },
   "/api/pve/servers/{server_id}/disconnect": {
    "post": {
     "operationId": "disconnect_api_pve_servers__server_id__disconnect_post",
@@ -28008,6 +30235,228 @@
      }
     },
     "summary": "Apply Networks",
+    "tags": [
+     "pve"
+    ]
+   }
+  },
+  "/api/pve/servers/{server_id}/nodes/{node}/backups": {
+   "delete": {
+    "operationId": "delete_api_pve_servers__server_id__nodes__node__backups_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "node",
+      "required": true,
+      "schema": {
+       "title": "Node",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "volume",
+      "required": true,
+      "schema": {
+       "title": "Volume",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Delete",
+    "tags": [
+     "pve"
+    ]
+   },
+   "get": {
+    "operationId": "read_api_pve_servers__server_id__nodes__node__backups_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "node",
+      "required": true,
+      "schema": {
+       "title": "Node",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PveBackups"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Read",
     "tags": [
      "pve"
     ]
@@ -29266,6 +31715,128 @@
      }
     },
     "summary": "Power",
+    "tags": [
+     "pve"
+    ]
+   }
+  },
+  "/api/pve/servers/{server_id}/nodes/{node}/restore": {
+   "post": {
+    "description": "A VM from a backup: follow /tasks/{id}.",
+    "operationId": "restore_api_pve_servers__server_id__nodes__node__restore_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "node",
+      "required": true,
+      "schema": {
+       "title": "Node",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PveRestore"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Restore",
     "tags": [
      "pve"
     ]
@@ -30603,6 +33174,128 @@
     ]
    }
   },
+  "/api/pve/servers/{server_id}/vms/{vmid}/backup": {
+   "post": {
+    "description": "Back a VM up now: follow /tasks/{id}.",
+    "operationId": "make_api_pve_servers__server_id__vms__vmid__backup_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "vmid",
+      "required": true,
+      "schema": {
+       "title": "Vmid",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PveBackupCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Make",
+    "tags": [
+     "pve"
+    ]
+   }
+  },
   "/api/pve/servers/{server_id}/vms/{vmid}/cdroms": {
    "post": {
     "operationId": "add_cdrom_api_pve_servers__server_id__vms__vmid__cdroms_post",
@@ -31430,6 +34123,137 @@
      }
     },
     "summary": "Attach Disk",
+    "tags": [
+     "pve"
+    ]
+   }
+  },
+  "/api/pve/servers/{server_id}/vms/{vmid}/disks/{key}/move": {
+   "post": {
+    "description": "To another storage: follow /tasks/{id}.",
+    "operationId": "move_disk_api_pve_servers__server_id__vms__vmid__disks__key__move_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "vmid",
+      "required": true,
+      "schema": {
+       "title": "Vmid",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "key",
+      "required": true,
+      "schema": {
+       "title": "Key",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PveDiskMove"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Move Disk",
     "tags": [
      "pve"
     ]
@@ -33330,6 +36154,128 @@
      }
     },
     "summary": "Power",
+    "tags": [
+     "pve"
+    ]
+   }
+  },
+  "/api/pve/servers/{server_id}/vms/{vmid}/remote-migrate": {
+   "post": {
+    "description": "To another server of the same manager, running or not: follow /tasks/{id}.",
+    "operationId": "migrate_elsewhere_api_pve_servers__server_id__vms__vmid__remote_migrate_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "vmid",
+      "required": true,
+      "schema": {
+       "title": "Vmid",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RemoteMigrateRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Migrate Elsewhere",
     "tags": [
      "pve"
     ]

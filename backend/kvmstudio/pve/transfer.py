@@ -29,6 +29,7 @@ from ..services.copies import (
     powered_off,
     taken_up,
     with_disks,
+    work_folder,
     working_space,
 )
 from ..services.patience import Patience
@@ -286,7 +287,7 @@ def _feed(
 ) -> follow.Feed:
     found = snaps.all_of(client, vm) if snapshots else []
     states, left = follow.lineage(
-        ((s.name, s.parent, s.description, s.memory) for s in found),
+        ((follow.State(s.name, s.name, s.description, s.memory), s.parent) for s in found),
         next((s.name for s in found if s.current), None),
     )
 
@@ -295,12 +296,12 @@ def _feed(
         return address, servers.server(server.id).ssh_keys[address], client.secret
 
     @contextlib.contextmanager
-    def read(disk: int, snapshot: str) -> Iterator[follow.Connect]:
+    def read(disk: int, snapshot: str, _task: Task) -> Iterator[list[follow.Layer]]:
         volume = volumes[disk]
         with ssh.remote_volume(
             *login(), volume.disk.volume, volume.format, snapshot=snapshot
         ) as served:
-            yield follow.at(served.socket)
+            yield [follow.Layer(follow.at(served.socket))]
 
     def digests(disk: int, snapshot: str) -> follow.Digests:
         volume = volumes[disk]
@@ -428,6 +429,7 @@ def _moved(
     bridge: str | None,
     name: str,
     places: list[str],
+    space: Path,
 ) -> Callable[[Task], dict[str, Any]]:
     """The VM is made with empty disks, then what they hold is brought (services.follow)."""
     client, feed = servers.client(server.id), source.feed
@@ -455,7 +457,7 @@ def _moved(
         task.enter("creating")
         vm = None
         try:
-            with tempfile.TemporaryDirectory(prefix="kvmstudio-") as work:
+            with tempfile.TemporaryDirectory(prefix=".transfer-", dir=space) as work:
                 variables = Path(work) / f"kvmstudio-{secrets.token_hex(6)}-efi.raw"
                 given = source.uefi and source.firmware and source.firmware(variables)
                 vm = remote.find(client, _create_there(client, node, form))
@@ -473,9 +475,11 @@ def _moved(
                         disk.close()
                 elif source.uefi:
                     told.append(NO_FIRMWARE)
-            volumes = {d.key: d.volume for d in config.disks}
-            there = _There(client, vm, (address, key), [volumes[p] for p in places], fmt, source)
-            told += follow.follow(task, name, feed, len(places), there)
+                volumes = {d.key: d.volume for d in config.disks}
+                there = _There(
+                    client, vm, (address, key), [volumes[p] for p in places], fmt, source
+                )
+                told += follow.follow(task, name, feed, len(places), there, Path(work))
         except BaseException:
             if vm is not None:
                 with contextlib.suppress(ApiException):
@@ -499,7 +503,7 @@ class _There:
     taken: set[str] = field(default_factory=set)
 
     @contextlib.contextmanager
-    def write(self, disk: int) -> Iterator[follow.Connect]:
+    def write(self, disk: int) -> Iterator[follow.Writer]:
         with ssh.remote_volume(
             *self.login, self.client.secret, self.volumes[disk], self.format, write=True
         ) as served:
@@ -545,6 +549,7 @@ def to_server(
         return _moved(
             source, servers, server, backend, accepted_key,
             node=node, storage=storage, bridge=bridge, name=name, places=places,
+            space=work_folder(config),
         )  # fmt: skip
     space = working_space(config, source)
     staging = import_storage(client, node).name

@@ -43,8 +43,10 @@ window.
   computers, with their VMs. A disconnected one asks for its password when it
   is opened. A VM dropped on a server is copied there; a VM of a
   server dropped on a folder is copied here. A dialog confirms first.
-- A server has its own tab: Summary, Networks, Files, Access, Tasks, Log and
-  Shell (neither Access nor Shell for ESXi). Files dropped on it or on its name in the
+- Ctrl+click selects several VMs, here and on servers. The right click is then
+  about all of them.
+- A server has its own tab: Summary, Storage, Networks, Files, Backups, Access, Tasks, Log and
+  Shell, without what it does not have. Files dropped on it or on its name in the
   library, or pasted there, are sent to it: a dialog asks for the storage.
 - A VM of another KVM Studio dropped on a folder is copied here; a VM of this
   computer dropped on another computer is copied there.
@@ -58,7 +60,8 @@ window.
   shows the bar while it is open.
 - Status bar at the bottom: the connection of the active tab (this computer, a Proxmox VE
   or ESXi server, another KVM Studio), its versions and its number of VMs, then the
-  long tasks under way (a snapshot of a running VM) with a Cancel button.
+  task under way with a Cancel button. From two tasks on, their overall progress: a click
+  opens the list, where each is cancelled, or all.
 - A running VM with a serial console shows Screen and Serial Console views
   above its console; the console shows how many people are on it when the
   VMs are shared on the local network. While two people or more are on it,

@@ -371,6 +371,12 @@ def storages(client: PveClient, node: str) -> list[Storage]:
     ]
 
 
+def pools(client: PveClient) -> list[str]:
+    if not client.direct:
+        return []
+    return sorted(str(p["poolid"]) for p in client.get("/pools") or [])
+
+
 def resources(client: PveClient, node: str) -> NodeResources:
     """What a new VM on this node can be given."""
     found = storages(client, node)
@@ -378,7 +384,7 @@ def resources(client: PveClient, node: str) -> NodeResources:
     isos = [
         str(volume["volid"])
         for storage in found
-        if "iso" in storage.content
+        if client.direct and "iso" in storage.content
         for volume in client.get(f"{base}/storage/{storage.name}/content", content="iso") or []
     ]
     bridges = [str(n["iface"]) for n in client.get(f"{base}/network", type="any_bridge") or []]
@@ -389,7 +395,7 @@ def resources(client: PveClient, node: str) -> NodeResources:
         isos=sorted(isos),
         cpus=int(status["cpuinfo"]["cpus"]),
         memory_mib=int(status["memory"]["total"]) // MIB,
-        pools=sorted(str(p["poolid"]) for p in client.get("/pools") or []),
+        pools=pools(client),
         cpu_models=sorted(
             str(c["name"]) for c in client.get(f"{base}/capabilities/qemu/cpu") or []
         ),
@@ -469,6 +475,8 @@ class ConsoleTicket:
     password: str
     # Set for a terminal: who opens it.
     user: str = ""
+    # When it is not the server itself that shows it: address and port.
+    at: tuple[str, int] | None = None
 
 
 class ConsoleTickets:

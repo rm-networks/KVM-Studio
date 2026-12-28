@@ -1,6 +1,6 @@
 # Limitations
 
-What KVM Studio 1.3.2 does not do, or only in part. The differences of the Windows
+What KVM Studio 1.3.3 does not do, or only in part. The differences of the Windows
 version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 
 ## Virtual machines
@@ -87,10 +87,21 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 - Copy Text on ESXi takes a Linux desktop with `wl-clipboard`, `xclip` or `xsel`, or Windows,
   with the session of that account open and not locked. Text only, 1 MB at most.
 - ESXi has no tools CD for Linux: they come from the distribution.
-- ESXi under the free licence refuses every change. vCenter is not supported.
+- ESXi under the free licence refuses every change.
+- vCenter was only tried with a simulator, which has neither consoles nor copies of VMs: see
+  [SERVERS.md](SERVERS.md#vcenter).
+- A Proxmox Datacenter Manager does not hand on everything: see
+  [SERVERS.md](SERVERS.md#proxmox-datacenter-manager). It shows a paused VM as running.
 - Copying a VM from Proxmox VE takes `root@pam` and a Linux computer.
-- A running VM moves between the nodes of one Proxmox VE cluster only. No copy of a running
-  VM to another system.
+- Without any stop, a running VM moves between the nodes of one Proxmox VE cluster, or the hosts of one
+  vCenter, only. Anywhere else it is shut down for its last changes, then started at its new place.
+  It takes a Linux computer, `root@pam` with its password on Proxmox VE, and a VM that answers a
+  shutdown. Another KVM Studio only takes VMs that are off.
+- Snapshots do not go to ESXi: it accepts none from outside. The memory of a snapshot stays behind:
+  going back to one starts the VM. Of several branches, only the current one follows.
+- A running VM of ESXi is copied from a temporary snapshot, and its disks are first copied inside
+  its datastore: that room has to be free.
+- The disk of a VM of Proxmox VE that has snapshots does not change storage: the server refuses.
 - Proxmox VE keeps the unfinished disk of a move that was cancelled on the target node. It
   shows as an unused volume there, and is removed in its web interface.
 - Locking a VM of Proxmox VE by hand takes `root@pam`. Containers are not locked: the server

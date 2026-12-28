@@ -292,6 +292,21 @@ def create_empty(path: Path, fmt: str, size: int) -> None:
     _run(["create", "-q", "-f", fmt, *options, str(path), str(size)])
 
 
+def written_parts(path: Path, fmt: str) -> list[tuple[int, int]]:
+    """Where (start, length) this image itself holds something, zeroes included."""
+    rows = json.loads(_run(["map", "--output=json", "-f", fmt, "--", str(path)]))
+    parts: list[tuple[int, int]] = []
+    for row in rows:
+        if row["depth"] or not row.get("present", True):
+            continue
+        start, length = int(row["start"]), int(row["length"])
+        if parts and sum(parts[-1]) == start:
+            parts[-1] = (parts[-1][0], parts[-1][1] + length)
+        else:
+            parts.append((start, length))
+    return parts
+
+
 def is_sound(path: Path, fmt: str) -> bool:
     """Whether an image left by a copy that was cut can be written further."""
     try:

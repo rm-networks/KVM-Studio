@@ -8,7 +8,7 @@ import { ConnectDialog } from "../pve/ConnectDialog";
 import type { PveActions, RemoteVm } from "../pve/pveContext";
 import { remoteAllows, remoteMenu, serverMenu } from "../pve/pveMenu";
 import { PluginsDialog } from "./PluginsDialog";
-import { serverDoes, setPlugins } from "./pluginStore";
+import { pluginOffers, serverDoes, setPlugins } from "./pluginStore";
 
 beforeAll(() => i18n.changeLanguage("en"));
 beforeEach(() => vi.spyOn(api, "keyring").mockResolvedValue({ available: false } as never));
@@ -34,6 +34,7 @@ const HOSTS: PluginInfo = {
     password: false,
   },
   vm_actions: [],
+  server_actions: [],
 };
 const SERVER: PveServer = {
   id: "plug-libvirt_ssh-0a1b2c",
@@ -43,6 +44,8 @@ const SERVER: PveServer = {
   name: "",
   connected: true,
   saved: false,
+  manager: "",
+  through: "",
 };
 
 it("asks before a plugin runs, with the files that were shown", async () => {
@@ -92,10 +95,44 @@ it("only offers what the plugin can do", () => {
   const remote = { server: SERVER, vm };
   expect(remoteAllows(remote, "shutdown")).toBe(true);
   expect(remoteAllows(remote, "poweroff")).toBe(false);
-  const pve = { servers: [SERVER] } as unknown as PveActions;
+  const pve = { servers: [SERVER], away: new Map() } as unknown as PveActions;
   const labels = (entries: ReturnType<typeof remoteMenu>) =>
     entries.flatMap((e) => ("label" in e ? [e.label] : []));
   const t = ((key: string) => key) as never;
   expect(labels(remoteMenu(remote, pve, t))).toEqual(["menu.openTab", "menu.power"]);
   expect(labels(serverMenu(SERVER, pve, t))).not.toContain("menu.newVm");
+});
+
+it("offers the actions of a plugin where it says", () => {
+  const action = {
+    name: "Wake Up",
+    on: "server" as const,
+    kinds: ["proxmox"],
+    servers: ["lab"],
+    states: ["disconnected"],
+    confirm: "Sure?",
+    button: false,
+  };
+  const everywhere = { kinds: [], servers: [], states: [], confirm: "" };
+  setPlugins([
+    {
+      ...HOSTS,
+      server_actions: [
+        action,
+        { ...action, ...everywhere, name: "Greet" },
+        { ...action, ...everywhere, name: "Look", on: "vm", states: ["running"] },
+      ],
+    },
+  ]);
+  const names = (server: typeof SERVER, silent = false, vm: { state: string } | null = null) =>
+    pluginOffers(server, silent, vm).map((o) => o.name);
+  const pve = { ...SERVER, id: "a1", name: "lab" };
+  expect(names({ ...pve, connected: false } as never)).toEqual(["Wake Up", "Greet"]);
+  expect(names(pve)).toEqual(["Greet"]);
+  expect(names({ ...pve, name: "", connected: false } as never)).toEqual(["Greet"]);
+  expect(names({ ...pve, id: "esxi-1", connected: false } as never)).toEqual(["Greet"]);
+  expect(names(pve, false, { state: "running" })).toEqual(["Look"]);
+  expect(names(pve, false, { state: "shutoff" })).toEqual([]);
+  // Its place in the plugin, not in what is shown.
+  expect(pluginOffers(pve, false, null)[0]?.number).toBe(1);
 });

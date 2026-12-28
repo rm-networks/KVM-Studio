@@ -562,7 +562,9 @@
       "bad_file": "Proxmox VE n'a pas de stockage pour ce type de fichier. Il accepte ISO, IMG, OVA, QCOW2, RAW, VMDK et TAR (modèles de conteneur).",
       "file_exists": "Le serveur a déjà un fichier de ce nom.",
       "storage_refuses": "Ce stockage n'accepte pas ce type de fichier. Ses types de contenu se choisissent sur le serveur (Centre de données > Stockage).",
-      "already_listed": "Ce compte du serveur est déjà dans la liste."
+      "already_listed": "Ce compte du serveur est déjà dans la liste.",
+      "job_empty": "Aucune machine virtuelle de cette tâche n'est sur un nœud qui répond.",
+      "moved_with_snapshots": "Supprimez d'abord les instantanés de la machine virtuelle : le serveur ne déplace pas un disque qui en a."
     },
     "options": {
       "no_folder": "Le dossier de cette machine virtuelle est introuvable.",
@@ -607,7 +609,11 @@
       "management_network": "Le serveur lui-même utilise ce réseau : il ne se modifie pas d'ici.",
       "damaged": "Un disque est arrivé abîmé : la copie a été supprimée. Réessayez.",
       "no_datastore": "Cette banque de données n'existe plus.",
-      "bad_file": "Seuls les fichiers peuvent être envoyés : celui-ci est un dossier, ou n'est plus là."
+      "bad_file": "Seuls les fichiers peuvent être envoyés : celui-ci est un dossier, ou n'est plus là.",
+      "no_ssh": "Ce serveur n'a pas de service SSH, nécessaire pour y amener une VM allumée.",
+      "no_host": "Aucun hôte de ce serveur vCenter n'est connecté.",
+      "not_on_vcenter": "Un serveur vCenter ne propose pas cela : connectez-vous à l'hôte ESXi lui-même.",
+      "live_through_vcenter": "Une machine virtuelle allumée ne peut pas arriver par un serveur vCenter. Éteignez-la d'abord, ou connectez-vous à l'hôte ESXi lui-même."
     },
     "import": {
       "no_file": "Ce fichier n'existe plus.",
@@ -750,6 +756,10 @@
     "driver": {
       "unknown": "Ce pilote ne sert à rien sur ce système.",
       "not_installed": "L'installation n'est pas allée au bout. Relancez-la en gardant les options par défaut."
+    },
+    "pdm": {
+      "not_offered": "Proxmox Datacenter Manager ne propose pas cela : connectez-vous au serveur Proxmox VE lui-même.",
+      "not_together": "Ces deux serveurs ne sont pas connus du même Proxmox Datacenter Manager."
     }
   },
   "about": {
@@ -2047,7 +2057,8 @@
       "firmware_not_copied": "Les réglages UEFI sont neufs : si le système ne démarre pas, choisissez son disque dans le menu du micrologiciel.",
       "snapshots_left": "Les instantanés des autres branches sont restés sur l'original.",
       "snapshot_memory_left": "Les instantanés sont arrivés sans la mémoire qu'ils contenaient : y revenir démarre la VM.",
-      "not_started": "Tout est arrivé, mais la VM n'a pas pu démarrer."
+      "not_started": "Tout est arrivé, mais la VM n'a pas pu démarrer.",
+      "snapshots_not_there": "Ses instantanés sont restés sur l'original : ce serveur ne les accepte pas."
     },
     "addressExample": "pve.example.com",
     "suspend": "Suspendre sur disque",
@@ -2064,7 +2075,8 @@
       "shell": "Shell",
       "log": "Journal",
       "access": "Accès",
-      "storage": "Stockage"
+      "storage": "Stockage",
+      "backups": "Sauvegardes"
     },
     "storages": "Stockages",
     "systemDisk": "Disque système",
@@ -2273,7 +2285,10 @@
       "images": "Disque de VM",
       "rootdir": "Disque de conteneur",
       "backup": "Sauvegarde",
-      "snippets": "Fragment"
+      "snippets": "Fragment",
+      "snapshot": "Instantané",
+      "swap": "Fichier d'échange",
+      "other": "Autre"
     },
     "sendFiles": "Envoyer des fichiers vers {{host}}",
     "send": "Envoyer",
@@ -2295,7 +2310,12 @@
     "otherCpus": "Autres modèles",
     "followSnapshots": "Emporter ses instantanés",
     "followLive": "La VM reste allumée pendant la copie. Elle est ensuite éteinte proprement, ses dernières modifications sont envoyées, puis elle démarre là-bas. L'original reste ici, éteint.",
-    "followNot": "Éteignez d'abord la VM : elle ne peut pas y être déplacée allumée."
+    "followNot": "Éteignez d'abord la VM : elle ne peut pas y être déplacée allumée.",
+    "moveDisk": "Déplacer vers",
+    "move": "Déplacer",
+    "formatAuto": "Format du stockage",
+    "moveDiskTask": "Déplacement d'un disque de {{name}} vers {{storage}}",
+    "moveDiskDone": "Le disque de {{name}} est maintenant sur {{storage}}"
   },
   "guestText": {
     "title": "Copier du texte : {{name}}",
@@ -2347,8 +2367,8 @@
     "uploadDone": "{{name}} a été copiée vers {{host}}"
   },
   "esxi": {
-    "kind": "Serveur ESXi",
-    "intro": "Les machines virtuelles du serveur apparaissent dans la bibliothèque, à côté de celles de cet ordinateur.",
+    "kind": "Serveur ESXi ou vCenter",
+    "intro": "Les machines virtuelles du serveur apparaissent dans la bibliothèque, à côté de celles de cet ordinateur. Un serveur vCenter montre celles de tous ses hôtes.",
     "addressExample": "esxi.exemple.lan",
     "hint": "Le mot de passe reste en mémoire jusqu'à la déconnexion ou la fermeture de {{app}}. Un serveur sous licence gratuite ne peut être que consulté.",
     "versionValue": "ESXi {{version}}",
@@ -2367,7 +2387,8 @@
     "certificateHint": "Comparez cette empreinte SHA-256 avec celle du certificat que montre un navigateur sur l'interface web du serveur, depuis un ordinateur de confiance. Elle est retenue une fois acceptée.",
     "downloadIntro": "Les disques sont lus sur {{host}} par HTTPS. La machine virtuelle reste sur le serveur.",
     "copyHint": "Les disques sont placés sur un contrôleur SATA, que tous les systèmes savent lire. Les entrées de démarrage UEFI et le TPM ne sont pas copiés.",
-    "dropHint": "Vous pouvez aussi déposer ou coller des fichiers sur cette page. Ils vont dans le dossier ISO de la banque de données."
+    "dropHint": "Vous pouvez aussi déposer ou coller des fichiers sur cette page. Ils vont dans le dossier ISO de la banque de données.",
+    "noSnapshots": "Ses instantanés restent sur l'original : un serveur ESXi ne les accepte pas."
   },
   "activity": {
     "title": "Activité",
@@ -2481,7 +2502,8 @@
         "auto": "Sauvegarde planifiée",
         "check": "Sauvegarde vérifiée",
         "settings": "Réglages des sauvegardes",
-        "delete": "Sauvegarde supprimée"
+        "delete": "Sauvegarde supprimée",
+        "restore": "Sauvegarde restaurée"
       },
       "update": "Mise à jour",
       "driver": "Installation d'un pilote",
@@ -2513,7 +2535,10 @@
       "update": "Mise à jour",
       "diagnostics": "Vérification des disques",
       "plugin": "Action d'un plugin",
-      "lab_import": "Import d'un labo"
+      "lab_import": "Import d'un labo",
+      "pve_backup": "Sauvegarde sur le serveur",
+      "pve_restore": "Restauration sur le serveur",
+      "pve_move_disk": "Disque déplacé vers un autre stockage"
     },
     "taskDone": "{{label}} : terminé",
     "auto": "{{app}}"
@@ -2627,7 +2652,9 @@
       "pool": "Supprimer le pool {{name}} de {{host}} ? Aucune machine virtuelle n'est supprimée.",
       "user": "Supprimer l'utilisateur {{name}} de {{host}} ? Ses permissions et ses jetons d'API partent avec lui.",
       "permission": "Retirer cette permission sur {{host}} : {{name}} ?"
-    }
+    },
+    "permissionHintEsxi": "Le rôle ReadOnly regarde sans rien changer, Admin fait tout.",
+    "userHintEsxi": "Le compte est celui du serveur lui-même. Son mot de passe a au moins {{min}} caractères, de plusieurs sortes."
   },
   "folders": {
     "title": "Dossier partagé",
@@ -3174,5 +3201,69 @@
     "stillOn": "Laissée : éteignez-la d'abord.",
     "unread": "Ses fichiers ne peuvent pas être listés.",
     "itsDisks": "La machine, ses disques et ses instantanés"
+  },
+  "pdm": {
+    "kind": "Proxmox Datacenter Manager",
+    "intro": "Les serveurs Proxmox VE qu'il connaît apparaissent dans la bibliothèque, chacun avec ses machines virtuelles.",
+    "addressExample": "pdm.example.com",
+    "hint": "Le mot de passe n'est pas enregistré : il est demandé à chaque connexion.",
+    "vms": "Machines virtuelles",
+    "none": "Ce Datacenter Manager ne connaît encore aucun serveur Proxmox VE : ajoutez-les depuis sa page.",
+    "move": "Déplacer vers un autre serveur…",
+    "moveTitle": "Déplacer {{name}}",
+    "moveOn": "La machine virtuelle reste allumée pendant son déplacement.",
+    "moveOff": "La machine virtuelle se déplace avec ses disques.",
+    "keep": "La garder ici aussi, éteinte",
+    "moveTask": "Déplacement de {{name}} vers {{server}}",
+    "moveDone": "{{name}} est maintenant sur {{server}}",
+    "hardwareHint": "Ses disques et cartes réseau se modifient sur le serveur Proxmox VE lui-même."
+  },
+  "serverBackups": {
+    "menu": "Sauvegarder…",
+    "title": "Sauvegarder {{name}}",
+    "now": "Sauvegarder",
+    "task": "Sauvegarde de {{name}}",
+    "done": "{{name}} est sauvegardée",
+    "noStorage": "Aucun stockage de ce serveur n'accepte de sauvegardes.",
+    "mode": "Mode",
+    "modes": {
+      "snapshot": "Sans l'arrêter",
+      "suspend": "En pause un instant",
+      "stop": "Éteinte, puis redémarrée"
+    },
+    "notes": "Notes",
+    "jobs": "Tâches de sauvegarde",
+    "jobTask": "Tâche de sauvegarde {{job}}",
+    "jobDone": "Tâche de sauvegarde {{job}} terminée",
+    "run": "Lancer maintenant",
+    "all": "Toutes les machines virtuelles",
+    "next": "Prochaine : {{when}}",
+    "noJob": "Aucune tâche de sauvegarde.",
+    "newJob": "Nouvelle tâche de sauvegarde…",
+    "held": "Sauvegardes",
+    "date": "Date",
+    "size": "Taille",
+    "none": "Aucune sauvegarde sur les stockages de ce serveur.",
+    "restore": "Restaurer…",
+    "protected": "Cette sauvegarde est protégée sur le serveur.",
+    "delete": "Supprimer la sauvegarde",
+    "deleteConfirm": "{{name}} est supprimée définitivement.",
+    "deleteJob": "Supprimer la tâche de sauvegarde",
+    "deleteJobConfirm": "La tâche « {{name}} » ne se lance plus. Ses sauvegardes restent.",
+    "restoreTask": "Restauration de {{name}}",
+    "restoreDone": "{{name}} est restaurée",
+    "restoreTitle": "Restaurer une sauvegarde",
+    "restoreButton": "Restaurer",
+    "replace": "Remplacer la VM",
+    "asNew": "Comme nouvelle machine virtuelle",
+    "over": "À la place de {{name}}",
+    "overOn": "À la place de {{name}} (éteignez-la d'abord)",
+    "overHint": "Ce que la machine virtuelle contient maintenant est perdu, ses instantanés aussi.",
+    "sameStorage": "Là où était chaque disque",
+    "schedule": "Quand",
+    "scheduleHint": "Comme l'écrit le serveur : 02:00 toutes les nuits, sat 03:30 le samedi, mon..fri 22:00 en semaine.",
+    "keep": "Sauvegardes gardées par VM",
+    "keepAll": "Défaut",
+    "allVms": "Toutes les machines virtuelles, et celles à venir"
   }
 }

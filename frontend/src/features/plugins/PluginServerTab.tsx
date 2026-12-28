@@ -5,6 +5,7 @@ import { formatMemory } from "../../i18n/units";
 import { shownName } from "../pve/address";
 import { usePve } from "../pve/pveContext";
 import { remoteAllows } from "../pve/pveMenu";
+import { PluginButtons } from "./PluginButtons";
 
 /** The page of a server of a plugin: its VMs, and what the plugin can do with them. */
 export function PluginServerTab({ server }: { server: PveServer }) {
@@ -17,6 +18,7 @@ export function PluginServerTab({ server }: { server: PveServer }) {
       <div className="server-head">
         <h1 title={server.host}>{shownName(server)}</h1>
         <span className="muted">{server.host}</span>
+        <PluginButtons server={server} />
       </div>
       <table className="table">
         <thead>

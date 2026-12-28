@@ -57,9 +57,7 @@ export function UploadDialog({ sources, servers, initial, onDone, onClose }: Pro
   const named = sources.every((s) => (esxi ? isEsxiName : isRemoteName)(nameFor(s)));
   // Whether the snapshots, or the state of a VM that runs, can go there.
   const follows =
-    !esxi &&
-    features().follow_disks &&
-    sources.every((s) => !("remote" in s) || followed(s.remote.server));
+    features().follow_disks && sources.every((s) => !("remote" in s) || followed(s.remote.server));
   const [storage, setStorage] = useState<string>();
   const [bridge, setBridge] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -83,7 +81,7 @@ export function UploadDialog({ sources, servers, initial, onDone, onClose }: Pro
         name: called,
         accepted_key: unknown?.fingerprint ?? null,
         live: vmOf(source).state !== "shutoff",
-        snapshots: follows && snapshots,
+        snapshots: follows && !esxi && snapshots,
       };
       try {
         const task = await ("remote" in source
@@ -192,7 +190,11 @@ export function UploadDialog({ sources, servers, initial, onDone, onClose }: Pro
             </p>
           )}
           {follows ? (
-            <FollowFields running={running} snapshots={snapshots} onSnapshots={setSnapshots} />
+            <FollowFields
+              running={running}
+              snapshots={esxi ? null : snapshots}
+              onSnapshots={setSnapshots}
+            />
           ) : (
             running && (
               <div className="note note-warn">

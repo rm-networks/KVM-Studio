@@ -2,7 +2,7 @@ import { type DragEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Box, ChevronDown, ChevronRight, Template, Monitor, Server } from "../../icons";
-import { isPluginId, type PveServer, type VmSummary } from "../../api/client";
+import { isManagedId, isPluginId, type PveServer, type VmSummary } from "../../api/client";
 import type { MenuEntry } from "../../components/menuModel";
 import { carriesFiles, takesFiles } from "../../platform/hostFiles";
 import { DRAG_TYPE, REMOTE_TYPE, SERVER_TYPE } from "../library/drag";
@@ -53,10 +53,11 @@ export function PveTree({ localVms, active, query, runningOnly, only, depth, men
   const dropProps = (server: PveServer) => ({
     onDragOver: (e: DragEvent) => {
       const { types } = e.dataTransfer;
-      if (carriesFiles(e) && !isPluginId(server.id)) {
+      if (carriesFiles(e) && !isPluginId(server.id) && !isManagedId(server.id)) {
         files(server).onDragOver(e);
         return;
       }
+      if (isManagedId(server.id)) return;
       if (!types.includes(DRAG_TYPE) && !types.includes(REMOTE_TYPE)) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = "copy";
@@ -70,6 +71,7 @@ export function PveTree({ localVms, active, query, runningOnly, only, depth, men
       }
       e.preventDefault();
       setDropOn(null);
+      if (isManagedId(server.id)) return;
       const remote = findRemote(pve, e.dataTransfer.getData(REMOTE_TYPE));
       const local = localVms?.find((vm) => vm.uuid === e.dataTransfer.getData(DRAG_TYPE));
       if (remote && remote.server.id !== server.id) pve.copyTo([{ remote }], server);
@@ -82,7 +84,8 @@ export function PveTree({ localVms, active, query, runningOnly, only, depth, men
     <ul className="tree" role="tree" aria-label={t("pve.servers")}>
       {shown.map((server) => {
         const known = pve.vms.get(server.id);
-        const open = server.connected && !closed.has(server.id);
+        // The servers of a manager are listed beside it.
+        const open = server.connected && server.manager !== "pdm" && !closed.has(server.id);
         const vms = (known ?? []).filter(
           (vm) =>
             (!wanted || vm.name.toLowerCase().includes(wanted) || `${vm.vmid}` === wanted) &&
@@ -163,7 +166,7 @@ export function PveTree({ localVms, active, query, runningOnly, only, depth, men
                             ]
                               .filter(Boolean)
                               .join(" ")}
-                            {...(vm.state === "running" && !vm.container
+                            {...(vm.state === "running" && !vm.container && !isManagedId(server.id)
                               ? takesFiles(
                                   (paths) => pve.files(remote, paths ?? []),
                                   (over) => setDropOn(over ? id : null),

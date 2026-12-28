@@ -90,6 +90,7 @@ Rule of thumb for the memory: 2 GB for the computer, plus that of the VMs that r
 | TPM and Secure Boot | yes | yes | yes |
 | Backups, on a schedule too | yes | yes | only while it is open |
 | Proxmox VE and ESXi | yes | yes | yes |
+| Moving a running VM, or its snapshots, to another system | yes | no | yes |
 
 ## Servers
 
@@ -100,7 +101,8 @@ Rule of thumb for the memory: 2 GB for the computer, plus that of the VMs that r
 | ESXi 9.0 | tested, with a licence that allows changes |
 | ESXi 7, 8 | expected |
 | ESXi under the free licence | looked at only: it refuses changes |
-| vCenter | no |
+| vCenter | with a simulator only (vcsim) |
+| Proxmox Datacenter Manager 1.2 | tested, with one server |
 | Another KVM Studio | the same version on both sides is best |
 
 ## Browsers

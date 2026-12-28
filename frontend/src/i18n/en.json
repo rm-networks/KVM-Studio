@@ -562,7 +562,9 @@
       "bad_file": "Proxmox VE has no storage for this kind of file. It takes ISO, IMG, OVA, QCOW2, RAW, VMDK and TAR (container templates).",
       "file_exists": "The server already has a file with this name.",
       "storage_refuses": "This storage does not accept this kind of file. Its content types are chosen on the server (Datacenter > Storage).",
-      "already_listed": "This account of the server is already in the list."
+      "already_listed": "This account of the server is already in the list.",
+      "job_empty": "No virtual machine of this job is on a node that answers.",
+      "moved_with_snapshots": "Delete the snapshots of the virtual machine first: the server does not move a disk that has some."
     },
     "options": {
       "no_folder": "The folder of this virtual machine is missing.",
@@ -607,7 +609,11 @@
       "management_network": "The server itself uses this network: it cannot be changed from here.",
       "damaged": "A disk arrived damaged: the copy was removed. Try again.",
       "no_datastore": "This datastore no longer exists.",
-      "bad_file": "Only files can be sent: this one is a folder, or is no longer there."
+      "bad_file": "Only files can be sent: this one is a folder, or is no longer there.",
+      "no_ssh": "This server has no SSH service, which a VM that runs needs to arrive there.",
+      "no_host": "No host of this vCenter server is connected.",
+      "not_on_vcenter": "A vCenter server does not offer this: connect to the ESXi host itself.",
+      "live_through_vcenter": "A running virtual machine cannot arrive through a vCenter server. Shut it down first, or connect to the ESXi host itself."
     },
     "import": {
       "no_file": "This file does not exist any more.",
@@ -750,6 +756,10 @@
     "driver": {
       "unknown": "This driver is not needed on this system.",
       "not_installed": "The installation was not finished. Start it again, and keep the default options."
+    },
+    "pdm": {
+      "not_offered": "Proxmox Datacenter Manager does not offer this: connect to the Proxmox VE server itself.",
+      "not_together": "These two servers are not known by the same Proxmox Datacenter Manager."
     }
   },
   "about": {
@@ -2047,7 +2057,8 @@
       "firmware_not_copied": "The UEFI settings are new: if the system does not start, choose its disk in the firmware menu.",
       "snapshots_left": "Snapshots of other branches stayed on the original.",
       "snapshot_memory_left": "The snapshots arrived without the memory they held: going back to one starts the VM.",
-      "not_started": "Everything is there, but the VM could not be started."
+      "not_started": "Everything is there, but the VM could not be started.",
+      "snapshots_not_there": "Its snapshots stayed on the original: this server does not accept them."
     },
     "addressExample": "pve.example.com",
     "suspend": "Suspend to Disk",
@@ -2064,7 +2075,8 @@
       "shell": "Shell",
       "log": "Log",
       "access": "Access",
-      "storage": "Storage"
+      "storage": "Storage",
+      "backups": "Backups"
     },
     "storages": "Storages",
     "systemDisk": "System disk",
@@ -2273,7 +2285,10 @@
       "images": "VM disk",
       "rootdir": "Container disk",
       "backup": "Backup",
-      "snippets": "Snippet"
+      "snippets": "Snippet",
+      "snapshot": "Snapshot",
+      "swap": "Swap file",
+      "other": "Other"
     },
     "sendFiles": "Send Files to {{host}}",
     "send": "Send",
@@ -2295,7 +2310,12 @@
     "otherCpus": "Other models",
     "followSnapshots": "Take its snapshots along",
     "followLive": "The VM keeps running during the copy. It is then asked to shut down, its last changes are sent, and it starts there. The original stays here, powered off.",
-    "followNot": "Shut the VM down first: it cannot be moved there while it runs."
+    "followNot": "Shut the VM down first: it cannot be moved there while it runs.",
+    "moveDisk": "Move to",
+    "move": "Move",
+    "formatAuto": "Format of the storage",
+    "moveDiskTask": "Moving a disk of {{name}} to {{storage}}",
+    "moveDiskDone": "The disk of {{name}} is now on {{storage}}"
   },
   "guestText": {
     "title": "Copy Text: {{name}}",
@@ -2347,8 +2367,8 @@
     "uploadDone": "{{name}} was copied to {{host}}"
   },
   "esxi": {
-    "kind": "ESXi server",
-    "intro": "The virtual machines of the server appear in the library, next to those of this computer.",
+    "kind": "ESXi or vCenter server",
+    "intro": "The virtual machines of the server appear in the library, next to those of this computer. A vCenter server shows those of all its hosts.",
     "addressExample": "esxi.example.lan",
     "hint": "The password stays in memory until you disconnect or close {{app}}. A server with a free licence can only be looked at.",
     "versionValue": "ESXi {{version}}",
@@ -2367,7 +2387,8 @@
     "certificateHint": "Compare this SHA-256 fingerprint with that of the certificate a browser shows on the web interface of the server, from a computer you trust. It is remembered once accepted.",
     "downloadIntro": "The disks are read from {{host}} over HTTPS. The virtual machine stays on the server.",
     "copyHint": "The disks are placed on a SATA controller, which every system can read. UEFI boot entries and the TPM are not copied.",
-    "dropHint": "Files can also be dropped on this page, or pasted. They go to the ISO folder of the datastore."
+    "dropHint": "Files can also be dropped on this page, or pasted. They go to the ISO folder of the datastore.",
+    "noSnapshots": "Its snapshots stay on the original: an ESXi server does not accept them."
   },
   "activity": {
     "title": "Activity",
@@ -2481,7 +2502,8 @@
         "auto": "Scheduled backup",
         "check": "Backup checked",
         "settings": "Backup settings",
-        "delete": "Backup deleted"
+        "delete": "Backup deleted",
+        "restore": "Backup restored"
       },
       "update": "Update",
       "driver": "Installation of a driver",
@@ -2513,7 +2535,10 @@
       "update": "Update",
       "diagnostics": "Check of the disks",
       "plugin": "Action of a plugin",
-      "lab_import": "Import of a lab"
+      "lab_import": "Import of a lab",
+      "pve_backup": "Backup on the server",
+      "pve_restore": "Restore on the server",
+      "pve_move_disk": "Disk moved to another storage"
     },
     "taskDone": "{{label}}: done",
     "auto": "{{app}}"
@@ -2627,7 +2652,9 @@
       "pool": "Delete the pool {{name}} from {{host}}? No virtual machine is deleted.",
       "user": "Delete the user {{name}} from {{host}}? Their permissions and API tokens go with them.",
       "permission": "Remove this permission on {{host}}: {{name}}?"
-    }
+    },
+    "permissionHintEsxi": "The ReadOnly role looks without changing anything, Admin does everything.",
+    "userHintEsxi": "The account is one of the server itself. Its password has at least {{min}} characters, of several kinds."
   },
   "folders": {
     "title": "Shared folder",
@@ -3174,5 +3201,69 @@
     "stillOn": "Left: power it off first.",
     "unread": "Its files cannot be listed.",
     "itsDisks": "The machine, its disks and its snapshots"
+  },
+  "pdm": {
+    "kind": "Proxmox Datacenter Manager",
+    "intro": "The Proxmox VE servers it knows appear in the library, each with its virtual machines.",
+    "addressExample": "pdm.example.com",
+    "hint": "The password is not saved: it is asked at each connection.",
+    "vms": "Virtual machines",
+    "none": "This Datacenter Manager knows no Proxmox VE server yet: add them on its page.",
+    "move": "Move to Another Server…",
+    "moveTitle": "Move {{name}}",
+    "moveOn": "The virtual machine keeps running while it moves.",
+    "moveOff": "The virtual machine moves with its disks.",
+    "keep": "Keep it here too, shut down",
+    "moveTask": "Moving {{name}} to {{server}}",
+    "moveDone": "{{name}} is now on {{server}}",
+    "hardwareHint": "Its disks and network cards are changed on the Proxmox VE server itself."
+  },
+  "serverBackups": {
+    "menu": "Back Up…",
+    "title": "Back Up {{name}}",
+    "now": "Back Up",
+    "task": "Backup of {{name}}",
+    "done": "{{name}} is backed up",
+    "noStorage": "No storage of this server takes backups.",
+    "mode": "Mode",
+    "modes": {
+      "snapshot": "Without stopping it",
+      "suspend": "Paused for a moment",
+      "stop": "Shut down, then started again"
+    },
+    "notes": "Notes",
+    "jobs": "Backup Jobs",
+    "jobTask": "Backup job {{job}}",
+    "jobDone": "Backup job {{job}} is done",
+    "run": "Run Now",
+    "all": "All virtual machines",
+    "next": "Next: {{when}}",
+    "noJob": "No backup job.",
+    "newJob": "New Backup Job…",
+    "held": "Backups",
+    "date": "Date",
+    "size": "Size",
+    "none": "No backup on the storages of this server.",
+    "restore": "Restore…",
+    "protected": "This backup is protected on the server.",
+    "delete": "Delete Backup",
+    "deleteConfirm": "{{name}} is deleted for good.",
+    "deleteJob": "Delete Backup Job",
+    "deleteJobConfirm": "The job \"{{name}}\" no longer runs. Its backups stay.",
+    "restoreTask": "Restore of {{name}}",
+    "restoreDone": "{{name}} is restored",
+    "restoreTitle": "Restore a Backup",
+    "restoreButton": "Restore",
+    "replace": "Replace the VM",
+    "asNew": "As a new virtual machine",
+    "over": "In place of {{name}}",
+    "overOn": "In place of {{name}} (shut it down first)",
+    "overHint": "What the virtual machine holds now is lost, its snapshots too.",
+    "sameStorage": "Where each disk was",
+    "schedule": "When",
+    "scheduleHint": "As the server writes it: 02:00 every night, sat 03:30 on Saturdays, mon..fri 22:00 on working days.",
+    "keep": "Backups kept for each VM",
+    "keepAll": "Default",
+    "allVms": "All virtual machines, and those to come"
   }
 }

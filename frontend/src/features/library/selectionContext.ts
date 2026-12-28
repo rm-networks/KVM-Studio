@@ -22,4 +22,7 @@ export const SelectionContext = createContext<Selection>({
   clear: () => undefined,
 });
 
+/** Inside the menu of a selection: the one of the row stays closed. */
+export const InGroup = createContext(false);
+
 export const useSelection = () => useContext(SelectionContext);

@@ -69,6 +69,7 @@ class Features(BaseModel):
     live_backup: bool
     remote_disk_copy: bool
     follow_disks: bool
+    ssh_terminal: bool
 
 
 class AppInfo(BaseModel):
@@ -125,6 +126,7 @@ def info(ctx: Context, request: Request) -> AppInfo:
             live_backup=able.live_backup,
             remote_disk_copy=able.remote_disk_copy,
             follow_disks=able.follow_disks,
+            ssh_terminal=able.ssh_terminal,
         ),
         ui=UiPreferences(
             theme=ctx.config.ui.theme,

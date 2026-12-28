@@ -9,10 +9,11 @@ from pydantic import BaseModel, Field
 
 from ..context import Context
 from ..errors import ApiException
-from ..pve import migrate, transfer
+from ..pve import migrate, pdm, transfer
 from ..pve import node as nodes
 from ..pve import vms as remote
-from ..pve.servers import Connections, Server, Servers
+from ..pve.pdm import PdmServers, split
+from ..pve.servers import MANAGED_PREFIX, Connections, Server, Servers
 from ..services import activity
 from ..services.copies import from_computer, to_computer
 from ..services.tasks import Task, TaskRegistry
@@ -38,6 +39,10 @@ class PveServer(BaseModel):
     connected: bool
     # Its password is in the keyring of the system.
     saved: bool = False
+    # What manages several servers: their VMs are shown with each of them.
+    manager: Literal["", "vcenter", "pdm"] = ""
+    # The manager it is reached through.
+    through: str = ""
 
 
 class PveTag(BaseModel):
@@ -160,6 +165,20 @@ class MigrateRequest(BaseModel):
     storage: str | None = Field(default=None, max_length=100)
 
 
+class ManagerConnect(ConnectRequest):
+    port: int = Field(default=pdm.DEFAULT_PORT, ge=1, le=65535)
+
+
+class RemoteMigrateRequest(BaseModel):
+    """To another server of the same Datacenter Manager."""
+
+    server: str = Field(max_length=100)
+    storage: str = Field(max_length=100)
+    bridge: str = Field(max_length=100)
+    # The VM stays here too, off.
+    keep: bool = False
+
+
 class CreateRequest(BaseModel):
     node: str
     name: str
@@ -233,6 +252,17 @@ def _servers(request: Request) -> Servers:
     return servers
 
 
+def _managers(request: Request) -> PdmServers:
+    managers: PdmServers = request.app.state.pdm_servers
+    return managers
+
+
+def _kept_in(request: Request, server_id: str) -> Connections[Any]:
+    """Where a server of the list, or a manager, is remembered."""
+    managed = server_id.startswith(MANAGED_PREFIX)
+    return _managers(request) if managed else _servers(request)
+
+
 def signed_in(servers: Connections[Any], body: ConnectRequest) -> Server:
     who = body.host, body.port, body.username
 
@@ -267,7 +297,12 @@ def shown_server(servers: Connections[Any], server: Server) -> PveServer:
         name=server.name,
         connected=servers.connected(server.id),
         saved=server.saved,
+        manager="vcenter" if server.vcenter else "",
     )
+
+
+def shown_manager(managers: PdmServers, manager: Server) -> PveServer:
+    return shown_server(managers, manager).model_copy(update={"manager": "pdm"})
 
 
 def _vm(vm: remote.RemoteVm) -> PveVm:
@@ -279,8 +314,26 @@ def _vm(vm: remote.RemoteVm) -> PveVm:
 
 @router.get("/servers")
 def list_servers(request: Request) -> list[PveServer]:
-    servers = _servers(request)
-    return [shown_server(servers, s) for s in servers.all()]
+    servers, managers = _servers(request), _managers(request)
+    found = [shown_server(servers, s) for s in servers.all()]
+    listed = list(managers.remotes())
+    for manager in managers.all():
+        shown = shown_manager(managers, manager)
+        found.append(shown)
+        found += [
+            shown.model_copy(
+                update={
+                    "id": f"{manager.id}.{name}",
+                    "name": name,
+                    "manager": "",
+                    "through": manager.id,
+                    "saved": False,
+                }
+            )
+            for owner, name in listed
+            if owner == manager.id
+        ]
+    return found
 
 
 @router.post("/servers", status_code=201)
@@ -293,21 +346,29 @@ def connect(request: Request, body: ConnectRequest) -> PveServer:
     return shown_server(servers, server)
 
 
+@router.post("/managers", status_code=201)
+def connect_manager(request: Request, body: ManagerConnect) -> PveServer:
+    """Sign in to a Proxmox Datacenter Manager: its servers join the list."""
+    managers = _managers(request)
+    activity.about(body.host)
+    return shown_manager(managers, signed_in(managers, body))
+
+
 @router.post("/servers/{server_id}/disconnect", status_code=204)
 def disconnect(request: Request, server_id: str) -> Response:
-    _servers(request).disconnect(server_id)
+    _kept_in(request, server_id).disconnect(split(server_id)[0])
     return Response(status_code=204)
 
 
 @router.patch("/servers/{server_id}", status_code=204)
 def rename(request: Request, server_id: str, body: ServerName) -> Response:
-    _servers(request).rename(server_id, body.name)
+    _kept_in(request, server_id).rename(server_id, body.name)
     return Response(status_code=204)
 
 
 @router.delete("/servers/{server_id}", status_code=204)
 def forget(request: Request, server_id: str) -> Response:
-    forgotten(_servers(request), server_id)
+    forgotten(_kept_in(request, server_id), server_id)
     return Response(status_code=204)
 
 
@@ -318,7 +379,9 @@ def list_vms(request: Request, server_id: str) -> list[PveVm]:
         return [_vm(v) for v in remote.list_vms(servers.client(server_id))]
     except ApiException as exc:
         if exc.code == "pve.signed_out":
-            servers.disconnect(server_id)  # shown as such: only the person can sign in again
+            _kept_in(request, server_id).disconnect(
+                split(server_id)[0]
+            )  # shown as such: only the person can sign in again
         raise
 
 
@@ -452,6 +515,23 @@ def migrate_vm(request: Request, server_id: str, vmid: int, body: MigrateRequest
     def job(task: Task) -> dict[str, object]:
         nodes.follow(client, upid, task, vm.name)
         return {"node": body.node, "name": vm.name}
+
+    registry: TaskRegistry = request.app.state.tasks
+    return task_info(registry.start("pve_migrate", job))
+
+
+@router.post("/servers/{server_id}/vms/{vmid}/remote-migrate", status_code=202)
+def migrate_elsewhere(
+    request: Request, server_id: str, vmid: int, body: RemoteMigrateRequest
+) -> TaskInfo:
+    """To another server of the same manager, running or not: follow /tasks/{id}."""
+    servers = _servers(request)
+    source, target = servers.client(server_id), servers.client(body.server)
+
+    def job(task: Task) -> dict[str, object]:
+        return pdm.move(
+            source, vmid, target, task, storage=body.storage, bridge=body.bridge, keep=body.keep
+        )
 
     registry: TaskRegistry = request.app.state.tasks
     return task_info(registry.start("pve_migrate", job))

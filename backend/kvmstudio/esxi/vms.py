@@ -11,7 +11,7 @@ from ..errors import ApiException
 from ..pve.snapshots import RemoteSnapshot
 from ..pve.vms import ConsoleTicket, NewRemoteVm, Power, RemoteVm, State
 from . import devices
-from .client import FOLDER, HOST, POOL, EsxiClient, Ref, el, number, ref, text
+from .client import FOLDER, HOST, EsxiClient, Ref, el, number, text
 
 _STATES: dict[str, State] = {
     "poweredOn": "running",
@@ -49,6 +49,12 @@ def vm_ref(vm: RemoteVm) -> Ref:
 
 
 def list_vms(client: EsxiClient) -> list[RemoteVm]:
+    places = client.places()
+    found = [vm for place in places for vm in _vms_of(place, movable=len(places) > 1)]
+    return sorted(found, key=lambda v: (v.name.lower(), v.vmid))
+
+
+def _vms_of(client: EsxiClient, *, movable: bool) -> list[RemoteVm]:
     found = client.read(
         HOST, "summary.config", "runtime.powerState", through="vm", of="VirtualMachine"
     )
@@ -63,14 +69,15 @@ def list_vms(client: EsxiClient) -> list[RemoteVm]:
             RemoteVm(
                 vmid=int(vmid),
                 name=text(config, "name"),
-                node=client.host,
+                node=client.node,
                 state=_STATES.get(state.text or "" if state is not None else "", "unknown"),
                 template=text(config, "template") == "true",
                 vcpus=number(config, "numCpu"),
                 memory_mib=number(config, "memorySizeMB"),
+                movable=movable and text(config, "template") != "true",
             )
         )
-    return sorted(vms, key=lambda v: (v.name.lower(), v.vmid))
+    return vms
 
 
 def find(client: EsxiClient, vmid: int) -> RemoteVm:
@@ -109,7 +116,7 @@ def create(client: EsxiClient, new: NewRemoteVm) -> RemoteVm:
         *plan.changes,
         el("firmware", "efi" if new.uefi else "bios"),
     )
-    made = client.run("CreateVM_Task", FOLDER, spec, ref("pool", POOL))
+    made = client.run("CreateVM_Task", FOLDER, spec, *client.beside())
     vm = find(client, int(made.text or 0) if made is not None else 0)
     if new.start:
         power(client, vm, "start")
@@ -125,7 +132,13 @@ def delete(client: EsxiClient, vm: RemoteVm) -> None:
 
 def console(client: EsxiClient, vm: RemoteVm) -> ConsoleTicket:
     answer = client.call("AcquireTicket", vm_ref(vm), el("ticketType", "webmks"))
-    return ConsoleTicket(f"/ticket/{text(answer, 'returnval/ticket')}", "")
+    path = f"/ticket/{text(answer, 'returnval/ticket')}"
+    host = text(answer, "returnval/host")
+    if not client.vcenter or not host:
+        return ConsoleTicket(path, "")
+    port = number(answer.find("returnval"), "port") or 443
+    client.trust(f"{host}:{port}", text(answer, "returnval/sslThumbprint"))
+    return ConsoleTicket(path, "", at=(host, port))
 
 
 # Snapshots

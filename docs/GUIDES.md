@@ -109,7 +109,7 @@ card, drivers of the former hypervisor, or a Windows activation.
 
 ## Connecting to ESXi
 
-The same window, ESXi server. The account is usually `root`. A host with the free
+The same window, ESXi or vCenter. The account of a host is usually `root`. A host with the free
 licence can only be looked at.
 
 ## Connecting to another KVM Studio
@@ -122,13 +122,18 @@ licence can only be looked at.
 
 ## Copying a VM from one place to another
 
-Shut the VM down first. Then drag it onto a server, onto another computer, or onto
-My Computer. The same copies are in the right-click menu, under Manage. A window
-asks for the name, the storage or folder, and the network.
+Drag the VM onto a server, onto another computer, or onto My Computer. The same copies
+are in the right-click menu, under Manage. A window asks for the name, the storage or
+folder, and the network. Several VMs selected with Ctrl+click go together.
+
+On Linux, a VM may be running when it goes between this computer, Proxmox VE and ESXi. It
+works during the copy, is shut down for the last changes, and starts at its new place.
+Anywhere else, shut it down first.
 
 - It is always a copy: the original stays where it is. Delete it yourself once the
   copy has started properly.
-- Snapshots and the state of the TPM do not follow. A Windows with BitLocker asks
+- Snapshots follow when Take its snapshots along is ticked, except to ESXi. The state of the
+  TPM does not. A Windows with BitLocker asks
   for its recovery key: have it at hand.
 - The network cards get new MAC addresses. A system with a fixed address may need
   its network set again.

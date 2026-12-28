@@ -15,6 +15,7 @@ puts it right. The source stays where it is, powered off.
 
 from __future__ import annotations
 
+import contextlib
 import queue
 import re
 import threading
@@ -23,7 +24,7 @@ from collections.abc import Callable, Iterable, Iterator
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Protocol, TypeVar
+from typing import Any, Generic, Protocol, TypeVar
 
 from ..errors import ApiException
 from . import nbd
@@ -38,21 +39,56 @@ UNFINISHED = "This copy is not finished."
 
 # Another pass while the VM runs, as long as there is this much left to bring.
 _ENOUGH = 256 * nbd.BLOCK
-_PASSES = 4
 _AHEAD = 8
 _POLL_S = 2.0
 _ASK_AGAIN_S = 60.0
 
-Connect = Callable[[], nbd.Disk]
+
+class Disk(Protocol):
+    """What is asked of a disk that is written: services.nbd.Disk, or another way to one."""
+
+    size: int
+
+    def write(self, at: int, data: bytes) -> None: ...
+
+    def clear(self, at: int, count: int) -> None: ...
+
+    def flush(self) -> None: ...
+
+    def close(self) -> None: ...
+
+
+class Readable(Protocol):
+    size: int
+
+    def read(self, at: int, count: int) -> bytes: ...
+
+    def blocks(self) -> Iterable[tuple[int, bool]]: ...
+
+    def close(self) -> None: ...
+
+
+Connect = Callable[[], Readable]
+Writer = Callable[[], Disk]
 Digests = Iterator[tuple[int, str]]
 T = TypeVar("T")
 
 
 @dataclass(frozen=True, slots=True)
 class State:
+    # What its server knows it by.
+    key: str
     name: str
     description: str = ""
     memory: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Layer:
+    """A disk to read: all of it, or only the parts (place, length) that differ from before."""
+
+    connect: Connect
+    parts: list[tuple[int, int]] | None = None
 
 
 @dataclass(slots=True)
@@ -63,8 +99,8 @@ class Feed:
     states: list[State]
     left: int
     running: bool
-    # Number of the disk and snapshot, "" for now -> the disk.
-    read: Callable[[int, str], AbstractContextManager[Connect]]
+    # Number of the disk and key of the snapshot, "" for now -> what to read, in order.
+    read: Callable[[int, str, Task], AbstractContextManager[list[Layer]]]
     state: Callable[[], str]
     shut_down: Callable[[], None]
     start: Callable[[], None]
@@ -72,12 +108,18 @@ class Feed:
     digests: Callable[[int, str], Digests] | None = None
     # Addresses of the network cards.
     macs: list[str] = field(default_factory=list)
+    # How many times it is read while it runs, at most.
+    passes: int = 4
+    # Undoes what reading it took.
+    release: Callable[[], None] = lambda: None
+    # Where to put what does not go straight from one place to the other.
+    work: Path = field(default_factory=Path)
 
 
 class Place(Protocol):
     """The new VM, off and with empty disks."""
 
-    def write(self, disk: int) -> AbstractContextManager[Connect]: ...
+    def write(self, disk: int) -> AbstractContextManager[Writer]: ...
 
     def snapshot(self, state: State, task: Task) -> None: ...
 
@@ -87,18 +129,18 @@ class Place(Protocol):
 
 
 def lineage(
-    rows: Iterable[tuple[str, str | None, str, bool]], current: str | None
+    rows: Iterable[tuple[State, str | None]], current: str | None
 ) -> tuple[list[State], int]:
     """The snapshots that lead to the current one, and how many do not.
 
-    rows: name, parent, description, whether it holds the memory.
+    rows: each one and the key of its parent.
     """
-    known = {name: (parent, State(name, text, memory)) for name, parent, text, memory in rows}
+    known = {state.key: (parent, state) for state, parent in rows}
     line: list[State] = []
     while current in known:
         parent, state = known[current]
         line.insert(0, state)
-        if parent in {s.name for s in line}:
+        if parent in {s.key for s in line}:
             break
         current = parent
     return line, len(known) - len(line)
@@ -119,15 +161,22 @@ def fitting(name: str, pattern: re.Pattern[str], taken: set[str], longest: int) 
     return name
 
 
-class _Steady:
-    """A disk served through a connection that may break, and come back."""
+class _Closes(Protocol):
+    def close(self) -> None: ...
 
-    def __init__(self, connect: Connect, task: Task) -> None:
-        self._connect, self._task = connect, task
-        self._disk: nbd.Disk | None = None
+
+D = TypeVar("D", bound=_Closes)
+
+
+class _Steady(Generic[D]):
+    """A disk reached through a connection that may break, and come back."""
+
+    def __init__(self, connect: Callable[[], D], task: Task) -> None:
+        self._connect = connect
+        self._disk: D | None = None
         self._patience = Patience(task)
 
-    def run(self, work: Callable[[nbd.Disk], T]) -> T:
+    def run(self, work: Callable[[D], T]) -> T:
         while True:
             try:
                 if self._disk is None:
@@ -187,8 +236,8 @@ def _ahead(items: Iterator[T]) -> Iterator[T]:
 
 def bring(
     task: Task,
-    source: Connect,
-    dest: Connect,
+    source: Layer,
+    dest: Writer,
     known: dict[int, str],
     there: Digests | None,
     tell: Callable[[int, int], None],
@@ -197,10 +246,16 @@ def bring(
 
     there: the digests of the source, when it can work them out. Returns the bytes written.
     """
-    reads, writes = _Steady(source, task), _Steady(dest, task)
+    reads, writes = _Steady(source.connect, task), _Steady(dest, task)
     size = reads.run(lambda d: d.size)
     if writes.run(lambda d: d.size) < size:
         raise ApiException(502, "copy.disk", "the new disk is smaller than the one copied")
+
+    def parts() -> Iterator[tuple[int, bytes]]:
+        for start, length in source.parts or ():
+            for at in range(start, start + length, nbd.BLOCK):
+                count = min(nbd.BLOCK, start + length - at)
+                yield at, reads.run(lambda d, at=at, n=count: d.read(at, n))  # type: ignore[misc]
 
     def changes() -> Iterator[tuple[int, bytes | None]]:
         """Each block and its content, None when it is the same."""
@@ -225,6 +280,17 @@ def bring(
 
     written = 0
     try:
+        if source.parts is not None:
+            total = sum(length for _, length in source.parts)
+            for at, part in _ahead(parts()):
+                writes.run(lambda d, at=at, part=part: d.write(at, part))  # type: ignore[misc]
+                written += len(part)
+                tell(written, total)
+                # Neither what it was, nor empty.
+                for number in range(at // nbd.BLOCK, (at + len(part) - 1) // nbd.BLOCK + 1):
+                    known[number] = "?"
+            writes.run(lambda d: d.flush())
+            return written
         for number, data in _ahead(changes()):
             at = number * nbd.BLOCK
             count = min(nbd.BLOCK, size - at)
@@ -252,13 +318,27 @@ def _wait_off(task: Task, feed: Feed) -> None:
     while feed.state() != "shutoff":
         if time.monotonic() - asked > _ASK_AGAIN_S or not asked:
             asked = time.monotonic()
-            feed.shut_down()
+            # One that cannot be asked is left to the person.
+            with contextlib.suppress(ApiException):
+                feed.shut_down()
         task.report(task.progress)
         task.cancel.wait(_POLL_S)
 
 
-def follow(task: Task, name: str, feed: Feed, disks: int, place: Place) -> list[str]:
-    """Bring everything there; what the person is to be told of."""
+def follow(task: Task, name: str, feed: Feed, disks: int, place: Place, work: Path) -> list[str]:
+    """Bring everything there; what the person is to be told of.
+
+    work: a folder for what cannot go straight there. Emptied by the caller.
+    """
+    feed.work = work
+    try:
+        return _follow(task, name, feed, disks, place)
+    finally:
+        with contextlib.suppress(ApiException):
+            feed.release()
+
+
+def _follow(task: Task, name: str, feed: Feed, disks: int, place: Place) -> list[str]:
     told = []
     if feed.left:
         told.append(SNAPSHOTS_LEFT)
@@ -280,20 +360,21 @@ def follow(task: Task, name: str, feed: Feed, disks: int, place: Place) -> list[
 
             # From the first pass: many storages do not say which blocks are empty.
             there = feed.digests(i, snapshot) if feed.digests else None
-            with feed.read(i, snapshot) as source, place.write(i) as dest:
-                written += bring(task, source, dest, known[i], there, tell)
+            with feed.read(i, snapshot, task) as layers, place.write(i) as dest:
+                for layer in layers:
+                    written += bring(task, layer, dest, known[i], there, tell)
             step += 1
         return written
 
     for state in feed.states:
-        one_pass(state.name)
+        one_pass(state.key)
         task.enter("snapshot")
         place.snapshot(state, task)
     if not feed.running:
         one_pass("")
         place.finish()
         return told
-    for _ in range(_PASSES):
+    for _ in range(feed.passes):
         if one_pass("") <= _ENOUGH:
             break
     try:
@@ -313,7 +394,7 @@ def follow(task: Task, name: str, feed: Feed, disks: int, place: Place) -> list[
     return told
 
 
-def at(socket: Path | None) -> Connect:
+def at(socket: Path | None) -> Callable[[], nbd.Disk]:
     if socket is None:  # a port of this computer: the ssh of Windows
         raise ApiException(409, "copy.not_here", "Only on Linux")
     return lambda: nbd.Disk(nbd.at_socket(str(socket)))

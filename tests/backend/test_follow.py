@@ -62,8 +62,9 @@ class Vm:
         self.started = 0
 
     @contextlib.contextmanager
-    def read(self, _disk: int, snapshot: str) -> Iterator[follow.Connect]:
-        yield lambda: Memory(self.snapshots[snapshot]) if snapshot else self.now  # type: ignore[misc, return-value]
+    def read(self, _disk: int, snapshot: str, _task: Task) -> Iterator[list[follow.Layer]]:
+        held = Memory(self.snapshots[snapshot]) if snapshot else self.now
+        yield [follow.Layer(lambda: held)]
         if not snapshot and self.writes:
             self.now.write(*self.writes.pop(0))
 
@@ -77,7 +78,7 @@ class Vm:
 
     def feed(self, *, running: bool = True, left: int = 0) -> follow.Feed:
         return follow.Feed(
-            states=[follow.State(name) for name in self.snapshots],
+            states=[follow.State(name, name) for name in self.snapshots],
             left=left,
             running=running,
             read=self.read,
@@ -95,10 +96,10 @@ class There:
         self.fails = ""
 
     @contextlib.contextmanager
-    def write(self, _disk: int) -> Iterator[follow.Connect]:
-        yield lambda: self.disk  # type: ignore[misc, return-value]
+    def write(self, disk: int) -> Iterator[follow.Writer]:
+        yield lambda: self.disk
 
-    def snapshot(self, state: follow.State, _task: Task) -> None:
+    def snapshot(self, state: follow.State, task: Task) -> None:
         self.kept[state.name] = bytes(self.disk.data)
 
     def finish(self) -> None:
@@ -112,6 +113,10 @@ class There:
         self.started = True
 
 
+def move(feed: follow.Feed, there: There, task: Task | None = None) -> list[str]:
+    return follow.follow(task or Task("t", "copy"), "vm", feed, 1, there, Path())
+
+
 @pytest.fixture(autouse=True)
 def _soon(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(follow, "_POLL_S", 0.01)
@@ -121,7 +126,7 @@ def test_each_snapshot_is_taken_there_with_its_own_content() -> None:
     vm = Vm(A + B + C, {"one": A + ZERO + ZERO, "two": A + B + ZERO})
     vm.state = "shutoff"
     there = There(3 * BLOCK)
-    told = follow.follow(Task("t", "copy"), "vm", vm.feed(running=False), 1, there)
+    told = move(vm.feed(running=False), there)
     assert there.kept == {"one": A + ZERO + ZERO, "two": A + B + ZERO}
     assert bytes(there.disk.data) == A + B + C
     # Each block is sent once.
@@ -135,7 +140,7 @@ def test_what_a_running_vm_writes_follows_and_it_starts_there() -> None:
     vm = Vm(A + B + ZERO)
     vm.writes, vm.last = [(BLOCK, C)], (0, ZERO)
     there = There(3 * BLOCK)
-    assert follow.follow(Task("t", "copy"), "vm", vm.feed(), 1, there) == []
+    assert move(vm.feed(), there) == []
     assert bytes(there.disk.data) == ZERO + C + ZERO == bytes(vm.now.data)
     assert there.started
     assert vm.state == "shutoff"
@@ -146,7 +151,7 @@ def test_the_vm_starts_again_when_its_move_fails_at_the_end() -> None:
     vm, there = Vm(A), There(BLOCK)
     there.fails = "finish"
     with pytest.raises(ApiException):
-        follow.follow(Task("t", "copy"), "vm", vm.feed(), 1, there)
+        move(vm.feed(), there)
     assert vm.state == "running"
     assert vm.started == 1
 
@@ -154,7 +159,7 @@ def test_the_vm_starts_again_when_its_move_fails_at_the_end() -> None:
 def test_a_vm_that_does_not_start_there_is_told_and_kept() -> None:
     vm, there = Vm(A), There(BLOCK)
     there.fails = "start"
-    told = follow.follow(Task("t", "copy"), "vm", vm.feed(), 1, there)
+    told = move(vm.feed(), there)
     assert told == [follow.NOT_STARTED]
     assert vm.state == "shutoff"
 
@@ -165,7 +170,7 @@ def test_the_wait_for_the_shutdown_can_be_cancelled() -> None:
     feed = vm.feed()
     feed.shut_down = task.cancel.set
     with pytest.raises(Cancelled):
-        follow.follow(task, "vm", feed, 1, there)
+        move(feed, there, task)
     assert vm.state == "running"
     assert vm.started == 0
     assert not there.finished
@@ -177,8 +182,8 @@ def test_a_connection_that_breaks_comes_back(monkeypatch: pytest.MonkeyPatch) ->
     known: dict[int, str] = {}
     written = follow.bring(
         Task("t", "copy"),
-        lambda: source,  # type: ignore[arg-type, return-value]
-        lambda: dest,  # type: ignore[arg-type, return-value]
+        follow.Layer(lambda: source),
+        lambda: dest,
         known,
         None,
         lambda _done, _size: None,
@@ -188,12 +193,44 @@ def test_a_connection_that_breaks_comes_back(monkeypatch: pytest.MonkeyPatch) ->
     assert known == {0: nbd.digest(A), 1: nbd.digest(B)}
 
 
+def test_only_the_parts_that_differ_are_written() -> None:
+    source, dest = Memory(A + B + C), Memory(C + C + C)
+    known = {n: nbd.digest(C) for n in range(3)}
+    parts = [(BLOCK - 4096, 8192)]
+    written = follow.bring(
+        Task("t", "copy"),
+        follow.Layer(lambda: source, parts),
+        lambda: dest,
+        known,
+        None,
+        lambda _done, _size: None,
+    )
+    assert written == 8192
+    assert bytes(dest.data) == C[4096:] + A[:4096] + B[:4096] + C[4096:] + C
+    # What the two blocks hold is not known any more: the next pass writes them.
+    assert known == {0: "?", 1: "?", 2: nbd.digest(C)}
+
+
+def test_a_vm_that_cannot_be_asked_is_waited_for() -> None:
+    vm, there = Vm(A), There(BLOCK)
+    feed, released = vm.feed(), list[str]()
+
+    def refused() -> None:
+        vm.state = "shutoff"  # by hand, meanwhile
+        raise ApiException(409, "esxi.no_tools", "no tools")
+
+    feed.shut_down, feed.release = refused, lambda: released.append(vm.state)
+    assert move(feed, there) == []
+    assert there.started
+    assert released == ["shutoff"]
+
+
 def test_a_smaller_disk_is_refused() -> None:
     with pytest.raises(ApiException, match="smaller"):
         follow.bring(
             Task("t", "copy"),
-            lambda: Memory(A + B),  # type: ignore[arg-type, return-value]
-            lambda: Memory(A),  # type: ignore[arg-type, return-value]
+            follow.Layer(lambda: Memory(A + B)),
+            lambda: Memory(A),
             {},
             None,
             lambda _done, _size: None,
@@ -202,13 +239,13 @@ def test_a_smaller_disk_is_refused() -> None:
 
 def test_only_the_snapshots_the_vm_comes_from_go_with_it() -> None:
     rows = [
-        ("base", None, "", False),
-        ("other", "base", "", False),
-        ("work", "base", "note", True),
+        (follow.State("1", "base"), None),
+        (follow.State("2", "other"), "1"),
+        (follow.State("3", "work", "note", True), "1"),
     ]
-    line, left = follow.lineage(rows, "work")
+    line, left = follow.lineage(rows, "3")
     assert [s.name for s in line] == ["base", "work"]
-    assert line[1] == follow.State("work", "note", True)
+    assert line[1] == follow.State("3", "work", "note", True)
     assert left == 1
     assert follow.lineage([], None) == ([], 0)
 
@@ -244,3 +281,10 @@ def test_a_disk_is_read_and_written_through_qemu(tmp_path: Path) -> None:
         with pytest.raises(OSError, match=r"read-only|not permitted|could not"):
             disk.write(0, B)
         disk.close()
+    base = file.rename(tmp_path / "base.qcow2")
+    qemu_img.create_overlay(file, base, "qcow2")
+    with qemu_nbd.served(file, "qcow2", write=True) as socket:
+        disk = follow.at(socket)()
+        disk.write(3 * BLOCK, B)
+        disk.close()
+    assert qemu_img.written_parts(file, "qcow2") == [(3 * BLOCK, BLOCK)]

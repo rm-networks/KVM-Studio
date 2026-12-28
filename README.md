@@ -30,7 +30,7 @@ cluster, SOC, router between VLANs: the [lab library](labs/README.md) describes 
 installation images, KVM Studio builds them. Yours can join the list.
 
 **Run your servers from the same place.** Proxmox VE and ESXi, with clusters, storage, tasks,
-migration between nodes, and copies in every direction with checksums.
+backups, and virtual machines moved in every direction, running or not, with their snapshots.
 
 **Act on many machines at once.** The script manager runs shell, Python, PowerShell or batch
 scripts in local and remote guests, and shows what each one answers.
@@ -82,7 +82,8 @@ runs QEMU with the hypervisor of Windows. On both, they keep running when KVM St
 **Servers and people**
 
 - Proxmox VE and ESXi: consoles, settings, new virtual machines, snapshots, networks,
-  files dropped on the server, files and text to and from its machines.
+  files dropped on the server, files and text to and from its machines. vCenter and Proxmox
+  Datacenter Manager [in part](docs/SERVERS.md#vcenter).
 - The KVM Studio of a colleague, over HTTPS, in the same library.
 - Accounts for other people, kept to the machines you choose, or to looking only.
 

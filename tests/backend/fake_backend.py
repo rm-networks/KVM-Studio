@@ -384,6 +384,9 @@ class FakeStorage:
         with path.open("wb") as file:
             file.truncate(size)
 
+    def written_parts(self, path: Path, fmt: str) -> list[tuple[int, int]]:
+        return [(0, path.stat().st_size)]
+
     @contextlib.contextmanager
     def serve(
         self, path: Path, fmt: str, *, snapshot: str = "", write: bool = False
@@ -1208,6 +1211,7 @@ class FakeBackend:
         linked_clones=True,
         remote_disk_copy=True,
         follow_disks=True,
+        ssh_terminal=True,
         vlans=True,
         routed_network=True,
     )

@@ -2,21 +2,31 @@ import * as ContextMenu from "@radix-ui/react-context-menu";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, isPeerId, isPluginId, type PowerAction } from "../../api/client";
+import {
+  api,
+  isEsxiId,
+  isManagedId,
+  isPeerId,
+  isPluginId,
+  type PowerAction,
+} from "../../api/client";
 import { MenuEntries } from "../../components/MenuEntries";
 import { item, type MenuEntry, sep, sub } from "../../components/menuModel";
 import { useNotifier } from "../../components/notifier";
 import { onlyLooks, onlySomeVms } from "../../platform/viewer";
-import { usePve } from "../pve/pveContext";
+import { takesCopies, usePve } from "../pve/pveContext";
 import { remoteAllows } from "../pve/pveMenu";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { vmAllows } from "../vm/power";
 import { GroupDeleteDialog } from "./GroupDeleteDialog";
-import { type GroupVm, useSelection } from "./selectionContext";
+import { type GroupVm, InGroup, useSelection } from "./selectionContext";
+
+const noFiles = (server: string) => isPluginId(server) || isManagedId(server);
+const isPve = (server: string) => !isEsxiId(server) && !noFiles(server);
 
 const ACTIONS = ["start", "shutdown", "reboot", "poweroff"] as const;
 
-export const nameOf = (vm: GroupVm) => ("local" in vm ? vm.local.name : vm.remote.vm.name);
+const nameOf = (vm: GroupVm) => ("local" in vm ? vm.local.name : vm.remote.vm.name);
 const allows = (vm: GroupVm, action: PowerAction) =>
   "local" in vm ? vmAllows(vm.local, action) : remoteAllows(vm.remote, action);
 
@@ -71,14 +81,22 @@ export function GroupMenu({ id, children }: { id: string; children: ReactNode })
       </>
     );
 
-  const servers = pve?.servers.filter((s) => s.connected && !isPluginId(s.id)) ?? [];
+  const servers = pve?.servers.filter(takesCopies) ?? [];
+  const [first] = vms;
+  const firstServer = first && "remote" in first ? first.remote.server.id : "";
   const copied = vms.filter(
     (vm) =>
-      !("local" in vm ? isPeerId(vm.local.uuid) : isPluginId(vm.remote.server.id)) &&
+      !("local" in vm ? isPeerId(vm.local.uuid) : noFiles(vm.remote.server.id)) &&
       !("remote" in vm && vm.remote.vm.container),
   );
   const moved = vms.flatMap((vm) => ("remote" in vm && vm.remote.vm.movable ? [vm.remote] : []));
-  const erased = vms.filter((vm) => !("remote" in vm && isPluginId(vm.remote.server.id)));
+  // Of one Proxmox VE server: they go to the same storage.
+  const saved = vms.flatMap((vm) =>
+    "remote" in vm && isPve(vm.remote.server.id) && vm.remote.server.id === firstServer
+      ? [vm.remote]
+      : [],
+  );
+  const erased = vms.filter((vm) => !("remote" in vm && noFiles(vm.remote.server.id)));
   const entries: MenuEntry[] = [
     sub(
       t("menu.power"),
@@ -116,6 +134,9 @@ export function GroupMenu({ id, children }: { id: string; children: ReactNode })
             : []),
         ]
       : []),
+    ...(pve && saved.length === vms.length
+      ? [item(t("serverBackups.menu"), undefined, () => pve.backup(saved))]
+      : []),
     sep,
     item(
       t("group.delete"),
@@ -130,7 +151,9 @@ export function GroupMenu({ id, children }: { id: string; children: ReactNode })
   return (
     <ContextMenu.Root>
       <ContextMenu.Trigger asChild>
-        <div>{children}</div>
+        <div>
+          <InGroup.Provider value={true}>{children}</InGroup.Provider>
+        </div>
       </ContextMenu.Trigger>
       <ContextMenu.Portal>
         <ContextMenu.Content className="menu">

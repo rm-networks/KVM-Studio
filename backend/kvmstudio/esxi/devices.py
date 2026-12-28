@@ -131,7 +131,10 @@ class Plan:
         return number(controller, "key"), 0
 
     def add_disk(self, bus: str, datastore: str, size_gib: int) -> None:
-        self._disk(bus, f"[{check_datastore(datastore)}]", size_gib * GIB_KIB, "create")
+        self.new_disk(bus, datastore, size_gib * GIB_KIB)
+
+    def new_disk(self, bus: str, datastore: str, size_kib: int) -> None:
+        self._disk(bus, f"[{check_datastore(datastore)}]", size_kib, "create")
 
     def attach_disk(self, bus: str, file: str) -> None:
         """A disk that exists, "[datastore] folder/name.vmdk"."""

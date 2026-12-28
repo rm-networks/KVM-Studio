@@ -6,6 +6,7 @@ import {
   ApiError,
   api,
   isEsxiId,
+  isManagedId,
   isPluginId,
   pluginOf,
   type PeerInfo,
@@ -18,6 +19,7 @@ import { usePlugins } from "../plugins/pluginStore";
 import {
   DEFAULT_PORT,
   ESXI_PORT,
+  PDM_PORT,
   MAX_NAME,
   PEER_PORT,
   REALMS,
@@ -27,10 +29,10 @@ import {
   typedRealm,
 } from "./address";
 
-type Kind = "pve" | "esxi" | "peer" | "plugin";
-const PORTS = { pve: DEFAULT_PORT, esxi: ESXI_PORT, peer: PEER_PORT };
-const USERS = { pve: "root", esxi: "root", peer: "guest" };
-const TEXTS = { pve: "pve", esxi: "esxi", peer: "peers", plugin: "plugins" } as const;
+type Kind = "pve" | "pdm" | "esxi" | "peer" | "plugin";
+const PORTS = { pve: DEFAULT_PORT, pdm: PDM_PORT, esxi: ESXI_PORT, peer: PEER_PORT };
+const USERS = { pve: "root", pdm: "root", esxi: "root", peer: "guest" };
+const TEXTS = { pve: "pve", pdm: "pdm", esxi: "esxi", peer: "peers", plugin: "plugins" } as const;
 
 interface Props {
   /** A server already known: only its password is asked. */
@@ -57,7 +59,9 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
         ? "plugin"
         : server && isEsxiId(server.id)
           ? "esxi"
-          : "pve",
+          : server && isManagedId(server.id)
+            ? "pdm"
+            : "pve",
   );
   const types = usePlugins().filter((p) => p.server_type);
   const [chosen, setChosen] = useState(server ? pluginOf(server.id) : "");
@@ -68,7 +72,8 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
   const [address, setAddress] = useState(
     known ? (known.port === port ? known.host : `${known.host}:${known.port}`) : "",
   );
-  const before = kind === "pve" && server ? splitUser(server.username) : null;
+  const proxmox = kind === "pve" || kind === "pdm";
+  const before = proxmox && server ? splitUser(server.username) : null;
   const [username, setUsername] = useState(
     before?.user ?? server?.username ?? (peer ? peer.user || USERS.peer : USERS.pve),
   );
@@ -122,14 +127,12 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
             .then(checked(onConnected))
         : kind === "esxi"
           ? api.esxiConnect({ ...to, ...again, username, otp: null }).then(checked(onConnected))
-          : api
-              .pveConnect({
-                ...to,
-                ...again,
-                username: fullUser(username, realm),
-                otp: askOtp && otp ? otp : null,
-              })
-              .then(checked(onConnected))
+          : (kind === "pdm" ? api.pdmConnect : api.pveConnect)({
+              ...to,
+              ...again,
+              username: fullUser(username, realm),
+              otp: askOtp && otp ? otp : null,
+            }).then(checked(onConnected))
     ).catch((err: unknown) => {
       setBusy(false);
       setUnknown(null);
@@ -155,7 +158,7 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
       connect(unknown.fingerprint);
     } else connect();
   };
-  const account = kind === "pve" ? fullUser(username, realm) : username.trim();
+  const account = proxmox ? fullUser(username, realm) : username.trim();
   // The password kept is the one of the account it was given with.
   const kept = saved && (!server || account === server.username);
   const ready =
@@ -201,7 +204,7 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
             <p className="mono">{unknown.fingerprint}</p>
             <p className="muted">
               {t(
-                kind === "pve"
+                proxmox
                   ? "pve.certificateHint"
                   : `${kind === "plugin" ? "plugins" : "esxi"}.certificateHint`,
               )}
@@ -211,7 +214,7 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
           <>
             {error && <ErrorMessage error={error} />}
             {!known &&
-              (["pve", "esxi", "peer"] as const).map((id) => (
+              (["pve", "pdm", "esxi", "peer"] as const).map((id) => (
                 <label key={id} className="check">
                   <input
                     type="radio"
@@ -280,7 +283,7 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
                     {t(
                       kind === "peer"
                         ? "peers.password"
-                        : kind === "pve" && username.includes("!")
+                        : proxmox && username.includes("!")
                           ? "pve.secret"
                           : "pve.password",
                     )}
@@ -295,7 +298,7 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
                   />
                 </>
               )}
-              {kind === "pve" && (
+              {proxmox && (
                 <>
                   <label htmlFor={`${form}-realm`}>{t("pve.realm")}</label>
                   <select

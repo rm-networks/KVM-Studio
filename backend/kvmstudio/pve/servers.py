@@ -21,6 +21,8 @@ from ..errors import ApiException
 from ..private_files import write_private
 from . import client as api
 
+# Of the ids of the Datacenter Managers and their servers.
+MANAGED_PREFIX = "pdm-"
 _HOST_RE = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$|^[0-9A-Fa-f:]{2,45}$")
 
 
@@ -37,6 +39,8 @@ class Server(BaseModel):
     saved: bool = False
     # How the person calls it; empty: by its address.
     name: str = ""
+    # It manages several ESXi hosts.
+    vcenter: bool = False
 
 
 _LIST = TypeAdapter(list[Server])
@@ -76,6 +80,11 @@ class Connections(ABC, Generic[C]):
     @abstractmethod
     def _username(self, name: str) -> str:
         """The full name of a user, or an ApiException."""
+
+    def _kept(self, server: Server, client: C) -> Server:
+        """What to remember of a server, once signed in."""
+        del client
+        return server
 
     def _certificate(self, host: str, port: int, certificate: str | None) -> str | None:
         """None when the server is trusted, else the certificate it shows."""
@@ -165,6 +174,7 @@ class Connections(ABC, Generic[C]):
                 saved=known.saved if known else False,
                 name=known.name if known else "",
             )
+            server = self._kept(server, client)
             # In its place: signing in again does not move it in the list.
             at = next((i for i, s in enumerate(servers) if s.id == server.id), len(servers))
             servers[at : at + 1] = [server]
@@ -202,8 +212,25 @@ class Connections(ABC, Generic[C]):
             self._save(servers)
 
 
+class Managed(Protocol):
+    """What gives the servers of a Datacenter Manager (pdm.PdmServers)."""
+
+    def client_of(self, server_id: str) -> api.PveClient: ...
+
+
 class Servers(Connections[api.PveClient]):
+    """The Proxmox VE servers: signed in to, or reached through a manager."""
+
     FILE = "servers.json"
+
+    def __init__(self, managed: Managed | None = None) -> None:
+        super().__init__()
+        self._managed = managed
+
+    def client(self, server_id: str) -> api.PveClient:
+        if self._managed is not None and server_id.startswith(MANAGED_PREFIX):
+            return self._managed.client_of(server_id)
+        return super().client(server_id)
 
     def _open(
         self, host: str, port: int, username: str, secret: str, certificate: str | None

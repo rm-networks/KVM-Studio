@@ -89,6 +89,12 @@ class Storage:
         except (qemu_img.QemuImgError, OSError) as exc:
             raise _failure(exc) from exc
 
+    def written_parts(self, path: Path, fmt: str) -> list[tuple[int, int]]:
+        try:
+            return qemu_img.written_parts(path, fmt)
+        except (qemu_img.QemuImgError, OSError) as exc:
+            raise _failure(exc) from exc
+
     def serve(
         self, path: Path, fmt: str, *, snapshot: str = "", write: bool = False
     ) -> AbstractContextManager[Path]:

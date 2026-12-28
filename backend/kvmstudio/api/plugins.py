@@ -5,7 +5,7 @@ Owner only: a plugin has every right of the account.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
@@ -13,7 +13,11 @@ from starlette.concurrency import run_in_threadpool
 
 from ..context import Context
 from ..errors import ApiException
-from ..plugin_api import LocalVm
+from ..esxi import vms as esxi_vms
+from ..esxi.servers import EsxiServers
+from ..plugin_api import LocalVm, Server, ServerKind, ServerState, Session, Vm
+from ..pve import vms as pve_vms
+from ..pve.servers import Connections, Servers
 from ..services import activity, plugins
 from ..services.plugins import Plugins
 from ..services.tasks import Task, TaskRegistry
@@ -41,6 +45,18 @@ class PluginServerType(BaseModel):
     password: bool
 
 
+class PluginServerAction(BaseModel):
+    """Offered where each list that is not empty holds the server, or the VM."""
+
+    name: str
+    on: Literal["server", "vm"]
+    kinds: list[str]
+    servers: list[str]
+    states: list[str]
+    confirm: str
+    button: bool
+
+
 class PluginInfo(BaseModel):
     id: str
     name: str
@@ -54,6 +70,7 @@ class PluginInfo(BaseModel):
     digest: str
     server_type: PluginServerType | None
     vm_actions: list[str]
+    server_actions: list[PluginServerAction]
 
 
 class PluginList(BaseModel):
@@ -72,6 +89,14 @@ class PluginConnect(ConnectRequest):
 
 class PluginAction(BaseModel):
     uuid: str = Field(max_length=100)
+
+
+class PluginServerActionRun(BaseModel):
+    server: str = Field(max_length=100)
+    # None: on the server itself.
+    vmid: int | None = None
+    # Only the interface, which asks it all the time, knows that it stopped answering.
+    unreachable: bool = False
 
 
 def _plugins(request: Request) -> Plugins:
@@ -100,6 +125,10 @@ def _info(plugin: plugins.Plugin) -> PluginInfo:
         if kind
         else None,
         vm_actions=[name for name, _action in plugin.api.actions],
+        server_actions=[
+            PluginServerAction.model_validate(action, from_attributes=True)
+            for action in plugin.api.server_actions
+        ],
     )
 
 
@@ -228,3 +257,65 @@ def act(
 
     tasks: TaskRegistry = request.app.state.tasks
     return task_info(tasks.start("plugin", work, summary.name))
+
+
+def _of_server(
+    request: Request, plugin_id: str, body: PluginServerActionRun
+) -> tuple[Server, Vm | None]:
+    """What the action is told of the server, and of its VM when it is on one."""
+    found, state = _plugins(request), request.app.state
+    pve: Servers = state.pve_servers
+    esxi: EsxiServers = state.esxi_servers
+    servers: Connections[Any]
+    kind: ServerKind
+    if body.server.startswith(plugins.PREFIX):
+        servers, kind = found.servers_of(body.server), "plugin"
+    elif body.server.startswith(EsxiServers.ID_PREFIX):
+        servers, kind = esxi, "esxi"
+    else:
+        servers, kind = pve, "proxmox"
+    known = servers.server(body.server)
+    connected = servers.connected(known.id)
+    status: ServerState = "disconnected"
+    if connected:
+        status = "unreachable" if body.unreachable else "connected"
+    session: Session | None = None
+    if connected and kind == "plugin" and servers is found.server_types().get(plugin_id):
+        session = found.servers(plugin_id).client(known.id).session
+    server = Server(
+        known.id,
+        known.name or known.host,
+        known.host,
+        known.port,
+        known.username,
+        kind,
+        status,
+        pve.client(known.id).request if connected and kind == "proxmox" else None,
+        session,
+    )
+    if body.vmid is None:
+        return server, None
+    if kind == "plugin":
+        return server, found.servers_of(known.id).client(known.id).vm(body.vmid)
+    if kind == "esxi":
+        there = esxi_vms.find(esxi.client(known.id), body.vmid)
+    else:
+        there = pve_vms.find(pve.client(known.id), body.vmid)
+    return server, Vm(
+        str(there.vmid), there.name, there.state, there.vcpus, there.memory_mib, there.node
+    )
+
+
+@router.post("/{plugin_id}/server-actions/{number}", status_code=202)
+def act_on_server(
+    request: Request, plugin_id: str, number: int, body: PluginServerActionRun
+) -> TaskInfo:
+    """An action of a plugin, on a server or one of its VMs; its answer is in the result."""
+    found = _plugins(request)
+    server, vm = _of_server(request, plugin_id, body)
+
+    def work(_task: Task) -> dict[str, object]:
+        return {"message": found.act_on_server(plugin_id, number, server, vm)}
+
+    tasks: TaskRegistry = request.app.state.tasks
+    return task_info(tasks.start("plugin", work, vm.name if vm else server.name))

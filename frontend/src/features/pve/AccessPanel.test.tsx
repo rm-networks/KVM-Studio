@@ -12,6 +12,8 @@ const server: PveServer = {
   username: "adm@pve!studio",
   connected: true,
   saved: false,
+  manager: "",
+  through: "",
 };
 const access: PveAccess = {
   pools: [

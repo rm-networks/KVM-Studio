@@ -2,10 +2,12 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { PveServer, PveVm, VmSummary } from "../../api/client";
+import { item } from "../../components/menuModel";
 import { NotificationProvider } from "../../components/Notifications";
 import { makeVm } from "../../test/fixtures";
 import { type PveActions, PveContext } from "../pve/pveContext";
 import { GroupMenu } from "./GroupMenu";
+import { RowMenu } from "./RowMenu";
 import { useSelection } from "./selectionContext";
 import { SelectionProvider } from "./SelectionProvider";
 
@@ -18,13 +20,15 @@ function Row({ id, open }: { id: string; open: () => void }) {
   const selection = useSelection();
   return (
     <GroupMenu id={id}>
-      <button
-        type="button"
-        aria-pressed={selection.has(id)}
-        onClick={(e) => selection.click(e, id) || open()}
-      >
-        {id}
-      </button>
+      <RowMenu entries={[item("Its own menu", undefined, () => undefined)]}>
+        <button
+          type="button"
+          aria-pressed={selection.has(id)}
+          onClick={(e) => selection.click(e, id) || open()}
+        >
+          {id}
+        </button>
+      </RowMenu>
     </GroupMenu>
   );
 }
@@ -76,10 +80,13 @@ describe("several VMs selected", () => {
     expect(open).toHaveBeenCalledOnce();
   });
 
-  it("moves them all, from the menu of any of them", () => {
+  it("moves them all, from the menu of any of them", async () => {
     const { pve } = show(["pve:s1:1", "pve:s1:2"], [], [far(1), far(2)]);
-    fireEvent.click(row("pve:s1:2"), { ctrlKey: true });
     fireEvent.contextMenu(row("pve:s1:1"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Its own menu" }));
+    fireEvent.click(await screen.findByRole("button", { name: "pve:s1:2" }), { ctrlKey: true });
+    fireEvent.contextMenu(row("pve:s1:1"));
+    expect(screen.queryByRole("menuitem", { name: "Its own menu" })).toBeNull();
     fireEvent.click(screen.getByRole("menuitem", { name: "Migrer…" }));
     expect(pve.migrate).toHaveBeenCalledWith([
       expect.objectContaining({ vm: far(1) }),

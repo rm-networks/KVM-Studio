@@ -109,6 +109,9 @@ def check_certificate(host: str, port: int, certificate: str | None) -> str | No
 class PveClient:
     """One signed in user of one server. Every call opens its own connection."""
 
+    # False through a Datacenter Manager, that hands on only some calls (see pdm.py).
+    direct = True
+
     def __init__(
         self, host: str, port: int, username: str, secret: str, certificate: str | None
     ) -> None:
@@ -197,6 +200,10 @@ class PveClient:
     def delete(self, path: str, **params: Any) -> Any:
         return self._signed_call("DELETE", path, params).get("data")
 
+    def request(self, method: str, path: str, params: Params | None = None) -> Any:
+        """For the plugins: any call of the API."""
+        return self._signed_call(method, path, params or {}).get("data")
+
     def _connection(self, timeout: float = TIMEOUT) -> http.client.HTTPSConnection:
         return http.client.HTTPSConnection(self.host, self.port, timeout=timeout, context=self.tls)
 
@@ -251,13 +258,22 @@ class PveClient:
         conn = self._connection()
         try:
             conn.request(method, url, body, headers)
-            return self._answer(conn.getresponse())
+            response = conn.getresponse()
+            self._heard(response)
+            return self._answer(response)
         except ssl.SSLCertVerificationError as exc:
             raise ApiException(409, "pve.certificate_changed", str(exc)) from exc
         except (OSError, http.client.HTTPException) as exc:
             raise unreachable(self.host, self.port, exc) from exc
         finally:
             conn.close()
+
+    def _heard(self, response: http.client.HTTPResponse) -> None:
+        """What an answer says beside its content."""
+
+    def screen(self, path: str) -> str:
+        """The address of a console, of a VM or of a node."""
+        return path
 
     @staticmethod
     def _answer(response: http.client.HTTPResponse) -> dict[str, Any]:

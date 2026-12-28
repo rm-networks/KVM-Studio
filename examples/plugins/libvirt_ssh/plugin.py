@@ -1,6 +1,7 @@
 """The VMs of another KVM host, through libvirt over SSH.
 
-An example of a server type: File > Connect to Server gets a new choice. It
+An example of a server type: File > Connect to Server gets a new choice. Its
+servers and their VMs also get an entry of their own in their menus. It
 signs in with the SSH key or agent of the account, and that host must already
 be known to ssh: connect to it once from a terminal.
 """
@@ -11,7 +12,7 @@ from urllib.parse import quote, urlencode
 
 import libvirt
 
-from kvmstudio.plugin_api import Login, PluginApi, PluginError, Vm
+from kvmstudio.plugin_api import Login, PluginApi, PluginError, Server, Vm
 
 STATES = {
     libvirt.VIR_DOMAIN_RUNNING: "running",
@@ -76,6 +77,33 @@ class Session:
         except libvirt.libvirtError as exc:
             raise PluginError(str(exc)) from exc
 
+    def summary(self) -> str:
+        try:
+            host = self._alive()
+            _arch, mib, cpus, *_rest = host.getInfo()
+            return f"{host.getHostname()}: {cpus} CPUs, {mib // 1024} GiB, {host.getType()}"
+        except libvirt.libvirtError as exc:
+            raise PluginError(str(exc)) from exc
+
+    def start_with_host(self, vm: str) -> bool:
+        """The other way round from now on."""
+        try:
+            domain = self._alive().lookupByUUIDString(vm)
+            wanted = not domain.autostart()
+            domain.setAutostart(wanted)
+        except libvirt.libvirtError as exc:
+            raise PluginError(str(exc)) from exc
+        return wanted
+
+
+def _summary(server: Server) -> str:
+    return server.session.summary()
+
+
+def _start_with_host(server: Server, vm: Vm) -> str:
+    starts = server.session.start_with_host(vm.id)
+    return f"{vm.name} {'starts' if starts else 'no longer starts'} with {server.name}"
+
 
 def register(api: PluginApi) -> None:
     api.set_server_type(
@@ -85,4 +113,9 @@ def register(api: PluginApi) -> None:
         actions=("start", "shutdown", "reboot", "poweroff", "reset", "pause", "resume"),
         tls=False,
         password=False,
+    )
+    # Only on the servers of this plugin: they are the ones with its session.
+    api.add_server_action("About This Host", _summary, kinds=("plugin",), button=True)
+    api.add_server_vm_action(
+        "Start With the Host, or No Longer", _start_with_host, kinds=("plugin",)
     )

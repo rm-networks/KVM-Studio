@@ -16,9 +16,9 @@ from pydantic import BaseModel
 from ..context import Context
 from ..errors import ApiException
 from ..esxi import transfer as esxi_transfer
-from ..esxi.client import EsxiServers
+from ..esxi.servers import EsxiServers
 from ..pve import transfer as pve_transfer
-from ..pve.servers import Servers
+from ..pve.servers import MANAGED_PREFIX, Servers
 from ..services import activity, copies, unfinished
 from ..services.tasks import Task, TaskRegistry
 from ..services.unfinished import Asked, Leftovers
@@ -50,7 +50,11 @@ def from_server(
 ) -> copies.Source:
     if is_esxi(server_id):
         esxi: EsxiServers = request.app.state.esxi_servers
-        return esxi_transfer.source(esxi.client(server_id), ctx.backend, vmid)
+        return esxi_transfer.source(
+            esxi.client(server_id), ctx.backend, vmid, live=how.live, snapshots=how.snapshots
+        )
+    if server_id.startswith(MANAGED_PREFIX):  # its disks go over SSH
+        raise ApiException(409, "pdm.not_offered", server_id)
     pve: Servers = request.app.state.pve_servers
     return pve_transfer.source(
         pve,
@@ -79,12 +83,14 @@ def into_server(
         esxi: EsxiServers = request.app.state.esxi_servers
         return esxi_transfer.to_server(
             source,
-            esxi.client(server_id),
+            esxi.client(server_id).on(node),
             ctx.config,
             storage=storage,
             network=bridge,
             name=name,
         )
+    if server_id.startswith(MANAGED_PREFIX):  # its disks go over SSH
+        raise ApiException(409, "pdm.not_offered", server_id)
     pve: Servers = request.app.state.pve_servers
     return pve_transfer.to_server(
         source,

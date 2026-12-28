@@ -39,6 +39,8 @@ const server: PveServer = {
   username: "root@pam",
   connected: true,
   saved: false,
+  manager: "",
+  through: "",
 };
 const vm = (values: Partial<PveVm> = {}): PveVm => ({
   vmid: 100,
@@ -449,7 +451,9 @@ describe("a container of a server", () => {
     expect(remoteAllows(remote, "shutdown")).toBe(true);
     expect(remoteAllows(remote, "pause")).toBe(false);
     expect(remoteAllows(remote, "reset")).toBe(false);
-    const pve = { servers: [server] } as unknown as Parameters<typeof remoteMenu>[1];
+    const pve = { away: new Map(), servers: [server] } as unknown as Parameters<
+      typeof remoteMenu
+    >[1];
     const labels = remoteMenu(remote, pve, ((key: string) => key) as never)
       .map((entry) => ("label" in entry ? entry.label : ""))
       .filter(Boolean);

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import textwrap
+import time
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -211,6 +212,77 @@ def test_its_servers_checks_and_actions(
     http.post("/api/plugins/hosts/refuse")
     assert http.get("/api/plugins/servers").json() == []
     assert code(http.get(vms)) == "plugin.not_found"
+
+
+SERVER_CODE = """
+def told(server, vm=None):
+    more = [] if vm is None else [vm.id, vm.name]
+    return " ".join([server.kind, server.state, str(server.session is not None),
+                     str(server.request is not None), *more])
+
+class Session:
+    def __init__(self, login): pass
+    def vms(self):
+        from kvmstudio.plugin_api import Vm
+        return [Vm(id="web-1", name="web", state="running")]
+    def power(self, vm, action): pass
+
+def register(api):
+    api.set_server_type("Test", 1234, Session, tls=False)
+    api.add_server_action("Anywhere", told, states=())
+    api.add_server_action("Wake", told, kinds=("proxmox",), states=("unreachable",),
+                          servers=("lab",), confirm="Sure?", button=True)
+    api.add_server_vm_action("On", told, states=("running",))
+    api.add_server_vm_action("Off", told, states=("shutoff",))
+"""
+
+
+def test_actions_on_servers_and_their_vms(
+    found: Plugins, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    folder = tmp_path / "plugins" / "hosts"
+    (folder / "plugin.toml").write_text(MANIFEST.replace("api = 1", "api = 2"))
+    (folder / "plugin.py").write_text(SERVER_CODE)
+    app = create_app(Config(), FakeBackend(), TOKEN, mode="web")
+    app.state.plugins = found
+    http = TestClient(app, base_url="http://127.0.0.1", headers=AUTH)
+    digest = http.get("/api/plugins").json()["plugins"][0]["digest"]
+    on = http.post("/api/plugins/hosts/allow", json={"digest": digest}).json()
+    assert on["server_actions"][1] == {
+        "name": "Wake", "on": "server", "kinds": ["proxmox"], "servers": ["lab"],
+        "states": ["unreachable"], "confirm": "Sure?", "button": True,
+    }  # fmt: skip
+    body = {"plugin": "hosts", "host": "h", "port": 1, "username": "u", "password": "x"}
+    server = http.post("/api/plugins/servers", json=body).json()["id"]
+
+    def act(number: int, **more: Any) -> str:
+        where = {"server": server, **more}
+        answer = http.post(f"/api/plugins/hosts/server-actions/{number}", json=where).json()
+        if "error" in answer:
+            return str(answer["error"]["code"])
+        while (task := http.get(f"/api/tasks/{answer['id']}").json())["state"] == "running":
+            time.sleep(0.01)
+        return str(task["result"].get("message") or task["error_code"])
+
+    vmid = http.get(f"/api/plugins/servers/{server}/vms").json()[0]["vmid"]
+    assert act(0) == "plugin connected True False"
+    assert act(0, unreachable=True) == "plugin unreachable True False"
+    # Its own name for the VM, not the number the interface gives.
+    assert act(2, vmid=vmid) == "plugin connected True False web-1 web"
+    # Not offered there: refused, whatever the interface asks.
+    assert act(1) == act(3, vmid=vmid) == act(2) == act(0, vmid=vmid) == "plugin.no_action"
+    assert act(9) == "plugin.not_found"
+    http.post(f"/api/plugins/servers/{server}/disconnect")
+    assert act(0) == "plugin disconnected False False"
+    assert act(0, server="pve-none") == "pve.no_server"
+
+
+def test_older_plugins_still_load(found: Plugins, tmp_path: Path) -> None:
+    manifest = tmp_path / "plugins" / "hosts" / "plugin.toml"
+    for version, status in ((1, "off"), (2, "off"), (3, "unusable")):
+        manifest.write_text(MANIFEST.replace("api = 1", f"api = {version}"))
+        assert found.all()[0].status == status
 
 
 def test_an_action_answers_with_a_sentence(found: Plugins) -> None:

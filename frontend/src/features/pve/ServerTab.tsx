@@ -5,6 +5,7 @@ import {
   type ApiError,
   api,
   isEsxiId,
+  isManagedId,
   isPluginId,
   pveSocketPath,
   type PveLogRow,
@@ -16,12 +17,16 @@ import { ErrorMessage } from "../../components/ErrorMessage";
 import { useNotifier } from "../../components/notifier";
 import { socketUrl } from "../console/socketUrl";
 import { TerminalView } from "../console/SerialConsole";
+import { PluginButtons } from "../plugins/PluginButtons";
 import { AccessPanel } from "./AccessPanel";
+import { BackupsPanel } from "./BackupsPanel";
 import { PluginServerTab } from "../plugins/PluginServerTab";
 import { takesFiles, usePastedFiles } from "../../platform/hostFiles";
+import { features } from "../../platform/features";
 import { shownName } from "./address";
 import { EsxiNetworks } from "./EsxiNetworks";
 import { ImagesPanel } from "./ImagesPanel";
+import { ManagerTab } from "./ManagerTab";
 import { NetworksPanel } from "./NetworksPanel";
 import { usePve } from "./pveContext";
 import { StoragePanel } from "./StoragePanel";
@@ -38,15 +43,22 @@ const PANELS = [
   "storage",
   "networks",
   "images",
+  "backups",
   "access",
   "tasks",
   "log",
   "shell",
 ] as const;
 type Panel = (typeof PANELS)[number];
-/** An ESXi server gives no shell, and its accounts are managed in its own page. */
-const NOT_ESXI: readonly Panel[] = ["storage", "access", "shell"];
-const ESXI_PANELS = PANELS.filter((p) => !NOT_ESXI.includes(p));
+/** The shell of an ESXi server is a terminal of this computer. */
+const panelsOf = (server: PveServer) =>
+  PANELS.filter((p) => {
+    // What a Datacenter Manager hands on.
+    if (isManagedId(server.id)) return p === "summary" || p === "tasks" || p === "shell";
+    if (!isEsxiId(server.id)) return true;
+    // An account of a vCenter server does not open the shell of its hosts.
+    return p === "shell" ? features().ssh_terminal && !server.manager : p !== "backups";
+  });
 
 /** Storages that hold files: only those can take a disk image to import. */
 const FILE_STORAGES = ["dir", "nfs", "cifs", "btrfs", "cephfs"];
@@ -61,7 +73,7 @@ function Summary({
   node,
   active,
   onStorage,
-}: PanelProps & { active: boolean; onStorage?: (storage: string) => void }) {
+}: PanelProps & { active: boolean; onStorage: (storage: string) => void }) {
   const { t } = useTranslation();
   const { notify, notifyError } = useNotifier();
   const read = useCallback(() => api.pveUsage(server.id, node), [server.id, node]);
@@ -74,14 +86,16 @@ function Summary({
 
   if (!usage) return error ? <ErrorMessage error={error} /> : <p>{t("library.loading")}</p>;
   const imports = usage.storages.some((s) => s.content.includes("import"));
-  const candidate = usage.storages.find((s) => FILE_STORAGES.includes(s.type));
+  const candidate = isManagedId(server.id)
+    ? undefined
+    : usage.storages.find((s) => FILE_STORAGES.includes(s.type));
   return (
     <>
       {error && <ErrorMessage error={error} />}
       <UsageView
         name={node}
         usage={usage}
-        onStorage={onStorage}
+        onStorage={isManagedId(server.id) ? undefined : onStorage}
         version={t(isEsxiId(server.id) ? "esxi.versionValue" : "pve.versionValue", {
           version: usage.version,
         })}
@@ -282,7 +296,8 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
   const [shell, setShell] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [confirming, setConfirming] = useState<"reboot" | "shutdown" | null>(null);
-  const id = server?.connected && !isPluginId(server.id) ? server.id : null;
+  const id =
+    server?.connected && !isPluginId(server.id) && server.manager !== "pdm" ? server.id : null;
 
   useEffect(() => {
     if (!id) return;
@@ -300,7 +315,7 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
     };
   }, [id]);
 
-  const takes = id !== null && panel !== "shell";
+  const takes = id !== null && !isManagedId(id) && panel !== "shell";
   usePastedFiles(active && takes, (paths) => server && pve?.sendFiles(server, paths));
 
   if (!server || !pve) return <div className="vm-tab-note">{t("pve.serverGone")}</div>;
@@ -316,6 +331,7 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
     );
   }
   if (isPluginId(server.id)) return <PluginServerTab server={server} />;
+  if (server.manager === "pdm") return <ManagerTab server={server} />;
   const node = nodes.includes(chosen) ? chosen : (nodes[0] ?? "");
   const shown = { server, node };
   const esxi = isEsxiId(server.id);
@@ -340,9 +356,11 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
           <span className="muted">{node}</span>
         )}
         <div className="server-buttons">
-          <button type="button" className="button" onClick={() => pve.create(server)}>
-            {t("menu.newVm")}
-          </button>
+          {!isManagedId(server.id) && (
+            <button type="button" className="button" onClick={() => pve.create(server)}>
+              {t("menu.newVm")}
+            </button>
+          )}
           <button
             type="button"
             className="button"
@@ -359,10 +377,11 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
           >
             {t("pve.shutdown")}
           </button>
+          <PluginButtons server={server} />
         </div>
       </div>
       <div className="settings-tabs" role="tablist">
-        {(esxi ? ESXI_PANELS : PANELS).map((p) => (
+        {panelsOf(server).map((p) => (
           <button
             key={p}
             type="button"
@@ -387,22 +406,19 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
                 <Summary
                   {...shown}
                   active={active}
-                  onStorage={
-                    esxi
-                      ? undefined
-                      : (name) => {
-                          setStorage(name);
-                          setPanel("storage");
-                        }
-                  }
+                  onStorage={(name) => {
+                    setStorage(name);
+                    setPanel("storage");
+                  }}
                 />
               )}
               {panel === "storage" && (
                 <StoragePanel {...shown} active={active} chosen={storage} onChoose={setStorage} />
               )}
               {panel === "networks" &&
-                (esxi ? <EsxiNetworks server={server} /> : <NetworksPanel {...shown} />)}
+                (esxi ? <EsxiNetworks {...shown} /> : <NetworksPanel {...shown} />)}
               {panel === "images" && <ImagesPanel {...shown} />}
+              {panel === "backups" && <BackupsPanel {...shown} />}
               {panel === "access" && <AccessPanel server={server} />}
               {panel === "tasks" && active && <Tasks {...shown} />}
               {panel === "log" && <Log {...shown} />}

@@ -59,6 +59,7 @@ CAPABILITIES = Capabilities(
     live_backup=True,
     remote_disk_copy=True,
     follow_disks=True,
+    ssh_terminal=True,
 )
 
 

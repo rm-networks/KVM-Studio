@@ -7,6 +7,7 @@ import {
   type ApiError,
   api,
   isEsxiId,
+  isManagedId,
   type PveDrive,
   type PveHardware,
   type PveNic,
@@ -16,13 +17,15 @@ import { formatMemory } from "../../i18n/units";
 import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { MemoryField } from "../../components/MemoryField";
+import { useTasks } from "../../components/taskContext";
 import { openLink } from "../../platform/links";
 import { AddRemoteDisk, RemoveRemoteDrive } from "./DriveDialogs";
 import { CpuTypeField } from "./CpuTypeField";
+import { MoveDisk } from "./MoveDisk";
 import { NicFields } from "./NicFields";
 import { type RemoteVm, webAddress } from "./pveContext";
 import { type Values, changeOf, draftOf } from "./remoteDraft";
-import { DISPLAYS, asError, isEsxiName, isRemoteName } from "./useNode";
+import { DISPLAYS, asError, diskStorages, isEsxiName, isRemoteName } from "./useNode";
 import "../vm-settings/VmSettings.css";
 
 interface Props {
@@ -33,11 +36,18 @@ interface Props {
 
 const DRIVE_ICONS: Partial<Record<PveDrive["kind"], Icon>> = { cdrom: Disc };
 
+/** A Datacenter Manager changes neither the disks nor the network cards of a VM. */
+const read = (server: string, vmid: number) =>
+  api
+    .pveHardware(server, vmid)
+    .then((hw) => (isManagedId(server) ? { ...hw, drives: [], nics: [] } : hw));
+
 /** Devices and options of a remote VM, laid out as for a VM of this computer. */
 export function SettingsDialog({ remote, onSaved, onClose }: Props) {
   const { t } = useTranslation();
   const { server, vm } = remote;
   const esxi = isEsxiId(server.id);
+  const managed = isManagedId(server.id);
   const [hw, setHw] = useState<PveHardware | null>(null);
   const [node, setNode] = useState<PveNode | null>(null);
   const [draft, setDraft] = useState<Values | null>(null);
@@ -49,13 +59,14 @@ export function SettingsDialog({ remote, onSaved, onClose }: Props) {
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const { track } = useTasks();
   const load = useCallback(
-    () => api.pveHardware(server.id, vm.vmid).then((found) => (setHw(found), found)),
+    () => read(server.id, vm.vmid).then((found) => (setHw(found), found)),
     [server.id, vm.vmid],
   );
   useEffect(() => {
     let gone = false;
-    api.pveHardware(server.id, vm.vmid).then(
+    read(server.id, vm.vmid).then(
       (found) => {
         if (gone) return;
         setHw(found);
@@ -260,7 +271,8 @@ export function SettingsDialog({ remote, onSaved, onClose }: Props) {
                 ))}
               </ul>
             </div>
-            <div className="settings-left-buttons">
+            {managed && <p className="muted">{t("pdm.hardwareHint")}</p>}
+            <div className="settings-left-buttons" hidden={managed}>
               <DropdownMenu.Root>
                 <DropdownMenu.Trigger className="button" disabled={busy || !hw || !node}>
                   {t("settings.add")}
@@ -407,6 +419,28 @@ export function SettingsDialog({ remote, onSaved, onClose }: Props) {
                       {t("pve.grow")}
                     </button>
                   </label>
+                )}
+                {drive.kind === "disk" && !esxi && (
+                  <MoveDisk
+                    key={drive.key}
+                    volume={drive.volume}
+                    storages={diskStorages(node)}
+                    busy={busy}
+                    onMove={(storage, format) =>
+                      run((digest) =>
+                        api
+                          .pveMoveDisk(server.id, vm.vmid, drive.key, { digest, storage, format })
+                          .then((task) =>
+                            track(
+                              task,
+                              t("pve.moveDiskTask", { name: vm.name, storage }),
+                              t("pve.moveDiskDone", { name: vm.name, storage }),
+                              () => void load().catch(() => undefined),
+                            ),
+                          ),
+                      )
+                    }
+                  />
                 )}
                 {drive.kind === "unused" && (
                   <button

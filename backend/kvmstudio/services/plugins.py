@@ -28,12 +28,13 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 from ..config import config_dir
 from ..errors import ApiException
 from ..plugin_api import (
-    VERSION,
+    SUPPORTED,
     LocalVm,
     Login,
     PluginApi,
     PluginError,
     Problem,
+    Server,
     ServerType,
     Session,
     Vm,
@@ -135,8 +136,9 @@ class Plugins:
         except (OSError, ValueError, ValidationError) as exc:
             return Plugin(folder.name, "unusable", error=str(exc)[:300])
         found = Plugin(folder.name, "off", manifest, digest)
-        if manifest.api != VERSION:
-            found.status, found.error = "unusable", f"API {manifest.api}, not {VERSION}"
+        if manifest.api not in SUPPORTED:
+            known = " or ".join(map(str, SUPPORTED))
+            found.status, found.error = "unusable", f"API {manifest.api}, not {known}"
         elif not (folder / CODE).is_file():
             found.status, found.error = "unusable", f"no {CODE}"
         return found
@@ -299,6 +301,18 @@ class Plugins:
             raise ApiException(404, "plugin.not_found", f"no action {number}")
         return str(guarded(lambda: actions[number][1](vm)) or "")[:5000]
 
+    def act_on_server(self, plugin_id: str, number: int, server: Server, vm: Vm | None) -> str:
+        """Where the plugin offers it, and nowhere else."""
+        plugin = next((p for p in self.active() if p.id == plugin_id), None)
+        actions = plugin.api.server_actions if plugin else []
+        if not 0 <= number < len(actions):
+            raise ApiException(404, "plugin.not_found", f"no action {number}")
+        action = actions[number]
+        if not action.offered(server, vm):
+            raise ApiException(409, "plugin.no_action", action.name)
+        given = (server,) if vm is None else (server, vm)
+        return str(guarded(lambda: action.run(*given)) or "")[:5000]
+
 
 def _told(exc: Exception) -> str:
     return str(exc) if isinstance(exc, PluginError) else f"{type(exc).__name__}: {exc}"
@@ -356,6 +370,16 @@ class PluginSession:
     def login(self, otp: str | None = None) -> None:
         del otp
         self._session = guarded(lambda: self._kind.connect(self._login))
+
+    @property
+    def session(self) -> Session:
+        return self._there()
+
+    def vm(self, number: int) -> Vm:
+        for known, vm in self.vms():
+            if known == number:
+                return vm
+        raise ApiException(404, "pve.no_vm", str(number))
 
     def _there(self) -> Session:
         if self._session is None:

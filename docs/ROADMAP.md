@@ -194,10 +194,19 @@ Compatibility matrix, migration guide, benchmarks, and release notes taken from 
 The Windows version nearer to the Linux one: routed networks, VLANs, DHCP reservations, shared
 folders (F-65), VMs suspended on close, copies from Proxmox VE, and drivers installed from KVM Studio.
 
+## 1.3.3: done
+
+Running VMs and snapshots moved between this computer, Proxmox VE and ESXi (F-145), several VMs at
+once (F-146), backups and disk moves on Proxmox VE (F-147), vCenter (F-148) and Proxmox Datacenter
+Manager (F-149), actions of plugins on servers (F-134).
+
 ## Next
+
+vCenter tried with a real one.
+
 
 A signed installer for Windows. Without a certificate, SmartScreen warns.
 
 ## Later
 
-Bridged over Wi-Fi (F-74), thumbnails, vCenter, Easy Install for other distributions.
+Bridged over Wi-Fi (F-74), thumbnails, Easy Install for other distributions.

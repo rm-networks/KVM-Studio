@@ -26,6 +26,7 @@ const windows: Features = {
   live_backup: false,
   remote_disk_copy: false,
   follow_disks: false,
+  ssh_terminal: false,
 };
 
 describe("on Windows", () => {

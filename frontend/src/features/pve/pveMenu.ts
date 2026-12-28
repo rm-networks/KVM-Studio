@@ -1,9 +1,15 @@
 import type { TFunction } from "i18next";
 
-import { isEsxiId, isPluginId, type PowerAction, type PveServer } from "../../api/client";
+import {
+  isEsxiId,
+  isManagedId,
+  isPluginId,
+  type PowerAction,
+  type PveServer,
+} from "../../api/client";
 import { type MenuEntry, item, sep, sub } from "../../components/menuModel";
 import { openLink } from "../../platform/links";
-import { serverDoes } from "../plugins/pluginStore";
+import { pluginOffers, serverDoes } from "../plugins/pluginStore";
 import { powerActions, powerAllowed } from "../vm/power";
 import { copiesFrom, followed, type PveActions, type RemoteVm, webAddress } from "./pveContext";
 
@@ -31,8 +37,22 @@ export function remoteAllows({ server, vm }: RemoteVm, action: PowerAction): boo
   return !vm.template && powerAllowed(vm.state, action);
 }
 
+/** What the plugins add to a menu of a server, or of one of its VMs. */
+function offered(server: PveServer, pve: PveActions, vm: RemoteVm["vm"] | null): MenuEntry[] {
+  const offers = pluginOffers(server, pve.away.has(server.id), vm);
+  if (offers.length === 0) return [];
+  return [
+    sep,
+    ...offers.map((offer) => item(offer.name, undefined, () => pve.plugin(offer, server, vm))),
+  ];
+}
+
 /** The VM menu, for a VM of a server. */
 export function remoteMenu(remote: RemoteVm, pve: PveActions, t: TFunction): MenuEntry[] {
+  return [...ownMenu(remote, pve, t), ...offered(remote.server, pve, remote.vm)];
+}
+
+function ownMenu(remote: RemoteVm, pve: PveActions, t: TFunction): MenuEntry[] {
   const { server, vm } = remote;
   const off = vm.state === "shutoff";
   const esxi = isEsxiId(server.id);
@@ -51,7 +71,7 @@ export function remoteMenu(remote: RemoteVm, pve: PveActions, t: TFunction): Men
         ),
       ),
     ];
-  if (vm.container)
+  if (vm.container && !isManagedId(server.id))
     return [
       item(t("menu.openTab"), undefined, () => pve.openTab(remote)),
       sep,
@@ -75,6 +95,7 @@ export function remoteMenu(remote: RemoteVm, pve: PveActions, t: TFunction): Men
       ]),
       item(t("pve.openWeb"), undefined, () => openLink(webAddress(server, vm.vmid))),
     ];
+  if (isManagedId(server.id)) return managedMenu(remote, pve, t);
   return [
     item(t("menu.openTab"), undefined, () => pve.openTab(remote)),
     sep,
@@ -99,6 +120,9 @@ export function remoteMenu(remote: RemoteVm, pve: PveActions, t: TFunction): Men
       undefined,
       vm.template ? undefined : () => pve.snapshots(remote),
     ),
+    ...(esxi || vm.template
+      ? []
+      : [item(t("serverBackups.menu"), undefined, () => pve.backup([remote]))]),
     item(t("menu.files"), undefined, vm.state === "running" ? () => pve.files(remote) : undefined),
     ...(esxi
       ? [
@@ -157,12 +181,47 @@ export function remoteMenu(remote: RemoteVm, pve: PveActions, t: TFunction): Men
   ];
 }
 
+/** What a Datacenter Manager hands on for the VMs of its servers. */
+function managedMenu(remote: RemoteVm, pve: PveActions, t: TFunction): MenuEntry[] {
+  const { server, vm } = remote;
+  const others = pve.servers.some((s) => s.through === server.through && s.id !== server.id);
+  return [
+    item(t("menu.openTab"), undefined, () => pve.openTab(remote)),
+    sep,
+    sub(
+      t("menu.power"),
+      (vm.container ? CONTAINER_POWER : powerActions((a) => remoteAllows(remote, a))).map(
+        (action) =>
+          item(
+            t(`power.${action}`),
+            undefined,
+            remoteAllows(remote, action) ? () => pve.power(remote, action) : undefined,
+          ),
+      ),
+    ),
+    item(
+      t("menu.snapshotManager"),
+      undefined,
+      vm.template ? undefined : () => pve.snapshots(remote),
+    ),
+    sep,
+    ...(vm.movable ? [item(t("pve.migrate"), undefined, () => pve.migrate([remote]))] : []),
+    ...(vm.container || vm.template
+      ? []
+      : [item(t("pdm.move"), undefined, others ? () => pve.elsewhere(remote) : undefined)]),
+    item(t("pve.openWeb"), undefined, () => openLink(webAddress(server))),
+    ...(vm.container
+      ? []
+      : [sep, item(t("menu.settings"), ["Ctrl", "D"], () => pve.settings(remote))]),
+  ];
+}
+
 export function serverMenu(server: PveServer, pve: PveActions, t: TFunction): MenuEntry[] {
   return [
     ...(server.connected
       ? [
           item(t("menu.openTab"), undefined, () => pve.openServer(server)),
-          ...(isPluginId(server.id)
+          ...(isPluginId(server.id) || isManagedId(server.id)
             ? []
             : [item(t("menu.newVm"), undefined, () => pve.create(server))]),
           sep,
@@ -173,7 +232,12 @@ export function serverMenu(server: PveServer, pve: PveActions, t: TFunction): Me
       ? []
       : [item(t("pve.openWeb"), undefined, () => openLink(webAddress(server)))]),
     sep,
-    item(t("menu.rename"), undefined, () => pve.rename(server)),
-    item(t("pve.forget"), undefined, () => pve.forget(server)),
+    ...(server.through
+      ? []
+      : [
+          item(t("menu.rename"), undefined, () => pve.rename(server)),
+          item(t("pve.forget"), undefined, () => pve.forget(server)),
+        ]),
+    ...offered(server, pve, null),
   ];
 }

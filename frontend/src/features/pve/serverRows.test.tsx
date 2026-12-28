@@ -19,6 +19,8 @@ const server: PveServer = {
   username: "root@pam",
   connected: true,
   saved: false,
+  manager: "",
+  through: "",
 };
 const vm: PveVm = {
   vmid: 100,

@@ -56,5 +56,7 @@ class Capabilities:
     # Disks read while a VM uses them, and written part by part: a VM moves without stopping
     # for the whole copy, and with its snapshots.
     follow_disks: bool = False
+    # A terminal of this computer that ssh can run in.
+    ssh_terminal: bool = False
     # A package manager the uninstall assistant can call.
     package_removal: bool = False

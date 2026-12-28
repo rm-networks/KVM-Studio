@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from fastapi import WebSocket
@@ -24,6 +25,8 @@ from .vms import ConsoleTickets
 
 # The server ends a terminal that stays silent for longer.
 _TERMINAL_PING_S = 30
+# The path of a ticket for the terminal of a server itself.
+TERMINAL = "terminal"
 
 
 def _typed(data: bytes) -> bytes:
@@ -31,14 +34,14 @@ def _typed(data: bytes) -> bytes:
     return b"0:%d:%s" % (len(data), data)
 
 
-def _resized(text: str) -> bytes | None:
-    """{"cols": 80, "rows": 24} as the server takes it."""
+def sized(text: str) -> tuple[int, int] | None:
+    """{"cols": 80, "rows": 24}."""
     try:
         size = json.loads(text)
         cols, rows = int(size["cols"]), int(size["rows"])
     except (ValueError, TypeError, KeyError):
         return None
-    return b"1:%d:%d:" % (cols, rows) if 0 < cols < 1000 and 0 < rows < 1000 else None
+    return (cols, rows) if 0 < cols < 1000 and 0 < rows < 1000 else None
 
 
 async def pve_console(websocket: WebSocket, server_id: str) -> None:
@@ -46,7 +49,9 @@ async def pve_console(websocket: WebSocket, server_id: str) -> None:
 
 
 async def esxi_console(websocket: WebSocket, server_id: str) -> None:
-    await _relay(websocket, server_id, websocket.app.state.esxi_servers, "", None)
+    from ..esxi.terminal import shell  # it uses this module
+
+    await _relay(websocket, server_id, websocket.app.state.esxi_servers, "", None, shell)
 
 
 async def _relay(
@@ -55,8 +60,11 @@ async def _relay(
     servers: Connections[Any],
     base: str,
     ping_s: float | None = 20,
+    own: Callable[[WebSocket, Any], Awaitable[None]] | None = None,
 ) -> None:
-    """ping_s: how often the server is asked if it is there; an ESXi one hangs up when asked."""
+    """ping_s: how often the server is asked if it is there; an ESXi one hangs up when asked.
+    own: opens a terminal of the server that does not go through its web address.
+    """
     if socket_role(websocket) != "owner":
         await websocket.close(code=4401)
         return
@@ -68,12 +76,20 @@ async def _relay(
         return
     try:
         client = servers.client(server_id)
+        if own is not None and ticket.path == TERMINAL:
+            await own(websocket, client)
+            return
         headers = await run_in_threadpool(client.headers)
-        host = f"[{client.host}]" if ":" in client.host else client.host
+        path = client.screen(ticket.path) if base else ticket.path
+        address, port = ticket.at or (client.host, client.port)
+        context = client.tls
+        if ticket.at is not None:
+            context = await run_in_threadpool(client.tls_of, address, port)
+        host = f"[{address}]" if ":" in address else address
         headers.pop("CSRFPreventionToken", None)
         async with connect(
-            f"wss://{host}:{client.port}{base}{ticket.path}",
-            ssl=client.tls,
+            f"wss://{host}:{port}{base}{path}",
+            ssl=context,
             additional_headers=headers,
             subprotocols=["binary"],  # type: ignore[list-item]
             compression=None,
@@ -94,8 +110,8 @@ async def _relay(
                         await remote.send(data or (text or "").encode())
                     elif data:
                         await remote.send(_typed(data))
-                    elif text and (size := _resized(text)):
-                        await remote.send(size)
+                    elif text and (size := sized(text)):
+                        await remote.send(b"1:%d:%d:" % size)
 
             async def ping() -> None:
                 while True:

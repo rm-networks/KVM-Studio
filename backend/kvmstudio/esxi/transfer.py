@@ -11,6 +11,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import os
+import re
 import secrets
 import shutil
 import tempfile
@@ -18,7 +19,8 @@ import threading
 import time
 import uuid
 import xml.etree.ElementTree as ET
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
 from typing import Any
@@ -29,8 +31,9 @@ from ..backend.types import ForeignDisk
 from ..config import Config
 from ..errors import ApiException
 from ..private_files import sync_file
+from ..pve import ssh
 from ..pve.vms import RemoteVm
-from ..services import unfinished
+from ..services import follow, unfinished
 from ..services.copies import (
     NO_FIRMWARE,
     NO_TPM,
@@ -41,13 +44,14 @@ from ..services.copies import (
     powered_off,
     taken_up,
     with_disks,
+    work_folder,
     working_space,
 )
 from ..services.patience import Patience
 from ..services.tasks import Task
 from ..services.unfinished import Sent
-from . import devices, files, host, vms
-from .client import FOLDER, HOST, POOL, EsxiClient, Ref, el, file_path, number, ref, text
+from . import devices, files, host, layers, ssh_disk, vms
+from .client import FOLDER, HOST, EsxiClient, Ref, el, file_path, number, text
 from .stream import unpack
 
 # The server ends a lease it has not heard of for five minutes.
@@ -55,6 +59,7 @@ RENEW_S = 60.0
 # How often what is read of a disk is written down, for a copy that is cut.
 NOTED = 256 * 1024 * 1024
 _POLL = 0.25
+SNAPSHOTS_NOT_THERE = "snapshots_not_there"
 # ESXi needs a key provider to give a VM a TPM, so none is made there.
 _NICS = {"vmxnet3": "vmxnet3", "e1000": "e1000", "e1000e": "e1000e"}
 
@@ -79,9 +84,19 @@ class Lease:
             if text(row, "disk") == "true":
                 # The server names itself "*": it is the one we talk to.
                 path = text(row, "url").split("/", 3)[-1]
-                self.disks[text(row, "key")] = "/" + quote(path, safe="/%?&=:")
+                self.disks[_device(row)] = self._where(row, path)
         threading.Thread(target=self._renew, name="esxi-lease", daemon=True).start()
         return self
+
+    def _where(self, row: ET.Element, path: str) -> str:
+        path = "/" + quote(path, safe="/%?&=:")
+        host = text(row, "url").split("/", 3)[2]
+        if not self._client.vcenter or host == "*":
+            return path
+        # Read from the host that has it.
+        address = host if ":" in host else f"{host}:443"
+        self._client.trust(address, text(row, "sslThumbprint"))
+        return f"https://{address}{path}"
 
     def _ready(self) -> ET.Element:
         while True:
@@ -103,7 +118,7 @@ class Lease:
         with contextlib.suppress(ApiException):
             answer = self._client.call("HttpNfcLeaseGetManifest", self._ref)
             return {
-                text(row, "key"): text(row, "sha1").lower()
+                _device(row): text(row, "sha1").lower()
                 for row in answer.iterfind("returnval")
                 if text(row, "sha1")
             }
@@ -123,6 +138,11 @@ class Lease:
         self._end("HttpNfcLeaseComplete" if kind is None else "HttpNfcLeaseAbort")
 
 
+def _device(row: ET.Element) -> str:
+    """ "/42/VirtualAHCIController0:0"; a vCenter server says "/vm-42/"."""
+    return re.sub(r"^/vm-", "/", text(row, "key"))
+
+
 def _ostype(guest: str) -> str:
     """The Proxmox VE name of a guest system of ESXi."""
     guest = guest.lower()
@@ -136,10 +156,24 @@ def _ostype(guest: str) -> str:
     return "other" if guest.startswith(others) else "l26"
 
 
-def source(client: EsxiClient, backend: Backend, vmid: int) -> Source:
-    """A VM of the server."""
+def source(
+    client: EsxiClient,
+    backend: Backend,
+    vmid: int,
+    *,
+    live: bool = False,
+    snapshots: bool = False,
+) -> Source:
+    """A VM of the server.
+
+    live: it may be running, and moves then. snapshots: they go with it.
+    """
     vm = vms.find(client, vmid)
-    powered_off(vm.state)
+    client = client.on(vm.node)
+    if not (live and vm.state == "running"):
+        powered_off(vm.state)
+    if (live or snapshots) and not backend.capabilities.follow_disks:
+        raise ApiException(409, "copy.not_here", "Not on this system")
     found = client.get(vms.vm_ref(vm), "config", "summary.storage")
     config = found.get("config")
     if config is None:
@@ -168,6 +202,7 @@ def source(client: EsxiClient, backend: Backend, vmid: int) -> Source:
         # Each disk is received whole before it is converted.
         passing=used,
         version=_version(client, vm),
+        feed=layers.feed(client, backend, vm, hardware, used, live=live, snapshots=snapshots),
     )
 
 
@@ -341,14 +376,26 @@ def to_server(
     devices.check_datastore(storage)
     if any(vm.name == name for vm in vms.list_vms(client)):
         raise ApiException(409, "vm.exists", f"{name} already exists on {client.host}")
-    _room(client, storage, source.used)
+    host.check_room(client, storage, source.used)
+    if source.feed is not None and source.feed.states:
+        source.feed.states, source.feed.left = [], 0
+        left_there = [SNAPSHOTS_NOT_THERE]
+    else:
+        left_there = []
     identifier = str(uuid.uuid4())
     wanted = _config(source, name, storage, network, identifier)
+    if source.followed:
+        if client.vcenter:
+            # Written over SSH, with an account of the host.
+            source.unlock()
+            raise ApiException(409, "esxi.live_through_vcenter", name)
+        source.unlock()
+        return _moved(source, client, wanted, storage, name, work_folder(config), left_there)
     space = working_space(config, source)
     source.unlock()
 
     def job(task: Task) -> dict[str, Any]:
-        told = [NO_TPM] if source.tpm else []
+        told = [NO_TPM, *left_there] if source.tpm else list(left_there)
         if source.uefi:
             told.append(NO_FIRMWARE)
         left = task.leftovers
@@ -387,7 +434,7 @@ def to_server(
                 if i >= left.done["written"]:
                     disk.write(task, image, "vmdk", lambda p, tell=tell: tell(0.3 * p))  # type: ignore[misc]
                     # What is sent, then the disk the server makes of it.
-                    _room(client, storage, 2 * image.stat().st_size)
+                    host.check_room(client, storage, 2 * image.stat().st_size)
                     sync_file(image)
                     left.mark(written=i + 1)
                 if not left.done.get("sent"):
@@ -408,7 +455,7 @@ def to_server(
                 image.unlink()
             left.last_step()
             left.add_sent(half_made)
-            made = client.run("CreateVM_Task", FOLDER, wanted, ref("pool", POOL))
+            made = client.run("CreateVM_Task", FOLDER, wanted, *client.beside())
             vmid = int(made.text or 0) if made is not None else 0
             vm = vms.find(client, vmid)
             home = text(client.value(vms.vm_ref(vm), "config.files"), "vmPathName").rpartition("/")
@@ -430,6 +477,84 @@ def to_server(
     return job
 
 
+def _moved(
+    source: Source,
+    client: EsxiClient,
+    wanted: ET.Element,
+    storage: str,
+    name: str,
+    space: Path,
+    told: list[str],
+) -> Callable[[Task], dict[str, Any]]:
+    """The VM is made with empty disks, then what they hold is written over SSH."""
+    feed = source.feed
+    assert feed is not None  # noqa: S101 - what makes it followed
+
+    def job(task: Task) -> dict[str, Any]:
+        warnings = [
+            *told,
+            *([NO_TPM] if source.tpm else []),
+            *([NO_FIRMWARE] if source.uefi else []),
+        ]
+        task.source, task.destination = source.host, client.host
+        task.enter("creating")
+        vm = None
+        try:
+            with (
+                ssh_disk.turned_on(client),
+                tempfile.TemporaryDirectory(prefix=".transfer-", dir=space) as work,
+            ):
+                made = client.run("CreateVM_Task", FOLDER, wanted, *client.beside())
+                vm = vms.find(client, int(made.text or 0) if made is not None else 0)
+                plan = devices.Plan([])
+                for disk in source.disks:
+                    plan.new_disk("sata", storage, -(-disk.size // 1024**2) * 1024)
+                note = el("annotation", follow.UNFINISHED)
+                client.run("ReconfigVM_Task", vms.vm_ref(vm), el("spec", note, *plan.changes))
+                config = client.value(vms.vm_ref(vm), "config")
+                key = ssh_disk.host_key(client)
+                with ssh.login(client.host, key, client.secret, client.username) as (_, start):
+                    places = [d.data or "" for d in devices.exported_disks(config)]
+                    there = _There(client, vm, start, places, source.notes)
+                    warnings += follow.follow(
+                        task, name, feed, len(source.disks), there, Path(work)
+                    )
+        except BaseException:
+            if vm is not None:
+                with contextlib.suppress(ApiException):
+                    vms.delete(client, vms.find(client, vm.vmid))
+            raise
+        return {"vmid": vm.vmid, "name": name, "warnings": warnings}
+
+    return job
+
+
+@dataclass(frozen=True, slots=True)
+class _There:
+    """A new VM of the server, for its disks to be written."""
+
+    client: EsxiClient
+    vm: RemoteVm
+    ssh: ssh.Start
+    places: list[str]
+    notes: str
+
+    @contextlib.contextmanager
+    def write(self, disk: int) -> Iterator[follow.Writer]:
+        yield lambda: ssh_disk.opened(self.client, self.ssh, self.places[disk])
+
+    def snapshot(self, state: follow.State, task: Task) -> None:
+        # Nothing but the server itself writes what comes after a snapshot.
+        raise ApiException(409, "copy.not_here", "no snapshot can be brought to this server")
+
+    def finish(self) -> None:
+        note = el("annotation", self.notes)
+        self.client.run("ReconfigVM_Task", vms.vm_ref(self.vm), el("spec", note))
+
+    def start(self) -> None:
+        vms.power(self.client, self.vm, "start")
+
+
 def _remove(client: EsxiClient, left: Sent, task: Task) -> None:
     """Now, or at the next connection if the server no longer answers."""
     if left in task.leftovers.sent:
@@ -443,11 +568,12 @@ def _delete(client: EsxiClient, volume: str) -> None:
     if kind == "dir":
         files.delete(client, what)
         return
-    found = client.read(HOST, "config.instanceUuid", through="vm", of="VirtualMachine")
-    for vm in vms.list_vms(client):
-        given = found.get(str(vm.vmid), {}).get("config.instanceUuid")
-        if given is not None and given.text == what and vm.state == "shutoff":
-            vms.delete(client, vm)
+    for place in client.places():
+        found = place.read(HOST, "config.instanceUuid", through="vm", of="VirtualMachine")
+        for vm in vms.list_vms(client):
+            given = found.get(str(vm.vmid), {}).get("config.instanceUuid")
+            if given is not None and given.text == what and vm.state == "shutoff":
+                vms.delete(client, vm)
 
 
 def clean(client: EsxiClient) -> list[str]:
@@ -460,12 +586,3 @@ def clean(client: EsxiClient) -> list[str]:
             raise OSError(exc.detail) from exc  # kept for the next connection
 
     return unfinished.clean_there(client.host, client.port, delete)
-
-
-def _room(client: EsxiClient, storage: str, needed: int) -> None:
-    free = next((s.free for s in host.resources(client).storages if s.name == storage), None)
-    if free is None:
-        raise ApiException(404, "esxi.no_datastore", f"no datastore {storage}")
-    if needed > free:
-        detail = f"{needed} bytes to copy, {free} bytes free on {storage}"
-        raise ApiException(409, "pve.no_space_there", detail)

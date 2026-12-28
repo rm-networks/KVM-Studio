@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.3.3 (2026-12-28)
+
+Running VMs and their snapshots move between Proxmox VE, ESXi and this computer, several VMs are
+handled at once, and vCenter and Proxmox Datacenter Manager join the servers.
+
+New:
+
+- A running VM moves between this computer, Proxmox VE and ESXi (from KVM Studio on Linux). Its disks
+  are copied while it works, then it is shut down, the last changes follow, and it starts at its new
+  place. The original stays, powered off.
+- Snapshots move with the VM, except to ESXi, which accepts none.
+- Several VMs are selected with Ctrl+click: power, move, copy, backup, delete.
+- Proxmox VE: backups of the storages listed, made, restored and deleted; backup jobs created, run at
+  once, turned off, deleted. A disk moves to another storage, even with the VM on.
+- ESXi: volumes of each datastore, local users and permissions, and a shell.
+- vCenter: its hosts and their VMs, with the pages of an ESXi server, and VMs moved from one host to
+  another. Tried with a simulator only.
+- Proxmox Datacenter Manager: its Proxmox VE servers show in the library, with their VMs, consoles,
+  snapshots, tasks and shell.
+- Plugins add their own actions to the servers of any type and to their VMs, and choose where and
+  when they are offered. Plugins made for 1.2.8 and later still work.
+
+Better:
+
+- From two operations on, the status bar shows the overall progress. A click opens the list, each one
+  with its progress and a Cancel button, and one to cancel them all.
+- Connect With Another Account, on a disconnected server whose password is remembered.
+
+Fixed:
+
+- An image sent to Proxmox VE went through the system disk of the server, which filled up: the server
+  slowed down and answered "got no worker upid". It now goes straight to its storage when signed in as
+  `root@pam`; otherwise, the room on that disk is checked first.
+- The CPU type of a Proxmox VE VM was a list with the same entry twice. The types the server knows
+  are now offered.
+
 ## 1.3.2 (2026-12-28)
 
 The Windows version gets most of what only Linux had: routed networks, VLANs, address

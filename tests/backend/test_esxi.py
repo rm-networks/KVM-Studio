@@ -92,7 +92,7 @@ def test_signing_in(http: TestClient, esxi: FakeEsxi, server: str, tmp_path: Pat
     assert server.rpartition("/")[2].startswith("esxi-")
     # Kept apart from the servers of the other kind.
     assert http.get("/api/pve/servers").json() == []
-    esxi.api_type = "VirtualCenter"
+    esxi.api_type = "Workstation"
     assert code(sign_in(http, esxi)) == "esxi.not_a_host"
     assert http.post(f"{server}/disconnect").status_code == 204
     assert code(http.get(f"{server}/vms")) == "pve.signed_out"

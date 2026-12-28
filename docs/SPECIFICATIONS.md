@@ -394,6 +394,11 @@ Owner only, like everything that concerns other computers.
 - **F-142** Order of the servers (1.3.1, owner only): a server is dragged above or below another one, in the same folder or not. The order is kept here, not on the servers.
 - **F-143** Lock of a VM of Proxmox VE (1.3.1, owner only, `root@pam`): Manage > Lock and Unlock. The server has no lock for people: that of a backup is used. Unlocking asks first.
 - **F-144** Storage tab of a Proxmox VE node (1.3.1): the storages, and in the chosen one each volume with its size, its kind and its VM, the largest first.
+- **F-145** A running VM, or one with its snapshots, moved between this computer, Proxmox VE and ESXi (1.3.3, Linux, owner only): copied while it works, shut down for the last changes, started at its new place. The original stays, powered off.
+- **F-146** Several VMs selected (1.3.3, owner only): power, move, copy, backup and delete in one go. Several operations share one progress in the status bar, with their list one click away.
+- **F-147** Backups of Proxmox VE (1.3.3, owner only): made, listed, restored, deleted, and the jobs of the datacenter. A disk moved to another storage.
+- **F-148** vCenter (1.3.3, owner only): each host as an ESXi server, VMs moved between hosts. Tried with a simulator.
+- **F-149** Proxmox Datacenter Manager (1.3.3, owner only): its Proxmox VE servers in the library, with what it hands on.
 - The creation of containers and the other settings stay in the web interface of the server, one click away.
 
 ## 7. Prioritization

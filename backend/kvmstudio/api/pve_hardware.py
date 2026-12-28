@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
 from ..context import Context
 from ..pve import guest_tools, hardware, snapshots
+from ..pve import node as nodes
 from ..pve import vms as remote
 from ..pve.client import PveClient
 from ..pve.guest_files import RemoteFiles
@@ -103,6 +105,13 @@ class PveDiskResize(BaseModel):
     size_gib: int = Field(ge=1, le=131072)
 
 
+class PveDiskMove(BaseModel):
+    digest: str
+    storage: str
+    # None: as the server chooses for this storage.
+    format: Literal["raw", "qcow2"] | None = None
+
+
 class PveDiskAttach(BaseModel):
     digest: str
     bus: remote.Bus = "scsi"
@@ -194,6 +203,20 @@ def resize_disk(
 ) -> Response:
     hardware.resize(*_vm(request, server_id, vmid), body.digest, key, body.size_gib)
     return Response(status_code=204)
+
+
+@router.post("/disks/{key}/move", status_code=202)
+def move_disk(request: Request, server_id: str, vmid: int, key: str, body: PveDiskMove) -> TaskInfo:
+    """To another storage: follow /tasks/{id}."""
+    client, vm = _vm(request, server_id, vmid)
+    upid = hardware.move_disk(client, vm, body.digest, key, body.storage, body.format)
+
+    def job(task: Task) -> dict[str, object]:
+        nodes.follow(client, upid, task, vm.name)
+        return {"name": vm.name}
+
+    registry: TaskRegistry = request.app.state.tasks
+    return task_info(registry.start("pve_move_disk", job, vm.name))
 
 
 @router.delete("/drives/{key}", status_code=204)

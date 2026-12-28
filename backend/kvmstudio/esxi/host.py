@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ..errors import ApiException
-from ..pve.node import Image, LogRow, NodePower, NodeUse, StorageUse, TaskRow
+from ..pve.node import Image, LogRow, NodePower, NodeUse, StorageUse, TaskRow, Volume
 from ..pve.upload import stored_name
 from ..pve.vms import MIB, NodeResources, Storage
 from ..services.tasks import Task
@@ -33,6 +33,12 @@ _SENT_RE = re.compile(
 _NET_RE = re.compile(r"^[^\x00-\x1f/\\%]{1,47}$")
 
 
+# What a file of a VM is; the small ones are left out.
+_KINDS = {"diskExtent": "images", "snapshotData": "snapshot", "snapshotMemory": "snapshot",
+          "suspendMemory": "swap", "swap": "swap", "uwswap": "swap"}  # fmt: skip
+_SHOWN = 1024 * 1024
+
+
 @dataclass(frozen=True, slots=True)
 class PortGroup:
     """A network of the server: where the cards of VMs are plugged."""
@@ -46,7 +52,7 @@ class PortGroup:
     management: bool
 
 
-def _datastores(client: EsxiClient, *, fresh: bool = False) -> list[tuple[Ref, StorageUse]]:
+def datastore_refs(client: EsxiClient, *, fresh: bool = False) -> list[tuple[Ref, StorageUse]]:
     """fresh: with the space left now. The server keeps an old figure until it is asked."""
     if fresh:
         for key in client.read(HOST, "name", through="datastore", of="Datastore"):
@@ -75,6 +81,10 @@ def _datastores(client: EsxiClient, *, fresh: bool = False) -> list[tuple[Ref, S
     return sorted(rows, key=lambda row: (row[1].name.lower(), row[1].name))
 
 
+def datastores(client: EsxiClient) -> list[StorageUse]:
+    return [use for _key, use in datastore_refs(client)]
+
+
 def usage(client: EsxiClient) -> NodeUse:
     summary = client.value(HOST, "summary")
     hardware, now = summary.find("hardware"), summary.find("quickStats")
@@ -90,7 +100,7 @@ def usage(client: EsxiClient) -> NodeUse:
         disk_used=0,
         disk_total=0,  # only its datastores count
         uptime=number(now, "uptime"),
-        storages=[use for _key, use in _datastores(client, fresh=True)],
+        storages=[use for _key, use in datastore_refs(client, fresh=True)],
     )
 
 
@@ -99,7 +109,7 @@ def resources(client: EsxiClient) -> NodeResources:
     return NodeResources(
         storages=[
             Storage(s.name, s.content, s.total - s.used, s.total)
-            for _k, s in _datastores(client, fresh=True)
+            for _k, s in datastore_refs(client, fresh=True)
         ],
         bridges=[n.name for n in networks(client) if not n.management],
         isos=[i.volume for i in images(client)],
@@ -117,7 +127,7 @@ def resources(client: EsxiClient) -> NodeResources:
 def files_there(client: EsxiClient) -> list[Image]:
     """The disc images of the datastores, and what else was sent from here."""
     sent = []
-    for key, use in _datastores(client):
+    for key, use in datastore_refs(client):
         with contextlib.suppress(ApiException):  # nothing was sent to this one yet
             sent += _search(client, key, use.name, f"[{use.name}] {IMAGE_FOLDER}", "*")
     # Only what can be deleted from here too.
@@ -126,9 +136,27 @@ def files_there(client: EsxiClient) -> list[Image]:
     return sorted(found.values(), key=lambda i: (i.name.lower(), i.volume))
 
 
+def volumes(client: EsxiClient, storage: str) -> list[Volume]:
+    """What the VMs and the disc images take on a datastore, the largest first."""
+    found = [
+        Volume(i.volume, i.name, None, i.content, "", i.size, None)
+        for i in files_there(client)
+        if i.storage == storage
+    ]
+    rows = client.read(HOST, "layoutEx.file", through="vm", of="VirtualMachine")
+    for vm, props in rows.items():
+        for file in props.get("layoutEx.file", ()):
+            path, size = text(file, "name"), number(file, "size")
+            if path.startswith(f"[{storage}] ") and size >= _SHOWN:
+                kind = _KINDS.get(text(file, "type"), "other")
+                name = path.rpartition("/")[2]
+                found.append(Volume(path, name, int(vm), kind, "", size, None))
+    return sorted(found, key=lambda v: (-v.size, v.volume))
+
+
 def images(client: EsxiClient) -> list[Image]:
     found = []
-    for key, use in _datastores(client):
+    for key, use in datastore_refs(client):
         found += _search(client, key, use.name, f"[{use.name}]", "*.iso")
     return sorted(found, key=lambda i: (i.name.lower(), i.volume))
 
@@ -171,7 +199,7 @@ def prepare_file(
     """Check a file of this computer now; the returned job sends it."""
     if not file.is_file():
         raise ApiException(422, "esxi.bad_file", str(file))
-    use = next((s for _k, s in _datastores(client, fresh=True) if s.name == storage), None)
+    use = next((s for _k, s in datastore_refs(client, fresh=True) if s.name == storage), None)
     if use is None:
         raise ApiException(422, "pve.bad_value", f"no datastore {storage}")
     size, name = file.stat().st_size, stored_name(file.name)
@@ -353,3 +381,12 @@ def log(client: EsxiClient) -> list[LogRow]:
         for event in events
         if text(event, "userName") != _ITSELF
     ]
+
+
+def check_room(client: EsxiClient, storage: str, needed: int) -> None:
+    free = next((s.free for s in resources(client).storages if s.name == storage), None)
+    if free is None:
+        raise ApiException(404, "esxi.no_datastore", f"no datastore {storage}")
+    if needed > free:
+        detail = f"{needed} bytes to copy, {free} bytes free on {storage}"
+        raise ApiException(409, "pve.no_space_there", detail)

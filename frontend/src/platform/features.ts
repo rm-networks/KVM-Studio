@@ -22,6 +22,7 @@ let known: Features = {
   live_backup: true,
   remote_disk_copy: true,
   follow_disks: true,
+  ssh_terminal: true,
 };
 
 export function setFeatures(features: Features): void {

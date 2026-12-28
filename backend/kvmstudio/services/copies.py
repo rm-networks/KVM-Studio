@@ -111,11 +111,16 @@ def with_disks(disks: list[SourceDisk]) -> list[SourceDisk]:
     return disks
 
 
-def working_space(config: Config, source: Source) -> Path:
+def work_folder(config: Config) -> Path:
     """The folder where disks wait on their way to a server."""
     # The folder of the VMs is only made with the first of them: its disk is the one chosen.
     places = (library_root(config), config.storage.vm_default_location)
-    space = next((p for p in places if p and p.is_dir()), Path(tempfile.gettempdir()))
+    return next((p for p in places if p and p.is_dir()), Path(tempfile.gettempdir()))
+
+
+def working_space(config: Config, source: Source) -> Path:
+    """The same, once it has room for all of them."""
+    space = work_folder(config)
     enough_here(space, source.used + source.passing)
     return space
 
@@ -205,15 +210,18 @@ def _feed_here(
 ) -> Feed:
     found = backend.snapshots.all(uuid) if snapshots else []
     states, left = follow.lineage(
-        ((s.name, s.parent, s.description or s.label, s.state != "shutoff") for s in found),
+        (
+            (follow.State(s.name, s.label or s.name, s.description, s.state != "shutoff"), s.parent)
+            for s in found
+        ),
         next((s.name for s in found if s.current), None),
     )
 
     @contextlib.contextmanager
-    def read(disk: int, snapshot: str) -> Iterator[follow.Connect]:
+    def read(disk: int, snapshot: str, _task: Task) -> Iterator[list[follow.Layer]]:
         path, fmt = files[disk]
         with backend.storage.serve(path, fmt, snapshot=snapshot) as socket:
-            yield follow.at(socket)
+            yield [follow.Layer(follow.at(socket))]
 
     def state() -> str:
         return backend.vms.record(uuid).summary.state
@@ -313,7 +321,7 @@ def to_computer(
             if source.uefi and not _firmware_here(uuid):
                 warnings.append(NO_FIRMWARE)
             place = _Here(backend, uuid, files, source.notes)
-            warnings += follow.follow(task, name, source.feed, len(files), place)
+            warnings += follow.follow(task, name, source.feed, len(files), place, vm_dir)
         except BaseException:
             if uuid is not None:
                 with contextlib.suppress(Exception):
@@ -394,7 +402,7 @@ class _Here:
     taken: set[str] = field(default_factory=set)
 
     @contextlib.contextmanager
-    def write(self, disk: int) -> Iterator[follow.Connect]:
+    def write(self, disk: int) -> Iterator[follow.Writer]:
         with self.backend.storage.serve(self.files[disk], "qcow2", write=True) as socket:
             yield follow.at(socket)
 

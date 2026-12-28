@@ -2,7 +2,8 @@ import { useTranslation } from "react-i18next";
 
 interface Props {
   running: boolean;
-  snapshots: boolean;
+  /** Null where none can arrive. */
+  snapshots: boolean | null;
   onSnapshots: (taken: boolean) => void;
 }
 
@@ -11,14 +12,18 @@ export function FollowFields({ running, snapshots, onSnapshots }: Props) {
   const { t } = useTranslation();
   return (
     <>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={snapshots}
-          onChange={(e) => onSnapshots(e.target.checked)}
-        />
-        {t("pve.followSnapshots")}
-      </label>
+      {snapshots === null ? (
+        <p className="muted">{t("esxi.noSnapshots")}</p>
+      ) : (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={snapshots}
+            onChange={(e) => onSnapshots(e.target.checked)}
+          />
+          {t("pve.followSnapshots")}
+        </label>
+      )}
       {running && <p className="muted">{t("pve.followLive")}</p>}
     </>
   );

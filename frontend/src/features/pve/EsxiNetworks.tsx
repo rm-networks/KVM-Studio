@@ -96,15 +96,16 @@ function NetworkDialog({
 }
 
 /** The networks of an ESXi server, where the cards of its VMs are plugged. */
-export function EsxiNetworks({ server }: { server: PveServer }) {
+export function EsxiNetworks({ server, node }: { server: PveServer; node: string }) {
   const { t } = useTranslation();
   const [networks, setNetworks] = useState<EsxiNetwork[] | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [editing, setEditing] = useState<EsxiNetwork | "new" | null>(null);
   const [deleting, setDeleting] = useState<EsxiNetwork | null>(null);
   const load = useCallback(
-    () => api.esxiNetworks(server.id).then(setNetworks, (err: unknown) => setError(asError(err))),
-    [server.id],
+    () =>
+      api.esxiNetworks(server.id, node).then(setNetworks, (err: unknown) => setError(asError(err))),
+    [server.id, node],
   );
   useEffect(() => void load(), [load]);
 
@@ -162,8 +163,8 @@ export function EsxiNetworks({ server }: { server: PveServer }) {
           switches={[...new Set((networks ?? []).map((n) => n.switch))]}
           onSave={(values) =>
             (editing === "new"
-              ? api.esxiCreateNetwork(server.id, values)
-              : api.esxiChangeNetwork(server.id, editing.name, values.vlan)
+              ? api.esxiCreateNetwork(server.id, node, values)
+              : api.esxiChangeNetwork(server.id, node, editing.name, values.vlan)
             ).then(() => {
               setEditing(null);
               return load();
@@ -176,7 +177,7 @@ export function EsxiNetworks({ server }: { server: PveServer }) {
         <ConfirmDialog
           title={t("esxi.deleteNetwork")}
           confirmLabel={t("esxi.deleteNetwork")}
-          onConfirm={() => api.esxiDeleteNetwork(server.id, deleting.name).then(load)}
+          onConfirm={() => api.esxiDeleteNetwork(server.id, node, deleting.name).then(load)}
           onClose={() => setDeleting(null)}
         >
           <p>{t("esxi.deleteNetworkConfirm", { name: deleting.name, host: shownName(server) })}</p>

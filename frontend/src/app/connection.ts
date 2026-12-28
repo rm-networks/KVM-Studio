@@ -35,7 +35,15 @@ export function connectionOf(
     return {
       name: shownName(server),
       account: signedIn(server.username, server.host, shownName(server)),
-      product: isPluginId(server.id) ? "" : isEsxiId(server.id) ? "ESXi" : "Proxmox VE",
+      product: isPluginId(server.id)
+        ? ""
+        : server.manager === "pdm"
+          ? "Datacenter Manager"
+          : server.manager
+            ? "vCenter"
+            : isEsxiId(server.id)
+              ? "ESXi"
+              : "Proxmox VE",
       state: state(server.connected, pve.away.has(server.id)),
       vms: pve.vms.get(server.id)?.filter((vm) => !vm.template) ?? null,
     };

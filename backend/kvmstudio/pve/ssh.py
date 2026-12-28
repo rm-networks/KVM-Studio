@@ -32,6 +32,7 @@ import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Protocol
 
 from ..backend.types import ServedDisk
 from ..errors import ApiException
@@ -74,12 +75,12 @@ def _tool(name: str) -> str:
 
 
 def host_key(address: str) -> str:
-    """The ed25519 key the server shows now: "ssh-ed25519 AAAA..."."""
+    """The key the server shows now, "ssh-ed25519 AAAA...", or the ECDSA one of an ESXi."""
     if sys.platform == "win32":
         return _key_seen_by_ssh(address)
     try:
         out = subprocess.run(  # noqa: S603
-            [_tool("ssh-keyscan"), "-T", str(SSH_TIMEOUT), "-t", "ed25519", "--", address],
+            [_tool("ssh-keyscan"), "-T", str(SSH_TIMEOUT), "-t", "ed25519,ecdsa", "--", address],
             capture_output=True,
             text=True,
             timeout=SSH_TIMEOUT + 5,
@@ -87,10 +88,14 @@ def host_key(address: str) -> str:
         ).stdout
     except subprocess.TimeoutExpired as exc:
         raise ApiException(503, "pve.ssh_unreachable", f"{address}: no answer") from exc
-    for line in out.splitlines():
-        parts = line.split()
-        if len(parts) == 3 and parts[1] == "ssh-ed25519":
-            return f"{parts[1]} {parts[2]}"
+    return _best_key(out.splitlines(), address)
+
+
+def _best_key(lines: list[str], address: str) -> str:
+    found = {parts[1]: parts[2] for parts in map(str.split, lines) if len(parts) == 3}
+    for kind in _KEYS:
+        if kind in found:
+            return f"{kind} {found[kind]}"
     raise ApiException(503, "pve.ssh_unreachable", f"{address} does not answer on SSH")
 
 
@@ -102,7 +107,7 @@ def _key_seen_by_ssh(address: str) -> str:
             "UserKnownHostsFile": _quoted(seen),
             "GlobalKnownHostsFile": os.devnull,
             "HashKnownHosts": "no",
-            "HostKeyAlgorithms": "ssh-ed25519",
+            "HostKeyAlgorithms": ",".join(_KEYS),
             "StrictHostKeyChecking": "accept-new",
             # Nobody logs in: the key comes before that.
             "PreferredAuthentications": "none",
@@ -120,11 +125,7 @@ def _key_seen_by_ssh(address: str) -> str:
                 creationflags=NO_WINDOW,
             )
         lines = seen.read_text(encoding="ascii").splitlines() if seen.exists() else []
-    for line in lines:
-        parts = line.split()
-        if len(parts) == 3 and parts[1] == "ssh-ed25519":
-            return f"{parts[1]} {parts[2]}"
-    raise ApiException(503, "pve.ssh_unreachable", f"{address} does not answer on SSH")
+    return _best_key(lines, address)
 
 
 def _quoted(path: Path) -> str:
@@ -204,13 +205,23 @@ def _ask_pass(folder: Path) -> Path:
     return program
 
 
+# The keys looked at, the best first.
+_KEYS = ("ssh-ed25519", "ecdsa-sha2-nistp256")
+
+
 # Starts ssh with these options, for this script to run on the server.
-_Start = Callable[[list[str], str], subprocess.Popen[bytes]]
+class Start(Protocol):
+    def __call__(
+        self, more: list[str], script: str, terminal: int | None = None
+    ) -> subprocess.Popen[bytes]:
+        """terminal: the end of one it runs in, instead of pipes."""
 
 
 @contextmanager
-def _login(address: str, key: str, password: str) -> Iterator[tuple[Path, _Start]]:
-    """A private folder, and what connects to the server as root from it."""
+def login(
+    address: str, key: str, password: str, user: str = "root"
+) -> Iterator[tuple[Path, Start]]:
+    """A private folder, and what connects to the server from it."""
     work = Path(tempfile.mkdtemp(prefix="kvmstudio-"))  # 0700
     try:
         name = "kvmstudio-server"
@@ -220,7 +231,7 @@ def _login(address: str, key: str, password: str) -> Iterator[tuple[Path, _Start
             "UserKnownHostsFile": _quoted(work / "known_hosts"),
             "GlobalKnownHostsFile": os.devnull,
             "HostKeyAlias": name,
-            "HostKeyAlgorithms": "ssh-ed25519",
+            "HostKeyAlgorithms": key.split()[0],
             "StrictHostKeyChecking": "yes",
             "PreferredAuthentications": "publickey,password,keyboard-interactive",
             "NumberOfPasswordPrompts": 1,
@@ -240,12 +251,16 @@ def _login(address: str, key: str, password: str) -> Iterator[tuple[Path, _Start
             _PASSWORD: password,
         }
 
-        def start(more: list[str], script: str) -> subprocess.Popen[bytes]:
+        def start(
+            more: list[str], script: str, terminal: int | None = None
+        ) -> subprocess.Popen[bytes]:
+            pipe = subprocess.PIPE if terminal is None else terminal
             return subprocess.Popen(  # noqa: S603
-                [*base, *more, "-l", "root", "--", address, script],
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                [*base, *more, "-l", user, "--", address, *([script] if script else [])],
+                stdin=pipe,
+                stdout=pipe,
+                stderr=pipe,
+                start_new_session=terminal is not None,
                 env=env,
                 creationflags=NO_WINDOW,
             )
@@ -290,7 +305,7 @@ def remote_volume(
     When the connection breaks it is made again behind the same place, where
     the one who reads (qemu) comes back by itself.
     """
-    with _login(address, key, password) as (work, start):
+    with login(address, key, password) as (work, start):
         served, secret = _served(work)
 
         def connect() -> subprocess.Popen[bytes]:
@@ -315,7 +330,7 @@ def remote_volume(
             nonlocal proc
             while not over.wait(RETRY_S):
                 if proc.poll() is not None:
-                    _end(proc)
+                    end(proc)
                     with contextlib.suppress(ApiException):
                         proc = connect()
 
@@ -326,7 +341,7 @@ def remote_volume(
         finally:
             over.set()
             keeper.join()
-            _end(proc)
+            end(proc)
 
 
 def disk_digests(
@@ -339,7 +354,7 @@ def disk_digests(
         folder, volume, fmt, snapshot=snapshot,
         then=f"nice -n 10 python3 -c {program} {folder}/nbd",
     )  # fmt: skip
-    with _login(address, key, password) as (_work, start):
+    with login(address, key, password) as (_work, start):
         proc = start([], script)
         try:
             for line in proc.stdout or ():
@@ -351,7 +366,7 @@ def disk_digests(
             _check_end(proc, address)
             raise ApiException(502, "pve.ssh_failed", f"{volume}: its content was not read")
         finally:
-            _end(proc)
+            end(proc)
 
 
 def send_file(
@@ -368,7 +383,7 @@ def send_file(
     breaks: called again, it goes on.
     """
     size = file.stat().st_size
-    with _login(address, key, password) as (_work, start), file.open("rb") as data:
+    with login(address, key, password) as (_work, start), file.open("rb") as data:
         proc = start([], _write_script(volume))
         try:
             said = _first_line(proc, address)
@@ -387,12 +402,12 @@ def send_file(
                 pass  # what ssh says of it comes next
             _check_end(proc, address)
         finally:
-            _end(proc)
+            end(proc)
 
 
 def file_sum(address: str, key: str, password: str, volume: str) -> str:
     """SHA-1 of a file of the server, read again from its disk."""
-    with _login(address, key, password) as (_work, start):
+    with login(address, key, password) as (_work, start):
         proc = start([], f'{_file_of(volume)}; exec nice -n 19 ionice -c 3 sha1sum < "$p"')
         try:
             if proc.stdout is None:  # never: it is a pipe
@@ -401,7 +416,7 @@ def file_sum(address: str, key: str, password: str, volume: str) -> str:
             _check_end(proc, address)
             return found[0] if found else ""
         finally:
-            _end(proc)
+            end(proc)
 
 
 def _file_of(volume: str) -> str:
@@ -459,13 +474,13 @@ def _first_line(proc: subprocess.Popen[bytes], address: str) -> str:
         proc.kill()
         code = proc.wait()
     error = proc.stderr.read().decode(errors="replace").strip()
-    _end(proc)
+    end(proc)
     if code in (_SSH_FAILED, -9):
         raise _broken(address, error)
     raise ApiException(502, "pve.ssh_failed", error or f"{address}: the connection ended")
 
 
-def _end(proc: subprocess.Popen[bytes]) -> None:
+def end(proc: subprocess.Popen[bytes]) -> None:
     # The end of its input tells the server to stop exporting and clean up.
     with contextlib.suppress(OSError):
         if proc.stdin is not None:

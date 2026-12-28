@@ -5,7 +5,6 @@ import {
   ApiError,
   api,
   isEsxiId,
-  isPluginId,
   type LibraryInfo,
   type PeerInfo,
   type PvePower,
@@ -16,22 +15,26 @@ import {
 } from "../../api/client";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { useNotifier } from "../../components/notifier";
+import { useTasks } from "../../components/taskContext";
 import { GuestFilesDialog } from "../files/GuestFilesDialog";
 import { GuestTextDialog } from "../files/GuestTextDialog";
 import { GuestToolsDialog } from "../guest-tools/GuestToolsDialog";
-import { readPlugins, usePlugins } from "../plugins/pluginStore";
+import { type PluginOffer, readPlugins, usePlugins } from "../plugins/pluginStore";
 import { shownName } from "./address";
 import { useAway } from "./away";
+import { BackupDialog } from "./BackupDialog";
 import { CloneDialog } from "./CloneDialog";
 import { MigrateDialog } from "./MigrateDialog";
 import { ConnectDialog } from "./ConnectDialog";
 import { CreateDialog } from "./CreateDialog";
 import { DownloadDialog } from "./DownloadDialog";
+import { ElsewhereDialog } from "./ElsewhereDialog";
 import {
   type CopySource,
   type PveActions,
   type RemoteVm,
   remoteTab,
+  takesCopies,
   serverTab,
 } from "./pveContext";
 import { RemoteSnapshots } from "./RemoteSnapshots";
@@ -52,7 +55,9 @@ type Pending =
         "settings" | "snapshots" | "text" | "tools" | "clone" | "unlock" | "template" | "delete";
       remote: RemoteVm;
     }
-  | { kind: "migrate"; remotes: RemoteVm[] }
+  | { kind: "elsewhere"; remote: RemoteVm }
+  | { kind: "migrate" | "backup"; remotes: RemoteVm[] }
+  | { kind: "plugin"; offer: PluginOffer; server: PveServer; vm: PveVm | null }
   | { kind: "files"; remote: RemoteVm; paths?: string[] }
   | { kind: "send"; server: PveServer; paths: string[] }
   | { kind: "download"; remote: RemoteVm; folder?: string }
@@ -78,6 +83,7 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
 } {
   const { t } = useTranslation();
   const { notify, notifyError } = useNotifier();
+  const { track } = useTasks();
   const [servers, setServers] = useState<PveServer[]>([]);
   const [vms, setVms] = useState<ReadonlyMap<string, PveVm[]>>(new Map());
   const [pending, setPending] = useState<Pending>(null);
@@ -121,7 +127,8 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
     [answered, failed, notifyError, readServers, reset],
   );
   const refresh = useCallback(() => {
-    for (const server of servers) if (server.connected) void readVms(server);
+    for (const server of servers)
+      if (server.connected && server.manager !== "pdm") void readVms(server);
   }, [servers, readVms]);
 
   useEffect(() => {
@@ -151,6 +158,23 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
       );
     },
     [run, t],
+  );
+
+  const runPlugin = useCallback(
+    (offer: PluginOffer, server: PveServer, vm: PveVm | null) => {
+      const title = `${offer.name}: ${vm?.name ?? shownName(server)}`;
+      return api
+        .pluginServerAction(offer.plugin, offer.number, {
+          server: server.id,
+          vmid: vm?.vmid ?? null,
+          unreachable: away.has(server.id),
+        })
+        .then(
+          (task) => track(task, title, (result) => (result.message as string) || title, refresh),
+          (err: unknown) => notifyError(title, err),
+        );
+    },
+    [away, notifyError, refresh, track],
   );
 
   const pve = useMemo<PveActions | null>(
@@ -186,6 +210,12 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
             sent,
             clone: (remote) => setPending({ kind: "clone", remote }),
             migrate: (remotes) => setPending({ kind: "migrate", remotes }),
+            elsewhere: (remote) => setPending({ kind: "elsewhere", remote }),
+            plugin: (offer, server, vm) => {
+              if (offer.confirm) setPending({ kind: "plugin", offer, server, vm });
+              else void runPlugin(offer, server, vm);
+            },
+            backup: (remotes) => setPending({ kind: "backup", remotes }),
             lock: (remote, locked) =>
               locked
                 ? run(t("pve.lock"), api.pveLock(remote.server.id, remote.vm.vmid, true))
@@ -197,7 +227,7 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
             refresh,
           }
         : null,
-    [enabled, servers, vms, away, readServers, run, runPower, refresh, sent, notify, t],
+    [enabled, servers, vms, away, readServers, run, runPower, runPlugin, refresh, sent, notify, t],
   );
 
   const close = () => setPending(null);
@@ -308,6 +338,32 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
     dialogs = <CloneDialog remote={pending.remote} onDone={refresh} onClose={close} />;
   } else if (pending?.kind === "migrate") {
     dialogs = <MigrateDialog remotes={pending.remotes} onDone={refresh} onClose={close} />;
+  } else if (pending?.kind === "elsewhere") {
+    const { server } = pending.remote;
+    dialogs = (
+      <ElsewhereDialog
+        remote={pending.remote}
+        servers={servers.filter((s) => s.through === server.through && s.id !== server.id)}
+        onDone={refresh}
+        onClose={close}
+      />
+    );
+  } else if (pending?.kind === "plugin") {
+    const { offer, server, vm } = pending;
+    dialogs = (
+      <ConfirmDialog
+        title={`${offer.name}: ${vm?.name ?? shownName(server)}`}
+        message={offer.confirm}
+        confirmLabel={offer.name}
+        onConfirm={() => {
+          close();
+          void runPlugin(offer, server, vm);
+        }}
+        onCancel={close}
+      />
+    );
+  } else if (pending?.kind === "backup") {
+    dialogs = <BackupDialog remotes={pending.remotes} onClose={close} />;
   } else if (pending?.kind === "download") {
     dialogs = (
       <DownloadDialog
@@ -325,9 +381,7 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
         sources={sources}
         servers={servers.filter(
           (s) =>
-            s.connected &&
-            !isPluginId(s.id) &&
-            !sources.some((c) => "remote" in c && c.remote.server.id === s.id),
+            takesCopies(s) && !sources.some((c) => "remote" in c && c.remote.server.id === s.id),
         )}
         initial={server}
         onDone={refresh}

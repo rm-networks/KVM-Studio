@@ -1,11 +1,12 @@
 import * as ContextMenu from "@radix-ui/react-context-menu";
-import type { ReactNode } from "react";
+import { type ReactNode, useContext } from "react";
 
 import type { VmSummary } from "../../api/client";
 import { MenuEntries } from "../../components/MenuEntries";
 import { useCdroms } from "../vm/useCdroms";
 import { useUsb } from "../vm/useUsb";
 import { useVmMenu } from "../vm/vmMenu";
+import { InGroup } from "./selectionContext";
 
 interface Props {
   vm: VmSummary;
@@ -21,9 +22,12 @@ function VmMenuContent({ vm }: { vm: VmSummary }) {
 
 /** Right click on a VM of the library: the VM menu of the menu bar, for this VM. */
 export function VmContextMenu({ vm, children }: Props) {
+  const inGroup = useContext(InGroup);
   return (
     <ContextMenu.Root>
-      <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
+      <ContextMenu.Trigger asChild disabled={inGroup}>
+        {children}
+      </ContextMenu.Trigger>
       <ContextMenu.Portal>
         <ContextMenu.Content className="menu">
           <VmMenuContent vm={vm} />

@@ -23,6 +23,7 @@ const info = {
     live_backup: true,
     remote_disk_copy: true,
     follow_disks: true,
+    ssh_terminal: true,
   },
   version: "0.1.0.dev0",
   mode: "desktop",

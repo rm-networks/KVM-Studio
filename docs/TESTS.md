@@ -1,4 +1,4 @@
-# Tests of 1.3.2
+# Tests of 1.3.3
 
 What was tested, how, and what was not. Two kinds of tests are told apart:
 
@@ -14,12 +14,33 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | This computer | Fedora 45, QEMU 11.1.3, libvirt 12.6 |
 | Proxmox VE | 9.3.1, one node, and a cluster of two nodes in VMs |
 | ESXi | 9.0.0, one host |
+| Proxmox Datacenter Manager | 1.2.2, with one Proxmox VE server added twice |
+| vCenter | none: vcsim 0.56.2, a simulator |
 | Windows 10 | with Npcap 1.90, and as a guest, of ESXi too |
 | Windows 11 | 25H2, as a computer with KVM Studio |
 | Ubuntu 26.04.1 | server, libvirt 12.0, QEMU 10.2, as a computer with KVM Studio |
 | Windows Server 2025 | the machine of the CI |
 | Guests | Debian 13.7, Debian 13 with Plasma, Fedora Server 44, Ubuntu Server 26.04.1, Windows 11 24H2 and Windows Server 2025 (evaluation) |
 | Two computers with KVM Studio | Debian 13, system libvirt with AppArmor, as VMs of the Proxmox VE server |
+
+## Real tests of 1.3.3
+
+The VM of the copies is a Debian 13 of 3 GB with its guest agent.
+
+| Test | Result |
+| --- | --- |
+| Running VM with snapshots: Proxmox VE 9.3.1 to itself, to this computer, and back | starts at its new place, its files identical, its snapshots there |
+| Running VM of ESXi 9.0.0 with two snapshots to Proxmox VE | 8 minutes on a slow disk; files identical (SHA-1), both snapshots there, nothing left on the ESXi server |
+| VM of ESXi, off, with two snapshots, to this computer | 4 minutes; starts, files identical, both snapshots there |
+| Running VM of Proxmox VE to ESXi, whose SSH was off | 151 seconds; starts, SSH off again afterwards. Its snapshots stay, as said beforehand |
+| Backups of Proxmox VE: made, listed, restored as a new VM and over the VM they come from, deleted | all done. Restored over another VM: refused by the server |
+| Backup job created, run at once, turned off and on, deleted | done; only the number of backups asked for is kept |
+| Two VMs selected and backed up from the page, then Stop All | one overall progress, one for each; both stopped on the server, no VM left locked |
+| Disk of a VM moved from an LVM storage to a folder of Proxmox VE | done, qcow2 at its new place. With snapshots: refused by the server, and said so |
+| Volumes, users and permissions of ESXi | listed, a user and a role made and removed |
+| Shell of ESXi | commands answer, it follows the size of the window, SSH is off again once closed |
+| Proxmox Datacenter Manager 1.2.2: certificate shown, wrong password refused, servers, VMs, load, tasks, options, snapshots, power, console, shell | all work through it |
+| vCenter, with the simulator: sign-in, hosts, VMs, power, settings, snapshots, networks, datastores, files, new VM, move to another host, session ended by the server | all work with vcsim |
 
 ## Real tests of 1.3.2
 
@@ -249,6 +270,11 @@ hardware. No graphics card was given to a VM.
 
 ## Not tested for real
 
+- In 1.3.3: a real vCenter. The simulator has neither consoles nor copies of VMs, so these were
+  never run there. The move of a VM between two servers of a Proxmox Datacenter Manager stops
+  before its end here, because both are the same Proxmox VE server. The restart of a server through
+  that manager. Copies of a running VM with a Windows guest or UEFI, and with much larger disks. The
+  example plugin with its new actions, only against the test driver of libvirt.
 - In 1.3.2: a routed or bridged network of Windows on a real network card with a whole VM, only in a
   Windows that is a VM itself. The installation of UsbDk from KVM Studio: only its download and its
   signature. A shared folder in a Windows guest of a Windows computer: the Windows engine was run on
@@ -305,6 +331,12 @@ hardware. No graphics card was given to a VM.
 | Page of a server | better | no graph over time |
 | Proxmox VE administration | better | groups, realms and tokens; making containers |
 | Live migration between nodes | new | inside one cluster |
+| Running VMs and snapshots moved between this computer, Proxmox VE and ESXi | new | a short stop at the end; no snapshots to ESXi; Linux only |
+| Several VMs at once, one progress for all operations | new | |
+| Backups, jobs and disk moves of Proxmox VE | new | containers are listed only |
+| vCenter | partial | never tried with a real one |
+| Proxmox Datacenter Manager | partial | what it does not hand on; a move between two of its servers was not seen to its end |
+| Actions of plugins on servers | new | |
 | ESXi administration | better | what its licence refuses |
 | Copies between all systems | better | the VM must be off |
 | Progress, speed, cancel, digests, room, cleanup | new | |

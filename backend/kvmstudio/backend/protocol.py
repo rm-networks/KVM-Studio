@@ -242,6 +242,9 @@ class StorageFacet(Protocol):
     def create_sized(self, path: Path, size: int) -> None:
         """An empty qcow2 image of this many bytes."""
 
+    def written_parts(self, path: Path, fmt: str) -> list[tuple[int, int]]:
+        """Where (start, length) this image itself holds something, its parents left out."""
+
     def serve(
         self, path: Path, fmt: str, *, snapshot: str = "", write: bool = False
     ) -> AbstractContextManager[Path]:

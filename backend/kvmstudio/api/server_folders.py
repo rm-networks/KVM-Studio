@@ -28,11 +28,14 @@ def _known(request: Request) -> set[str]:
     state = request.app.state
     kinds = (
         state.pve_servers,
+        state.pdm_servers,
         state.esxi_servers,
         state.peers,
         *state.plugins.server_types().values(),
     )
-    return {server.id for kind in kinds for server in kind.all()}
+    found = {server.id for kind in kinds for server in kind.all()}
+    # The servers of a manager, while it is connected.
+    return found | {f"{manager}.{name}" for manager, name in state.pdm_servers.remotes()}
 
 
 @router.put("")

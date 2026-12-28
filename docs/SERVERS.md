@@ -1,7 +1,9 @@
 # Servers and other computers
 
 File > Connect to Server adds three kinds of machines to the library, next to
-this computer. Each has its own connector and shows only what it can do.
+this computer. Each has its own connector and shows only what it can do. A
+[vCenter](#vcenter) and a [Proxmox Datacenter Manager](#proxmox-datacenter-manager) bring
+the servers they manage.
 
 | | Proxmox VE | ESXi | Another KVM Studio |
 | --- | --- | --- | --- |
@@ -16,8 +18,11 @@ this computer. Each has its own connector and shows only what it can do.
 | Networks | bridges, bonds, VLAN | port groups, isolated switches | list only |
 | Files | send (disc and disk images, container templates), download by address, delete | send any file, delete | its ISO libraries |
 | Tasks and log | tasks, system journal | tasks, events | no |
-| Shell | yes | no | no |
-| Pools, users, permissions | yes | no | no |
+| Shell | yes | yes, from Linux | no |
+| Storages and what they hold | yes | yes | no |
+| Pools, users, permissions | yes | users and permissions | no |
+| Backups, backup jobs | yes | no | no |
+| Move a running VM from or to it | yes, from Linux, as `root@pam` | yes, from Linux | no |
 | Files of a running VM | yes, with the guest agent | yes, with its guest tools | no |
 | Text to and from a running VM | copy and paste in the console | VM > Copy Text | copy and paste in the console |
 | Installing the guest tools | a CD sent to the server | the CD of the server for Windows, a command for Linux | from that computer |
@@ -129,17 +134,49 @@ server does not answer, its last known VMs stay in the library, greyed out.
   Node takes a VM to another one. A running VM keeps running; its local disks are copied,
   to the storage you choose. The server is asked first what prevents it, such as a CD or a
   device of the node.
+- **Backups** tab: the backups of each storage, restored as a new VM or in place of the one they
+  come from, and the backup jobs of the datacenter. Those of containers are listed only.
+- **Moving a disk.** In the settings of a VM, a disk goes to another storage, with the VM on or
+  off. The server refuses it for a VM that has snapshots.
+- **Sending an image.** The API of Proxmox VE first keeps what it receives on the system disk of the
+  server. Signed in as `root@pam` with its password, KVM Studio sends the file over SSH to its
+  storage instead. Otherwise it refuses a file that has no room on that disk.
 
 ## ESXi
 
 - A host under the free licence refuses every change made through its API. KVM
   Studio can then only show it. This is a limit of the product, not of the
   account.
-- VMs are copied over HTTPS with the checksum of each disk. They have to be off. A copy
+- VMs that are off are copied over HTTPS with the checksum of each disk. A copy
   cut by the network goes on from where it was, except the disk on its way to ESXi, which
   starts again.
 - The network the host itself is managed through is never offered for a change.
-- vCenter is not supported: connect to each host.
+- **Shell**, and a VM moved with its snapshots or while it runs, go through SSH. When it is off on the
+  host, KVM Studio turns it on for that time, then off again. The key of the host is compared with
+  the one it tells over HTTPS.
+- **Access.** Local users, and roles given to them. Neither root nor the account you are signed in with
+  can be changed from there.
+
+## vCenter
+
+File > Connect to Server, ESXi or vCenter. The user is written whole, for instance
+`administrator@vsphere.local`. Each host is chosen at the top of the tab of the server, and has the
+pages of an ESXi server. Manage > Move to Another Node takes a VM to another host, running or not.
+
+This was written against the documented API and tried with a simulator, not with a real vCenter. The
+consoles and the copies of VMs, which the simulator does not have, were never run. Only standard
+networks are shown, users stay in its own page, there is no shell, and a running VM does not arrive
+through vCenter: connect to the host for that.
+
+## Proxmox Datacenter Manager
+
+Its Proxmox VE servers appear in the library as servers of their own, with what the manager hands on:
+VMs, power, console, options, snapshots, tasks, load and shell. The rest takes a connection to the
+server itself: disks and network cards of a VM, new VMs, images, networks, access, backups, and
+copies from and to this computer. Its Proxmox Backup Server are not shown.
+
+Move to Another Server hands a VM from one of its servers to another. The manager has to be allowed
+to do it by both.
 
 ## Another KVM Studio
 

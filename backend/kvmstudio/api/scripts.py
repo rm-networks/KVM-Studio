@@ -14,8 +14,9 @@ from pydantic import BaseModel, Field, SecretStr
 from ..context import Context
 from ..errors import ApiException
 from ..esxi import vms as esxi_vms
-from ..esxi.client import EsxiClient, EsxiServers
+from ..esxi.client import EsxiClient
 from ..esxi.guest import ToolsGuest
+from ..esxi.servers import EsxiServers
 from ..pve import vms as pve_vms
 from ..pve.client import PveClient
 from ..pve.guest_files import RemoteFiles
@@ -159,7 +160,9 @@ def _guest(ctx: Context, request: Request, body: ScriptRun) -> tuple[str, GuestF
     there = esxi_vms.find(server, _number(target.vm))
     if not body.user:
         raise ApiException(422, "guest.login_needed", there.name)
-    return there.name, ToolsGuest(server, there, body.user, body.password.get_secret_value())
+    return there.name, ToolsGuest(
+        server.on(there.node), there, body.user, body.password.get_secret_value()
+    )
 
 
 @router.post("/{script_id}/run", status_code=202)

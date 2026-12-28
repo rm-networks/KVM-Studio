@@ -15,6 +15,7 @@ import { socketUrl } from "../console/socketUrl";
 import { LockMark } from "../library/LockMark";
 import { TagList } from "./Tags";
 import { shownName } from "./address";
+import { PluginButtons } from "../plugins/PluginButtons";
 import { copiesFrom, type RemoteVm, remoteTab, usePve } from "./pveContext";
 import { remoteAllows } from "./pveMenu";
 import "../vm/VmTab.css";
@@ -159,6 +160,7 @@ export function PveVmTab({ remote }: { remote: RemoteVm | null }) {
           {t("pve.download")}
         </button>
       )}
+      <PluginButtons server={server} vm={vm} className="vm-summary-action" />
       <h2 className="vm-summary-heading">{t("summary.devices")}</h2>
       <table className="vm-summary-devices">
         <tbody>
