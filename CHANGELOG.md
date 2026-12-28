@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.3 (2026-12-28)
+## 1.3.3 (2026-12-29)
 
 Running VMs and their snapshots move between Proxmox VE, ESXi and this computer, several VMs are
 handled at once, and vCenter and Proxmox Datacenter Manager join the servers.

@@ -38,8 +38,9 @@ export function MoveDisk({ volume, storages, busy, onMove }: Props) {
           onChange={(e) => setFormat(e.target.value as typeof format)}
         >
           <option value="">{t("pve.formatAuto")}</option>
-          <option value="qcow2">qcow2</option>
-          <option value="raw">raw</option>
+          {["qcow2", "raw"].map((name) => (
+            <option key={name}>{name}</option>
+          ))}
         </select>
       </div>
       <button
