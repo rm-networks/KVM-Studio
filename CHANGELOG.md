@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.2
+## 1.3.2 (2026-12-28)
 
 The Windows version gets most of what only Linux had: routed networks, VLANs, address
 reservations, shared folders, suspension and copies from Proxmox VE.

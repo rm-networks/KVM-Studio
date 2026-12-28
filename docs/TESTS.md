@@ -1,4 +1,4 @@
-# Tests of 1.3.1
+# Tests of 1.3.2
 
 What was tested, how, and what was not. Two kinds of tests are told apart:
 
@@ -20,6 +20,19 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Windows Server 2025 | the machine of the CI |
 | Guests | Debian 13.7, Debian 13 with Plasma, Fedora Server 44, Ubuntu Server 26.04.1, Windows 11 24H2 and Windows Server 2025 (evaluation) |
 | Two computers with KVM Studio | Debian 13, system libvirt with AppArmor, as VMs of the Proxmox VE server |
+
+## Real tests of 1.3.2
+
+| Test | Result |
+| --- | --- |
+| Copy of a disk from Proxmox VE 9.3.1 to Windows 11 | the key of the server is shown, a wrong password is refused, 400 MiB arrive identical, a copy that is cut goes on where it was, nothing is left on the server |
+| Folder shared with a Debian 13 VM by the Windows engine, on this computer | read and written, folders, accents, renames, a file of 30 MB identical both ways, back by itself after a restart of the VM |
+| The same with a Windows 10 VM and spice-webdavd 2.4 | drive Z: comes by itself once installed; programs, dates, accents, renames and a file of 80 MB identical both ways |
+| Page of another computer in a browser, over HTTPS, with an account that can only look | the CPU, memory, disk and network of that computer are shown |
+| Click beside the About window, in that browser and in the window on Windows 10 | it stays; Escape closes it |
+| Update of the published 1.3.0 installed from its file, in a new Fedora 44 without the repository | the repository is added, its signature checked, 1.3.1 installed |
+| Npcap installed from Add Bridged, on a Windows 10 without it | downloaded, its publisher shown by Windows, its own installer goes to its end; the window then lists the card by itself and the bridged network is made |
+| Routed network on that Windows 10 with Npcap 1.90, a VM played by a script | the VM and another computer reach each other both ways, through one router and without NAT |
 
 ## Real tests of 1.3.1
 
@@ -230,12 +243,17 @@ hardware. No graphics card was given to a VM.
 | --- | --- |
 | A script run in a Linux VM of a Windows computer, a file sent to it and fetched back | they never worked on Windows: fixed. Now part of the automatic tests, with a real VM |
 | Easy Install of Windows Server 2025 on Ubuntu 26.04, with a desktop and without | both install themselves, and their guest agent answers |
-| The same on Windows Server 2025 | both install themselves. Not each time: in some runs the guest agent did not come within the hour, the reason is being looked for |
+| The same on Windows Server 2025 | both install themselves, but with a desktop not each time: 3 times of 6 in the last runs the VM stopped in the second half of its installation, one CPU busy, with either graphics card. These computers are VMs themselves, where [Windows Server 2025 can freeze](WINDOWS-GUESTS.md#when-this-computer-is-itself-a-virtual-machine); it was not tried on a real one |
 | Snapshot with the memory of that Windows Server, on Windows | taken and gone back to, the file written before is there |
 | A script cut in that Windows Server | the message says that it was cut, with what it had written |
 
 ## Not tested for real
 
+- In 1.3.2: a routed or bridged network of Windows on a real network card with a whole VM, only in a
+  Windows that is a VM itself. The installation of UsbDk from KVM Studio: only its download and its
+  signature. A shared folder in a Windows guest of a Windows computer: the Windows engine was run on
+  Linux for it, and on Windows the automatic tests share one with a small Linux. The update from an RPM
+  installed without the repository was run by its administrator part, not with a click in the window.
 - In 1.3.1: USB on Windows with other devices than a disk, and that disk was one made by QEMU,
   because these Windows computers are VMs. Snapshots with the memory of a guest with a
   hypervisor of its own on an AMD CPU. The Flatpak started from Discover: the choice Discover makes was
