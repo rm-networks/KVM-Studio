@@ -112,7 +112,7 @@
   },
   "folders": {
     "intro": "La machine virtuelle lit et écrit dans ce dossier de l'ordinateur, sans passer par le réseau, tant que {{app}} est ouvert.",
-    "mount": "Dans la machine virtuelle (Linux), installez le paquet spice-webdavd, puis ouvrez cette adresse dans le gestionnaire de fichiers :",
+    "mount": "Dans la machine virtuelle (Linux), installez le paquet spice-webdavd, redémarrez, puis ouvrez cette adresse dans le gestionnaire de fichiers (webdav:// au lieu de dav:// dans Dolphin) :",
     "mountCommand": "dav://localhost:9843/{{name}}",
     "windows": "Sous Windows, installez spice-webdavd, depuis spice-space.org : les dossiers partagés apparaissent comme un lecteur réseau. Windows n'en copie que les fichiers de moins de 50 Mo, tant que ceci n'a pas été saisi dans une invite de commandes ouverte en administrateur et la machine virtuelle redémarrée :",
     "windowsCommand": "reg add HKLM\\SYSTEM\\CurrentControlSet\\Services\\WebClient\\Parameters /v FileSizeLimitInBytes /t REG_DWORD /d 0xffffffff /f"

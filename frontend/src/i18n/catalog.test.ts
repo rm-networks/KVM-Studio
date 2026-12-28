@@ -111,7 +111,9 @@ describe("translations", () => {
     expect([...theirs.keys()]).toEqual([...ours.keys()]);
     for (const [key, text] of ours) {
       expect(variables(theirs.get(key) ?? ""), key).toEqual(variables(text));
-      expect(text + theirs.get(key), key).not.toMatch(new RegExp(`${APP_NAME}|libvirt|Linux`));
+      // These speak of the guest, which may well be a Linux.
+      const said = key === "folders.mount" ? "" : text + theirs.get(key);
+      expect(said, key).not.toMatch(new RegExp(`${APP_NAME}|libvirt|Linux`));
       expect(english.get(key), key).not.toBe(text);
     }
   });

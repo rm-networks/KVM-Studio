@@ -189,6 +189,11 @@ On Windows, snapshots with the memory and USB devices. The pointer of the consol
 keeps the mouse, servers put in order by hand, locking of the VMs and a Storage tab for Proxmox VE.
 Compatibility matrix, migration guide, benchmarks, and release notes taken from the changelog.
 
+## 1.3.2: done
+
+The Windows version nearer to the Linux one: routed networks, VLANs, DHCP reservations, shared
+folders (F-65), VMs suspended on close, copies from Proxmox VE, and drivers installed from KVM Studio.
+
 ## Next
 
 A signed installer for Windows. Without a certificate, SmartScreen warns.

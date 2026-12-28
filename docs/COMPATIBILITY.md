@@ -67,7 +67,8 @@ Rule of thumb for the memory: 2 GB for the computer, plus that of the VMs that r
 | Copy and paste | with the guest tools | Plasma and X11 desktops with `spice-vdagent`. Not GNOME on Wayland |
 | Screen that follows the window | no | yes, with the tools |
 | Files in and out, scripts, clean shutdown | with the guest agent | with `qemu-guest-agent` |
-| Folder shared with the computer (Linux only) | with WinFsp | kernel 5.4 or later |
+| Folder shared with a computer on Linux | with WinFsp | kernel 5.4 or later |
+| Folder shared with a computer on Windows | with spice-webdavd | with `spice-webdavd` |
 | TPM 2.0, Secure Boot | yes | yes |
 
 ## Functions of each version
@@ -76,17 +77,19 @@ Rule of thumb for the memory: 2 GB for the computer, plus that of the VMs that r
 | --- | --- | --- | --- |
 | NAT and host-only networks | yes | yes | yes |
 | Bridged network, wired | yes | with Npcap | yes |
-| Routed networks, VLANs, DHCP reservations | yes | no | yes |
+| VLANs, DHCP reservations | yes | yes | yes |
+| Routed networks | yes | with Npcap | yes |
 | Port forwarding | yes | yes | no |
 | Snapshots, VM off | yes, [except UEFI on Debian, Ubuntu and Arch](LIMITATIONS.md#virtual-machines) | yes | as on Linux |
 | Snapshots with the memory, automatic snapshots | the same | yes | the same, only while it is open |
 | USB devices of the computer | yes | with [UsbDk](WINDOWS.md#usb-devices) | yes |
-| PCI devices, shared folders | yes | no | yes |
+| Shared folders | yes | yes | yes |
+| PCI devices | yes | no | yes |
 | Virtual machines inside a VM | yes | [a setting of the VM](WINDOWS.md#virtual-machines-inside-a-vm) | yes |
-| VMs suspended when KVM Studio closes | yes | no | yes |
+| VMs suspended when KVM Studio closes | yes | yes | yes |
 | TPM and Secure Boot | yes | yes | yes |
 | Backups, on a schedule too | yes | yes | only while it is open |
-| Proxmox VE and ESXi | yes | yes, without copies from Proxmox VE | yes |
+| Proxmox VE and ESXi | yes | yes | yes |
 
 ## Servers
 

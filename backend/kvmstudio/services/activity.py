@@ -85,6 +85,7 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
         (_CHANGES, r"^/api/sharing/accounts/(?P<name>[^/]+)", "sharing.account"),
         ("DELETE", r"^/api/sharing/sessions/[^/]+", "sharing.close"),
         ("POST", r"^/api/isos/access/fix|^/api/setup/libvirt-group", "privileged"),
+        ("POST", r"^/api/setup/drivers/(?P<detail>[^/]+)", "driver"),
         ("POST", r"^/api/uninstall(?:/package)?", "uninstall"),
         ("POST", r"^/api/updates/install", "update"),
         ("POST", r"^/api/scripts/[^/]+/run", "script"),

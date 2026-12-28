@@ -20,7 +20,7 @@ New:
 - On Linux, the update window has its Update button for a package installed without the repository too:
   KVM Studio adds the repository, then updates.
 - The page of another KVM Studio opened in a browser shows the use of that computer to the
-  accounts that see all its VMs.
+  accounts of the sharing.
 
 Better:
 

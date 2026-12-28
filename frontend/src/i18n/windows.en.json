@@ -112,7 +112,7 @@
   },
   "folders": {
     "intro": "The virtual machine reads and writes in this folder of the computer, without going through the network, while {{app}} is open.",
-    "mount": "In the virtual machine (Linux), install the spice-webdavd package, then open this address in the file manager:",
+    "mount": "In the virtual machine (Linux), install the spice-webdavd package, restart, then open this address in the file manager (webdav:// instead of dav:// in Dolphin):",
     "mountCommand": "dav://localhost:9843/{{name}}",
     "windows": "On Windows, install spice-webdavd, from spice-space.org: the shared folders show up as a network drive. Windows only copies files under 50 MB from there, until this is typed in a command prompt opened as administrator and the virtual machine restarted:",
     "windowsCommand": "reg add HKLM\\SYSTEM\\CurrentControlSet\\Services\\WebClient\\Parameters /v FileSizeLimitInBytes /t REG_DWORD /d 0xffffffff /f"

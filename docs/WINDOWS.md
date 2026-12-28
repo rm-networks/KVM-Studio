@@ -109,7 +109,7 @@ files go through a channel of the VM, without any network, and are served by KVM
 folder is there while KVM Studio is open.
 
 In a Linux guest, install the `spice-webdavd` package and restart the VM. The address
-`dav://localhost:9843/` opens the folders in the file manager. In a terminal, with `davfs2`:
+`dav://localhost:9843/` opens the folders in the file manager (`webdav://` in Dolphin). In a terminal, with `davfs2`:
 
 ```bash
 sudo mount -t davfs http://localhost:9843/ /mnt

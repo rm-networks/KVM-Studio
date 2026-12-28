@@ -71,7 +71,7 @@ deleted, the editor names the VMs that use it.
 
 ## A VM on the local network (bridged)
 
-On Windows, install [Npcap](WINDOWS.md#bridged-networks) first. In the Virtual Network Editor, Add Bridged asks for a wired card. A VM
+On Windows, the same window installs [Npcap](WINDOWS.md#bridged-networks) first. In the Virtual Network Editor, Add Bridged asks for a wired card. A VM
 plugged into this network gets its address from your router and is reached like
 any other computer. The settings of the card do not change.
 
@@ -153,9 +153,9 @@ what it needs. See [SERVERS.md](SERVERS.md#files-and-text-of-a-vm).
 
 ## A folder shared with a VM
 
-On Linux, with the VM off: VM settings > Add > Shared folder. Choose a folder of yours
-and the name it has in the VM. In a Linux guest, the settings show the command that
-opens it:
+With the VM off: VM settings > Add > Shared folder. Choose a folder of yours and the name it
+has in the VM. The settings then show what to do in the guest. When KVM Studio runs on Windows,
+see [WINDOWS.md](WINDOWS.md#shared-folders). On Linux, a Linux guest opens it with:
 
 ```bash
 sudo mount -t virtiofs docs /mnt
@@ -187,7 +187,7 @@ the VM starts and comes back when it stops.
 With the VM running: VM > Removable Devices, then the device. It leaves this computer and
 appears in the VM. The same entry gives it back, and so does stopping the VM. A device this
 computer uses, such as a mounted disk or the network card of its connection, is refused with the
-reason. On Windows, the menu first leads to [UsbDk](WINDOWS.md#usb-devices), the driver it takes.
+reason. On Windows, the menu first installs [UsbDk](WINDOWS.md#usb-devices), the driver it takes.
 
 ## Snapshots and backups
 

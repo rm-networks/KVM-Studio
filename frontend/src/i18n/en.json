@@ -2463,6 +2463,7 @@
         "delete": "Backup deleted"
       },
       "update": "Update",
+      "driver": "Installation of a driver",
       "script": "Script run",
       "script_edit": "Library of scripts changed",
       "plugin": "Action of a plugin",

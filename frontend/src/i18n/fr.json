@@ -2463,6 +2463,7 @@
         "delete": "Sauvegarde supprimée"
       },
       "update": "Mise à jour",
+      "driver": "Installation d'un pilote",
       "script": "Script exécuté",
       "script_edit": "Bibliothèque de scripts modifiée",
       "plugin": "Action d'un plugin",
