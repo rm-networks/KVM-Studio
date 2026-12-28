@@ -61,7 +61,8 @@ class Guest:
                 return
 
     def receive(self) -> None:
-        with self.channel.makefile("rb") as frames:
+        # On Windows, a channel closed at the end of a test is an error here.
+        with contextlib.suppress(OSError), self.channel.makefile("rb") as frames:
             while head := frames.read(HEAD.size):
                 number, size = HEAD.unpack(head)
                 data = frames.read(size)
@@ -190,16 +191,35 @@ def test_nothing_changes_in_a_folder_only_read(guest: Guest, shared: Path) -> No
     assert (shared / "work" / "note.txt").read_text() == "work"
 
 
+def link(path: Path, target: Path) -> None:
+    try:
+        path.symlink_to(target, target_is_directory=target.is_dir())
+    except OSError:
+        if sys.platform != "win32":
+            raise
+        pytest.skip("making a link takes an administrator here")
+
+
+def joint(path: Path, folder: Path) -> None:
+    """The link to a folder that anyone can make on Windows."""
+    if sys.platform == "win32":
+        import _winapi
+
+        _winapi.CreateJunction(str(folder), str(path))
+    else:
+        path.symlink_to(folder)
+
+
 @pytest.mark.parametrize(
     "url",
     ["/Work/../secret/note.txt", "/Work/%2e%2e/secret/note.txt", "/Work/..%2fsecret%2fnote.txt",
      "/Work//../secret/note.txt", "/secret/note.txt", "/Work/%00", "//etc/passwd",
-     "/Work/way/note.txt", "/Work/direct", "/Work/%ff"],
+     "/Work/way/note.txt", "/Work/direct", "/Work/joint/note.txt", "/Work/joint", "/Work/%ff"],
 )  # fmt: skip
 def test_nothing_outside_is_reached(guest: Guest, shared: Path, url: str) -> None:
-    if sys.platform != "win32":  # making a link there takes an administrator
-        (shared / "work" / "way").symlink_to(shared / "secret")
-        (shared / "work" / "direct").symlink_to(shared / "secret" / "note.txt")
+    link(shared / "work" / "way", shared / "secret")
+    link(shared / "work" / "direct", shared / "secret" / "note.txt")
+    joint(shared / "work" / "joint", shared / "secret")
     for method in ("GET", "PROPFIND", "PUT", "DELETE", "LOCK", "MOVE", "COPY"):
         body = LOCK if method == "LOCK" else b"changed" if method == "PUT" else None
         status = guest.ask(method, url, body, Destination="/Work/taken", Depth="1")[0]
@@ -210,11 +230,11 @@ def test_nothing_outside_is_reached(guest: Guest, shared: Path, url: str) -> Non
     assert names(guest.ask("PROPFIND", "/Work/", Depth="1")) == ["/Work/", "/Work/note.txt"]
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="links take an administrator there")
 def test_a_copied_folder_leaves_what_is_outside(guest: Guest, shared: Path) -> None:
     (shared / "work" / "a").mkdir()
-    (shared / "work" / "a" / "way").symlink_to(shared / "secret")
-    (shared / "work" / "a" / "own").symlink_to("../note.txt")
+    link(shared / "work" / "a" / "way", shared / "secret")
+    joint(shared / "work" / "a" / "joint", shared / "secret")
+    link(shared / "work" / "a" / "own", Path("..", "note.txt"))
     assert guest.ask("COPY", "/Work/a", Destination="/Work/b")[0] == 201
     assert os.listdir(shared / "work" / "b") == ["own"]
     assert guest.ask("GET", "/Work/b/own")[2] == b"work"

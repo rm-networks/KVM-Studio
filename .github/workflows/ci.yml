@@ -357,7 +357,7 @@ jobs:
           $python = "$env:RUNNER_TEMP\venv\Scripts\python.exe"
           python -m pip --python $python install --quiet pytest httpx
           python -m pip --python $python install --quiet --no-deps --require-hashes -r packaging/windows/requirements.txt
-          $env:PYTHONPATH = "backend"
+          $env:PYTHONPATH = "$PWD\backend"
           $env:KVMSTUDIO_QEMU = "$PWD\build\windows\qemu"
           $env:PATH = "$env:KVMSTUDIO_QEMU;$env:PATH"
           # A short folder: the path of a local socket holds 107 bytes.

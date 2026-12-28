@@ -389,4 +389,5 @@ def test_the_routed_network(lab: Lab, monkeypatch: pytest.MonkeyPatch) -> None:
             said = cable.receive()
         if said[12:14] == router.ARP and said[20:22] == b"\0\2":
             break
-    assert said[22:28] == router.gateway_mac(found.uuid)
+    log = next(lab.folder.glob("*.router.log")).read_text()
+    assert said[22:28] == router.gateway_mac(found.uuid), log
