@@ -731,6 +731,7 @@
       "too_many": "La bibliothèque contient déjà {{detail}} scripts.",
       "too_large": "Ce fichier est trop gros pour un script : 256 Ko au plus.",
       "bad_arguments": "Ces arguments ne peuvent pas être transmis : un guillemet n'est pas fermé, ou un argument pour Windows en contient un (ou un signe pour cent, pour un fichier de commandes).",
+      "interrupted": "Le script s'est arrêté avant la fin : la machine virtuelle a redémarré, ou quelque chose l'a arrêté.",
       "other_system": "Cette machine virtuelle ne peut pas exécuter ce type de script : utilisez un script shell pour Linux, PowerShell ou un fichier de commandes pour Windows.",
       "too_long": "Le script a été arrêté : il tournait encore à la fin de son temps ({{detail}})."
     },

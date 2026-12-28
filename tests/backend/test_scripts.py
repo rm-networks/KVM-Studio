@@ -18,9 +18,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from kvmstudio.app import create_app
+from kvmstudio.backend.errors import Conflict
 from kvmstudio.config import Config
 from kvmstudio.errors import ApiException
-from kvmstudio.services import scripts
+from kvmstudio.services import patience, scripts
 from kvmstudio.services.scripts import Script, ScriptContent, Scripts, run_script, split_arguments
 from kvmstudio.services.tasks import Cancelled, Task
 
@@ -120,6 +121,44 @@ def test_a_script_that_lasts_too_long_is_stopped(monkeypatch: pytest.MonkeyPatch
     with pytest.raises(ApiException) as exc:
         run_script(Here(), script, [], Task("1", "script"))
     assert exc.value.code == "script.too_long"
+
+
+class Busy(Here):
+    """Its agent answers late now and then, once the script runs."""
+
+    def __init__(self, misses: int) -> None:
+        super().__init__()
+        self.misses, self.asked = misses, 0
+
+    def run(self, command: Sequence[str]) -> tuple[int, str]:
+        if "base64" in command[2]:
+            self.asked += 1
+            if self.asked <= self.misses:
+                raise Conflict("guest.no_agent", "timed out")
+        return super().run(command)
+
+
+def test_a_busy_guest_does_not_end_its_script(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(patience, "RETRY_S", 0.01)
+    found = run_script(Busy(3), _script("sleep 0.2; echo done"), [], Task("1", "script"))
+    assert (found["exit_code"], found["output"]) == (0, "done\n")
+
+
+def test_a_guest_that_never_comes_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(patience, "PATIENCE_S", 0)
+    with pytest.raises(Conflict) as exc:
+        run_script(Busy(1000), _script("echo hidden"), [], Task("1", "script"))
+    assert exc.value.code == "guest.no_agent"
+
+
+def test_a_script_cut_by_a_restart_is_told() -> None:
+    task = Task("1", "script")
+    # After a restart its number belongs to nobody: this one is above the highest.
+    body = 'echo begun; p="${0%/*}/pid"; r=$(cat "$p"); echo 4194305 > "$p"; kill -9 $r $$'
+    with pytest.raises(ApiException) as exc:
+        run_script(Here(), _script(body), [], task)
+    assert exc.value.code == "script.interrupted"
+    assert task.result["output"] == "begun\n"
 
 
 def test_a_command_file_gets_its_arguments_as_typed() -> None:

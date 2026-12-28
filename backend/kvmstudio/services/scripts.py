@@ -21,10 +21,12 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
+from ..backend.errors import BackendError
 from ..config import config_dir
 from ..errors import ApiException
 from ..private_files import write_private
 from .guest_files import GuestFiles, powershell, powershell_text
+from .patience import Patience
 from .tasks import Cancelled, Task
 
 Language = Literal["sh", "bash", "python", "powershell", "cmd"]
@@ -140,8 +142,12 @@ _START = (
     'setsid /bin/sh -c "$@" > /dev/null 2>&1 < /dev/null & '
     'else /bin/sh -c "$@" > /dev/null 2>&1 < /dev/null & fi'
 )
+# "gone": it ended without a word, killed or with a restart of the guest. Whether it is still
+# there is looked at first: it writes its code before it ends.
 _READ = (
-    'cat "$1/code" 2> /dev/null || echo -; '
+    'p=$(cat "$1/pid" 2> /dev/null); s=-; '
+    '{ [ -d "$1" ] && { [ -z "$p" ] || kill -0 "$p" 2> /dev/null; }; } || s=gone; '
+    'cat "$1/code" 2> /dev/null || echo $s; '
     '[ -f "$1/out" ] && tail -c "+$2" "$1/out" | head -c "$3" | base64'
 )
 _STOP = (
@@ -236,8 +242,11 @@ class _Windows:
 
     def read(self, at: int) -> tuple[int | None, bytes]:
         said = self._do(
-            'if (Test-Path -LiteralPath "$d\\code") { [IO.File]::ReadAllText("$d\\code").Trim() }'
+            f"$p = {self._pid}; "
+            "$s = if ($p -and -not (Get-Process -Id $p -ErrorAction SilentlyContinue)) { 'gone' }"
             " else { '-' }; "
+            'if (Test-Path -LiteralPath "$d\\code") { [IO.File]::ReadAllText("$d\\code").Trim() }'
+            " else { $s }; "
             'if (Test-Path -LiteralPath "$d\\out") { '
             "$f = [IO.File]::Open(\"$d\\out\", 'Open', 'Read', 'ReadWrite,Delete'); "
             f"try {{ $null = $f.Seek({at}, 'Begin'); $b = New-Object byte[] {_PIECE}; "
@@ -271,6 +280,8 @@ def _answer(said: str) -> tuple[int | None, bytes]:
     except (binascii.Error, ValueError) as exc:
         raise ApiException(409, "guest.agent_refused", "unreadable output") from exc
     code = code.strip()
+    if code == "gone" and not piece:
+        raise ApiException(409, "script.interrupted", "ended without an exit code")
     return (int(code) if re.fullmatch(r"-?\d+", code) else None), piece
 
 
@@ -310,8 +321,15 @@ def run_script(
         run.start(script, arguments)
         end = time.monotonic() + script.timeout
         pause = _FASTEST
+        patience = Patience(task)
         while True:
-            code, piece = run.read(seen)
+            try:
+                code, piece = run.read(seen)
+            except BackendError as exc:
+                # A very busy guest answers late: its script goes on meanwhile.
+                patience.wait(exc)
+                continue
+            patience.went_on()
             seen += len(piece)
             kept = (kept + piece)[-MAX_OUTPUT:]
             task.result = result(None)
@@ -335,5 +353,5 @@ def _put_away(run: _Unix | _Windows, *, stop: bool) -> None:
     for step in ([run.stop] if stop else []) + [run.clean]:
         try:
             step()
-        except (ApiException, Cancelled):
+        except (BackendError, Cancelled):
             continue

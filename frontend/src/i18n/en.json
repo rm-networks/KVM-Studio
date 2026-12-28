@@ -731,6 +731,7 @@
       "too_many": "The library holds {{detail}} scripts already.",
       "too_large": "This file is too large for a script: 256 KB at most.",
       "bad_arguments": "These arguments cannot be passed: a quote is not closed, or an argument for Windows holds a quote (or a percent sign, for a command file).",
+      "interrupted": "The script ended before it was over: the virtual machine restarted, or something stopped it.",
       "other_system": "This virtual machine cannot run this kind of script: use a shell script for Linux, PowerShell or a command file for Windows.",
       "too_long": "The script was stopped: it was still running at the end of its time ({{detail}})."
     },

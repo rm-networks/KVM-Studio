@@ -7,6 +7,9 @@ Fixed:
 - On Windows, scripts and files never reached the VMs of the computer, nor came back from them: they
   failed with "ask() got multiple values for argument 'path'". Those of the servers were not
   concerned.
+- A script run in a very busy VM was declared failed, and stopped, as soon as the guest agent
+  answered late once. KVM Studio now insists for two minutes while the script goes on, and says so
+  when a restart of the VM cut it.
 
 ## 1.3.1 (2026-12-28)
 
