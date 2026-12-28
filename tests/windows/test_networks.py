@@ -118,6 +118,7 @@ def test_what_this_backend_cannot_do_is_said(lab: Lab, monkeypatch: pytest.Monke
     assert lab.nets.all() == []
 
 
+@needs_ours
 @pytest.mark.parametrize("kind", ["nat", "routed"])
 def test_a_small_subnet_has_room_or_is_refused(
     lab: Lab, monkeypatch: pytest.MonkeyPatch, kind: Literal["nat", "routed"]
