@@ -63,6 +63,8 @@ log = logging.getLogger(__name__)
 # What the table of slirp holds (slirp-dhcp.patch).
 DHCP_LEASES = 256
 MAX_FORWARDS = 256
+# The host, the DNS server, slirp itself and a VM.
+SMALLEST = 29
 MAX_DESCRIPTION = 200
 
 HostSubnets = Callable[[], Iterable[tuple[str, ipaddress.IPv4Network]]]
@@ -152,6 +154,8 @@ def fitted(spec: NetworkSpec) -> NetworkSpec:
     )
     check_spec(spec)
     spec = replace(spec, vlans=vlans)
+    if spec.subnet is not None and spec.subnet.prefixlen > SMALLEST:
+        raise Invalid("net.too_small", f"{spec.subnet} has no room for the DNS address")
     if spec.dhcp is None or spec.subnet is None:
         return spec
     start = ipaddress.IPv4Address(spec.dhcp.start)

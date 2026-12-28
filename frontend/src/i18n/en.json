@@ -303,6 +303,7 @@
       "dhcp_needs_adapter": "libvirt's DHCP needs the host virtual adapter.",
       "bad_dhcp": "Invalid DHCP range: it must fit in the subnet without the host address.",
       "bad_subnet": "Invalid subnet.",
+      "too_small": "This subnet is too small. Use a prefix of /29 or a shorter one.",
       "overlap": "This subnet overlaps an existing network or the local network.",
       "no_free_subnet": "No free 192.168.x.0/24 subnet.",
       "no_free_number": "Every kvmnet number is taken.",

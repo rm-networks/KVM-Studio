@@ -303,6 +303,7 @@
       "dhcp_needs_adapter": "Le DHCP de libvirt a besoin de la carte virtuelle de l'hôte.",
       "bad_dhcp": "Plage DHCP invalide : elle doit tenir dans le sous-réseau sans inclure l'adresse de l'hôte.",
       "bad_subnet": "Sous-réseau invalide.",
+      "too_small": "Ce sous-réseau est trop petit. Utilisez un préfixe /29 ou plus court.",
       "overlap": "Ce sous-réseau chevauche un réseau existant ou le réseau local.",
       "no_free_subnet": "Aucun sous-réseau 192.168.x.0/24 libre.",
       "no_free_number": "Tous les numéros kvmnet sont pris.",

@@ -141,9 +141,9 @@ sudo pacman -U ./kvm-studio-*.pkg.tar.zst
 Other distributions: a Flatpak drives the libvirt of the computer, with fewer functions than
 the packages above ([docs/INSTALL.md](docs/INSTALL.md#flatpak)).
 
-Windows: run `kvm-studio-<version>-x64-setup.exe`. A few features do not exist
-there (shared folders, PCI devices, VLANs):
-[docs/WINDOWS.md](docs/WINDOWS.md) lists them.
+Windows: run `kvm-studio-<version>-x64-setup.exe`. Nearly everything works as on
+Linux, except giving a PCI device to a VM, which QEMU cannot do on Windows:
+[docs/WINDOWS.md](docs/WINDOWS.md) has the details.
 
 Details, removal and building from the sources: [docs/INSTALL.md](docs/INSTALL.md).
 

@@ -10,7 +10,7 @@ import socket
 from collections.abc import Iterator
 from dataclasses import asdict, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from uuid import uuid4
 
 import pytest
@@ -116,6 +116,23 @@ def test_what_this_backend_cannot_do_is_said(lab: Lab, monkeypatch: pytest.Monke
             "lab", 2, NetworkSpec("nat", tiny, True, DhcpRange("192.168.50.2", "192.168.50.2"))
         )
     assert lab.nets.all() == []
+
+
+@pytest.mark.parametrize("kind", ["nat", "routed"])
+def test_a_small_subnet_has_room_or_is_refused(
+    lab: Lab, monkeypatch: pytest.MonkeyPatch, kind: Literal["nat", "routed"]
+) -> None:
+    monkeypatch.setattr(wire, "available", lambda: None)
+    small = ipaddress.IPv4Network("192.168.50.0/29")
+    lab.nets.create("lab", 2, NetworkSpec(kind, small, True, None))
+    [found] = lab.nets.all()
+    assert found.dhcp is None
+    lab.nets.plug(A)
+    with pytest.raises(Invalid) as refused:
+        lab.nets.create(
+            "tiny", 3, NetworkSpec(kind, ipaddress.IPv4Network("192.168.60.0/30"), True, None)
+        )
+    assert refused.value.code == "net.too_small"
 
 
 def test_names_numbers_and_subnets_are_unique(lab: Lab) -> None:
