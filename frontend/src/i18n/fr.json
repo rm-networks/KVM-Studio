@@ -701,7 +701,9 @@
       "failed": "Un disque de la machine virtuelle n'a pas pu être copié."
     },
     "copy": {
-      "not_found": "Cette copie est terminée ou déjà en cours."
+      "not_found": "Cette copie est terminée ou déjà en cours.",
+      "disk": "Un disque n'a pas pu être lu ou écrit pendant la copie.",
+      "not_here": "Déplacer une VM allumée, ou ses instantanés, ne marche que sur Linux."
     },
     "easy": {
       "unknown_media": "Cette image ne peut pas être installée automatiquement. L'installation facile accepte Windows 11, Windows 10 et Windows Server en 64 bits, Ubuntu Server 22.04 ou plus récent, Debian 12 ou plus récent (netinst) et Fedora Server 42 ou plus récent.",
@@ -2042,7 +2044,10 @@
     "warningsTitle": "{{name}} a été copiée, sauf :",
     "warning": {
       "tpm_not_copied": "Le TPM est neuf : un disque BitLocker demandera sa clé de récupération.",
-      "firmware_not_copied": "Les réglages UEFI sont neufs : si le système ne démarre pas, choisissez son disque dans le menu du micrologiciel."
+      "firmware_not_copied": "Les réglages UEFI sont neufs : si le système ne démarre pas, choisissez son disque dans le menu du micrologiciel.",
+      "snapshots_left": "Les instantanés des autres branches sont restés sur l'original.",
+      "snapshot_memory_left": "Les instantanés sont arrivés sans la mémoire qu'ils contenaient : y revenir démarre la VM.",
+      "not_started": "Tout est arrivé, mais la VM n'a pas pu démarrer."
     },
     "addressExample": "pve.example.com",
     "suspend": "Suspendre sur disque",
@@ -2287,7 +2292,10 @@
     "inUse": "Occupé",
     "noVolumes": "Rien sur ce stockage.",
     "thinHint": "Ici, un disque n'occupe que ce qui y est écrit : sa taille est ce qu'il peut occuper au plus.",
-    "otherCpus": "Autres modèles"
+    "otherCpus": "Autres modèles",
+    "followSnapshots": "Emporter ses instantanés",
+    "followLive": "La VM reste allumée pendant la copie. Elle est ensuite éteinte proprement, ses dernières modifications sont envoyées, puis elle démarre là-bas. L'original reste ici, éteint.",
+    "followNot": "Éteignez d'abord la VM : elle ne peut pas y être déplacée allumée."
   },
   "guestText": {
     "title": "Copier du texte : {{name}}",
@@ -2383,7 +2391,10 @@
       "receiving": "Réception",
       "installing": "Installation",
       "creating": "Création de la machine virtuelle",
-      "copying": "Copie des disques"
+      "copying": "Copie des disques",
+      "snapshot": "Prise de l'instantané",
+      "stopping": "Attente de l'arrêt de la VM",
+      "starting": "Démarrage de la VM"
     },
     "failedOnly": "Échecs seulement",
     "when": "Date",
@@ -3145,5 +3156,23 @@
     "installing": "Installation de {{name}}",
     "installed": "{{name}} est installé",
     "failed": "{{name}} n'a pas été installé"
+  },
+  "group": {
+    "count_one": "{{count}} machine virtuelle",
+    "count_other": "{{count}} machines virtuelles",
+    "some": "{{action}} ({{count}})",
+    "migrate": "Copier ou migrer vers un serveur…",
+    "delete": "Supprimer…",
+    "clear": "Annuler la sélection",
+    "poweroffConfirm": "Forcer l'arrêt de {{names}} ? Ce qui n'est pas enregistré est perdu.",
+    "deleteTitle": "Supprimer plusieurs machines virtuelles",
+    "deleteIntro": "Ces machines virtuelles et leurs disques sont supprimés définitivement, l'une après l'autre.",
+    "deleteButton_one": "Supprimer {{count}} machine",
+    "deleteButton_other": "Supprimer {{count}} machines",
+    "where": "Sur",
+    "erased": "Effacé",
+    "stillOn": "Laissée : éteignez-la d'abord.",
+    "unread": "Ses fichiers ne peuvent pas être listés.",
+    "itsDisks": "La machine, ses disques et ses instantanés"
   }
 }

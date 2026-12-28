@@ -5437,6 +5437,16 @@ export interface components {
     };
     /** DownloadRequest */
     DownloadRequest: {
+      /**
+       * Live
+       * @default false
+       */
+      live: boolean;
+      /**
+       * Snapshots
+       * @default false
+       */
+      snapshots: boolean;
       /** Name */
       name: string;
       /**
@@ -5679,6 +5689,8 @@ export interface components {
       live_backup: boolean;
       /** Remote Disk Copy */
       remote_disk_copy: boolean;
+      /** Follow Disks */
+      follow_disks: boolean;
     };
     /** FetchFile */
     FetchFile: {
@@ -8678,7 +8690,10 @@ export interface components {
         | "receiving"
         | "creating"
         | "copying"
-        | "installing";
+        | "installing"
+        | "snapshot"
+        | "stopping"
+        | "starting";
       /** Done Bytes */
       done_bytes?: number | null;
       /** Total Bytes */
@@ -8712,6 +8727,16 @@ export interface components {
     };
     /** TransferRequest */
     TransferRequest: {
+      /**
+       * Live
+       * @default false
+       */
+      live: boolean;
+      /**
+       * Snapshots
+       * @default false
+       */
+      snapshots: boolean;
       /** Server */
       server: string;
       /** Node */
@@ -8940,6 +8965,16 @@ export interface components {
     };
     /** UploadRequest */
     UploadRequest: {
+      /**
+       * Live
+       * @default false
+       */
+      live: boolean;
+      /**
+       * Snapshots
+       * @default false
+       */
+      snapshots: boolean;
       /** Uuid */
       uuid: string;
       /** Node */

@@ -6,12 +6,13 @@ import json
 import os
 import subprocess
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any
 
 from ..errors import BackendError, Failed
 from ..types import Appliance, ForeignDisk, ServedDisk
-from . import appliance, foreign, qemu_img
+from . import appliance, foreign, qemu_img, qemu_nbd
 from .causes import known_cause
 
 # A disk read over the network: how long QEMU waits for its connection to come back.
@@ -81,6 +82,17 @@ class Storage:
             qemu_img.convert(src, src_fmt, dest, fmt)
         except (qemu_img.QemuImgError, subprocess.SubprocessError, OSError) as exc:
             raise _failure(exc) from exc
+
+    def create_sized(self, path: Path, size: int) -> None:
+        try:
+            qemu_img.create_sized(path, size)
+        except (qemu_img.QemuImgError, OSError) as exc:
+            raise _failure(exc) from exc
+
+    def serve(
+        self, path: Path, fmt: str, *, snapshot: str = "", write: bool = False
+    ) -> AbstractContextManager[Path]:
+        return qemu_nbd.served(path, fmt, snapshot=snapshot, write=write)
 
     def copy_with_progress(
         self, src: Path, src_fmt: str, dest: Path, fmt: str, on_progress: Callable[[float], None]

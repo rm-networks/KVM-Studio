@@ -194,7 +194,7 @@ class CreateRequest(BaseModel):
     notes: str = Field(default="", max_length=8192)
 
 
-class DownloadRequest(BaseModel):
+class DownloadRequest(copies.How):
     name: VmName
     folder: str = ""
     network: str | None = None
@@ -202,7 +202,7 @@ class DownloadRequest(BaseModel):
     accepted_key: str | None = None
 
 
-class UploadRequest(BaseModel):
+class UploadRequest(copies.How):
     uuid: str
     node: str
     storage: str
@@ -212,7 +212,7 @@ class UploadRequest(BaseModel):
     accepted_key: str | None = None
 
 
-class TransferRequest(BaseModel):
+class TransferRequest(copies.How):
     # The server it goes to, one we are connected to.
     server: str
     node: str
@@ -471,7 +471,7 @@ def download(
     ctx: Context, request: Request, server_id: str, vmid: int, body: DownloadRequest
 ) -> TaskInfo:
     """Copy a VM of the server to this computer: follow /tasks/{id}."""
-    source = copies.from_server(ctx, request, server_id, vmid, body.accepted_key)
+    source = copies.from_server(ctx, request, server_id, vmid, body.accepted_key, body)
 
     def build(cut: Leftovers | None) -> copies.Job:
         return to_computer(
@@ -492,7 +492,7 @@ def transfer_vm(
     ctx: Context, request: Request, server_id: str, vmid: int, body: TransferRequest
 ) -> TaskInfo:
     """Copy a VM of the server to another server: follow /tasks/{id}."""
-    source = copies.from_server(ctx, request, server_id, vmid, body.accepted_key)
+    source = copies.from_server(ctx, request, server_id, vmid, body.accepted_key, body)
     there = body.model_dump(include={"node", "storage", "bridge", "name", "accepted_key"})
     return copies.start(
         request,
@@ -506,7 +506,7 @@ def transfer_vm(
 @router.post("/servers/{server_id}/upload", status_code=202)
 def upload(ctx: Context, request: Request, server_id: str, body: UploadRequest) -> TaskInfo:
     """Copy a VM of this computer to the server: follow /tasks/{id}."""
-    source = from_computer(ctx.backend, body.uuid)
+    source = from_computer(ctx.backend, body.uuid, live=body.live, snapshots=body.snapshots)
     there = body.model_dump(include={"node", "storage", "bridge", "name", "accepted_key"})
     return copies.start(
         request,

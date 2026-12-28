@@ -5,7 +5,7 @@ import { type MenuEntry, item, sep, sub } from "../../components/menuModel";
 import { openLink } from "../../platform/links";
 import { serverDoes } from "../plugins/pluginStore";
 import { powerActions, powerAllowed } from "../vm/power";
-import { copiesFrom, type PveActions, type RemoteVm, webAddress } from "./pveContext";
+import { copiesFrom, followed, type PveActions, type RemoteVm, webAddress } from "./pveContext";
 
 /** A container has no pause, and stops as a whole. */
 const CONTAINER_POWER = ["start", "shutdown", "reboot", "poweroff"] as const;
@@ -112,14 +112,30 @@ export function remoteMenu(remote: RemoteVm, pve: PveActions, t: TFunction): Men
     item(t("menu.guestTools"), undefined, vm.template ? undefined : () => pve.guestTools(remote)),
     sep,
     ...(copiesFrom(server)
-      ? [item(t("pve.download"), undefined, off ? () => pve.download(remote) : undefined)]
+      ? [
+          item(
+            t("pve.download"),
+            undefined,
+            off || (vm.state === "running" && followed(server))
+              ? () => pve.download(remote)
+              : undefined,
+          ),
+        ]
       : []),
     ...(copiesFrom(server) && pve.servers.some((s) => s.connected && s.id !== server.id)
-      ? [item(t("pve.transfer"), undefined, off ? () => pve.copyTo({ remote }) : undefined)]
+      ? [
+          item(
+            t("pve.transfer"),
+            undefined,
+            off || (vm.state === "running" && followed(server))
+              ? () => pve.copyTo([{ remote }])
+              : undefined,
+          ),
+        ]
       : []),
     sub(t("menu.manage"), [
       ...(esxi ? [] : [item(t("menu.clone"), undefined, () => pve.clone(remote))]),
-      ...(vm.movable ? [item(t("pve.migrate"), undefined, () => pve.migrate(remote))] : []),
+      ...(vm.movable ? [item(t("pve.migrate"), undefined, () => pve.migrate([remote]))] : []),
       ...(vm.template || esxi
         ? []
         : [item(t("menu.toTemplate"), undefined, off ? () => pve.toTemplate(remote) : undefined)]),

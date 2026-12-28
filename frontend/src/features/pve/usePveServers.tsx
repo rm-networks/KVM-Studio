@@ -49,21 +49,14 @@ type Pending =
   | { kind: "power"; remote: RemoteVm; action: "poweroff" | "reset" }
   | {
       kind:
-        | "settings"
-        | "snapshots"
-        | "text"
-        | "tools"
-        | "clone"
-        | "migrate"
-        | "unlock"
-        | "template"
-        | "delete";
+        "settings" | "snapshots" | "text" | "tools" | "clone" | "unlock" | "template" | "delete";
       remote: RemoteVm;
     }
+  | { kind: "migrate"; remotes: RemoteVm[] }
   | { kind: "files"; remote: RemoteVm; paths?: string[] }
   | { kind: "send"; server: PveServer; paths: string[] }
   | { kind: "download"; remote: RemoteVm; folder?: string }
-  | { kind: "copy"; source: CopySource; server?: PveServer }
+  | { kind: "copy"; sources: CopySource[]; server?: PveServer }
   | null;
 
 interface Options {
@@ -192,7 +185,7 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
             },
             sent,
             clone: (remote) => setPending({ kind: "clone", remote }),
-            migrate: (remote) => setPending({ kind: "migrate", remote }),
+            migrate: (remotes) => setPending({ kind: "migrate", remotes }),
             lock: (remote, locked) =>
               locked
                 ? run(t("pve.lock"), api.pveLock(remote.server.id, remote.vm.vmid, true))
@@ -200,7 +193,7 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
             toTemplate: (remote) => setPending({ kind: "template", remote }),
             remove: (remote) => setPending({ kind: "delete", remote }),
             download: (remote, folder) => setPending({ kind: "download", remote, folder }),
-            copyTo: (source, server) => setPending({ kind: "copy", source, server }),
+            copyTo: (sources, server) => setPending({ kind: "copy", sources, server }),
             refresh,
           }
         : null,
@@ -314,7 +307,7 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
   } else if (pending?.kind === "clone") {
     dialogs = <CloneDialog remote={pending.remote} onDone={refresh} onClose={close} />;
   } else if (pending?.kind === "migrate") {
-    dialogs = <MigrateDialog remote={pending.remote} onDone={refresh} onClose={close} />;
+    dialogs = <MigrateDialog remotes={pending.remotes} onDone={refresh} onClose={close} />;
   } else if (pending?.kind === "download") {
     dialogs = (
       <DownloadDialog
@@ -326,15 +319,15 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
       />
     );
   } else if (pending?.kind === "copy") {
-    const { source, server } = pending;
+    const { sources, server } = pending;
     dialogs = (
       <UploadDialog
-        source={source}
+        sources={sources}
         servers={servers.filter(
           (s) =>
             s.connected &&
             !isPluginId(s.id) &&
-            !("remote" in source && source.remote.server.id === s.id),
+            !sources.some((c) => "remote" in c && c.remote.server.id === s.id),
         )}
         initial={server}
         onDone={refresh}

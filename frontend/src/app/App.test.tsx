@@ -22,6 +22,7 @@ const info = {
     dhcp_reservations: true,
     live_backup: true,
     remote_disk_copy: true,
+    follow_disks: true,
   },
   version: "0.1.0.dev0",
   mode: "desktop",

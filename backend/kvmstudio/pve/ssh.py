@@ -35,6 +35,7 @@ from pathlib import Path
 
 from ..backend.types import ServedDisk
 from ..errors import ApiException
+from ..services import nbd
 
 SSH_TIMEOUT = 15
 RETRY_S = 1.0
@@ -50,10 +51,13 @@ SENDS = sys.platform != "win32"
 # Who the server lets read a disk it serves with a key.
 _KEY_NAME = "kvmstudio"
 
-# Activates the volume (an LVM volume of a stopped VM may not be), prints its path.
+# Activates the volume (an LVM volume of a stopped VM may not be), prints its path,
+# then the one of its snapshot: the same when both are in one file.
 _VOLUME_PATH = (
-    "my $c = PVE::Storage::config(); PVE::Storage::activate_volumes($c, [$ARGV[0]]); "
-    "print scalar PVE::Storage::path($c, $ARGV[0]);"
+    "my $c = PVE::Storage::config(); my ($v, $s) = @ARGV; "
+    "PVE::Storage::activate_volumes($c, [$v], $s || undef); "
+    "print scalar PVE::Storage::path($c, $v), qq(\\n), "
+    "scalar PVE::Storage::path($c, $v, $s || undef), qq(\\n);"
 )
 # Prints where a file is, there already or not.
 _FILE_PATH = (
@@ -144,22 +148,40 @@ def key_fingerprint(key: str) -> str:
     return "SHA256:" + base64.b64encode(hashlib.sha256(blob).digest()).decode().rstrip("=")
 
 
-def _remote_script(folder: str, volume: str, fmt: str, *, keyed: bool = False) -> str:
+def _remote_script(
+    folder: str,
+    volume: str,
+    fmt: str,
+    *,
+    keyed: bool = False,
+    snapshot: str = "",
+    write: bool = False,
+    then: str = "echo ready; cat > /dev/null",
+) -> str:
     """Exports the volume until our end of the connection closes.
 
     keyed: only to who holds the key that is the first line of the input.
+    snapshot: the disk as it was then. Read only, the VM may be using it.
     """
     d, v, f = shlex.quote(folder), shlex.quote(volume), shlex.quote(fmt)
     take = f"read -r k; printf '{_KEY_NAME}:%s\\n' \"$k\" > {d}/keys.psk; " if keyed else ""
+    mode = "--discard=unmap --detect-zeroes=unmap" if write else "--read-only"
+    share = "" if write else ",force-share=on"
     only = f"--object tls-creds-psk,id=key,endpoint=server,dir={d} --tls-creds key "
     return (
         f"umask 077; mkdir {d} || exit 1; "
         f"trap '[ -f {d}/pid ] && kill \"$(cat {d}/pid)\"; rm -rf {d}' EXIT; "
         f"{take}"
-        f"p=$(perl -MPVE::Storage -e {shlex.quote(_VOLUME_PATH)} {v}) || exit 1; "
-        f"qemu-nbd {only if keyed else ''}--read-only --persistent --fork --pid-file={d}/pid "
-        f'--socket={d}/nbd -f {f} "$p" || exit 1; '
-        "echo ready; cat > /dev/null"
+        f"p=$(perl -MPVE::Storage -e {shlex.quote(_VOLUME_PATH)} {v} {shlex.quote(snapshot)}) "
+        "|| exit 1; b=${p%%\n*}; p=${p#*\n}; l=; "
+        + (
+            f'[ "$b" = "$p" ] && l={shlex.quote(f"--load-snapshot=snapshot.name={snapshot}")}; '
+            if snapshot
+            else ""
+        )
+        + f"qemu-nbd {only if keyed else ''}{mode} --persistent --fork --pid-file={d}/pid "
+        f'--socket={d}/nbd ${{l:+"$l"}} --image-opts '
+        f'"driver={f},file.filename=$p{share}" || exit 1; {then}'
     )
 
 
@@ -252,9 +274,18 @@ def _served(work: Path) -> tuple[ServedDisk, str]:
 
 @contextmanager
 def remote_volume(
-    address: str, key: str, password: str, volume: str, fmt: str
+    address: str,
+    key: str,
+    password: str,
+    volume: str,
+    fmt: str,
+    *,
+    snapshot: str = "",
+    write: bool = False,
 ) -> Iterator[ServedDisk]:
     """volume, served on this computer (NBD) for as long as the block runs.
+
+    snapshot: as it was then.
 
     When the connection breaks it is made again behind the same place, where
     the one who reads (qemu) comes back by itself.
@@ -267,7 +298,9 @@ def remote_volume(
                 served.socket.unlink(missing_ok=True)
             here = served.socket or f"127.0.0.1:{served.port}"
             remote = f"/run/kvmstudio-{secrets.token_hex(8)}"
-            script = _remote_script(remote, volume, fmt, keyed=bool(secret))
+            script = _remote_script(
+                remote, volume, fmt, keyed=bool(secret), snapshot=snapshot, write=write
+            )
             made = start(["-L", f"{here}:{remote}/nbd"], script)
             if secret and made.stdin is not None:
                 with contextlib.suppress(OSError):  # what ssh says of it comes next
@@ -293,6 +326,31 @@ def remote_volume(
         finally:
             over.set()
             keeper.join()
+            _end(proc)
+
+
+def disk_digests(
+    address: str, key: str, password: str, volume: str, fmt: str, snapshot: str = ""
+) -> Iterator[tuple[int, str]]:
+    """The digest of each block of a disk, worked out by the server (services.nbd)."""
+    folder = f"/run/kvmstudio-{secrets.token_hex(8)}"
+    program = shlex.quote(Path(nbd.__file__).read_text(encoding="utf-8"))
+    script = _remote_script(
+        folder, volume, fmt, snapshot=snapshot,
+        then=f"nice -n 10 python3 -c {program} {folder}/nbd",
+    )  # fmt: skip
+    with _login(address, key, password) as (_work, start):
+        proc = start([], script)
+        try:
+            for line in proc.stdout or ():
+                number, _, found = line.decode("ascii", "replace").strip().partition(" ")
+                if number == "end":
+                    return
+                if number.isdigit():
+                    yield int(number), found
+            _check_end(proc, address)
+            raise ApiException(502, "pve.ssh_failed", f"{volume}: its content was not read")
+        finally:
             _end(proc)
 
 

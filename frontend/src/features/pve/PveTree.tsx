@@ -6,6 +6,8 @@ import { isPluginId, type PveServer, type VmSummary } from "../../api/client";
 import type { MenuEntry } from "../../components/menuModel";
 import { carriesFiles, takesFiles } from "../../platform/hostFiles";
 import { DRAG_TYPE, REMOTE_TYPE, SERVER_TYPE } from "../library/drag";
+import { GroupMenu } from "../library/GroupMenu";
+import { useSelection } from "../library/selectionContext";
 import { StateDot } from "../library/StateDot";
 import { onRowKey } from "../library/treeKeys";
 import { RowMenu } from "../library/RowMenu";
@@ -37,6 +39,7 @@ export function PveTree({ localVms, active, query, runningOnly, only, depth, men
   const { t } = useTranslation();
   const pve = usePve();
   const resources = useResourcesLine();
+  const selection = useSelection();
   const [dropOn, setDropOn] = useState<string | null>(null);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const shown = pve?.servers.filter((server) => only.has(server.id)) ?? [];
@@ -69,8 +72,8 @@ export function PveTree({ localVms, active, query, runningOnly, only, depth, men
       setDropOn(null);
       const remote = findRemote(pve, e.dataTransfer.getData(REMOTE_TYPE));
       const local = localVms?.find((vm) => vm.uuid === e.dataTransfer.getData(DRAG_TYPE));
-      if (remote && remote.server.id !== server.id) pve.copyTo({ remote }, server);
-      else if (local) pve.copyTo({ local }, server);
+      if (remote && remote.server.id !== server.id) pve.copyTo([{ remote }], server);
+      else if (local) pve.copyTo([{ local }], server);
     },
   });
   const wanted = query.trim().toLowerCase();
@@ -150,50 +153,52 @@ export function PveTree({ localVms, active, query, runningOnly, only, depth, men
                   const show = () => pve.openTab(remote);
                   return (
                     <li key={vm.vmid} role="none">
-                      <RowMenu entries={remoteMenu(remote, pve, t)}>
-                        <div
-                          className={[
-                            "tree-row",
-                            id === active && "selected",
-                            dropOn === id && "drop-target",
-                          ]
-                            .filter(Boolean)
-                            .join(" ")}
-                          {...(vm.state === "running" && !vm.container
-                            ? takesFiles(
-                                (paths) => pve.files(remote, paths ?? []),
-                                (over) => setDropOn(over ? id : null),
-                              )
-                            : {})}
-                          role="treeitem"
-                          aria-level={depth + 2}
-                          aria-selected={id === active}
-                          tabIndex={0}
-                          draggable={copiesFrom(server) && !vm.container}
-                          onDragStart={(e) => {
-                            e.dataTransfer.setData(REMOTE_TYPE, id);
-                            e.dataTransfer.effectAllowed = "copy";
-                          }}
-                          style={{ paddingLeft: 38 + depth * 16 }}
-                          title={`${vm.name}, ${vm.container ? t("pve.container") : "VM"} ${vm.vmid}, ${vm.node} (${t(vm.template ? "template.label" : `state.${vm.state}`)})${resources(vm)}`}
-                          onClick={show}
-                          onKeyDown={(e) => onRowKey(e, show)}
-                        >
-                          <span className="tree-icon tree-vm-icon">
-                            {vm.template ? (
-                              <Template />
-                            ) : (
-                              <>
-                                {vm.container ? <Box /> : <Monitor />}
-                                <StateDot state={vm.state} />
-                              </>
-                            )}
-                          </span>
-                          <LockMark lock={vm.lock} />
-                          <span className="tree-label">{vm.name}</span>
-                          <TagDots tags={vm.tags} />
-                        </div>
-                      </RowMenu>
+                      <GroupMenu id={id}>
+                        <RowMenu entries={remoteMenu(remote, pve, t)}>
+                          <div
+                            className={[
+                              "tree-row",
+                              (id === active || selection.has(id)) && "selected",
+                              dropOn === id && "drop-target",
+                            ]
+                              .filter(Boolean)
+                              .join(" ")}
+                            {...(vm.state === "running" && !vm.container
+                              ? takesFiles(
+                                  (paths) => pve.files(remote, paths ?? []),
+                                  (over) => setDropOn(over ? id : null),
+                                )
+                              : {})}
+                            role="treeitem"
+                            aria-level={depth + 2}
+                            aria-selected={id === active || selection.has(id)}
+                            tabIndex={0}
+                            draggable={copiesFrom(server) && !vm.container}
+                            onDragStart={(e) => {
+                              e.dataTransfer.setData(REMOTE_TYPE, id);
+                              e.dataTransfer.effectAllowed = "copy";
+                            }}
+                            style={{ paddingLeft: 38 + depth * 16 }}
+                            title={`${vm.name}, ${vm.container ? t("pve.container") : "VM"} ${vm.vmid}, ${vm.node} (${t(vm.template ? "template.label" : `state.${vm.state}`)})${resources(vm)}`}
+                            onClick={(e) => !selection.click(e, id) && show()}
+                            onKeyDown={(e) => onRowKey(e, show)}
+                          >
+                            <span className="tree-icon tree-vm-icon">
+                              {vm.template ? (
+                                <Template />
+                              ) : (
+                                <>
+                                  {vm.container ? <Box /> : <Monitor />}
+                                  <StateDot state={vm.state} />
+                                </>
+                              )}
+                            </span>
+                            <LockMark lock={vm.lock} />
+                            <span className="tree-label">{vm.name}</span>
+                            <TagDots tags={vm.tags} />
+                          </div>
+                        </RowMenu>
+                      </GroupMenu>
                     </li>
                   );
                 })}

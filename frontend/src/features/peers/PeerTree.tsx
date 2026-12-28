@@ -5,6 +5,8 @@ import { ChevronDown, ChevronRight, Template, Monitor, Computer } from "../../ic
 import { peerScope, type PeerInfo, type VmSummary } from "../../api/client";
 import type { MenuEntry } from "../../components/menuModel";
 import { DRAG_TYPE, PEER_TYPE, SERVER_TYPE } from "../library/drag";
+import { GroupMenu } from "../library/GroupMenu";
+import { useSelection } from "../library/selectionContext";
 import { LockMark } from "../library/LockMark";
 import { RowMenu } from "../library/RowMenu";
 import { StateDot } from "../library/StateDot";
@@ -44,6 +46,7 @@ export function PeerTree({
 }: Props) {
   const { t } = useTranslation();
   const resources = useResourcesLine();
+  const selection = useSelection();
   const peers = usePeersContext();
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [dropOn, setDropOn] = useState<string | null>(null);
@@ -139,40 +142,42 @@ export function PeerTree({
               <ul role="group">
                 {vms.map((vm) => {
                   const show = () => onOpen(vm.uuid, vm.name);
-                  const here = vm.uuid === active;
+                  const here = vm.uuid === active || selection.has(vm.uuid);
                   return (
                     <li key={vm.uuid} role="none">
-                      <VmContextMenu vm={vm}>
-                        <div
-                          className={here ? "tree-row selected" : "tree-row"}
-                          role="treeitem"
-                          aria-level={depth + 2}
-                          aria-selected={here}
-                          tabIndex={0}
-                          draggable={vm.state === "shutoff" && !vm.template}
-                          onDragStart={(e) => {
-                            e.dataTransfer.setData(PEER_TYPE, vm.uuid);
-                            e.dataTransfer.effectAllowed = "copy";
-                          }}
-                          style={{ paddingLeft: 38 + depth * 16 }}
-                          title={`${vm.name}, ${shownName(peer)} (${t(vm.template ? "template.label" : `state.${vm.state}`)})${resources(vm)}`}
-                          onClick={show}
-                          onKeyDown={(e) => onRowKey(e, show)}
-                        >
-                          <span className="tree-icon tree-vm-icon">
-                            {vm.template ? (
-                              <Template />
-                            ) : (
-                              <>
-                                <Monitor />
-                                <StateDot state={vm.state} />
-                              </>
-                            )}
-                          </span>
-                          <LockMark lock={vm.lock} />
-                          <span className="tree-label">{vm.name}</span>
-                        </div>
-                      </VmContextMenu>
+                      <GroupMenu id={vm.uuid}>
+                        <VmContextMenu vm={vm}>
+                          <div
+                            className={here ? "tree-row selected" : "tree-row"}
+                            role="treeitem"
+                            aria-level={depth + 2}
+                            aria-selected={here}
+                            tabIndex={0}
+                            draggable={vm.state === "shutoff" && !vm.template}
+                            onDragStart={(e) => {
+                              e.dataTransfer.setData(PEER_TYPE, vm.uuid);
+                              e.dataTransfer.effectAllowed = "copy";
+                            }}
+                            style={{ paddingLeft: 38 + depth * 16 }}
+                            title={`${vm.name}, ${shownName(peer)} (${t(vm.template ? "template.label" : `state.${vm.state}`)})${resources(vm)}`}
+                            onClick={(e) => !selection.click(e, vm.uuid) && show()}
+                            onKeyDown={(e) => onRowKey(e, show)}
+                          >
+                            <span className="tree-icon tree-vm-icon">
+                              {vm.template ? (
+                                <Template />
+                              ) : (
+                                <>
+                                  <Monitor />
+                                  <StateDot state={vm.state} />
+                                </>
+                              )}
+                            </span>
+                            <LockMark lock={vm.lock} />
+                            <span className="tree-label">{vm.name}</span>
+                          </div>
+                        </VmContextMenu>
+                      </GroupMenu>
                     </li>
                   );
                 })}

@@ -29,18 +29,38 @@ router = APIRouter(prefix="/copies", tags=["copies"])
 Job = Callable[[Task], dict[str, Any]]
 
 
+class How(BaseModel):
+    """live: a VM that runs goes on until the last changes, then starts there."""
+
+    live: bool = False
+    snapshots: bool = False
+
+
 def is_esxi(server_id: str) -> bool:
     return server_id.startswith(EsxiServers.ID_PREFIX)
 
 
 def from_server(
-    ctx: Context, request: Request, server_id: str, vmid: int, accepted_key: str | None
+    ctx: Context,
+    request: Request,
+    server_id: str,
+    vmid: int,
+    accepted_key: str | None,
+    how: How,
 ) -> copies.Source:
     if is_esxi(server_id):
         esxi: EsxiServers = request.app.state.esxi_servers
         return esxi_transfer.source(esxi.client(server_id), ctx.backend, vmid)
     pve: Servers = request.app.state.pve_servers
-    return pve_transfer.source(pve, pve.server(server_id), ctx.backend, vmid, accepted_key)
+    return pve_transfer.source(
+        pve,
+        pve.server(server_id),
+        ctx.backend,
+        vmid,
+        accepted_key,
+        live=how.live,
+        snapshots=how.snapshots,
+    )
 
 
 def into_server(

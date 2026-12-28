@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { isPeerId, type CdromDevice, type UsbDevice, type VmSummary } from "../../api/client";
 import { type MenuEntry, item, sep, sub } from "../../components/menuModel";
+import { features } from "../../platform/features";
 import { useDriver } from "../../components/useDriver";
 import { baseName } from "../../platform/paths";
 import { onlyLooks, onlySomeVms } from "../../platform/viewer";
@@ -141,7 +142,9 @@ export function useVmMenu(
           item(
             m("toServer"),
             undefined,
-            vm?.state === "shutoff" ? on(commands.toServer) : undefined,
+            vm?.state === "shutoff" || (vm?.state === "running" && features().follow_disks)
+              ? on(commands.toServer)
+              : undefined,
           ),
         ]
       : []),

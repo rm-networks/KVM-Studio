@@ -10,6 +10,7 @@ It is never shipped.
 
 from __future__ import annotations
 
+import contextlib
 import ipaddress
 import itertools
 import shutil
@@ -17,7 +18,7 @@ import socket
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
@@ -378,6 +379,17 @@ class FakeStorage:
             shutil.copyfile(src, dest)
         except OSError as exc:
             raise Failed("storage.failed", str(exc)) from exc
+
+    def create_sized(self, path: Path, size: int) -> None:
+        with path.open("wb") as file:
+            file.truncate(size)
+
+    @contextlib.contextmanager
+    def serve(
+        self, path: Path, fmt: str, *, snapshot: str = "", write: bool = False
+    ) -> Iterator[Path]:
+        """Read by tests.backend.disks.FileDisk, in the place of a socket."""
+        yield path
 
     def copy_with_progress(
         self, src: Path, src_fmt: str, dest: Path, fmt: str, on_progress: Callable[[float], None]
@@ -1195,6 +1207,7 @@ class FakeBackend:
         snapshots=True,
         linked_clones=True,
         remote_disk_copy=True,
+        follow_disks=True,
         vlans=True,
         routed_network=True,
     )

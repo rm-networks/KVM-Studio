@@ -58,6 +58,7 @@ CAPABILITIES = Capabilities(
     dhcp_reservations=True,
     live_backup=True,
     remote_disk_copy=True,
+    follow_disks=True,
 )
 
 

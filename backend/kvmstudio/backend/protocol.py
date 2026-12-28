@@ -12,6 +12,7 @@ from __future__ import annotations
 import ipaddress
 import socket
 from collections.abc import Callable, Mapping
+from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
@@ -237,6 +238,14 @@ class StorageFacet(Protocol):
         It goes on after the held bytes a copy that was cut left in dest;
         on_held hears how many are safely there.
         """
+
+    def create_sized(self, path: Path, size: int) -> None:
+        """An empty qcow2 image of this many bytes."""
+
+    def serve(
+        self, path: Path, fmt: str, *, snapshot: str = "", write: bool = False
+    ) -> AbstractContextManager[Path]:
+        """The private socket (NBD) an image is served on, as it was in this snapshot."""
 
     def read_appliance(self, path: Path) -> Appliance:
         """The VM an OVA, an OVF or a lone disk image describes; Invalid if it cannot be used."""

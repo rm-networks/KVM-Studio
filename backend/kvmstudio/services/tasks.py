@@ -23,7 +23,17 @@ log = logging.getLogger(__name__)
 
 # What a copy is doing. "" when the operation has a single one.
 Phase = Literal[
-    "", "checking", "converting", "sending", "receiving", "creating", "copying", "installing"
+    "",
+    "checking",
+    "converting",
+    "sending",
+    "receiving",
+    "creating",
+    "copying",
+    "installing",
+    "snapshot",
+    "stopping",
+    "starting",
 ]
 State = Literal["running", "done", "failed", "cancelled"]
 # Finished tasks are kept a while for the client to read their outcome.

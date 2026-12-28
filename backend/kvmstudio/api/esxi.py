@@ -468,7 +468,7 @@ def download(
     ctx: Context, request: Request, server_id: str, vmid: int, body: DownloadRequest
 ) -> TaskInfo:
     """Copy a VM of the server to this computer: follow /tasks/{id}."""
-    source = copies.from_server(ctx, request, server_id, vmid, body.accepted_key)
+    source = copies.from_server(ctx, request, server_id, vmid, body.accepted_key, body)
 
     def build(cut: Leftovers | None) -> copies.Job:
         return to_computer(
@@ -489,7 +489,7 @@ def transfer_vm(
     ctx: Context, request: Request, server_id: str, vmid: int, body: TransferRequest
 ) -> TaskInfo:
     """Copy a VM of the server to another server: follow /tasks/{id}."""
-    source = copies.from_server(ctx, request, server_id, vmid, body.accepted_key)
+    source = copies.from_server(ctx, request, server_id, vmid, body.accepted_key, body)
     there = body.model_dump(include={"node", "storage", "bridge", "name", "accepted_key"})
     return copies.start(
         request,
@@ -503,7 +503,7 @@ def transfer_vm(
 @router.post("/{server_id}/upload", status_code=202)
 def upload(ctx: Context, request: Request, server_id: str, body: UploadRequest) -> TaskInfo:
     """Copy a VM of this computer to the server: follow /tasks/{id}."""
-    source = from_computer(ctx.backend, body.uuid)
+    source = from_computer(ctx.backend, body.uuid, live=body.live, snapshots=body.snapshots)
     there = body.model_dump(include={"node", "storage", "bridge", "name", "accepted_key"})
     return copies.start(
         request,

@@ -10,7 +10,7 @@ from ..errors import ApiException
 from .client import PveClient
 from .vms import RemoteVm, path_of
 
-_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{1,39}$")
+NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{1,39}$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,7 +25,7 @@ class RemoteSnapshot:
 
 
 def check_name(name: str) -> str:
-    if not _NAME_RE.match(name) or name == "current":
+    if not NAME.match(name) or name == "current":
         raise ApiException(422, "pve.bad_snapshot_name", f"invalid snapshot name: {name}")
     return name
 

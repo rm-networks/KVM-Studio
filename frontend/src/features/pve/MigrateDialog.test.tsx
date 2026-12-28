@@ -19,7 +19,7 @@ function open(plan: PveMigration) {
     <NotificationProvider>
       <TaskTrackerProvider>
         <MigrateDialog
-          remote={{ server: { id: "s1" } as PveServer, vm }}
+          remotes={[{ server: { id: "s1" } as PveServer, vm }]}
           onDone={vi.fn()}
           onClose={vi.fn()}
         />

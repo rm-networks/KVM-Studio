@@ -51,7 +51,7 @@ export interface PveActions {
   sent: number;
   clone: (remote: RemoteVm) => void;
   /** To another node of its cluster. */
-  migrate: (remote: RemoteVm) => void;
+  migrate: (remotes: RemoteVm[]) => void;
   /** Locked, the server refuses to start, change or delete it. */
   lock: (remote: RemoteVm, locked: boolean) => void;
   toTemplate: (remote: RemoteVm) => void;
@@ -59,7 +59,7 @@ export interface PveActions {
   /** To this computer, in a folder of the library. */
   download: (remote: RemoteVm, folder?: string) => void;
   /** To a server: the one given, or one to choose. */
-  copyTo: (source: CopySource, server?: PveServer) => void;
+  copyTo: (sources: CopySource[], server?: PveServer) => void;
   refresh: () => void;
 }
 
@@ -94,6 +94,10 @@ export const copiesFrom = (server: PveServer) =>
   server.connected &&
   !isPluginId(server.id) &&
   (isEsxiId(server.id) || features().remote_disk_copy);
+
+/** Whether a VM of this server moves while it runs, and with its snapshots. */
+export const followed = (server: PveServer) =>
+  !isEsxiId(server.id) && !isPluginId(server.id) && features().follow_disks;
 
 /** The address of the web interface of a server. */
 export function webAddress(server: PveServer, vmid?: number): string {

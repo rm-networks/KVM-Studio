@@ -9,31 +9,35 @@ import { formatSize } from "../../i18n/units";
 import type { RemoteVm } from "./pveContext";
 
 interface Props {
-  remote: RemoteVm;
+  /** Of one server. */
+  remotes: RemoteVm[];
   onDone: () => void;
   onClose: () => void;
 }
 
-/** To another node of the cluster, without stopping a VM that runs. */
-export function MigrateDialog({ remote, onDone, onClose }: Props) {
+/** A node every one of them can go to. */
+const common = (plans: PveMigration[], node: string) =>
+  plans.every((p) => p.targets.some((n) => n.node === node));
+
+/** To another node of the cluster, without stopping the VMs that run. */
+export function MigrateDialog({ remotes, onDone, onClose }: Props) {
   const { t } = useTranslation();
   const { notifyError } = useNotifier();
   const { track } = useTasks();
-  const { server, vm } = remote;
   const form = useId();
-  const title = t("pve.migrateTitle", { name: vm.name });
-  const [plan, setPlan] = useState<PveMigration | null>(null);
+  const title = t("pve.migrateTitle", { name: remotes.map((r) => r.vm.name).join(", ") });
+  const [plans, setPlans] = useState<PveMigration[] | null>(null);
   const [node, setNode] = useState("");
   const [storage, setStorage] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let gone = false;
-    api.pveMigration(server.id, vm.vmid).then(
+    Promise.all(remotes.map((r) => api.pveMigration(r.server.id, r.vm.vmid))).then(
       (found) => {
         if (gone) return;
-        setPlan(found);
-        setNode(found.targets[0]?.node ?? "");
+        setPlans(found);
+        setNode(found[0]?.targets.find((n) => common(found, n.node))?.node ?? "");
       },
       (err: unknown) => {
         if (gone) return;
@@ -47,29 +51,38 @@ export function MigrateDialog({ remote, onDone, onClose }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load once
   }, []);
 
-  const target = plan?.targets.find((n) => n.node === node);
+  const targets = plans?.[0]?.targets.filter((n) => common(plans, n.node));
+  const target = targets?.find((n) => n.node === node);
+  const missing = [
+    ...new Set(plans?.flatMap((p) => p.targets.find((n) => n.node === node)?.missing ?? []) ?? []),
+  ];
+  const held = plans?.flatMap((p) => p.held_by) ?? [];
+  const size = plans?.reduce((sum, p) => sum + p.local_size, 0) ?? 0;
   // Its storages exist there too: the disks may go to the same names.
-  const same = target !== undefined && target.missing.length === 0;
+  const same = target !== undefined && missing.length === 0;
   const place = target?.storages.some((s) => s.name === storage) ? storage : "";
-  const ready = target !== undefined && plan?.held_by.length === 0 && (same || place !== "");
+  const ready = target !== undefined && held.length === 0 && (same || place !== "");
 
-  const submit = () => {
+  const submit = async () => {
     setBusy(true);
-    api.pveMigrate(server.id, vm.vmid, { node, storage: place || null }).then(
-      (task) => {
+    for (const { server, vm } of remotes) {
+      try {
+        const task = await api.pveMigrate(server.id, vm.vmid, { node, storage: place || null });
         track(
           task,
           t("pve.migrateTask", { name: vm.name, node }),
           t("pve.migrateDone", { name: vm.name, node }),
           onDone,
         );
-        onClose();
-      },
-      (err: unknown) => {
-        setBusy(false);
-        notifyError(title, err);
-      },
-    );
+      } catch (err) {
+        notifyError(t("pve.migrateTitle", { name: vm.name }), err);
+        if (remotes.length === 1) {
+          setBusy(false);
+          return;
+        }
+      }
+    }
+    onClose();
   };
 
   return (
@@ -83,7 +96,7 @@ export function MigrateDialog({ remote, onDone, onClose }: Props) {
             type="button"
             className="button button-primary"
             disabled={!ready || busy}
-            onClick={submit}
+            onClick={() => void submit()}
           >
             {t("pve.migrateButton")}
           </button>
@@ -94,17 +107,19 @@ export function MigrateDialog({ remote, onDone, onClose }: Props) {
       }
     >
       <p className="dialog-muted">
-        {t(vm.state === "shutoff" ? "pve.migrateOff" : "pve.migrateLive", { node: vm.node })}
+        {t(remotes.every((r) => r.vm.state === "shutoff") ? "pve.migrateOff" : "pve.migrateLive", {
+          node: [...new Set(remotes.map((r) => r.vm.node))].join(", "),
+        })}
       </p>
       <div className="form">
         <label htmlFor={`${form}-node`}>{t("pve.migrateNode")}</label>
         <select
           id={`${form}-node`}
           value={node}
-          disabled={!plan}
+          disabled={!plans}
           onChange={(e) => setNode(e.target.value)}
         >
-          {plan?.targets.map((n) => (
+          {targets?.map((n) => (
             <option key={n.node}>{n.node}</option>
           ))}
         </select>
@@ -123,18 +138,16 @@ export function MigrateDialog({ remote, onDone, onClose }: Props) {
           ))}
         </select>
       </div>
-      {plan !== null && plan.held_by.length > 0 && (
-        <p className="note note-error">{t("pve.migrateHeld", { what: plan.held_by.join(", ") })}</p>
+      {held.length > 0 && (
+        <p className="note note-error">{t("pve.migrateHeld", { what: held.join(", ") })}</p>
       )}
       {target && !same && (
         <p className="dialog-muted">
-          {t("pve.migrateMissing", { node, storages: target.missing.join(", ") })}
+          {t("pve.migrateMissing", { node, storages: missing.join(", ") })}
         </p>
       )}
-      {plan !== null && plan.local_size > 0 && (
-        <p className="dialog-muted">
-          {t("pve.migrateCopied", { size: formatSize(plan.local_size) })}
-        </p>
+      {size > 0 && (
+        <p className="dialog-muted">{t("pve.migrateCopied", { size: formatSize(size) })}</p>
       )}
     </Dialog>
   );

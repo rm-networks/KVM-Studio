@@ -68,6 +68,7 @@ class Features(BaseModel):
     dhcp_reservations: bool
     live_backup: bool
     remote_disk_copy: bool
+    follow_disks: bool
 
 
 class AppInfo(BaseModel):
@@ -123,6 +124,7 @@ def info(ctx: Context, request: Request) -> AppInfo:
             dhcp_reservations=able.dhcp_reservations,
             live_backup=able.live_backup,
             remote_disk_copy=able.remote_disk_copy,
+            follow_disks=able.follow_disks,
         ),
         ui=UiPreferences(
             theme=ctx.config.ui.theme,

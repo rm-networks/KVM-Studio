@@ -572,7 +572,7 @@ function MainWindow() {
             (err: unknown) => notifyError(title, err),
           );
         },
-    toServer: canCopy ? (vm) => pve?.copyTo({ local: vm }) : undefined,
+    toServer: canCopy ? (vm) => pve?.copyTo([{ local: vm }]) : undefined,
   };
 
   if (error?.code === "auth.invalid_token") {

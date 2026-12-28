@@ -10,10 +10,12 @@ fails or is cancelled.
 from __future__ import annotations
 
 import contextlib
+import re
 import shutil
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from itertools import zip_longest
 from pathlib import Path
 from typing import Any, Literal, cast
 
@@ -24,6 +26,8 @@ from ..config import Config
 from ..errors import ApiException
 from ..paths import library_root
 from ..private_files import sync_file
+from . import follow
+from .follow import Feed
 from .library import check_folder
 from .tasks import Task
 from .templates import is_template
@@ -35,6 +39,8 @@ NO_FIRMWARE = "firmware_not_copied"
 
 _PROFILE_OF = {"l24": "linux", "l26": "linux", "win11": "windows11", "win10": "windows10",
                "win8": "windows10", "win7": "windows10"}  # fmt: skip
+# What a snapshot is called here: see backend.linux.snapshots.
+_SNAPSHOT = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}")
 _OSTYPE_OF = {"windows11": "win11", "windows10": "win10", "windows-server": "win11",
               "linux": "l26", "nested": "l26"}  # fmt: skip
 NIC_HERE: dict[str, NicModel] = {
@@ -86,6 +92,12 @@ class Source:
     version: str = ""
     # Last check before the copy: may ask the person to accept a key.
     unlock: Callable[[], None] = field(default=lambda: None)
+    # Reads it while it runs, or with its snapshots.
+    feed: Feed | None = None
+
+    @property
+    def followed(self) -> bool:
+        return self.feed is not None and (self.feed.running or bool(self.feed.states))
 
 
 def powered_off(state: str) -> None:
@@ -133,11 +145,18 @@ def _taken(path: Path) -> int:
     return found.st_size if blocks is None else blocks * 512
 
 
-def from_computer(backend: Backend, uuid: str) -> Source:
+def from_computer(
+    backend: Backend, uuid: str, *, live: bool = False, snapshots: bool = False
+) -> Source:
+    """live: it may be running, and moves then. snapshots: they go with it."""
     record = backend.vms.record(uuid)
-    powered_off("active" if record.active else record.summary.state)
+    if not (live and record.summary.state == "running"):
+        powered_off("active" if record.active else record.summary.state)
+    if (live or snapshots) and not backend.capabilities.follow_disks:
+        raise ApiException(409, "copy.not_here", "Not on this system")
     hardware, options = backend.hardware.get(uuid), backend.options.get(uuid)
     paths = {d.target: d for d in record.disks if d.device == "disk" and d.path}
+    files: list[tuple[Path, str]] = []
     disks, version, used = [], [], 0
     for drive in hardware.disks:
         disk = paths.get(drive.target)
@@ -150,6 +169,7 @@ def from_computer(backend: Backend, uuid: str) -> Source:
             raise ApiException(403, "clone.unreadable_disk", f"Cannot read {disk.path}")
         size, now = int(info.get("virtual-size") or 0), Path(disk.path).stat()
         version.append(f"{disk.path} {now.st_size} {now.st_mtime_ns}")
+        files.append((Path(disk.path), disk.format))
         parents = backend.storage.backing_files(Path(disk.path), disk.format) or []
         used += min(size, sum(_taken(Path(p)) for p in [disk.path, *parents]))
         disks.append(
@@ -176,6 +196,37 @@ def from_computer(backend: Backend, uuid: str) -> Source:
         used=used,
         version="\n".join(version),
         firmware=lambda file: backend.vms.firmware_variables(uuid, file),
+        feed=_feed_here(backend, uuid, files, live=live, snapshots=snapshots),
+    )
+
+
+def _feed_here(
+    backend: Backend, uuid: str, files: list[tuple[Path, str]], *, live: bool, snapshots: bool
+) -> Feed:
+    found = backend.snapshots.all(uuid) if snapshots else []
+    states, left = follow.lineage(
+        ((s.name, s.parent, s.description or s.label, s.state != "shutoff") for s in found),
+        next((s.name for s in found if s.current), None),
+    )
+
+    @contextlib.contextmanager
+    def read(disk: int, snapshot: str) -> Iterator[follow.Connect]:
+        path, fmt = files[disk]
+        with backend.storage.serve(path, fmt, snapshot=snapshot) as socket:
+            yield follow.at(socket)
+
+    def state() -> str:
+        return backend.vms.record(uuid).summary.state
+
+    return Feed(
+        states=states,
+        left=left,
+        running=live and state() == "running",
+        read=read,
+        state=state,
+        shut_down=lambda: backend.vms.power(uuid, "shutdown"),
+        start=lambda: backend.vms.power(uuid, "start"),
+        macs=[n.mac for n in backend.hardware.get(uuid).nics],
     )
 
 
@@ -215,8 +266,61 @@ def to_computer(
         raise ApiException(409, "vm.exists", f"{name} already exists")
     if vm_dir.exists() and not (cut and vm_dir in cut.folders):
         raise ApiException(409, "library.exists", f"{vm_dir} already exists")
-    enough_here(parent, source.used + source.passing)
+    enough_here(parent, source.used + (0 if source.followed else source.passing))
     source.unlock()
+
+    def new_vm(files: list[Path]) -> NewVm:
+        macs = source.feed.macs if source.feed and source.feed.running else []
+        return NewVm(
+            name=name,
+            folder=folder,
+            profile=_PROFILE_OF.get(source.ostype, "other"),
+            iso=None,
+            existing_disk=str(files[0]),
+            extra_disks=[str(f) for f in files[1:]],
+            existing_mode="in_place",
+            disk_gib=0,
+            disk_bus=source.disks[0].bus,
+            disk_format="qcow2",
+            preallocate=False,
+            memory_mib=source.memory_mib,
+            vcpus=source.sockets * source.cores,
+            nics=[
+                NicChoice(network, NIC_HERE.get(model, "virtio"), mac)
+                for model, mac in zip_longest(source.nics, macs[: len(source.nics)], fillvalue="")
+                if network
+            ],
+            uefi=source.uefi,
+            secure_boot=source.uefi and source.secure_boot,
+            tpm=source.tpm,
+        )
+
+    def file_of(disk: int) -> Path:
+        return vm_dir / (f"{name}-{disk + 1}.qcow2" if disk else f"{name}.qcow2")
+
+    def moved(task: Task) -> dict[str, Any]:
+        """The disks are brought in the VM once it is made."""
+        assert source.feed is not None  # noqa: S101 - what makes it followed
+        warnings = [NO_TPM] if source.tpm else []
+        task.source, task.destination = source.host, str(parent)
+        vm_dir.mkdir()
+        files, uuid = [file_of(i) for i in range(len(source.disks))], None
+        try:
+            for disk, file in zip(source.disks, files, strict=True):
+                backend.storage.create_sized(file, disk.size)
+            uuid = backend.creation.create(config, new_vm(files))
+            backend.hardware.set_notes(uuid, follow.UNFINISHED)
+            if source.uefi and not _firmware_here(uuid):
+                warnings.append(NO_FIRMWARE)
+            place = _Here(backend, uuid, files, source.notes)
+            warnings += follow.follow(task, name, source.feed, len(files), place)
+        except BaseException:
+            if uuid is not None:
+                with contextlib.suppress(Exception):
+                    backend.vms.undefine(uuid, delete_nvram=True)
+            shutil.rmtree(vm_dir, ignore_errors=True)
+            raise
+        return {"uuid": uuid, "name": name, "warnings": warnings}
 
     def job(task: Task) -> dict[str, Any]:
         warnings = []
@@ -230,7 +334,7 @@ def to_computer(
             total, done = sum(d.size for d in source.disks) or 1, 0
             files = []
             for i, disk in enumerate(source.disks):
-                dest = vm_dir / (f"{name}-{i + 1}.qcow2" if i else f"{name}.qcow2")
+                dest = file_of(i)
                 files.append(dest)
 
                 def tell(part: float, done: int = done, size: int = disk.size) -> None:
@@ -246,29 +350,7 @@ def to_computer(
             task.leftovers.last_step()
             uuid = backend.creation.create(
                 config,
-                NewVm(
-                    name=name,
-                    folder=folder,
-                    profile=_PROFILE_OF.get(source.ostype, "other"),
-                    iso=None,
-                    existing_disk=str(files[0]),
-                    extra_disks=[str(f) for f in files[1:]],
-                    existing_mode="in_place",
-                    disk_gib=0,
-                    disk_bus=source.disks[0].bus,
-                    disk_format="qcow2",
-                    preallocate=False,
-                    memory_mib=source.memory_mib,
-                    vcpus=source.sockets * source.cores,
-                    nics=[
-                        NicChoice(network, NIC_HERE.get(model, "virtio"))
-                        for model in source.nics
-                        if network
-                    ],
-                    uefi=source.uefi,
-                    secure_boot=source.uefi and source.secure_boot,
-                    tpm=source.tpm,
-                ),
+                new_vm(files),
             )
             if source.notes:
                 backend.hardware.set_notes(uuid, source.notes)
@@ -298,4 +380,32 @@ def to_computer(
         finally:
             dump.unlink(missing_ok=True)
 
-    return job
+    return moved if source.followed else job
+
+
+@dataclass(slots=True)
+class _Here:
+    """A new VM of this computer, for its disks to be written."""
+
+    backend: Backend
+    uuid: str
+    files: list[Path]
+    notes: str
+    taken: set[str] = field(default_factory=set)
+
+    @contextlib.contextmanager
+    def write(self, disk: int) -> Iterator[follow.Connect]:
+        with self.backend.storage.serve(self.files[disk], "qcow2", write=True) as socket:
+            yield follow.at(socket)
+
+    def snapshot(self, state: follow.State, task: Task) -> None:
+        name = follow.fitting(state.name, _SNAPSHOT, self.taken, 100)
+        self.backend.snapshots.take(self.uuid, name, state.description, None)
+        if name != state.name:
+            self.backend.snapshots.describe(self.uuid, name, state.name, state.description)
+
+    def finish(self) -> None:
+        self.backend.hardware.set_notes(self.uuid, self.notes)
+
+    def start(self) -> None:
+        self.backend.vms.power(self.uuid, "start")

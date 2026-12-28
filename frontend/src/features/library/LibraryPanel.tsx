@@ -11,6 +11,7 @@ import { isRemoteTab, usePve } from "../pve/pveContext";
 import { useLibraryActions } from "./libraryActionsContext";
 import { LibraryTree } from "./LibraryTree";
 import { RowMenu } from "./RowMenu";
+import { SelectionProvider } from "./SelectionProvider";
 import { ServerTrees } from "./ServerTrees";
 import { buildTree } from "./tree";
 import "./LibraryPanel.css";
@@ -163,25 +164,27 @@ export function LibraryPanel({
             />
           )}
           {!error && tree === null && <p className="library-note">{t("library.loading")}</p>}
-          {tree !== null && (
-            <LibraryTree
-              root={tree}
-              selected={selected}
-              inactive={isRemoteTab(activeTab) || isPeerId(activeTab)}
-              onSelect={onSelect}
+          <SelectionProvider localVms={vms} active={activeTab}>
+            {tree !== null && (
+              <LibraryTree
+                root={tree}
+                selected={selected}
+                inactive={isRemoteTab(activeTab) || isPeerId(activeTab)}
+                onSelect={onSelect}
+                onOpen={onOpen}
+                forceOpen={narrowed}
+                emptyLabel={narrowed ? t("library.noMatch") : undefined}
+                vmsByUuid={vmsByUuid}
+              />
+            )}
+            <ServerTrees
+              localVms={vms}
+              active={activeTab}
+              query={query}
+              runningOnly={filter === "running"}
               onOpen={onOpen}
-              forceOpen={narrowed}
-              emptyLabel={narrowed ? t("library.noMatch") : undefined}
-              vmsByUuid={vmsByUuid}
             />
-          )}
-          <ServerTrees
-            localVms={vms}
-            active={activeTab}
-            query={query}
-            runningOnly={filter === "running"}
-            onOpen={onOpen}
-          />
+          </SelectionProvider>
         </div>
       </RowMenu>
     </aside>

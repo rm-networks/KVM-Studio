@@ -6,8 +6,8 @@ import contextlib
 import secrets
 import shutil
 import tempfile
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -18,7 +18,7 @@ from ..backend.profiles import DiskBus
 from ..config import Config
 from ..errors import ApiException
 from ..private_files import sync_file
-from ..services import unfinished
+from ..services import follow, unfinished
 from ..services.copies import (
     NO_FIRMWARE,
     NO_TPM,
@@ -34,6 +34,7 @@ from ..services.copies import (
 from ..services.patience import Patience
 from ..services.tasks import Task
 from ..services.unfinished import Leftovers, Sent
+from . import snapshots as snaps
 from . import ssh
 from . import vms as remote
 from .client import PveClient
@@ -185,14 +186,27 @@ def sender(
 
 
 def source(
-    servers: Servers, server: Server, backend: Backend, vmid: int, accepted_key: str | None
+    servers: Servers,
+    server: Server,
+    backend: Backend,
+    vmid: int,
+    accepted_key: str | None,
+    *,
+    live: bool = False,
+    snapshots: bool = False,
 ) -> Source:
-    """A VM of the server, whose disks are read over SSH."""
+    """A VM of the server, whose disks are read over SSH.
+
+    live: it may be running, and moves then. snapshots: they go with it.
+    """
     client = servers.client(server.id)
     if client.is_token or client.username != "root@pam":
         raise ApiException(403, "pve.root_only", "Reading a disk takes the root@pam account")
     vm = remote.find(client, vmid)
-    powered_off(vm.state)
+    if not (live and vm.state == "running"):
+        powered_off(vm.state)
+    if (live or snapshots) and not backend.capabilities.follow_disks:
+        raise ApiException(409, "copy.not_here", "Not on this system")
     config = remote.config_of(client, vm)
     reader: list[_Read] = []
 
@@ -255,6 +269,53 @@ def source(
         firmware=firmware,
         unlock=unlock,
         version=_version(client, vm, volumes),
+        feed=_feed(servers, server, client, vm, config, volumes, live=live, snapshots=snapshots),
+    )
+
+
+def _feed(
+    servers: Servers,
+    server: Server,
+    client: PveClient,
+    vm: remote.RemoteVm,
+    config: remote.RemoteConfig,
+    volumes: list[_Volume],
+    *,
+    live: bool,
+    snapshots: bool,
+) -> follow.Feed:
+    found = snaps.all_of(client, vm) if snapshots else []
+    states, left = follow.lineage(
+        ((s.name, s.parent, s.description, s.memory) for s in found),
+        next((s.name for s in found if s.current), None),
+    )
+
+    def login() -> tuple[str, str, str]:
+        address = _address(client, vm.node)
+        return address, servers.server(server.id).ssh_keys[address], client.secret
+
+    @contextlib.contextmanager
+    def read(disk: int, snapshot: str) -> Iterator[follow.Connect]:
+        volume = volumes[disk]
+        with ssh.remote_volume(
+            *login(), volume.disk.volume, volume.format, snapshot=snapshot
+        ) as served:
+            yield follow.at(served.socket)
+
+    def digests(disk: int, snapshot: str) -> follow.Digests:
+        volume = volumes[disk]
+        return ssh.disk_digests(*login(), volume.disk.volume, volume.format, snapshot)
+
+    return follow.Feed(
+        states=states,
+        left=left,
+        running=live and vm.state == "running",
+        read=read,
+        state=lambda: remote.find(client, vm.vmid).state,
+        shut_down=lambda: remote.power(client, vm, "shutdown"),
+        start=lambda: remote.power(client, vm, "start"),
+        digests=digests,
+        macs=config.macs,
     )
 
 
@@ -290,6 +351,14 @@ def import_storage(client: PveClient, node: str) -> remote.Storage:
     return max(found, key=lambda s: s.free)
 
 
+def _room(client: PveClient, node: str, storage: str, needed: int) -> None:
+    free = next((s.free for s in remote.storages(client, node) if s.name == storage), None)
+    if free is not None and needed > free:
+        raise ApiException(
+            409, "pve.no_space_there", f"{needed} bytes to copy, {free} bytes free on {storage}"
+        )
+
+
 def _places(disks: list[SourceDisk]) -> list[str]:
     """Where each disk goes in the new VM: where it was, or the next place of its bus."""
     places: list[str] = []
@@ -307,30 +376,10 @@ def _places(disks: list[SourceDisk]) -> list[str]:
     return places
 
 
-def to_server(
-    source: Source,
-    servers: Servers,
-    server: Server,
-    backend: Backend,
-    config: Config,
-    *,
-    accepted_key: str | None,
-    node: str,
-    storage: str,
-    bridge: str | None,
-    name: str,
-) -> Callable[[Task], dict[str, Any]]:
-    """Check a copy to the server; the job makes it. Its disks go through this computer."""
-    for value in (node, storage, *([bridge] if bridge else [])):
-        remote.check_id(value)
-    remote.check_name(name)
-    client = servers.client(server.id)
-    places = _places(source.disks)
-    space = working_space(config, source)
-    staging = import_storage(client, node).name
-    source.unlock()
-    deliver = sender(servers, server, backend, client, node, accepted_key)
-
+def _form(
+    source: Source, *, node: str, storage: str, bridge: str | None, name: str, places: list[str]
+) -> dict[str, Any]:
+    """The settings of the new VM, without its disks."""
     form = remote.definition(
         remote.NewRemoteVm(
             node=node,
@@ -353,10 +402,156 @@ def to_server(
     )
     if source.notes:
         form["description"] = source.notes
+    # The one that moves keeps its addresses: the source is off then.
+    macs = source.feed.macs if source.feed and source.feed.running else []
     if bridge:
         for i, model in enumerate(source.nics):
-            form[f"net{i}"] = f"{model},bridge={bridge}"
+            mac = macs[i] if i < len(macs) else ""
+            form[f"net{i}"] = f"{model}{f'={mac}' if mac else ''},bridge={bridge}"
     form["boot"] = f"order={places[0]}"
+    return form
+
+
+# Storages made of files, where only qcow2 keeps snapshots.
+_OF_FILES = {"dir", "nfs", "cifs", "cephfs", "glusterfs", "btrfs"}
+
+
+def _moved(
+    source: Source,
+    servers: Servers,
+    server: Server,
+    backend: Backend,
+    accepted_key: str | None,
+    *,
+    node: str,
+    storage: str,
+    bridge: str | None,
+    name: str,
+    places: list[str],
+) -> Callable[[Task], dict[str, Any]]:
+    """The VM is made with empty disks, then what they hold is brought (services.follow)."""
+    client, feed = servers.client(server.id), source.feed
+    if feed is None or client.is_token or client.username != "root@pam":
+        raise ApiException(403, "pve.root_only", "Writing a disk takes the root@pam account")
+    address = _address(client, node)
+    key = _ssh_key(servers, server, address, accepted_key)
+    kind = next(
+        (str(r.get("type")) for r in remote.storage_rows(client, node) if r["storage"] == storage),
+        "",
+    )
+    _room(client, node, storage, source.used)
+    form = _form(source, node=node, storage=storage, bridge=bridge, name=name, places=places)
+    fmt = "qcow2" if kind in _OF_FILES else "raw"
+    for place, disk in zip(places, source.disks, strict=True):
+        # In GiB, by whole KiB.
+        form[place] = f"{storage}:{-(-disk.size // 1024) / 1024**2:.10f}" + (
+            ",format=qcow2" if fmt == "qcow2" else ""
+        )
+    form["description"] = follow.UNFINISHED
+
+    def job(task: Task) -> dict[str, Any]:
+        told = [NO_TPM] if source.tpm else []
+        task.source, task.destination = source.host, client.host
+        task.enter("creating")
+        vm = None
+        try:
+            with tempfile.TemporaryDirectory(prefix="kvmstudio-") as work:
+                variables = Path(work) / f"kvmstudio-{secrets.token_hex(6)}-efi.raw"
+                given = source.uefi and source.firmware and source.firmware(variables)
+                vm = remote.find(client, _create_there(client, node, form))
+                config = remote.config_of(client, vm)
+                if given and config.efi_volume:
+                    # A little larger there: only what the firmware reads is written.
+                    row = _volume(client, vm, config.efi_volume)
+                    with ssh.remote_volume(
+                        address, key, client.secret, config.efi_volume, str(row["format"]),
+                        write=True,
+                    ) as served:  # fmt: skip
+                        disk = follow.at(served.socket)()
+                        disk.write(0, variables.read_bytes()[: disk.size])
+                        disk.flush()
+                        disk.close()
+                elif source.uefi:
+                    told.append(NO_FIRMWARE)
+            volumes = {d.key: d.volume for d in config.disks}
+            there = _There(client, vm, (address, key), [volumes[p] for p in places], fmt, source)
+            told += follow.follow(task, name, feed, len(places), there)
+        except BaseException:
+            if vm is not None:
+                with contextlib.suppress(ApiException):
+                    client.wait(remote.delete(client, remote.find(client, vm.vmid)))
+            raise
+        return {"vmid": vm.vmid, "name": name, "warnings": told}
+
+    return job
+
+
+@dataclass(slots=True)
+class _There:
+    """A new VM of the server, for its disks to be written."""
+
+    client: PveClient
+    vm: remote.RemoteVm
+    login: tuple[str, str]
+    volumes: list[str]
+    format: str
+    source: Source
+    taken: set[str] = field(default_factory=set)
+
+    @contextlib.contextmanager
+    def write(self, disk: int) -> Iterator[follow.Connect]:
+        with ssh.remote_volume(
+            *self.login, self.client.secret, self.volumes[disk], self.format, write=True
+        ) as served:
+            yield follow.at(served.socket)
+
+    def snapshot(self, state: follow.State, task: Task) -> None:
+        name = follow.fitting(state.name, snaps.NAME, self.taken, 40)
+        text = state.description
+        if name != state.name:
+            text = f"{state.name}\n{text}".strip()
+        self.client.wait(snaps.take(self.client, self.vm, name, text, memory=False))
+
+    def finish(self) -> None:
+        path = f"{remote.path_of(self.vm)}/config"
+        notes = self.source.notes
+        self.client.put(path, {"description": notes} if notes else {"delete": "description"})
+
+    def start(self) -> None:
+        self.client.wait(remote.power(self.client, self.vm, "start"))
+
+
+def to_server(
+    source: Source,
+    servers: Servers,
+    server: Server,
+    backend: Backend,
+    config: Config,
+    *,
+    accepted_key: str | None,
+    node: str,
+    storage: str,
+    bridge: str | None,
+    name: str,
+) -> Callable[[Task], dict[str, Any]]:
+    """Check a copy to the server; the job makes it. Its disks go through this computer."""
+    for value in (node, storage, *([bridge] if bridge else [])):
+        remote.check_id(value)
+    remote.check_name(name)
+    client = servers.client(server.id)
+    places = _places(source.disks)
+    if source.followed:
+        source.unlock()
+        return _moved(
+            source, servers, server, backend, accepted_key,
+            node=node, storage=storage, bridge=bridge, name=name, places=places,
+        )  # fmt: skip
+    space = working_space(config, source)
+    staging = import_storage(client, node).name
+    source.unlock()
+    deliver = sender(servers, server, backend, client, node, accepted_key)
+
+    form = _form(source, node=node, storage=storage, bridge=bridge, name=name, places=places)
 
     def job(task: Task) -> dict[str, Any]:
         told = [NO_TPM] if source.tpm else []

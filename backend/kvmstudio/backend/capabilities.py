@@ -53,5 +53,8 @@ class Capabilities:
     dhcp_reservations: bool = False
     # Disks of a Proxmox VE server copied to this computer (over SSH).
     remote_disk_copy: bool = False
+    # Disks read while a VM uses them, and written part by part: a VM moves without stopping
+    # for the whole copy, and with its snapshots.
+    follow_disks: bool = False
     # A package manager the uninstall assistant can call.
     package_removal: bool = False

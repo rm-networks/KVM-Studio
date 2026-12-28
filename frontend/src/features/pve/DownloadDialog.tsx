@@ -8,7 +8,8 @@ import { useTasks } from "../../components/taskContext";
 import { NetworkOptions } from "../../components/NetworkOptions";
 import { isValidName } from "../library/names";
 import { shownName } from "./address";
-import type { RemoteVm } from "./pveContext";
+import { FollowFields } from "./FollowFields";
+import { followed, type RemoteVm } from "./pveContext";
 import { type UnknownKey, unknownKey } from "./sshKey";
 import { SshKeyNote } from "./SshKeyNote";
 import { useWarnings } from "./useWarnings";
@@ -30,6 +31,7 @@ export function DownloadDialog({ remote, initialFolder = "", library, taken, onC
   const warn = useWarnings();
   const { server, vm } = remote;
   const [name, setName] = useState(vm.name);
+  const [snapshots, setSnapshots] = useState(true);
   const [folder, setFolder] = useState(initialFolder);
   const [networks, setNetworks] = useState<Network[]>([]);
   const [network, setNetwork] = useState<string>();
@@ -62,6 +64,8 @@ export function DownloadDialog({ remote, initialFolder = "", library, taken, onC
         folder,
         network: plug || null,
         accepted_key: unknown?.fingerprint,
+        live: vm.state !== "shutoff",
+        snapshots: followed(server) && snapshots,
       })
       .then(
         (task) => {
@@ -144,6 +148,13 @@ export function DownloadDialog({ remote, initialFolder = "", library, taken, onC
             </select>
           </div>
           {used && <p className="field-error">{t("errors.vm.exists")}</p>}
+          {followed(server) && (
+            <FollowFields
+              running={vm.state !== "shutoff"}
+              snapshots={snapshots}
+              onSnapshots={setSnapshots}
+            />
+          )}
           <p className="muted">{t("pve.downloadHint")}</p>
         </>
       )}

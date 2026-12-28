@@ -26,7 +26,9 @@ import { useResourcesLine } from "../vm/vmResources";
 import { DRAG_TYPE, FOLDER_TYPE, PEER_TYPE, REMOTE_TYPE } from "./drag";
 import { onlySomeVms } from "../../platform/viewer";
 import { useLibraryActions } from "./libraryActionsContext";
+import { GroupMenu } from "./GroupMenu";
 import { LockMark } from "./LockMark";
+import { useSelection } from "./selectionContext";
 import { StateDot } from "./StateDot";
 import { type FolderNode, folderId, parentOf, ROOT_ID, visibleRows, vmId } from "./tree";
 import { VmContextMenu } from "./VmContextMenu";
@@ -142,6 +144,7 @@ export function LibraryTree({
   const resources = useResourcesLine();
   const actions = useLibraryActions();
   const pve = usePve();
+  const selection = useSelection();
   const peers = usePeersContext();
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set([""]));
   const [dropTarget, setDropTarget] = useState<{ path: string; where: DropWhere } | null>(null);
@@ -381,43 +384,48 @@ export function LibraryTree({
             id={`tree-${row.id}`}
             role="treeitem"
             aria-level={row.depth + 1}
-            aria-selected={isSelected}
+            aria-selected={isSelected || selection.has(vm.uuid)}
           >
-            <VmContextMenu vm={vm}>
-              <div
-                className={isSelected ? "tree-row selected" : "tree-row"}
-                style={{ paddingLeft: 22 + row.depth * 16 }}
-                title={`${vm.name} (${t(vm.template ? "template.label" : `state.${vm.state}`)})${resources(vm)}${drift ? `\n${drift}` : ""}`}
-                draggable={actions.available}
-                onDragStart={(e) => {
-                  e.dataTransfer.setData(DRAG_TYPE, vm.uuid);
-                  // Moved to a folder, copied to a server.
-                  e.dataTransfer.effectAllowed = "copyMove";
-                }}
-                onClick={() => {
-                  // Like Workstation: one click shows the VM's tab, opening it if needed.
-                  onSelect(vmId(vm.uuid));
-                  onOpen(vm.uuid);
-                }}
-                onContextMenu={() => onSelect(vmId(vm.uuid))}
-              >
-                <span className="tree-icon tree-vm-icon">
-                  {vm.template ? (
-                    <Template />
-                  ) : (
-                    <>
-                      <Monitor />
-                      <StateDot state={vm.state} />
-                    </>
+            <GroupMenu id={vm.uuid}>
+              <VmContextMenu vm={vm}>
+                <div
+                  className={
+                    isSelected || selection.has(vm.uuid) ? "tree-row selected" : "tree-row"
+                  }
+                  style={{ paddingLeft: 22 + row.depth * 16 }}
+                  title={`${vm.name} (${t(vm.template ? "template.label" : `state.${vm.state}`)})${resources(vm)}${drift ? `\n${drift}` : ""}`}
+                  draggable={actions.available}
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData(DRAG_TYPE, vm.uuid);
+                    // Moved to a folder, copied to a server.
+                    e.dataTransfer.effectAllowed = "copyMove";
+                  }}
+                  onClick={(e) => {
+                    if (selection.click(e, vm.uuid)) return;
+                    // Like Workstation: one click shows the VM's tab, opening it if needed.
+                    onSelect(vmId(vm.uuid));
+                    onOpen(vm.uuid);
+                  }}
+                  onContextMenu={() => !selection.has(vm.uuid) && onSelect(vmId(vm.uuid))}
+                >
+                  <span className="tree-icon tree-vm-icon">
+                    {vm.template ? (
+                      <Template />
+                    ) : (
+                      <>
+                        <Monitor />
+                        <StateDot state={vm.state} />
+                      </>
+                    )}
+                  </span>
+                  <LockMark lock={vm.lock} />
+                  <span className="tree-label">{vm.name}</span>
+                  {vm.drift.length > 0 && (
+                    <Warning className="tree-drift" role="img" aria-label={drift} />
                   )}
-                </span>
-                <LockMark lock={vm.lock} />
-                <span className="tree-label">{vm.name}</span>
-                {vm.drift.length > 0 && (
-                  <Warning className="tree-drift" role="img" aria-label={drift} />
-                )}
-              </div>
-            </VmContextMenu>
+                </div>
+              </VmContextMenu>
+            </GroupMenu>
           </li>
         );
       })}

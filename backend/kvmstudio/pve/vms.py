@@ -95,6 +95,7 @@ class RemoteConfig:
     disks: list[RemoteDisk] = field(default_factory=list)
     # Model and bridge of each card.
     nics: list[tuple[str, str]] = field(default_factory=list)
+    macs: list[str] = field(default_factory=list)
     efi_volume: str | None = None
 
 
@@ -267,6 +268,7 @@ def config_of(client: PveClient, vm: RemoteVm) -> RemoteConfig:
         model = next((k for k in values if k in ("virtio", "e1000", "e1000e", "rtl8139",
                                                  "vmxnet3")), "virtio")  # fmt: skip
         config.nics.append((model, values.get("bridge", "")))
+        config.macs.append(values.get(model) or values.get("macaddr", ""))
     return config
 
 

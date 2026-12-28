@@ -105,7 +105,7 @@ describe("the menu of a remote VM", () => {
   });
 
   it("copies, converts and deletes only a VM that is off", () => {
-    for (const label of ["pve.download", "menu.toTemplate", "pve.delete"]) {
+    for (const label of ["menu.toTemplate", "pve.delete"]) {
       expect(enabled({})).toContain(label);
       expect(enabled({ state: "running" })).not.toContain(label);
     }
@@ -237,12 +237,12 @@ describe("drag and drop", () => {
     fireEvent.dragOver(row("backup.lan"), transfer(dragged));
     expect(row("backup.lan").className).toContain("drop-target");
     fireEvent.drop(row("backup.lan"), transfer(dragged));
-    expect(pve.copyTo).toHaveBeenLastCalledWith({ remote: { server, vm: vm() } }, other);
+    expect(pve.copyTo).toHaveBeenLastCalledWith([{ remote: { server, vm: vm() } }], other);
     // On its own server: nothing to do.
     fireEvent.drop(row("pve.lan"), transfer(dragged));
     expect(pve.copyTo).toHaveBeenCalledTimes(1);
     fireEvent.drop(row("pve.lan"), transfer({ [DRAG_TYPE]: "u1" }));
-    expect(pve.copyTo).toHaveBeenLastCalledWith({ local: here }, server);
+    expect(pve.copyTo).toHaveBeenLastCalledWith([{ local: here }], server);
   });
 });
 

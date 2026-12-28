@@ -30,6 +30,8 @@ export type Network = components["schemas"]["Network"];
 export type EsxiConnect = components["schemas"]["EsxiConnect"];
 export type EsxiNetwork = components["schemas"]["EsxiNetwork"];
 export type EsxiNetworkCreate = components["schemas"]["EsxiNetworkCreate"];
+/** A VM that moves while it runs, and with its snapshots. */
+type How = Partial<Pick<components["schemas"]["DownloadRequest"], "live" | "snapshots">>;
 export type PveTransfer = components["schemas"]["TransferRequest"];
 export type PeerInfo = components["schemas"]["PeerInfo"];
 export type AccountChange = Pick<SharingAccount, "role"> &
@@ -682,7 +684,7 @@ export const api = {
   pveDownload: (
     server: string,
     vmid: number,
-    body: { name: string; folder: string; network: string | null; accepted_key?: string },
+    body: { name: string; folder: string; network: string | null; accepted_key?: string } & How,
   ) => request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/download`, body),
   pveTransfer: (server: string, vmid: number, body: PveTransfer) =>
     request<TaskInfo>("POST", `${pveVmPath(server, vmid)}/transfer`, body),
@@ -695,7 +697,7 @@ export const api = {
       bridge: string | null;
       name: string;
       accepted_key: string | null;
-    },
+    } & How,
   ) => request<TaskInfo>("POST", `${pvePath(server)}/upload`, body),
   networks: (scope?: string) => request<Network[]>("GET", scoped("/networks", scope)),
   networkSuggestion: () => request<NetworkSuggestion>("GET", "/api/networks/suggestion"),

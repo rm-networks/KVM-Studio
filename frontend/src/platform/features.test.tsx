@@ -25,6 +25,7 @@ const windows: Features = {
   dhcp_reservations: false,
   live_backup: false,
   remote_disk_copy: false,
+  follow_disks: false,
 };
 
 describe("on Windows", () => {

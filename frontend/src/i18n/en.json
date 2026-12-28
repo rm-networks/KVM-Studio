@@ -701,7 +701,9 @@
       "failed": "A disk of the virtual machine could not be copied."
     },
     "copy": {
-      "not_found": "This copy is over or already running."
+      "not_found": "This copy is over or already running.",
+      "disk": "A disk could not be read or written during the copy.",
+      "not_here": "Moving a VM that runs, or its snapshots, only works on Linux."
     },
     "easy": {
       "unknown_media": "This image cannot be installed automatically. Easy Install takes 64-bit Windows 11, Windows 10 and Windows Server, Ubuntu Server 22.04 or later, Debian 12 or later (netinst), and Fedora Server 42 or later.",
@@ -2042,7 +2044,10 @@
     "warningsTitle": "{{name}} was copied, except:",
     "warning": {
       "tpm_not_copied": "The TPM is new: a BitLocker disk asks for its recovery key.",
-      "firmware_not_copied": "The UEFI settings are new: if the system does not start, choose its disk in the firmware menu."
+      "firmware_not_copied": "The UEFI settings are new: if the system does not start, choose its disk in the firmware menu.",
+      "snapshots_left": "Snapshots of other branches stayed on the original.",
+      "snapshot_memory_left": "The snapshots arrived without the memory they held: going back to one starts the VM.",
+      "not_started": "Everything is there, but the VM could not be started."
     },
     "addressExample": "pve.example.com",
     "suspend": "Suspend to Disk",
@@ -2287,7 +2292,10 @@
     "inUse": "In use",
     "noVolumes": "Nothing on this storage.",
     "thinHint": "A disk only takes the room of what is written in it here: its size is the most it can take.",
-    "otherCpus": "Other models"
+    "otherCpus": "Other models",
+    "followSnapshots": "Take its snapshots along",
+    "followLive": "The VM keeps running during the copy. It is then asked to shut down, its last changes are sent, and it starts there. The original stays here, powered off.",
+    "followNot": "Shut the VM down first: it cannot be moved there while it runs."
   },
   "guestText": {
     "title": "Copy Text: {{name}}",
@@ -2383,7 +2391,10 @@
       "receiving": "Receiving",
       "installing": "Installing",
       "creating": "Creating the virtual machine",
-      "copying": "Copying the disks"
+      "copying": "Copying the disks",
+      "snapshot": "Taking the snapshot",
+      "stopping": "Waiting for the VM to shut down",
+      "starting": "Starting the VM"
     },
     "failedOnly": "Failures only",
     "when": "Date",
@@ -3145,5 +3156,23 @@
     "installing": "Installation of {{name}}",
     "installed": "{{name}} is installed",
     "failed": "{{name}} was not installed"
+  },
+  "group": {
+    "count_one": "{{count}} virtual machine",
+    "count_other": "{{count}} virtual machines",
+    "some": "{{action}} ({{count}})",
+    "migrate": "Copy or Migrate to a Server…",
+    "delete": "Delete…",
+    "clear": "Clear Selection",
+    "poweroffConfirm": "Power off {{names}}? What was not saved is lost.",
+    "deleteTitle": "Delete Several Virtual Machines",
+    "deleteIntro": "These virtual machines and their disks are deleted for good, one after the other.",
+    "deleteButton_one": "Delete {{count}} machine",
+    "deleteButton_other": "Delete {{count}} machines",
+    "where": "On",
+    "erased": "Erased",
+    "stillOn": "Left: power it off first.",
+    "unread": "Its files cannot be listed.",
+    "itsDisks": "The machine, its disks and its snapshots"
   }
 }
