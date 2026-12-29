@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.3.5 (2026-12-29)
+
+Copies between systems keep what they should, and the library shows who manages what.
+
+Better:
+
+- In the library, a vCenter or a Proxmox Datacenter Manager folds up, with its servers under it and
+  their VMs under each server. What is folded stays so the next time.
+- A server also added directly says so, and the same one under its manager says what it goes through.
+- When a manager does not answer, its servers stay in the library, greyed.
+- Before a copy, and before going back to a snapshot, KVM Studio says when the memory of a snapshot
+  is not copied and the VM will start afresh.
+- The README says how to install right under the demo.
+
+Fixed:
+
+- After the copy of a VM, going back to a snapshot taken while it was running left it off. It now
+  starts, without its memory. A snapshot taken with the VM off leaves it off.
+- A template copied to this computer, to Proxmox VE, to another KVM Studio or to a vCenter arrived as
+  a VM. It stays a template. An ESXi server alone has none: this is said before the copy.
+
 ## 1.3.4 (2026-12-29)
 
 A fix of the Flatpak. The other packages were not affected.

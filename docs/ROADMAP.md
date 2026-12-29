@@ -204,10 +204,13 @@ Manager (F-149), actions of plugins on servers (F-134).
 
 Exports, imports and backups in the Flatpak, whose `qemu-img` lacked the formats they use.
 
+## 1.3.5: done
+
+Snapshots taken with the VM on and templates kept by the copies, managers that fold up in the library.
+
 ## Next
 
 vCenter tried with a real one.
-
 
 A signed installer for Windows. Without a certificate, SmartScreen warns.
 
