@@ -2,7 +2,7 @@
 
 ## Numbers
 
-`1.3.3`: the last number goes up for fixes and small functions, the middle one for a larger
+`1.3.4`: the last number goes up for fixes and small functions, the middle one for a larger
 step. Every version updates from any older one: settings, virtual machines and networks are
 kept.
 
@@ -37,7 +37,7 @@ sha256sum --check --ignore-missing SHA256SUMS
 The attestation says that the CI of this repository built the file, and from which commit:
 
 ```bash
-gh attestation verify kvm-studio-1.3.3-x64-setup.exe --repo rm-networks/KVM-Studio
+gh attestation verify kvm-studio-1.3.4-x64-setup.exe --repo rm-networks/KVM-Studio
 ```
 
 The APT, DNF and pacman repositories are signed. Their key is in
@@ -51,8 +51,8 @@ The APT, DNF and pacman repositories are signed. Their key is in
 3. Once the CI is green on `main`, push the tag:
 
    ```bash
-   git tag -a v1.3.3 -m "KVM Studio 1.3.3"
-   git push origin v1.3.3
+   git tag -a v1.3.4 -m "KVM Studio 1.3.4"
+   git push origin v1.3.4
    ```
 
 The CI then builds the packages, installs, updates and removes them on each system, signs

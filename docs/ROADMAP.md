@@ -200,6 +200,10 @@ Running VMs and snapshots moved between this computer, Proxmox VE and ESXi (F-14
 once (F-146), backups and disk moves on Proxmox VE (F-147), vCenter (F-148) and Proxmox Datacenter
 Manager (F-149), actions of plugins on servers (F-134).
 
+## 1.3.4: done
+
+Exports, imports and backups in the Flatpak, whose `qemu-img` lacked the formats they use.
+
 ## Next
 
 vCenter tried with a real one.

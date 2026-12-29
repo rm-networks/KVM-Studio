@@ -79,7 +79,8 @@ modules:
         url: https://files.pythonhosted.org/packages/84/05/ece401779b78e1661555914c1dd153e2791912eb3a29c9f38cf2c3e7712f/libvirt_python-12.10.0.tar.gz
         sha256: a9ba640a820cc13ec76c6136375e15db624dbf9980acb45a823f05a7a9fb15f3
 
-  # qemu-img alone.
+  # qemu-img, and qemu-nbd for the moves of running VMs. Every format is off by
+  # default here: a format KVM Studio starts to use is to be added.
   - name: qemu-img
     builddir: true
     config-opts:
@@ -88,11 +89,16 @@ modules:
       - --disable-user
       - --enable-tools
       - --enable-zstd
+      - --enable-vmdk
+      - --enable-vdi
+      - --enable-vpc
+      - --enable-vhdx
     make-args:
       - qemu-img
+      - qemu-nbd
     no-make-install: true
     post-install:
-      - install -Dm755 qemu-img -t /app/bin
+      - install -Dm755 qemu-img qemu-nbd -t /app/bin
     sources:
       - type: archive
         url: https://download.qemu.org/qemu-11.2.0.tar.xz

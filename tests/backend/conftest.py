@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -12,7 +13,8 @@ from kvmstudio.app import create_app
 from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.config import Config, IsoLibrary, LibvirtSettings, StorageSettings
 
-TEST_URI = "test:///default"
+# The libvirt of the Flatpak has no test driver: there, the one of the computer is used.
+TEST_URI = os.environ.get("KVMSTUDIO_TEST_URI", "test:///default")
 TOKEN = "test-token"
 
 

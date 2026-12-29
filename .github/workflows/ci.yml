@@ -434,7 +434,16 @@ jobs:
         run: |
           flatpak run io.github.rm_networks.KVMStudio --version
           flatpak run --command=sh io.github.rm_networks.KVMStudio -c \
-            'qemu-img --version && xorriso -version && ssh -V && cd / && PYTHONPATH=$(echo /app/lib/python3*/site-packages) python3 -c "import libvirt, libvirt_qemu"'
+            'qemu-img --version && qemu-nbd --version && xorriso -version && ssh -V && cd / && PYTHONPATH=$(echo /app/lib/python3*/site-packages) python3 -c "import libvirt, libvirt_qemu"'
+
+      # Its qemu-img only knows the formats asked for in the manifest: each one is made,
+      # converted, exported, backed up and brought back with the tools of the Flatpak.
+      - name: Disk formats, exports, imports and backups
+        run: |
+          sudo apt-get install -y --no-install-recommends libvirt-daemon-system libvirt-daemon-config-network libvirt-clients qemu-system-x86
+          sudo usermod -aG libvirt "$USER"
+          python3 -m pip install --quiet --target build/tests pytest httpx
+          sg libvirt -c 'packaging/flatpak/test.sh build/tests'
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

@@ -269,15 +269,24 @@ def http(lib_config: Config, conn: LibvirtConnection) -> TestClient:
     )
 
 
+SMALL = {
+    "profile": "linux", "vcpus": 1, "memory_mib": 512, "uefi": False,
+    "nics": [{"network": "default", "model": "e1000e"}],
+}  # fmt: skip
+
+
 def finish(http: TestClient, body: dict[str, Any]) -> dict[str, Any]:
-    answer = http.post("/api/import", json=body)
+    return ended(http, http.post("/api/import", json=body))
+
+
+def ended(http: TestClient, answer: Any) -> dict[str, Any]:
     assert answer.status_code == 202, answer.text
     for _ in range(600):
         task: dict[str, Any] = http.get(f"/api/tasks/{answer.json()['id']}").json()
         if task["state"] != "running":
             return task
         time.sleep(0.05)
-    raise AssertionError("the import did not end")
+    raise AssertionError("the task did not end")
 
 
 def test_an_appliance_becomes_a_vm(
@@ -334,6 +343,36 @@ def test_a_backup_comes_back_with_its_addresses(
         assert clash.json()["error"]["code"] == "import.mac_used"
     finally:
         conn.run(lambda c: c.lookupByUUIDString(uuid).undefine())
+
+
+@pytest.mark.parametrize("way", ["ova", "ovf", "vmdk", "vdi", "vhdx", "qcow2", "raw", "backup"])
+def test_what_a_vm_holds_survives_the_way_out_and_back(
+    http: TestClient, conn: LibvirtConnection, tmp_path: Path, library: Path, way: str
+) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    disk = image(tmp_path, "d.qcow2", "qcow2")
+    first = finish(http, {**SMALL, "path": str(disk), "name": "First"})
+    assert first["state"] == "done", first
+    made = [first["result"]["uuid"]]
+    try:
+        url = f"/api/vms/{made[0]}"
+        if way == "backup":
+            assert http.put(f"{url}/backups", json={"folder": str(out)}).status_code == 204
+            answer = http.post(f"{url}/backups")
+        else:
+            body = {"folder": str(out), "name": "web", "format": way}
+            answer = http.post(f"{url}/export", json=body)
+        done = ended(http, answer)
+        assert done["state"] == "done", done
+        (file,) = out.rglob("*.ova" if way == "backup" else f"*.{way}")
+        back = finish(http, {**SMALL, "path": str(file), "name": "Back"})
+        assert back["state"] == "done", back
+        made.append(back["result"]["uuid"])
+        assert content(library / "Back" / "Back.qcow2") == CONTENT
+    finally:
+        for uuid in made:
+            conn.run(lambda c, u=uuid: c.lookupByUUIDString(u).undefine())  # type: ignore[misc]
 
 
 def test_a_failed_import_leaves_nothing(http: TestClient, tmp_path: Path, library: Path) -> None:

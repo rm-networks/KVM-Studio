@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.4 (2026-12-29)
+
+A fix of the Flatpak. The other packages were not affected.
+
+Fixed:
+
+- In the Flatpak, exports to OVA, OVF, VMDK, VDI and VHDX and the backups failed with "Unknown file
+  format 'vmdk'", since 1.2.8, its first version. So did the import of these files and of VHD ones,
+  and the copies from and to ESXi. No backup was made there: start one once updated (#2).
+- In the Flatpak, a running VM or its snapshots could not be moved to another system, since 1.3.3:
+  "qemu-nbd is not installed".
+
 ## 1.3.3 (2026-12-29)
 
 Running VMs and their snapshots move between Proxmox VE, ESXi and this computer, several VMs are
