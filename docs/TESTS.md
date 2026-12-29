@@ -1,4 +1,4 @@
-# Tests of 1.3.4
+# Tests of 1.3.5
 
 What was tested, how, and what was not. Two kinds of tests are told apart:
 
@@ -22,6 +22,24 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Windows Server 2025 | the machine of the CI |
 | Guests | Debian 13.7, Debian 13 with Plasma, Fedora Server 44, Ubuntu Server 26.04.1, Windows 11 24H2 and Windows Server 2025 (evaluation) |
 | Two computers with KVM Studio | Debian 13, system libvirt with AppArmor, as VMs of the Proxmox VE server |
+
+## Real tests of 1.3.5
+
+The VM of the copies is a Debian 13 of 3 GB, with one snapshot taken with the VM off and one while it
+was running, with its memory.
+
+| Test | Result |
+| --- | --- |
+| VM of Proxmox VE copied to this computer, then its snapshots gone back to | before: off after both. Now the one taken running starts the VM, the other leaves it off |
+| The same VM copied from this computer to Proxmox VE, with its two snapshots | the same, and through Proxmox Datacenter Manager too |
+| Template of Proxmox VE to this computer, and back to Proxmox VE | a template at each step |
+| Template of this computer to another KVM Studio, 1.3.5 then 1.3.2, and back | a template at each step |
+| Template of this computer to an ESXi server | arrives as a VM, said before the copy |
+| VM of ESXi, off, to this computer | done |
+| Proxmox VE, directly and through Proxmox Datacenter Manager 1.2.2, and ESXi 9.0.0: sign-in, console, start, snapshot, return, removal | done; the tasks of the server are listed through the manager |
+| Library with Proxmox VE, ESXi and a Datacenter Manager with two servers: folded, page opened again, search, two VMs selected on different levels | what was folded stays so, the search opens it, the menu is for both VMs |
+| Datacenter Manager stopped, then KVM Studio started again | its servers stay, greyed |
+| Autofit Guest in the window of the application on a screen of 1920x1080, scale 100, 125, 150 and 200 %, plain, maximised, restored, full screen | the resolution of the guest never goes past the screen; nothing was changed |
 
 ## Real tests of 1.3.4
 
@@ -285,6 +303,9 @@ hardware. No graphics card was given to a VM.
 
 ## Not tested for real
 
+- In 1.3.5: a real vCenter. The only one at hand never finished its installation, and nothing
+  answers on its ports. Its hosts in the library were tried with vcsim, its templates with an imitated
+  server only. Two servers of a Datacenter Manager that are really different.
 - In 1.3.4: copies from and to ESXi with the Flatpak, which go through VMDK too, and the moves of
   running VMs with it: no server was on. Their automatic tests, with an imitated server, pass in the
   Flatpak. The VMs of the exports and backups hold a disk of random data, not a system.
@@ -327,7 +348,6 @@ hardware. No graphics card was given to a VM.
 - The title bar and the display through OpenGL on Windows, on a real screen with a real
   graphics card: only that the settings are passed on.
 - Npcap over a real network card.
-- A copy from this computer to Proxmox VE: the disk of the test server was full.
 - Copy and paste out of Sway or another Wayland session than Plasma.
 - Clusters of Proxmox VE with more than two nodes, and versions older than 9.
 - ESXi 7 and 8, and a host under the free licence.
@@ -344,37 +364,39 @@ hardware. No graphics card was given to a VM.
 | Subject | State | What remains |
 | --- | --- | --- |
 | Separate connectors, one interface | there | |
-| Library with servers, state, version | better | |
+| Library with servers, state, version | better | a server listed twice is recognised by its address only |
 | Reconnection, silent servers | better | |
 | Page of a server | better | no graph over time |
-| Proxmox VE administration | better | groups, realms and tokens; making containers |
+| Proxmox VE administration | better | groups, custom roles, realms and tokens; making containers |
 | Live migration between nodes | new | inside one cluster |
-| Running VMs and snapshots moved between this computer, Proxmox VE and ESXi | new | a short stop at the end; no snapshots to ESXi; Linux only |
+| Running VMs and snapshots moved between this computer, Proxmox VE and ESXi | new | a short stop at the end; no snapshots to ESXi; the memory of snapshots stays behind; from Linux only |
 | Several VMs at once, one progress for all operations | new | |
 | Backups, jobs and disk moves of Proxmox VE | new | containers are listed only |
 | vCenter | partial | never tried with a real one |
 | Proxmox Datacenter Manager | partial | what it does not hand on; a move between two of its servers was not seen to its end |
 | Actions of plugins on servers | new | |
 | ESXi administration | better | what its licence refuses |
-| Copies between all systems | better | the VM must be off |
+| Copies between all systems | better | to or from another KVM Studio, the VM must be off |
+| Templates copied as templates | new | ESXi has none |
 | Progress, speed, cancel, digests, room, cleanup | new | |
 | Taking up a cut copy | better | a disk on its way to ESXi starts again |
 | Import of OVA, OVF and disks | new | |
 | Export: OVA, OVF, disks alone | better | |
 | Virtual hardware, cores and threads | better | |
 | TPM and Secure Boot on Windows | new | |
-| Files sent to servers | better | Proxmox VE only takes images and templates |
-| Snapshots: tree, names, sizes, lost, automatic | better | |
+| Files sent to servers | better | Proxmox VE only takes images and container templates |
+| Snapshots: tree, names, sizes, lost, automatic | better | none with UEFI on Debian, Ubuntu and Arch |
+| Suspended when KVM Studio closes | better | Windows included since 1.3.2 |
 | Bridged on Linux | better | no Wi-Fi: NAT there |
 | Bridged on Windows | new | needs Npcap; no Wi-Fi |
-| Network editor, reservations, VLANs, routed networks | better | VLANs and routed networks on Linux only |
+| Network editor, reservations, VLANs, routed networks | better | Npcap for routed networks on Windows |
 | Network diagram and designer | better | |
 | Speed of the console | there | not measured again |
-| Copy and paste, display that follows, time | better | GNOME on Wayland, Windows display; through a window on ESXi |
-| Shared folders | better | Linux computers only; one folder in a Windows guest |
+| Copy and paste, display that follows, time | better | no copy from GNOME on Wayland; the display of Windows does not follow; through a window on ESXi |
+| Shared folders | better | on Linux, one folder in a Windows guest; slower on Windows |
 | Notices that stay closed | there | |
 | Files in and out of guests | better | servers included since 1.3.0; not for containers |
-| Easy Install | better | Windows, Ubuntu Server, Debian and Fedora Server only |
+| Easy Install | better | Windows 10, 11 and Server, Ubuntu Server, Debian and Fedora Server only |
 | Diagnosis of the network | new | |
 | HTTPS sharing apart from web mode | there | |
 | Other KVM Studio | better | |
@@ -387,11 +409,11 @@ hardware. No graphics card was given to a VM.
 | Scripts in the guests | new | not in containers, nor in the VMs of another KVM Studio |
 | Diagnostics, blue screens explained | new | |
 | Plugins | new | servers of a plugin have no console |
-| Updates from the application | new | |
+| Updates from the application | new | not in the Flatpak |
 | Tutorials | new | |
-| Flatpak | new | not on Flathub |
+| Flatpak | new | not on Flathub; [fewer functions](LIMITATIONS.md#packages) |
 | Backups and automatic snapshots, KVM Studio closed too | better | |
-| USB | better | Linux computers only |
+| USB | better | UsbDk on Windows; only a disk was tried there |
 | PCI and graphics card | new | Linux computers only; no graphics card tested |
 | Signed Windows installer | no | needs a certificate |
 | APT, DNF and pacman repositories | new | our own, not COPR nor AUR |

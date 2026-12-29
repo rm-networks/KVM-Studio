@@ -1,6 +1,6 @@
 # Limitations
 
-What KVM Studio 1.3.4 does not do, or only in part. The differences of the Windows
+What KVM Studio 1.3.5 does not do, or only in part. The differences of the Windows
 version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 
 ## Virtual machines
@@ -92,13 +92,16 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
   [SERVERS.md](SERVERS.md#vcenter).
 - A Proxmox Datacenter Manager does not hand on everything: see
   [SERVERS.md](SERVERS.md#proxmox-datacenter-manager). It shows a paused VM as running.
-- Copying a VM from Proxmox VE takes `root@pam` and a Linux computer.
+- Copying a VM from Proxmox VE takes `root@pam`.
 - Without any stop, a running VM moves between the nodes of one Proxmox VE cluster, or the hosts of one
   vCenter, only. Anywhere else it is shut down for its last changes, then started at its new place.
   It takes a Linux computer, `root@pam` with its password on Proxmox VE, and a VM that answers a
   shutdown. Another KVM Studio only takes VMs that are off.
-- Snapshots do not go to ESXi: it accepts none from outside. The memory of a snapshot stays behind:
-  going back to one starts the VM. Of several branches, only the current one follows.
+- Snapshots do not go to ESXi: it accepts none from outside. Of several branches, only the current one
+  follows. The memory of a snapshot stays behind: going back to one taken while the VM ran starts
+  the VM from its disks, as after a power cut. One taken while it was off leaves it off.
+- ESXi has no templates: one copied there becomes an ordinary VM. Proxmox VE, vCenter and another
+  KVM Studio keep it a template.
 - A running VM of ESXi is copied from a temporary snapshot, and its disks are first copied inside
   its datastore: that room has to be free.
 - The disk of a VM of Proxmox VE that has snapshots does not change storage: the server refuses.

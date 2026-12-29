@@ -13,7 +13,7 @@ the servers they manage.
 | Console | yes | yes | yes |
 | New VMs, settings | yes | yes, with a paid licence | yes |
 | Snapshots | yes | yes, with a paid licence | yes |
-| Copy a VM from it | yes, from Linux, as `root@pam` | yes | yes |
+| Copy a VM from it | yes, as `root@pam` | yes | yes |
 | Copy a VM to it | yes (8.4 or later) | yes, with a paid licence | yes |
 | Networks | bridges, bonds, VLAN | port groups, isolated switches | list only |
 | Files | send (disc and disk images, container templates), download by address, delete | send any file, delete | its ISO libraries |
@@ -23,6 +23,7 @@ the servers they manage.
 | Pools, users, permissions | yes | users and permissions | no |
 | Backups, backup jobs | yes | no | no |
 | Move a running VM from or to it | yes, from Linux, as `root@pam` | yes, from Linux | no |
+| Templates | yes | no: one copied there becomes a VM | yes |
 | Files of a running VM | yes, with the guest agent | yes, with its guest tools | no |
 | Text to and from a running VM | copy and paste in the console | VM > Copy Text | copy and paste in the console |
 | Installing the guest tools | a CD sent to the server | the CD of the server for Windows, a command for Linux | from that computer |
@@ -168,9 +169,21 @@ consoles and the copies of VMs, which the simulator does not have, were never ru
 networks are shown, users stay in its own page, there is no shell, and a running VM does not arrive
 through vCenter: connect to the host for that.
 
+## In the library
+
+A vCenter and a Proxmox Datacenter Manager are rows that fold up: their servers are under them, and
+the VMs under each server. What is folded stays so at the next start. A search opens every level and
+keeps the servers where it finds something, by their name or by that of a VM.
+
+- When the manager does not answer, or before you sign in to it, the servers it had last stay in
+  sight, greyed. A click on one signs in to the manager.
+- A server you also connected to directly says how each of its rows reaches it: "direct", or
+  "through" the manager. They are recognised by their address, so a server given by its name in
+  one place and by its IP address in the other is not.
+
 ## Proxmox Datacenter Manager
 
-Its Proxmox VE servers appear in the library as servers of their own, with what the manager hands on:
+Its Proxmox VE servers appear in the library under it, with what the manager hands on:
 VMs, power, console, options, snapshots, tasks, load and shell. The rest takes a connection to the
 server itself: disks and network cards of a VM, new VMs, images, networks, access, backups, and
 copies from and to this computer. Its Proxmox Backup Server are not shown.

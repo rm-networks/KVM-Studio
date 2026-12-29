@@ -81,7 +81,7 @@ runs QEMU with the hypervisor of Windows. On both, they keep running when KVM St
   follows the window, files copied in and out.
 - Snapshots by hand or on a schedule, linked clones, templates, disks added and grown, backups
   of running machines.
-- USB devices given to a virtual machine; on Linux, folders and PCI devices of the computer too.
+- USB devices and folders of the computer given to a virtual machine; on Linux, PCI devices too.
 - Import of OVA, OVF, VMDK, VDI, VHD, VHDX, QCOW2 and raw; export to OVA, OVF or images.
 
 **Networks**
