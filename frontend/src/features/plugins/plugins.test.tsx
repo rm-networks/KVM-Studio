@@ -45,6 +45,7 @@ const SERVER: PveServer = {
   connected: true,
   saved: false,
   manager: "",
+  hosts: [],
   through: "",
 };
 

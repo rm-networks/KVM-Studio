@@ -71,6 +71,20 @@ export const Computer = icon(
 export const Copy = icon(
   <path d="M 3 2 L 3 12 L 6 12 L 6 14 L 14 14 L 14 7 L 11 4 L 10 4 L 8 2 L 3 2 Z M 4 3 L 7 3 L 7 4 L 6 4 L 6 11 L 4 11 L 4 3 Z M 7 5 L 10 5 L 10 8 L 13 8 L 13 13 L 7 13 L 7 5 Z" />,
 );
+/** Drawn here, in the manner of the others: a server and those it leads. */
+export const Center = icon(
+  <path
+    fillRule="evenodd"
+    d="M 5 2 L 11 2 L 11 6 L 5 6 Z M 6 3 L 6 5 L 10 5 L 10 3 Z M 7.5 6 L 8.5 6 L 8.5 8 L 7.5 8 Z M 3 8 L 13 8 L 13 9 L 3 9 Z M 3 9 L 4 9 L 4 11 L 3 11 Z M 7.5 9 L 8.5 9 L 8.5 11 L 7.5 11 Z M 12 9 L 13 9 L 13 11 L 12 11 Z M 2 11 L 5 11 L 5 14 L 2 14 Z M 6.5 11 L 9.5 11 L 9.5 14 L 6.5 14 Z M 11 11 L 14 11 L 14 14 L 11 14 Z"
+  />,
+);
+/** Drawn here too: servers behind one another. */
+export const Datacenter = icon(
+  <path
+    fillRule="evenodd"
+    d="M 2 2 L 11 2 L 11 4 L 10 4 L 10 3 L 3 3 L 3 10 L 4 10 L 4 11 L 2 11 Z M 5 5 L 14 5 L 14 14 L 5 14 Z M 6 6 L 6 9 L 13 9 L 13 6 Z M 6 10 L 6 13 L 13 13 L 13 10 Z M 11 7 L 12 7 L 12 8 L 11 8 Z M 11 11 L 12 11 L 12 12 L 11 12 Z"
+  />,
+);
 /** server-database */
 export const Database = icon(
   <path d="M 8,2 A 6,2 0 0 0 2,4 l 0,8 a 6,2 0 0 0 6,2 6,2 0 0 0 6,-2 L 14,4 A 6,2 0 0 0 8,2 Z M 8,3 A 5,1 0 0 1 13,4 5,1 0 0 1 8,5 5,1 0 0 1 3,4 5,1 0 0 1 8,3 Z M 3,5.1 A 6,2 0 0 0 8,6 6,2 0 0 0 13,5.1 L 13,8 A 5,1 0 0 1 8,9 5,1 0 0 1 3,8 L 3,5.1 Z m 0,4 A 6,2 0 0 0 8,10 6,2 0 0 0 13,9.1 L 13,12 A 5,1 0 0 1 8,13 5,1 0 0 1 3,12 L 3,9.1 Z" />,

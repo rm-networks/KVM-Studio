@@ -196,12 +196,12 @@ export function UploadDialog({ sources, servers, initial, onDone, onClose }: Pro
           )}
           {follows ? (
             <FollowFields
+              sources={sources}
               running={running}
               snapshots={esxi ? null : snapshots}
               onSnapshots={setSnapshots}
             />
           ) : (
-              sources={sources}
             running && (
               <div className="note note-warn">
                 <span>{t("pve.followNot")}</span>

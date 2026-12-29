@@ -289,6 +289,13 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
   const pve = usePve();
   const [nodes, setNodes] = useState<string[]>([]);
   const [chosen, setChosen] = useState("");
+  // A host clicked in the library.
+  const wanted = server ? pve?.asked.get(server.id) : undefined;
+  const [followed, setFollowed] = useState<typeof wanted>();
+  if (wanted && wanted !== followed) {
+    setFollowed(wanted);
+    setChosen(wanted.host);
+  }
   const [panel, setPanel] = useState<Panel>("summary");
   const [storage, setStorage] = useState("");
   // Kept once opened: leaving the tab must not end what runs in the shell.

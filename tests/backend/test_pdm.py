@@ -8,6 +8,7 @@ import pytest
 
 from kvmstudio.errors import ApiException
 from kvmstudio.pve import pdm, vms
+from kvmstudio.pve.servers import Server
 from kvmstudio.services.tasks import Task
 
 UPID = "UPID:pve:0001:0002:0003:qmstart:100:root@pam:"
@@ -35,7 +36,8 @@ def manager() -> Manager:
     return Manager(
         {
             "/remotes/remote": [{"id": "paris", "type": "pve"}, {"id": "nas", "type": "pbs"},
-                                {"id": "lyon", "type": "pve"}],
+                                {"id": "lyon", "type": "pve", "nodes": [
+                                    "[2001:db8::1]:8006", "hostname=lyon2.lan,fingerprint=a:b"]}],
             f"{BASE}/nodes": [{"node": "pve", "status": "online"}],
             f"{BASE}/qemu": [row, {**row, "vmid": 101, "name": "model", "status": "stopped"}],
             f"{BASE}/resources": [{"vmid": 101, "template": True}],
@@ -47,7 +49,7 @@ def manager() -> Manager:
 
 
 def test_only_its_proxmox_ve_servers_are_listed(manager: Manager) -> None:
-    assert manager.remotes() == ["lyon", "paris"]
+    assert manager.remotes() == {"lyon": ["2001:db8::1", "lyon2.lan"], "paris": []}
 
 
 def test_the_vms_of_a_server(manager: Manager) -> None:
@@ -125,3 +127,22 @@ def test_a_vm_moves_to_another_of_its_servers(
             keep=True,
         )
     assert refused.value.code == "pdm.not_together"
+
+
+def test_its_servers_stay_in_the_list_without_it(
+    manager: Manager, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    servers = pdm.PdmServers()
+    servers._save([Server(id="pdm-1", host="pdm.lan", username="root@pam")])
+    assert list(servers.remotes()) == []
+    servers._sessions["pdm-1"] = manager
+    there = [("pdm-1", "lyon", ["2001:db8::1", "lyon2.lan"]), ("pdm-1", "paris", [])]
+    assert list(servers.remotes()) == there
+
+    def silent() -> None:
+        raise ApiException(503, "pve.unreachable", "pdm.lan")
+
+    monkeypatch.setattr(manager, "remotes", silent)
+    assert list(servers.remotes()) == there
+    servers.disconnect("pdm-1")
+    assert list(pdm.PdmServers().remotes()) == there  # after a restart too

@@ -160,7 +160,11 @@ def forget(request: Request, server_id: str) -> Response:
 
 @router.get("/{server_id}/nodes")
 def list_nodes(request: Request, server_id: str) -> list[str]:
-    return [place.node for place in _client(request, server_id).places()]
+    client = _client(request, server_id)
+    found = [place.node for place in client.places()]
+    if client.vcenter:
+        _servers(request).keep_members(server_id, {name: [name] for name in found})
+    return found
 
 
 @router.get(NODE)

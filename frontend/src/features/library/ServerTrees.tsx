@@ -10,6 +10,7 @@ import { usePeersContext } from "../peers/peersContext";
 import { PveTree } from "../pve/PveTree";
 import { usePve } from "../pve/pveContext";
 import { SERVER_TYPE } from "./drag";
+import { useFolds } from "./folds";
 import { FolderNameDialog } from "./FolderNameDialog";
 import { RowMenu } from "./RowMenu";
 import { onRowKey } from "./treeKeys";
@@ -32,13 +33,13 @@ export function ServerTrees({ localVms, active, query, runningOnly, onOpen }: Pr
   const peers = usePeersContext();
   const [folders, setFolders] = useState<Record<string, string>>({});
   const [order, setOrder] = useState<string[]>([]);
-  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [dropOn, setDropOn] = useState<string | null>(null);
   // The edge of the server another one is dragged over.
   const [edge, setEdge] = useState<{ id: string; where: "before" | "after" } | null>(null);
   // The servers a name is asked for: a new folder, or one that is renamed.
   const [naming, setNaming] = useState<{ servers: string[]; from: string } | null>(null);
   const enabled = pve !== null || peers !== null;
+  const folds = useFolds(enabled);
   useEffect(() => {
     if (!enabled) return;
     api.serverFolders().then(setFolders, () => undefined);
@@ -47,7 +48,9 @@ export function ServerTrees({ localVms, active, query, runningOnly, onOpen }: Pr
   if (!enabled) return null;
 
   const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
-  const ids = [...(pve?.servers ?? []), ...(peers?.peers ?? [])]
+  // The servers of a manager stay under it.
+  const own = (pve?.servers ?? []).filter((server) => !server.through);
+  const ids = [...own, ...(peers?.peers ?? [])]
     .map((server) => server.id)
     .sort((a, b) => rank(a) - rank(b));
   const names = [...new Set(ids.flatMap((id) => folders[id] ?? []))].sort(collator.compare);
@@ -113,6 +116,7 @@ export function ServerTrees({ localVms, active, query, runningOnly, onOpen }: Pr
         query,
         runningOnly,
         menu,
+        folds,
         only: new Set([id]),
         depth: name ? 1 : 0,
       };
@@ -142,12 +146,8 @@ export function ServerTrees({ localVms, active, query, runningOnly, onOpen }: Pr
   return (
     <>
       {names.map((name) => {
-        const open = query.trim() !== "" || !closed.has(name);
-        const toggle = () => {
-          const next = new Set(closed);
-          if (!next.delete(name)) next.add(name);
-          setClosed(next);
-        };
+        const open = query.trim() !== "" || !folds.isClosed(`folder/${name}`);
+        const toggle = () => folds.toggle(`folder/${name}`);
         return (
           <div key={name}>
             <RowMenu

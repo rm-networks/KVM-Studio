@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight, Template, Monitor, Computer } from "../../ic
 import { peerScope, type PeerInfo, type VmSummary } from "../../api/client";
 import type { MenuEntry } from "../../components/menuModel";
 import { DRAG_TYPE, PEER_TYPE, SERVER_TYPE } from "../library/drag";
+import type { Folds } from "../library/folds";
 import { GroupMenu } from "../library/GroupMenu";
 import { useSelection } from "../library/selectionContext";
 import { LockMark } from "../library/LockMark";
@@ -30,6 +31,7 @@ interface Props {
   depth: number;
   /** What the library adds to the menu of a server. */
   menu: (id: string) => MenuEntry[];
+  folds: Folds;
   onOpen: (uuid: string, name: string) => void;
 }
 
@@ -42,13 +44,13 @@ export function PeerTree({
   only,
   depth,
   menu,
+  folds,
   onOpen,
 }: Props) {
   const { t } = useTranslation();
   const resources = useResourcesLine();
   const selection = useSelection();
   const peers = usePeersContext();
-  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [dropOn, setDropOn] = useState<string | null>(null);
   const shown = peers?.peers.filter((peer) => only.has(peer.id)) ?? [];
   if (!peers || shown.length === 0) return null;
@@ -74,7 +76,7 @@ export function PeerTree({
     <ul className="tree" role="tree" aria-label={t("peers.title")}>
       {shown.map((peer) => {
         const known = peers.vms.get(peer.id);
-        const open = peer.connected && !closed.has(peer.id);
+        const open = peer.connected && (wanted !== "" || !folds.isClosed(peer.id));
         const vms = (known ?? []).filter(
           (vm) =>
             (!wanted || vm.name.toLowerCase().includes(wanted)) &&
@@ -85,9 +87,7 @@ export function PeerTree({
             peers.connect(peer);
             return;
           }
-          const next = new Set(closed);
-          if (!next.delete(peer.id)) next.add(peer.id);
-          setClosed(next);
+          folds.toggle(peer.id);
         };
         const id = peerScope(peer.id);
         const here = id === active;

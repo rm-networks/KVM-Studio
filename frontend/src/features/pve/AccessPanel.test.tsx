@@ -13,6 +13,7 @@ const server: PveServer = {
   connected: true,
   saved: false,
   manager: "",
+  hosts: [],
   through: "",
 };
 const access: PveAccess = {

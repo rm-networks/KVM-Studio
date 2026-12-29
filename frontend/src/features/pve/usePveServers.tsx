@@ -88,6 +88,7 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
   const [vms, setVms] = useState<ReadonlyMap<string, PveVm[]>>(new Map());
   const [pending, setPending] = useState<Pending>(null);
   const [sent, setSent] = useState(0);
+  const [asked, setAsked] = useState<PveActions["asked"]>(new Map());
   const { away, answered, failed, reset } = useAway();
   const openTabRef = useRef(openTab);
   useEffect(() => {
@@ -192,7 +193,11 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
             rename: (server) => setPending({ kind: "rename", server }),
             create: (server) => setPending({ kind: "create", server }),
             openTab: ({ server, vm }) => openTabRef.current(remoteTab(server.id, vm.vmid), vm.name),
-            openServer: (server) => openTabRef.current(serverTab(server.id), shownName(server)),
+            asked,
+            openServer: (server, host) => {
+              if (host) setAsked((all) => new Map(all).set(server.id, { host }));
+              openTabRef.current(serverTab(server.id), shownName(server));
+            },
             power: (remote, action) => {
               if (action === "poweroff" || action === "reset")
                 setPending({ kind: "power", remote, action });
@@ -227,7 +232,21 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
             refresh,
           }
         : null,
-    [enabled, servers, vms, away, readServers, run, runPower, runPlugin, refresh, sent, notify, t],
+    [
+      enabled,
+      servers,
+      vms,
+      away,
+      asked,
+      readServers,
+      run,
+      runPower,
+      runPlugin,
+      refresh,
+      sent,
+      notify,
+      t,
+    ],
   );
 
   const close = () => setPending(null);

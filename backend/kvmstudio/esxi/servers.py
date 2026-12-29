@@ -21,7 +21,10 @@ class EsxiServers(Connections[EsxiClient]):
         return client
 
     def _kept(self, server: Server, client: EsxiClient) -> Server:
-        return server.model_copy(update={"vcenter": client.vcenter})
+        members: dict[str, list[str]] = {}
+        if client.vcenter:
+            members = {place.node: [place.node] for place in client.places()}
+        return server.model_copy(update={"vcenter": client.vcenter, "members": members})
 
     def _username(self, name: str) -> str:
         name = name.strip()

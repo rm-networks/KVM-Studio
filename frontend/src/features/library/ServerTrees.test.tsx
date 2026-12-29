@@ -8,8 +8,17 @@ import { ServerTrees } from "./ServerTrees";
 
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
-const server = { id: "p", host: "pve.lan", username: "root@pam", port: 8006, connected: false };
-const pve = { servers: [server as PveServer], vms: new Map(), away: new Map() };
+const server = {
+  id: "p",
+  host: "pve.lan",
+  username: "root@pam",
+  port: 8006,
+  connected: false,
+  manager: "",
+  through: "",
+  hosts: [],
+};
+const pve = { servers: [server as unknown as PveServer], vms: new Map(), away: new Map() };
 const peer = { id: "k", host: "desk.lan", port: 8443, connected: false };
 const peers = { peers: [peer as PeerInfo], vms: new Map(), away: new Map() };
 
@@ -27,6 +36,8 @@ const level = (host: RegExp) =>
 
 beforeEach(() => {
   vi.spyOn(api, "serverOrder").mockResolvedValue([]);
+  vi.spyOn(api, "closedNodes").mockResolvedValue([]);
+  vi.spyOn(api, "closeNodes").mockResolvedValue(undefined);
 });
 afterEach(() => vi.restoreAllMocks());
 

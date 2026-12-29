@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Annotated
+
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
@@ -34,14 +36,29 @@ def _known(request: Request) -> set[str]:
         *state.plugins.server_types().values(),
     )
     found = {server.id for kind in kinds for server in kind.all()}
-    # The servers of a manager, while it is connected.
-    return found | {f"{manager}.{name}" for manager, name in state.pdm_servers.remotes()}
+    return found | {f"{manager}.{name}" for manager, name, _ in state.pdm_servers.remotes()}
 
 
 @router.put("")
 def file_in(request: Request, body: Filing) -> dict[str, str]:
     server_folders.file_in(body.servers, body.folder, _known(request))
     return server_folders.load()
+
+
+class Closed(BaseModel):
+    nodes: list[Annotated[str, Field(max_length=300)]] = Field(max_length=2000)
+
+
+@router.get("/closed")
+def closed() -> list[str]:
+    """What is folded up in the library: servers, their hosts, folders."""
+    return server_folders.closed()
+
+
+@router.put("/closed", status_code=204)
+def close(body: Closed) -> Response:
+    server_folders.close(body.nodes)
+    return Response(status_code=204)
 
 
 @router.get("/order")

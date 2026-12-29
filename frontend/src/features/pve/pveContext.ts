@@ -37,8 +37,10 @@ export interface PveActions {
   forget: (server: PveServer) => void;
   create: (server: PveServer) => void;
   openTab: (remote: RemoteVm) => void;
-  /** The page of the server itself. */
-  openServer: (server: PveServer) => void;
+  /** The page of the server itself, or of one of its hosts. */
+  openServer: (server: PveServer, host?: string) => void;
+  /** The host asked last, by server id: a new object each time. */
+  asked: ReadonlyMap<string, { host: string }>;
   power: (remote: RemoteVm, action: PvePower) => void;
   settings: (remote: RemoteVm) => void;
   snapshots: (remote: RemoteVm) => void;
@@ -96,6 +98,20 @@ export function findRemote(pve: PveActions | null, tab: string): RemoteVm | null
   const vm = server && pve.vms.get(server.id)?.find((v) => v.vmid === Number(vmid));
   return server && vm ? { server, vm } : null;
 }
+
+/** Whether a server known through a manager is also in the list by itself. */
+export const twin = (managed: string[], servers: PveServer[]) => {
+  const there = managed.map((host) => host.toLowerCase());
+  return servers.some((s) => !s.through && !s.manager && there.includes(s.host.toLowerCase()));
+};
+
+/** Whether a server of the list is also known through a manager. */
+export const alsoManaged = (server: PveServer, servers: PveServer[]) =>
+  servers.some(
+    (s) =>
+      (s.through !== "" || s.manager === "vcenter") &&
+      s.hosts.some((host) => host.toLowerCase() === server.host.toLowerCase()),
+  );
 
 /** Whether VMs are copied to it: not through a manager, that hands no disk on. */
 export const takesCopies = (server: PveServer) =>

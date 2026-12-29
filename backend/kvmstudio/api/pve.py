@@ -43,6 +43,8 @@ class PveServer(BaseModel):
     manager: Literal["", "vcenter", "pdm"] = ""
     # The manager it is reached through.
     through: str = ""
+    # The hosts of a vCenter server, or where a server reached through a manager answers.
+    hosts: list[str] = []
 
 
 class PveTag(BaseModel):
@@ -298,6 +300,7 @@ def shown_server(servers: Connections[Any], server: Server) -> PveServer:
         connected=servers.connected(server.id),
         saved=server.saved,
         manager="vcenter" if server.vcenter else "",
+        hosts=list(server.members) if server.vcenter else [],
     )
 
 
@@ -328,9 +331,10 @@ def list_servers(request: Request) -> list[PveServer]:
                     "manager": "",
                     "through": manager.id,
                     "saved": False,
+                    "hosts": addresses,
                 }
             )
-            for owner, name in listed
+            for owner, name, addresses in listed
             if owner == manager.id
         ]
     return found

@@ -20,6 +20,7 @@ const server: PveServer = {
   connected: true,
   saved: false,
   manager: "",
+  hosts: [],
   through: "",
 };
 const vm: PveVm = {
@@ -50,6 +51,7 @@ const actions = {
   servers: [server],
   vms: new Map([[server.id, [vm]]]),
   away: new Map(),
+  asked: new Map(),
 } as unknown as PveActions;
 
 afterEach(() => vi.restoreAllMocks());
@@ -112,6 +114,7 @@ describe("a server and its VMs in the library", () => {
           only={new Set(["s1"])}
           depth={0}
           menu={() => []}
+          folds={{ isClosed: () => false, toggle: () => undefined }}
           localVms={null}
           active=""
           query=""

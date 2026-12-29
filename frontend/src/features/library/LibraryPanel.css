@@ -108,6 +108,11 @@
   color: inherit;
 }
 
+/* A server whose manager does not answer. */
+.tree-row.away:not(.selected) {
+  color: var(--text-muted);
+}
+
 .tree-vm-icon {
   position: relative;
   display: inline-flex;

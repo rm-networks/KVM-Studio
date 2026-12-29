@@ -40,6 +40,7 @@ const server: PveServer = {
   connected: true,
   saved: false,
   manager: "",
+  hosts: [],
   through: "",
 };
 const vm = (values: Partial<PveVm> = {}): PveVm => ({
@@ -169,7 +170,8 @@ describe("an ESXi server", () => {
   });
 });
 
-const filed = { only: new Set(["s1", "s2", "esxi-1"]), depth: 0, menu: () => [] };
+const OPEN = { isClosed: () => false, toggle: () => undefined };
+const filed = { only: new Set(["s1", "s2", "esxi-1"]), depth: 0, menu: () => [], folds: OPEN };
 
 describe("the servers in the library", () => {
   const show = (pve: PveActions, query = "") =>

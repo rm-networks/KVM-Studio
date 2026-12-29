@@ -54,6 +54,14 @@ _UPID = re.compile(r"^pve:([^!]+)!(UPID:.*)$", re.S)
 _FRESH_S = 20.0
 
 
+def _address(node: str) -> str:
+    """ "pve.lan:8006,fingerprint=...": without the port."""
+    host = node.partition(",")[0].removeprefix("hostname=")
+    if host.startswith("["):
+        return host[1:].partition("]")[0]
+    return host.partition(":")[0] if host.count(":") == 1 else host
+
+
 def _plain(value: Any) -> Any:
     """As a server says it: yes is 1, and a task has no other prefix than its own."""
     if isinstance(value, bool):
@@ -74,7 +82,7 @@ class PdmClient(PveClient):
     ) -> None:
         super().__init__(host, port, username, secret, certificate)
         self._given = threading.local()
-        self._known: tuple[float, list[str]] = (0.0, [])
+        self._known: tuple[float, dict[str, list[str]]] = (0.0, {})
 
     def _heard(self, response: http.client.HTTPResponse) -> None:
         for name, value in response.getheaders():
@@ -104,14 +112,18 @@ class PdmClient(PveClient):
             headers["Cookie"] = f"{_COOKIE}={quote(self._ticket or '', safe='')}"
         return headers
 
-    def remotes(self) -> list[str]:
-        """The names of its Proxmox VE servers."""
-        since, names = self._known
+    def remotes(self) -> dict[str, list[str]]:
+        """Its Proxmox VE servers, with the addresses of their nodes."""
+        since, found = self._known
         if not since or time.monotonic() - since > _FRESH_S:
             rows = self.get("/remotes/remote") or []
-            names = sorted(str(r["id"]) for r in rows if r.get("type") == "pve")
-            self._known = time.monotonic(), names
-        return names
+            found = {
+                str(r["id"]): [_address(str(n)) for n in r.get("nodes") or []]
+                for r in sorted(rows, key=lambda r: str(r["id"]))
+                if r.get("type") == "pve"
+            }
+            self._known = time.monotonic(), found
+        return found
 
     def on(self, remote: str) -> PdmRemote:
         if not _REMOTE.fullmatch(remote):
@@ -257,10 +269,16 @@ class PdmServers(Connections[PdmClient]):
         manager, remote = split(server_id)
         return self.client(manager).on(remote)
 
-    def remotes(self) -> Iterator[tuple[str, str]]:
-        """Id of each connected manager, with the name of each of its servers."""
+    def remotes(self) -> Iterator[tuple[str, str, list[str]]]:
+        """Id of each manager, name of each of its servers, and where that one answers.
+
+        Those it had last, when it does not answer or nobody signed in to it.
+        """
         for server in self.all():
+            members = server.members
             if self.connected(server.id):
                 with contextlib.suppress(ApiException):
-                    for name in self.client(server.id).remotes():
-                        yield server.id, name
+                    members = self.client(server.id).remotes()
+                    self.keep_members(server.id, members)
+            for name, addresses in members.items():
+                yield server.id, name, addresses

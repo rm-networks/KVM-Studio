@@ -17,7 +17,9 @@ from kvmstudio.errors import ApiException
 from kvmstudio.esxi import access, ssh_disk, vms
 from kvmstudio.esxi.client import HOST, EsxiClient, Ref, el, ref, text
 from kvmstudio.esxi.layers import _readable
+from kvmstudio.esxi.servers import EsxiServers
 from kvmstudio.esxi.vcenter import Place, VcenterClient
+from kvmstudio.pve.servers import Server as Known
 
 ROOT: Ref = ("Folder", "group-d1")
 
@@ -196,3 +198,8 @@ def test_only_a_known_sector_size_is_wiped_from_a_delta(tmp_path: Path) -> None:
         raw = delta.read_bytes()
         assert (int.from_bytes(raw[48:56], "little"), raw[56:]) == (left, b"rest")
     assert text(None, "x") == ""
+
+
+def test_its_hosts_are_remembered(client: VcenterClient) -> None:
+    kept = EsxiServers()._kept(Known(id="esxi-1", host="vc", username="admin"), client)
+    assert (kept.vcenter, list(kept.members)) == (True, ["esx1", "esx2"])

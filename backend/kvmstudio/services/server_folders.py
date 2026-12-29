@@ -34,23 +34,36 @@ def load() -> dict[str, str]:
     return {k: v for k, v in data.items() if isinstance(v, str) and is_file_name(v)}
 
 
-def _order_path() -> Path:
-    return config_dir() / "server-order.json"
-
-
-def order() -> list[str]:
-    """The servers that were moved by hand and those above them, first to last."""
+def _read_list(name: str) -> list[str]:
     try:
-        data = json.loads(_order_path().read_text(encoding="utf-8"))
+        data = json.loads((config_dir() / name).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
     return [i for i in data if isinstance(i, str)] if isinstance(data, list) else []
 
 
+def _write_list(name: str, items: list[str]) -> None:
+    text = json.dumps(list(dict.fromkeys(items)), ensure_ascii=False, indent=1)
+    write_private(config_dir() / name, text.encode() + b"\n")
+
+
+def order() -> list[str]:
+    """The servers that were moved by hand and those above them, first to last."""
+    return _read_list("server-order.json")
+
+
 def put_in_order(servers: list[str], known: Collection[str]) -> None:
     _check(servers, known)
-    text = json.dumps(list(dict.fromkeys(servers)), indent=1)
-    write_private(_order_path(), text.encode() + b"\n")
+    _write_list("server-order.json", servers)
+
+
+def closed() -> list[str]:
+    return _read_list("server-closed.json")
+
+
+def close(nodes: list[str]) -> None:
+    """The library names its own rows: what is no longer there does no harm."""
+    _write_list("server-closed.json", nodes)
 
 
 def _check(servers: Collection[str], known: Collection[str]) -> None:

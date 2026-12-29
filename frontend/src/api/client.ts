@@ -503,6 +503,10 @@ export const api = {
   serverFolders: () => request<Record<string, string>>("GET", "/api/server-folders"),
   fileServers: (servers: string[], folder: string) =>
     request<Record<string, string>>("PUT", "/api/server-folders", { servers, folder }),
+  /** The rows of the library that are folded up. */
+  closedNodes: () => request<string[]>("GET", "/api/server-folders/closed"),
+  closeNodes: (nodes: string[]) =>
+    request<undefined>("PUT", "/api/server-folders/closed", { nodes }),
   /** The servers in the order they were given by hand; the others come after. */
   serverOrder: () => request<string[]>("GET", "/api/server-folders/order"),
   orderServers: (servers: string[]) =>

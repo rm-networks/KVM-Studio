@@ -41,6 +41,8 @@ class Server(BaseModel):
     name: str = ""
     # It manages several ESXi hosts.
     vcenter: bool = False
+    # What a manager answered last: its servers, with their addresses.
+    members: dict[str, list[str]] = Field(default_factory=dict)
 
 
 _LIST = TypeAdapter(list[Server])
@@ -173,6 +175,7 @@ class Connections(ABC, Generic[C]):
                 ssh_keys=known.ssh_keys if known else {},
                 saved=known.saved if known else False,
                 name=known.name if known else "",
+                members=known.members if known else {},
             )
             server = self._kept(server, client)
             # In its place: signing in again does not move it in the list.
@@ -185,6 +188,11 @@ class Connections(ABC, Generic[C]):
     def _update(self, id_: str, **values: object) -> None:
         with self._lock:
             self._save([s.model_copy(update=values) if s.id == id_ else s for s in self.all()])
+
+    def keep_members(self, id_: str, members: dict[str, list[str]]) -> None:
+        """Shown again while the manager does not answer."""
+        if self.server(id_).members != members:
+            self._update(id_, members=members)
 
     def mark_saved(self, id_: str, saved: bool) -> None:
         self._update(id_, saved=saved)

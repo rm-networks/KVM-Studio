@@ -69,3 +69,16 @@ def test_a_damaged_file_files_nothing() -> None:
     for text in ("{", "[]", '{"a": 1, "b": "../x"}'):
         path.write_text(text)
         assert server_folders.load() == {}
+
+
+def test_what_is_folded_up_stays_so() -> None:
+    app = create_app(Config(), FakeBackend(), "t", mode="web")
+    http = TestClient(app, base_url="http://127.0.0.1", headers={"Authorization": "Bearer t"})
+    closed = f"{URL}/closed"
+    assert http.get(closed).json() == []
+    nodes = ["pdm-1", "esxi-1/esx1.lan", "folder/Été"]
+    assert http.put(closed, json={"nodes": nodes}).status_code == 204
+    assert http.get(closed).json() == nodes
+    assert http.put(closed, json={"nodes": ["x" * 301]}).status_code == 422
+    (config_dir() / "server-closed.json").write_text("not json")
+    assert http.get(closed).json() == []
