@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import os
 import subprocess
 import tarfile
 import time
@@ -66,6 +67,13 @@ def content(path: Path) -> bytes:
     return raw.read_bytes()[: len(CONTENT)]
 
 
+def digest(path: Path) -> str:
+    """Of the whole disk, as the VM sees it."""
+    raw = path.with_suffix(".check")
+    qemu_img.convert(path, "qcow2", raw, "raw")
+    return hashlib.sha256(raw.read_bytes()).hexdigest()
+
+
 def archive(folder: Path, files: dict[str, bytes]) -> Path:
     path = folder / "vm.ova"
     with tarfile.open(path, "w") as tar:
@@ -124,7 +132,7 @@ def test_a_disk_is_read_inside_its_archive(tmp_path: Path) -> None:
     # One byte changed on the way is found.
     appliance.verify(found.disks[0], found.sums["d.vmdk"], lambda _n: None)
     data = bytearray(path.read_bytes())
-    data[(found.disks[0].offset or 0) + 70000] ^= 1
+    data[(found.disks[0].offset or 0) + found.disks[0].size // 2] ^= 1
     path.write_bytes(data)
     with pytest.raises(BackendError) as caught:
         appliance.verify(found.disks[0], found.sums["d.vmdk"], lambda _n: None)
@@ -351,7 +359,9 @@ def test_what_a_vm_holds_survives_the_way_out_and_back(
 ) -> None:
     out = tmp_path / "out"
     out.mkdir()
-    disk = image(tmp_path, "d.qcow2", "qcow2")
+    raw, disk = tmp_path / "d.raw", tmp_path / "d.qcow2"
+    raw.write_bytes(os.urandom(5 * 1024 * 1024) + bytes(3 * 1024 * 1024) + os.urandom(1024 * 1024))
+    qemu_img.convert(raw, "raw", disk, "qcow2")
     first = finish(http, {**SMALL, "path": str(disk), "name": "First"})
     assert first["state"] == "done", first
     made = [first["result"]["uuid"]]
@@ -369,7 +379,7 @@ def test_what_a_vm_holds_survives_the_way_out_and_back(
         back = finish(http, {**SMALL, "path": str(file), "name": "Back"})
         assert back["state"] == "done", back
         made.append(back["result"]["uuid"])
-        assert content(library / "Back" / "Back.qcow2") == CONTENT
+        assert digest(library / "Back" / "Back.qcow2") == digest(disk)
     finally:
         for uuid in made:
             conn.run(lambda c, u=uuid: c.lookupByUUIDString(u).undefine())  # type: ignore[misc]

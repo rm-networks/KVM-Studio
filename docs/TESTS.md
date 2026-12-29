@@ -1,4 +1,4 @@
-# Tests of 1.3.3
+# Tests of 1.3.4
 
 What was tested, how, and what was not. Two kinds of tests are told apart:
 
@@ -22,6 +22,20 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Windows Server 2025 | the machine of the CI |
 | Guests | Debian 13.7, Debian 13 with Plasma, Fedora Server 44, Ubuntu Server 26.04.1, Windows 11 24H2 and Windows Server 2025 (evaluation) |
 | Two computers with KVM Studio | Debian 13, system libvirt with AppArmor, as VMs of the Proxmox VE server |
+
+## Real tests of 1.3.4
+
+Only the Flatpak changed. On Fedora 45, with the libvirt of the computer; the CI does the same on
+Ubuntu, except for the update.
+
+| Test | Result |
+| --- | --- |
+| The published 1.3.3 Flatpak | qcow2 and raw work. VMDK, VDI, VHD and VHDX are unknown to its `qemu-img`, exports to OVA and OVF and the backups fail, `qemu-nbd` is missing: the issue as reported |
+| Each format made and converted: raw, qcow2, VMDK (in one file, in several, as a stream), VDI, VHD (dynamic and fixed), VHDX | all done |
+| VM exported to OVA, OVF, VMDK, VDI, VHDX, qcow2 and raw, then imported as a new VM | the disk comes back identical: same SHA-256 as the one it left from, both converted to raw |
+| Backup of a VM, then restored as a new VM | the same, identical |
+| A disk served by `qemu-nbd`, read, written, and taken up after a cut | done, identical |
+| Update of the published 1.3.3 Flatpak to 1.3.4 | the settings are kept, the VMs of the computer are there |
 
 ## Real tests of 1.3.3
 
@@ -271,6 +285,9 @@ hardware. No graphics card was given to a VM.
 
 ## Not tested for real
 
+- In 1.3.4: copies from and to ESXi with the Flatpak, which go through VMDK too, and the moves of
+  running VMs with it: no server was on. Their automatic tests, with an imitated server, pass in the
+  Flatpak. The VMs of the exports and backups hold a disk of random data, not a system.
 - In 1.3.3: a real vCenter. The simulator has neither consoles nor copies of VMs, so these were
   never run there. The move of a VM between two servers of a Proxmox Datacenter Manager stops
   before its end here, because both are the same Proxmox VE server. The restart of a server through
