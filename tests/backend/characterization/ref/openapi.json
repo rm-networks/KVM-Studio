@@ -680,6 +680,24 @@
     "title": "CloneRequest",
     "type": "object"
    },
+   "Closed": {
+    "properties": {
+     "nodes": {
+      "items": {
+       "maxLength": 300,
+       "type": "string"
+      },
+      "maxItems": 2000,
+      "title": "Nodes",
+      "type": "array"
+     }
+    },
+    "required": [
+     "nodes"
+    ],
+    "title": "Closed",
+    "type": "object"
+   },
    "Config": {
     "additionalProperties": false,
     "properties": {
@@ -3007,6 +3025,11 @@
      },
      "secure_boot": {
       "title": "Secure Boot",
+      "type": "boolean"
+     },
+     "template": {
+      "default": false,
+      "title": "Template",
       "type": "boolean"
      },
      "tpm": {
@@ -9115,6 +9138,14 @@
       "title": "Host",
       "type": "string"
      },
+     "hosts": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Hosts",
+      "type": "array"
+     },
      "id": {
       "title": "Id",
       "type": "string"
@@ -9179,6 +9210,11 @@
      },
      "memory": {
       "title": "Memory",
+      "type": "boolean"
+     },
+     "memory_left": {
+      "default": false,
+      "title": "Memory Left",
       "type": "boolean"
      },
      "name": {
@@ -10473,6 +10509,11 @@
      "label": {
       "title": "Label",
       "type": "string"
+     },
+     "memory_left": {
+      "default": false,
+      "title": "Memory Left",
+      "type": "boolean"
      },
      "name": {
       "title": "Name",
@@ -38251,6 +38292,184 @@
      }
     },
     "summary": "File In",
+    "tags": [
+     "library"
+    ]
+   }
+  },
+  "/api/server-folders/closed": {
+   "get": {
+    "description": "What is folded up in the library: servers, their hosts, folders.",
+    "operationId": "closed_api_server_folders_closed_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "type": "string"
+         },
+         "title": "Response Closed Api Server Folders Closed Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Closed",
+    "tags": [
+     "library"
+    ]
+   },
+   "put": {
+    "operationId": "close_api_server_folders_closed_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Closed"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Close",
     "tags": [
      "library"
     ]
