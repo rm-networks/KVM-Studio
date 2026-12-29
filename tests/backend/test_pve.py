@@ -21,7 +21,7 @@ from kvmstudio.pve import client as pve_client
 from kvmstudio.pve import ssh, upload
 from kvmstudio.pve import vms as remote
 from kvmstudio.pve.servers import Servers
-from kvmstudio.services import patience
+from kvmstudio.services import follow, patience
 from kvmstudio.services.unfinished import Leftovers, Sent
 
 from .answers import code
@@ -637,3 +637,37 @@ def test_what_keeps_a_vm_on_its_node_is_said(studio: Studio, pve: FakePve) -> No
     pve.task_result = "migration aborted"
     ended = studio.finish(studio.http.post(f"{url}/migrate", json={"node": "pve2"}))
     assert (ended["error_code"], ended["error_detail"]) == ("pve.task_failed", "migration aborted")
+
+
+def test_a_template_stays_one_both_ways(
+    studio: Studio, pve: FakePve, library: Path, served: list[tuple[str, ...]]
+) -> None:
+    pve.add(100, name="base", ostype="l26", template=1, scsi0="local:100/a.qcow2,size=1G")
+    base = studio.connect()
+    body = {"name": "Base", "accepted_key": ssh.key_fingerprint(SSH_KEY)}
+    task = studio.finish(studio.http.post(f"{base}/vms/100/download", json=body))
+    assert task["state"] == "done", task
+    (made,) = studio.backend.state.vms.values()
+    assert (made.name, made.metadata["template"]) == ("Base", "yes")
+
+    back = {"uuid": made.uuid, "node": "pve", "storage": "local", "bridge": None, "name": "back"}
+    task = studio.finish(studio.http.post(f"{base}/upload", json=back))
+    assert task["state"] == "done", task
+    assert [v["name"] for v in pve.vms.values() if v.get("template")] == ["base", "back"]
+
+
+def test_going_back_starts_a_vm_whose_memory_stayed_behind(studio: Studio, pve: FakePve) -> None:
+    pve.add(100, name="web")
+    note = follow.noted("before", ran=True)  # what a copy writes
+    pve.snapshots = [
+        {"name": "hot", "snaptime": 5, "description": note},
+        {"name": "cold", "snaptime": 6, "description": "off"},
+        {"name": "current"},
+    ]
+    url = f"{studio.connect()}/vms/100/snapshots"
+    shown = {s["name"]: s for s in studio.http.get(url).json()}
+    assert (shown["hot"]["description"], shown["hot"]["memory_left"]) == ("before", True)
+    assert (shown["cold"]["description"], shown["cold"]["memory_left"]) == ("off", False)
+    for name, form in (("hot", {"start": "1"}), ("cold", {})):
+        studio.finish(studio.http.post(f"{url}/{name}/revert"))
+        assert pve.called("POST", f"/nodes/pve/qemu/100/snapshot/{name}/rollback") == [form]

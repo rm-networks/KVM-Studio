@@ -2392,7 +2392,8 @@
     "downloadIntro": "The disks are read from {{host}} over HTTPS. The virtual machine stays on the server.",
     "copyHint": "The disks are placed on a SATA controller, which every system can read. UEFI boot entries and the TPM are not copied.",
     "dropHint": "Files can also be dropped on this page, or pasted. They go to the ISO folder of the datastore.",
-    "noSnapshots": "Its snapshots stay on the original: an ESXi server does not accept them."
+    "noSnapshots": "Its snapshots stay on the original: an ESXi server does not accept them.",
+    "noTemplates": "ESXi has no templates: this one arrives as an ordinary virtual machine."
   },
   "activity": {
     "title": "Activity",

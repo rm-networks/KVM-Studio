@@ -36,6 +36,7 @@ from .unfinished import Leftovers
 # Reported with the result, for the interface to say.
 NO_TPM = "tpm_not_copied"
 NO_FIRMWARE = "firmware_not_copied"
+NO_TEMPLATE = "template_not_there"
 
 _PROFILE_OF = {"l24": "linux", "l26": "linux", "win11": "windows11", "win10": "windows10",
                "win8": "windows10", "win7": "windows10"}  # fmt: skip
@@ -213,8 +214,8 @@ def _feed_here(
         (
             (follow.State(s.name, s.label or s.name, text, ran or s.state != "shutoff"), s.parent)
             for s in found
-        ),
             for text, ran in [follow.read_note(s.description)]
+        ),
         next((s.name for s in found if s.current), None),
     )
 
@@ -367,6 +368,8 @@ def to_computer(
                 warnings.append(NO_TPM)
             if source.uefi and not _firmware_here(uuid):
                 warnings.append(NO_FIRMWARE)
+            if source.template:
+                backend.vms.set_template(uuid, True)
         except BaseException as exc:
             if task.goes_on(exc):
                 raise

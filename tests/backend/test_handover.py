@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import io
+import json
 import subprocess
 import time
 from collections.abc import Iterator
@@ -282,3 +283,38 @@ def test_a_copy_nobody_asks_for_any_more_is_forgotten(two: Two) -> None:
     assert not found.folder.exists()
     with pytest.raises(ApiException, match="over"):
         handovers.get(found.id)
+
+
+def _templates(lab: Lab) -> list[str]:
+    vms = lab.backend.state.vms.values()
+    return [vm.name for vm in vms if vm.metadata.get("template") == "yes"]
+
+
+def test_a_template_stays_one_both_ways(two: Two) -> None:
+    uuid, _raw = two.fill(two.there, "Base")
+    two.there.backend.vms.set_template(uuid, True)
+    task = two.copy("download", uuid)
+    assert task["state"] == "done", task
+    made = task["result"]["uuid"]
+    assert two.here.backend.state.vm(made).metadata["template"] == "yes"
+    task = two.copy("upload", made, name="Retour")
+    assert task["result"]["warnings"] == []
+    assert _templates(two.there) == ["Base", "Retour"]
+
+
+def test_an_older_one_is_asked_for_a_template(two: Two, monkeypatch: pytest.MonkeyPatch) -> None:
+    uuid, _raw = two.fill(two.here, "Base")
+    two.here.backend.vms.set_template(uuid, True)
+    real = Link.request
+
+    def older(self: Link, method: str, path: str, body: bytes | None = None, **kind: Any) -> Any:
+        if path == "/api/handover/in" and body:
+            asked = json.loads(body)
+            del asked["vm"]["template"]
+            body = json.dumps(asked).encode()
+        return real(self, method, path, body, **kind)
+
+    monkeypatch.setattr(Link, "request", older)
+    task = two.copy("upload", uuid)
+    assert task["result"]["warnings"] == []
+    assert _templates(two.there) == ["Copie"]

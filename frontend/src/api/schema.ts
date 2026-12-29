@@ -6338,6 +6338,11 @@ export interface components {
        * @constant
        */
       status: "ok";
+      /**
+       * Template
+       * @default false
+       */
+      template: boolean;
     };
     /** HostCard */
     HostCard: {

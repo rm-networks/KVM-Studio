@@ -153,7 +153,7 @@ export function PeerTree({
                             aria-level={depth + 2}
                             aria-selected={here}
                             tabIndex={0}
-                            draggable={vm.state === "shutoff" && !vm.template}
+                            draggable={vm.state === "shutoff"}
                             onDragStart={(e) => {
                               e.dataTransfer.setData(PEER_TYPE, vm.uuid);
                               e.dataTransfer.effectAllowed = "copy";

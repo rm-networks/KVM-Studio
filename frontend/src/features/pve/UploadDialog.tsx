@@ -45,6 +45,11 @@ export function UploadDialog({ sources, servers, initial, onDone, onClose }: Pro
   const [error, setError] = useState<ApiError | null>(null);
   const choice = useNode(serverId);
   const esxi = isEsxiId(serverId);
+  // An ESXi server has no templates, a vCenter does.
+  const plain =
+    esxi &&
+    !servers.find((s) => s.id === serverId)?.manager &&
+    sources.some((s) => vmOf(s).template);
   // Until it is typed, the closest name the chosen server takes.
   const [typed, setName] = useState<string>();
   const nameFor = (source: CopySource) =>
@@ -202,6 +207,11 @@ export function UploadDialog({ sources, servers, initial, onDone, onClose }: Pro
                 <span>{t("pve.followNot")}</span>
               </div>
             )
+          )}
+          {plain && (
+            <div className="note note-warn">
+              <span>{t("esxi.noTemplates")}</span>
+            </div>
           )}
           {esxi && <p className="muted">{t("esxi.copyHint")}</p>}
         </>

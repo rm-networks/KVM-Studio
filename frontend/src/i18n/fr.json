@@ -2392,7 +2392,8 @@
     "downloadIntro": "Les disques sont lus sur {{host}} par HTTPS. La machine virtuelle reste sur le serveur.",
     "copyHint": "Les disques sont placés sur un contrôleur SATA, que tous les systèmes savent lire. Les entrées de démarrage UEFI et le TPM ne sont pas copiés.",
     "dropHint": "Vous pouvez aussi déposer ou coller des fichiers sur cette page. Ils vont dans le dossier ISO de la banque de données.",
-    "noSnapshots": "Ses instantanés restent sur l'original : un serveur ESXi ne les accepte pas."
+    "noSnapshots": "Ses instantanés restent sur l'original : un serveur ESXi ne les accepte pas.",
+    "noTemplates": "ESXi n'a pas de modèles : celui-ci arrive comme une machine virtuelle ordinaire."
   },
   "activity": {
     "title": "Activité",

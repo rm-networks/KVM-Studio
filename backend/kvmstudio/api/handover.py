@@ -50,6 +50,8 @@ class HandedVm(BaseModel):
     notes: str = Field(default="", max_length=8192)
     nics: list[Annotated[str, Field(max_length=16)]] = Field(max_length=32)
     disks: list[HandedDisk] = Field(min_length=1, max_length=MAX_DISKS)
+    # Unknown before 1.3.5.
+    template: bool = False
 
 
 class GiveRequest(BaseModel):
@@ -98,6 +100,7 @@ def _described(source: Source) -> HandedVm:
         notes=source.notes[:8192],
         nics=source.nics,
         disks=[HandedDisk(bus=d.bus, size=d.size) for d in source.disks],
+        template=source.template,
     )
 
 
@@ -183,6 +186,7 @@ def take(ctx: Context, request: Request, body: TakeRequest) -> Taken:
         notes=vm.notes,
         nics=vm.nics,
         disks=[SourceDisk(d.bus, d.size, nothing) for d in vm.disks],
+        template=vm.template,
         firmware=firmware,
     )
     found = _all(request).take(

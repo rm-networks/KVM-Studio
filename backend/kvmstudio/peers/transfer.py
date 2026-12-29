@@ -21,6 +21,7 @@ from ..errors import ApiException
 from ..private_files import sync_file
 from ..services.copies import (
     NO_FIRMWARE,
+    NO_TEMPLATE,
     NO_TPM,
     Source,
     SourceDisk,
@@ -113,6 +114,10 @@ def _fetch(client: PeerClient, task: Task, path: str, dest: Path, size: int, tel
     return digest.hexdigest()
 
 
+def _is_template(client: PeerClient, uuid: str) -> bool:
+    return any(vm["uuid"] == uuid and vm["template"] for vm in _ask(client, "GET", "/vms"))
+
+
 def from_peer(client: PeerClient, backend: Backend, uuid: str) -> tuple[Source, Callable[[], None]]:
     """A VM of the peer, and what to call once the copy is over."""
     given = _ask(client, "POST", "/handover/out", {"uuid": uuid})
@@ -170,6 +175,8 @@ def from_peer(client: PeerClient, backend: Backend, uuid: str) -> tuple[Source, 
                     for i, d in enumerate(vm["disks"])
                 ]
             ),
+            # An older KVM Studio does not say it with the rest.
+            template=bool(vm["template"]) if "template" in vm else _is_template(client, uuid),
             firmware=firmware if vm["uefi"] else None,
             version=str(given.get("version", "")),
         )
@@ -257,6 +264,7 @@ def to_peer(
         "notes": source.notes[:8192],
         "nics": source.nics,
         "disks": [{"bus": d.bus, "size": d.size} for d in source.disks],
+        "template": source.template,
     }
     asked = {"vm": vm, "name": name, "folder": folder, "network": network}
     base, held = "", [0] * len(source.disks)
@@ -325,6 +333,11 @@ def to_peer(
             raise
         shutil.rmtree(work, ignore_errors=True)
         warnings = [w for w in made.get("warnings", []) if w in (NO_TPM, NO_FIRMWARE)]
+        if source.template and not _is_template(client, str(made.get("uuid"))):
+            try:  # an older one was not told
+                _ask(client, "PUT", f"/vms/{made.get('uuid')}/template", {"template": True})
+            except ApiException:
+                warnings.append(NO_TEMPLATE)
         return {"uuid": made.get("uuid"), "name": name, "warnings": warnings}
 
     return job

@@ -36,6 +36,7 @@ from ..pve.vms import RemoteVm
 from ..services import follow, unfinished
 from ..services.copies import (
     NO_FIRMWARE,
+    NO_TEMPLATE,
     NO_TPM,
     Source,
     SourceDisk,
@@ -382,6 +383,8 @@ def to_server(
         left_there = [SNAPSHOTS_NOT_THERE]
     else:
         left_there = []
+    if source.template and not client.vcenter:
+        left_there.append(NO_TEMPLATE)
     identifier = str(uuid.uuid4())
     wanted = _config(source, name, storage, network, identifier)
     if source.followed:
@@ -465,6 +468,8 @@ def to_server(
                 plan.attach_disk("sata", f"{home[0]}/disk-{i}.vmdk")
                 files.move_disk(client, disk_file, f"{home[0]}/disk-{i}.vmdk")
             client.run("ReconfigVM_Task", vms.vm_ref(vm), el("spec", *plan.changes))
+            if source.template and client.vcenter:
+                client.call("MarkAsTemplate", vms.vm_ref(vm))
             task.leftovers.removed(half_made.volume)
         except BaseException as exc:
             if not task.goes_on(exc):

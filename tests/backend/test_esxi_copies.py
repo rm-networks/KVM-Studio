@@ -346,3 +346,10 @@ def test_a_disk_goes_in_one_file(tmp_path: Path) -> None:
     Storage().copy_with_progress(raw, "raw", vmdk, "vmdk", lambda _p: None)
     assert sorted(p.name for p in tmp_path.iterdir()) == ["a.raw", "a.vmdk"]
     assert b'createType="monolithicSparse"' in vmdk.read_bytes()
+
+
+def test_a_template_becomes_a_vm_where_there_are_none(lab: Lab, library: Path) -> None:
+    uuid = lab.local_vm(library)
+    lab.backend.vms.set_template(uuid, True)
+    task = lab.finish(lab.http.post(f"{lab.base}/upload", json=there(uuid=uuid)))
+    assert (task["state"], task["result"]["warnings"]) == ("done", ["template_not_there"]), task
