@@ -17,6 +17,17 @@ in a while, a simpler tool will do.
 
 ![KVM Studio: local, Proxmox VE and ESXi virtual machines in one window](docs/screenshots/demo.gif)
 
+## Install
+
+[**Download the latest release**](https://github.com/rm-networks/KVM-Studio/releases/latest), then:
+
+- **Fedora**: `sudo dnf install ./kvm-studio-*.rpm`
+- **Debian 13, Ubuntu 26.04**: `sudo apt install ./kvm-studio_*.deb`
+- **Arch Linux**: `sudo pacman -U ./kvm-studio-*.pkg.tar.zst`
+- **Windows 10 and 11**: run `kvm-studio-<version>-x64-setup.exe`
+
+Checking the files, updates and other distributions: [Installation](#installation).
+
 ## What you can do with it
 
 **Build a whole network, not just a machine.** Draw it in the Network Lab Designer: drop
