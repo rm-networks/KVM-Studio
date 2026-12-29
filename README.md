@@ -15,7 +15,7 @@ It is made for people who build and run infrastructure: administrators, network 
 engineers, teachers, students, anyone with a lab at home. If you only need to try a system once
 in a while, a simpler tool will do.
 
-![Library](docs/screenshots/library.png)
+![KVM Studio: local, Proxmox VE and ESXi virtual machines in one window](docs/screenshots/demo.gif)
 
 ## What you can do with it
 
