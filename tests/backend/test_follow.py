@@ -288,3 +288,14 @@ def test_a_disk_is_read_and_written_through_qemu(tmp_path: Path) -> None:
         disk.write(3 * BLOCK, B)
         disk.close()
     assert qemu_img.written_parts(file, "qcow2") == [(3 * BLOCK, BLOCK)]
+
+
+def test_a_snapshot_says_that_its_memory_stayed_behind() -> None:
+    assert follow.noted("text", ran=False) == "text"
+    for text in ("", "text", "two\nlines"):
+        noted = follow.noted(text, ran=True)
+        assert noted.endswith(follow.RAN)
+        assert follow.read_note(noted) == (text, True)
+        # Taken elsewhere again, it says it once.
+        assert follow.State("k", "n", *follow.read_note(noted)).text == noted
+    assert follow.read_note("text") == ("text", False)

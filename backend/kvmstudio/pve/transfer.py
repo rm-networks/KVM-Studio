@@ -287,7 +287,10 @@ def _feed(
 ) -> follow.Feed:
     found = snaps.all_of(client, vm) if snapshots else []
     states, left = follow.lineage(
-        ((follow.State(s.name, s.name, s.description, s.memory), s.parent) for s in found),
+        (
+            (follow.State(s.name, s.name, s.description, s.memory or s.memory_left), s.parent)
+            for s in found
+        ),
         next((s.name for s in found if s.current), None),
     )
 
@@ -511,7 +514,7 @@ class _There:
 
     def snapshot(self, state: follow.State, task: Task) -> None:
         name = follow.fitting(state.name, snaps.NAME, self.taken, 40)
-        text = state.description
+        text = state.text
         if name != state.name:
             text = f"{state.name}\n{text}".strip()
         self.client.wait(snaps.take(self.client, self.vm, name, text, memory=False))

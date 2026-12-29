@@ -196,6 +196,7 @@ export function UploadDialog({ sources, servers, initial, onDone, onClose }: Pro
               onSnapshots={setSnapshots}
             />
           ) : (
+              sources={sources}
             running && (
               <div className="note note-warn">
                 <span>{t("pve.followNot")}</span>

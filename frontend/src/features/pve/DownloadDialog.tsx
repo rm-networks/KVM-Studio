@@ -150,6 +150,7 @@ export function DownloadDialog({ remote, initialFolder = "", library, taken, onC
           {used && <p className="field-error">{t("errors.vm.exists")}</p>}
           {followed(server) && (
             <FollowFields
+              sources={[{ remote }]}
               running={vm.state !== "shutoff"}
               snapshots={snapshots}
               onSnapshots={setSnapshots}

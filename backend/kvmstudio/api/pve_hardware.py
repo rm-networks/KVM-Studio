@@ -143,6 +143,8 @@ class PveSnapshot(BaseModel):
     memory: bool
     parent: str | None
     current: bool
+    # Copied from elsewhere without the memory it had: the VM starts when it is gone back to.
+    memory_left: bool = False
 
 
 class PveSnapshotCreate(BaseModel):

@@ -34,6 +34,9 @@ from .tasks import Task
 SNAPSHOTS_LEFT = "snapshots_left"
 MEMORY_LEFT = "snapshot_memory_left"
 NOT_STARTED = "not_started"
+# Added to the text of such a snapshot, wherever it goes: what starts the VM again
+# when it is gone back to, and what other tools show of it.
+RAN = "Taken while the virtual machine was running; its memory was not copied."
 # Shown on the new VM until everything is there.
 UNFINISHED = "This copy is not finished."
 
@@ -80,7 +83,23 @@ class State:
     key: str
     name: str
     description: str = ""
+    # Taken while the VM ran: it starts again when it is gone back to.
     memory: bool = False
+
+    @property
+    def text(self) -> str:
+        """Its description there, where the memory does not come."""
+        return noted(self.description, self.memory)
+
+
+def noted(text: str, ran: bool) -> str:
+    return f"{text}\n{RAN}".strip() if ran else text
+
+
+def read_note(description: str) -> tuple[str, bool]:
+    """The text of a snapshot, and whether it left its memory behind."""
+    text = description.rstrip()
+    return (text.removesuffix(RAN).rstrip(), True) if text.endswith(RAN) else (description, False)
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, type VmSummary } from "../../api/client";
+import { api, type Snapshot, type VmSummary } from "../../api/client";
 import { useNotifier } from "../../components/notifier";
 import { useTasks } from "../../components/taskContext";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
+import { shownName } from "./names";
 import { SnapshotManager } from "./SnapshotManager";
 import { TakeSnapshotDialog } from "./TakeSnapshotDialog";
 
@@ -24,7 +25,7 @@ export function SnapshotRequest({
   const { notify, notifyError } = useNotifier();
   const { track } = useTasks();
   const [names, setNames] = useState<string[] | null>(null);
-  const [current, setCurrent] = useState<string | null>(null);
+  const [current, setCurrent] = useState<Snapshot | null>(null);
 
   useEffect(() => {
     if (kind === "manager") return;
@@ -33,7 +34,7 @@ export function SnapshotRequest({
       .snapshots(vm.uuid)
       .then((snaps) => {
         if (cancelled) return;
-        const here = snaps.find((s) => s.current)?.name ?? null;
+        const here = snaps.find((s) => s.current) ?? null;
         if (kind === "revert" && here === null) {
           notify(t("snapshots.revert"), t("snapshots.noCurrent", { name: vm.name }));
           onClose();
@@ -77,14 +78,17 @@ export function SnapshotRequest({
   return (
     <ConfirmDialog
       title={t("snapshots.revert")}
-      message={t("snapshots.confirmRevert", { name: vm.name, snapshot: current ?? "" })}
+      message={t(current?.memory_left ? "snapshots.confirmRevertCold" : "snapshots.confirmRevert", {
+        name: vm.name,
+        snapshot: current ? shownName(current) : "",
+      })}
       confirmLabel={t("snapshots.revert")}
       danger
       onCancel={onClose}
       onConfirm={() => {
         onClose();
         api
-          .revertSnapshot(vm.uuid, current ?? "")
+          .revertSnapshot(vm.uuid, current?.name ?? "")
           .catch((err: unknown) => notifyError(t("snapshots.revert"), err));
       }}
     />

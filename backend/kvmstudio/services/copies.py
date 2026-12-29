@@ -211,9 +211,10 @@ def _feed_here(
     found = backend.snapshots.all(uuid) if snapshots else []
     states, left = follow.lineage(
         (
-            (follow.State(s.name, s.label or s.name, s.description, s.state != "shutoff"), s.parent)
+            (follow.State(s.name, s.label or s.name, text, ran or s.state != "shutoff"), s.parent)
             for s in found
         ),
+            for text, ran in [follow.read_note(s.description)]
         next((s.name for s in found if s.current), None),
     )
 
@@ -408,9 +409,9 @@ class _Here:
 
     def snapshot(self, state: follow.State, task: Task) -> None:
         name = follow.fitting(state.name, _SNAPSHOT, self.taken, 100)
-        self.backend.snapshots.take(self.uuid, name, state.description, None)
+        self.backend.snapshots.take(self.uuid, name, state.text, None)
         if name != state.name:
-            self.backend.snapshots.describe(self.uuid, name, state.name, state.description)
+            self.backend.snapshots.describe(self.uuid, name, state.name, state.text)
 
     def finish(self) -> None:
         self.backend.hardware.set_notes(self.uuid, self.notes)

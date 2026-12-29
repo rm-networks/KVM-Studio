@@ -105,6 +105,7 @@ export function RemoteSnapshots({ remote, onChanged, onClose }: Props) {
                     timeStyle: "short",
                   })}
                   {snap.memory && `, ${t("snapshots.takenOn")}`}
+                  {snap.memory_left && `, ${t("snapshots.takenCold")}`}
                 </p>
                 <p className="snap-description">
                   {snap.description || (
@@ -193,7 +194,10 @@ export function RemoteSnapshots({ remote, onChanged, onClose }: Props) {
           title={t(`snapshots.${confirming}`)}
           message={
             confirming === "revert"
-              ? t("snapshots.confirmRevert", { name: vm.name, snapshot: snap.name })
+              ? t(snap.memory_left ? "snapshots.confirmRevertCold" : "snapshots.confirmRevert", {
+                  name: vm.name,
+                  snapshot: snap.name,
+                })
               : t("snapshots.confirmDelete", { snapshot: snap.name })
           }
           confirmLabel={t(`snapshots.${confirming}`)}

@@ -6,11 +6,13 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from ..backend import types
 from ..backend.types import MAX_DESCRIPTION
 from ..context import Context
 from ..events import EventHub
 from ..services import auto_snapshots, scheduled
 from ..services.auto_snapshots import Schedule
+from ..services.follow import noted, read_note
 from ..services.tasks import Task, TaskRegistry
 from ..services.templates import refuse_template
 from .clone import TaskInfo, task_info
@@ -27,6 +29,8 @@ class Snapshot(BaseModel):
     current: bool
     label: str
     size: int | None
+    # Copied from elsewhere without the memory it had: the VM starts when it is gone back to.
+    memory_left: bool = False
 
 
 class SnapshotCreate(BaseModel):
@@ -69,7 +73,18 @@ _NEVER = AutoSnapshotsChoice(every=None)
 @router.get("/{uuid}/snapshots")
 async def list_snapshots(ctx: Context, uuid: str) -> list[Snapshot]:
     found = await run_in_threadpool(ctx.backend.snapshots.all, uuid)
-    return [Snapshot.model_validate(s, from_attributes=True) for s in found]
+    return [_shown(s) for s in found]
+
+
+def _shown(found: types.Snapshot) -> Snapshot:
+    text, left = read_note(found.description)
+    shown = Snapshot.model_validate(found, from_attributes=True)
+    return shown.model_copy(update={"description": text, "memory_left": left})
+
+
+def _memory_left(ctx: Context, uuid: str, name: str) -> bool:
+    found = ctx.backend.snapshots.all(uuid)
+    return any(s.name == name and read_note(s.description)[1] for s in found)
 
 
 @router.get("/{uuid}/snapshots/limits")
@@ -106,7 +121,14 @@ async def take(ctx: Context, request: Request, uuid: str, body: SnapshotCreate) 
 @router.post("/{uuid}/snapshots/{name}/revert", status_code=204)
 async def revert(ctx: Context, request: Request, uuid: str, name: str) -> Response:
     _registry(request).check_free([uuid])
-    await run_in_threadpool(ctx.backend.snapshots.revert, uuid, name)
+
+    def back() -> None:
+        left = _memory_left(ctx, uuid, name)
+        ctx.backend.snapshots.revert(uuid, name)
+        if left:  # it was running then
+            ctx.backend.vms.power(uuid, "start")
+
+    await run_in_threadpool(back)
     return Response(status_code=204)
 
 
@@ -129,13 +151,12 @@ async def describe(
 ) -> Response:
     """Another shown name, another description."""
     label = " ".join(body.label.split())
-    await run_in_threadpool(
-        ctx.backend.snapshots.describe,
-        uuid,
-        name,
-        "" if label == name else label,
-        body.description,
-    )
+
+    def change() -> None:
+        text = noted(body.description, _memory_left(ctx, uuid, name))
+        ctx.backend.snapshots.describe(uuid, name, "" if label == name else label, text)
+
+    await run_in_threadpool(change)
     return _changed(request, uuid)
 
 

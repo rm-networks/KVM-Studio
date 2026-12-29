@@ -8629,6 +8629,11 @@ export interface components {
       /** Content */
       content: string[];
       /** Used */
+      /**
+       * Memory Left
+       * @default false
+       */
+      memory_left: boolean;
       used: number;
       /** Total */
       total: number;
@@ -9142,6 +9147,11 @@ export interface components {
       /** Label */
       label: string;
       /** Description */
+      /**
+       * Memory Left
+       * @default false
+       */
+      memory_left: boolean;
       description: string;
     };
     /** StorageSettings */

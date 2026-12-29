@@ -9,6 +9,7 @@ import { useTasks } from "../../components/taskContext";
 import { features } from "../../platform/features";
 import { formatSize } from "../../i18n/units";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
+import { shownName } from "./names";
 import { AutoSnapshots } from "./AutoSnapshots";
 import { EditSnapshotDialog } from "./EditSnapshotDialog";
 import { treeRows } from "./snapshotTree";
@@ -18,11 +19,10 @@ import "./SnapshotManager.css";
 type Pending =
   | { kind: "take" }
   | { kind: "edit"; snap: Snapshot }
-  | { kind: "revert" | "delete" | "lost"; name: string; shown: string }
+  | { kind: "revert" | "delete" | "lost"; name: string; shown: string; cold?: boolean }
   | null;
 
 /** The name to show for a snapshot. */
-const shownName = (s: Snapshot) => s.label || s.name;
 
 export function SnapshotManager({ vm, onClose }: { vm: VmSummary; onClose: () => void }) {
   const { t, i18n } = useTranslation();
@@ -131,7 +131,13 @@ export function SnapshotManager({ vm, onClose }: { vm: VmSummary; onClose: () =>
                 <h3 className="snap-name">{shownName(snap)}</h3>
                 <p className="muted">
                   {date(snap.created)} ·{" "}
-                  {t(snap.state === "shutoff" ? "snapshots.takenOff" : "snapshots.takenOn")}
+                  {t(
+                    snap.memory_left
+                      ? "snapshots.takenCold"
+                      : snap.state === "shutoff"
+                        ? "snapshots.takenOff"
+                        : "snapshots.takenOn",
+                  )}
                 </p>
                 {snap.label && (
                   <p className="muted">{t("snapshots.inDisk", { name: snap.name })}</p>
@@ -172,7 +178,13 @@ export function SnapshotManager({ vm, onClose }: { vm: VmSummary; onClose: () =>
                 className="button"
                 disabled={busy || !snap}
                 onClick={() =>
-                  snap && setPending({ kind: "revert", name: snap.name, shown: shownName(snap) })
+                  snap &&
+                  setPending({
+                    kind: "revert",
+                    name: snap.name,
+                    shown: shownName(snap),
+                    cold: snap.memory_left,
+                  })
                 }
               >
                 {t("snapshots.revert")}
@@ -252,7 +264,10 @@ export function SnapshotManager({ vm, onClose }: { vm: VmSummary; onClose: () =>
           title={pending.kind === "revert" ? t("snapshots.revert") : t("snapshots.delete")}
           message={
             pending.kind === "revert"
-              ? t("snapshots.confirmRevert", { name: vm.name, snapshot: pending.shown })
+              ? t(pending.cold ? "snapshots.confirmRevertCold" : "snapshots.confirmRevert", {
+                  name: vm.name,
+                  snapshot: pending.shown,
+                })
               : t("snapshots.confirmDelete", { snapshot: pending.shown })
           }
           confirmLabel={pending.kind === "revert" ? t("snapshots.revert") : t("snapshots.delete")}

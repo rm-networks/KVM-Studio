@@ -66,4 +66,23 @@ describe("SnapshotManager", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Restaurer" }).at(-1) as HTMLElement);
     await waitFor(() => expect(calls).toContain("POST /api/vms/u1/snapshots/Clean/revert"));
   });
+
+  it("tells that the VM starts again when the memory was not copied", async () => {
+    const copied = [{ ...snaps[0], memory_left: true }];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((path: string) =>
+        Promise.resolve(new Response(JSON.stringify(path.endsWith("/snapshots") ? copied : []))),
+      ),
+    );
+    render(
+      <NotificationProvider>
+        <SnapshotManager vm={makeVm({ uuid: "u1", name: "FW" })} onClose={() => undefined} />
+      </NotificationProvider>,
+    );
+    fireEvent.click(await screen.findByText("Clean"));
+    expect(screen.getByText(/mémoire non copiée/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Restaurer" }));
+    expect(screen.getByText(/redémarrera à froid/)).toBeTruthy();
+  });
 });

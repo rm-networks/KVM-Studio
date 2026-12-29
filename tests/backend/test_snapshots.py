@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from kvmstudio.backend.linux import clone, snapshots
 from kvmstudio.backend.linux.connection import LibvirtConnection
+from kvmstudio.services import follow
 from kvmstudio.services.tasks import Cancelled, Task
 
 from .helpers import AUTH, add_domain, touch
@@ -65,6 +66,28 @@ def test_take_list_revert_delete(
 
     assert lib_client.delete(url(dom, "/Clean"), headers=AUTH).status_code == 204
     assert [s["name"] for s in lib_client.get(url(dom), headers=AUTH).json()] == ["Later"]
+
+
+def test_only_a_snapshot_taken_running_starts_the_vm_again(
+    lib_client: TestClient, conn: LibvirtConnection, define: list[libvirt.virDomain], library: Path
+) -> None:
+    disk = touch(library / "COPY" / "COPY.qcow2")
+    dom = add_domain(conn, define, make_xml("COPY", [("disk", str(disk))]))
+    take(lib_client, dom, name="off", description="as it came")
+    take(lib_client, dom, name="on", description=follow.noted("as it came", ran=True))
+
+    def shown() -> list[tuple[str, str, bool]]:
+        found = lib_client.get(url(dom), headers=AUTH).json()
+        return [(s["name"], s["description"], s["memory_left"]) for s in found]
+
+    assert shown() == [("off", "as it came", False), ("on", "as it came", True)]
+    # Another text changes nothing of it.
+    body = {"label": "Evening", "description": "mine"}
+    assert lib_client.patch(url(dom, "/on"), headers=AUTH, json=body).status_code == 204
+    assert shown()[1] == ("on", "mine", True)
+    for name, active in (("on", 1), ("off", 0), ("on", 1)):
+        assert lib_client.post(url(dom, f"/{name}/revert"), headers=AUTH).status_code == 204
+        assert dom.isActive() == active, name
 
 
 def test_linked_clones_block_snapshots(

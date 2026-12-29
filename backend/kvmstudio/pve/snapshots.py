@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..errors import ApiException
+from ..services.follow import read_note
 from .client import PveClient
 from .vms import RemoteVm, path_of
 
@@ -22,6 +23,8 @@ class RemoteSnapshot:
     parent: str | None
     # The state the VM started from, last taken or gone back to.
     current: bool
+    # Copied from elsewhere without the memory it had: the VM starts when it is gone back to.
+    memory_left: bool = False
 
 
 def check_name(name: str) -> str:
@@ -37,13 +40,15 @@ def all_of(client: PveClient, vm: RemoteVm) -> list[RemoteSnapshot]:
         (
             RemoteSnapshot(
                 name=str(r["name"]),
-                description=str(r.get("description", "")).strip(),
+                description=text,
                 created=int(r.get("snaptime") or 0),
                 memory=bool(r.get("vmstate")),
                 parent=r.get("parent"),
                 current=r["name"] == now,
+                memory_left=left,
             )
             for r in rows
+            for text, left in [read_note(str(r.get("description", "")).strip())]
             if r.get("name") != "current"
         ),
         key=lambda s: (s.created, s.name),
@@ -58,7 +63,10 @@ def take(client: PveClient, vm: RemoteVm, name: str, description: str, *, memory
 
 
 def revert(client: PveClient, vm: RemoteVm, name: str) -> Any:
-    return client.post(f"{path_of(vm)}/snapshot/{check_name(name)}/rollback")
+    left = any(s.name == name and s.memory_left for s in all_of(client, vm))
+    return client.post(
+        f"{path_of(vm)}/snapshot/{check_name(name)}/rollback", {"start": 1} if left else None
+    )
 
 
 def delete(client: PveClient, vm: RemoteVm, name: str) -> Any:
