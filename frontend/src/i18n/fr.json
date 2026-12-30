@@ -2990,7 +2990,7 @@
   },
   "plugins": {
     "title": "Plugins",
-    "intro": "Un plugin ajoute un type de serveur, des vérifications pour les diagnostics, ou des actions sur les machines virtuelles.",
+    "intro": "Un plugin ajoute un type de serveur, des vérifications pour les diagnostics, des actions sur les machines virtuelles, ou ses propres fenêtres.",
     "folder": "Dossier : {{folder}}",
     "empty": "Aucun plugin.",
     "write": "Écrire un plugin",

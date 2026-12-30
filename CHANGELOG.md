@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.3.6 (2026-12-30)
+
+Plugins get windows of their own, and every window can be resized.
+
+New:
+
+- A plugin can add windows that show its own pages: any HTML, CSS and JavaScript, opened from the
+  Tools menu, a menu of its own, a button, or the menu of a VM or a server. The guide and an example,
+  a notebook for the VMs, are in [docs/PLUGINS.md](docs/PLUGINS.md).
+- Windows are resized by their edges and corners. Their lists and panels follow.
+- On Windows, Help > Check This Computer says whether Npcap, which bridged and routed networks
+  need, is there and works, and installs it.
+
+Better:
+
+- Scroll bars are thin, rounded and in the colours of the theme, everywhere.
+
+Fixed:
+
+- The Task Manager of Windows showed KVM Studio as "Python". It shows its name and its icon. On
+  Linux, the lists of processes show `kvm-studio` and `kvmstudio-helper`.
+
 ## 1.3.5 (2026-12-29)
 
 Copies between systems keep what they should, and the library shows who manages what.

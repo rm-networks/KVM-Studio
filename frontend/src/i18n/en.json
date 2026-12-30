@@ -2990,7 +2990,7 @@
   },
   "plugins": {
     "title": "Plugins",
-    "intro": "A plugin adds a kind of server, checks for the diagnostics, or actions on virtual machines.",
+    "intro": "A plugin adds a kind of server, checks for the diagnostics, actions on virtual machines, or windows of its own.",
     "folder": "Folder: {{folder}}",
     "empty": "No plugin yet.",
     "write": "Write a Plugin",

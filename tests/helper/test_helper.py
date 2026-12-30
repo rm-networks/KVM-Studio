@@ -311,6 +311,7 @@ def test_idle_connections_cannot_pile_up(
     running: list[Peer], config: HelperConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(server, "READ_TIMEOUT", 0.5)
+    before = threading.active_count()  # those the other tests left
     flood = []
     for _ in range(200):
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -318,7 +319,7 @@ def test_idle_connections_cannot_pile_up(
         flood.append(s)
     time.sleep(0.2)
     # One thread per connection at most, and no more than MAX_PER_UID for one account.
-    assert threading.active_count() <= server.MAX_PER_UID + 5
+    assert threading.active_count() <= before + server.MAX_PER_UID + 5
     for s in flood:
         s.close()
     time.sleep(0.7)

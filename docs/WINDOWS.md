@@ -151,7 +151,8 @@ The VMs of a bridged network are on the same network as this computer. Windows l
 program do that alone: it takes [Npcap](https://npcap.com), a free driver signed by
 Microsoft. Its licence lets no other program include it, nor install it without its windows.
 
-1. In the Virtual Network Editor, Add Bridged > Install Npcap downloads its installer from
+1. Help > Check This Computer says whether Npcap is there, and its Install Npcap button, like
+   the one of Add Bridged in the Virtual Network Editor, downloads its installer from
    npcap.com, checks it, and opens it. Keep the default options: "Restrict Npcap driver's
    access to Administrators only" has to stay unticked.
 2. Add Bridged then lists the wired cards. With Npcap there before the first start of KVM

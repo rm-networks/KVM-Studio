@@ -50,8 +50,8 @@ scripts in local and remote guests, and shows what each one answers.
 networks and the guests, explains the blue screens of Windows, and writes a report without
 names or addresses.
 
-**Add what is missing.** Another hypervisor, a check, an action on a machine: a
-[plugin](docs/PLUGINS.md) is a folder with a few lines of Python.
+**Add what is missing.** Another hypervisor, a check, an action on a machine, a window
+with your own HTML page: a [plugin](docs/PLUGINS.md) is a folder with a few lines of Python.
 
 ## How it compares
 

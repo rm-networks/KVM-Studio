@@ -649,6 +649,12 @@ See [PLUGINS.md](PLUGINS.md). `services/plugins.py` loads the code of a plugin t
 allowed, whose files have the digest they had then. A plugin receives a small object of its
 own; the routes that reach it check their inputs first.
 
+The windows of a plugin are pages it brings, in a sandboxed frame. `plugin_pages.py` serves the
+files that lie beside the page, under a random path given to the interface when the window opens
+and forgotten when the plugin is turned off. The page has an origin of its own: it cannot read
+the interface, its token or its storage. `kvmstudio.js` exchanges messages with
+`PluginWindow.tsx`, which calls the API for it, for this plugin and this window alone.
+
 ## When something fails
 
 - Files of settings go through `private_files.py`: written beside, flushed to the disk, then

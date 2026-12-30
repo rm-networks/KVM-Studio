@@ -208,6 +208,11 @@ Exports, imports and backups in the Flatpak, whose `qemu-img` lacked the formats
 
 Snapshots taken with the VM on and templates kept by the copies, managers that fold up in the library.
 
+## 1.3.6: done
+
+Windows of plugins, windows that can be resized, Npcap checked with the computer, scroll bars, and
+the name of the application in the Task Manager.
+
 ## Next
 
 vCenter tried with a real one.

@@ -6,7 +6,9 @@ A plugin adds one or more of these to KVM Studio:
   virtual machines are listed, started and stopped with the others;
 - **checks** in Help > Diagnostics;
 - **actions** in the menu of the virtual machines of this computer, and in those
-  of any server (Proxmox VE, ESXi, or a plugin) and of its virtual machines.
+  of any server (Proxmox VE, ESXi, or a plugin) and of its virtual machines;
+- **windows** that show pages of its own: any HTML, CSS and JavaScript, opened
+  from a menu or a button.
 
 ## Using one
 
@@ -25,7 +27,7 @@ does. That is why:
 ## Writing one
 
 A folder whose name is the id of the plugin (lower case letters, digits and
-underscores), with two files:
+underscores), with at least two files:
 
 ```
 my_plugin/
@@ -40,12 +42,12 @@ name = "My hypervisor"
 version = "1.0"
 description = "One or two sentences."
 author = "You"
-api = 2
+api = 3
 ```
 
 `api` is the version of [`kvmstudio.plugin_api`](../backend/kvmstudio/plugin_api.py)
-the plugin was written for. Plugins written for version 1 still work: version 2
-only adds the actions on servers. Only what is in that module is promised to
+the plugin was written for. Plugins written for versions 1 and 2 still work: version 2
+added the actions on servers, and version 3 the windows. Only what is in that module is promised to
 stay: the rest of KVM Studio may change with any version.
 
 `plugin.py` has a function `register(api)`:
@@ -78,6 +80,8 @@ def register(api: PluginApi) -> None:
 | `add_vm_action(name, action)` | `action(vm)` returns the sentence to show. `vm.run(["/bin/sh", "-c", "..."])` runs a command in the guest, through its agent. |
 | `add_server_action(name, action, ...)` | An entry in the menu of servers. `action(server)` returns the sentence to show, or nothing. Needs `api = 2`. |
 | `add_server_vm_action(name, action, ...)` | The same for the virtual machines of servers: `action(server, vm)`. Needs `api = 2`. |
+| `add_window(name, page, answer, ...)` | A window that shows `page`, an HTML file of the plugin. Needs `api = 3`. |
+| `data_folder()` | The folder where the plugin keeps its own files, apart from its code: a plugin whose files change is turned off. Needs `api = 3`. |
 
 ### Actions on servers
 
@@ -125,6 +129,87 @@ An action runs in the background, as a task the person sees. It is given:
   what its `connect` returned.
 - `vm`: a `Vm`, as the ones `vms()` returns.
 
+### Windows
+
+What a window shows is up to the plugin: a form, a table, a chart, a canvas, a
+whole application, with the scripts, styles, pictures and fonts that lie beside
+the page.
+
+```
+my_plugin/
+├── plugin.toml
+├── plugin.py
+└── web/
+    ├── usage.html
+    ├── usage.js
+    └── usage.css
+```
+
+`plugin.py`:
+
+```python
+def usage(asked, place):
+    code, output = place.vm.run(["df", "--output=target,pcent"])
+    return {"code": code, "lines": output.splitlines()[1:]}
+
+
+def register(api):
+    api.add_window("Disk Usage", "web/usage.html", usage, on="vm", states=("running",))
+```
+
+`web/usage.html`:
+
+```html
+<!doctype html>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="usage.css" />
+<script src="kvmstudio.js"></script>
+<script type="module" src="usage.js"></script>
+<pre></pre>
+```
+
+`web/usage.js`:
+
+```js
+const { vm } = await kvmstudio.ready;
+kvmstudio.setTitle(`Disks of ${vm.name}`);
+const { lines } = await kvmstudio.call({ do: "read" });
+document.querySelector("pre").textContent = lines.join("\n");
+```
+
+Where a window opens from:
+
+| Option | What it takes |
+| --- | --- |
+| `on` | `"app"` (the default): the Tools menu. `"vm"`: the Plugins menu of the virtual machines of this computer. `"server"` and `"server_vm"`: the menu of servers, and of their virtual machines. |
+| `menu` | With `"app"`: the name of a menu of its own in the menu bar, in place of Tools. Windows that give the same name share it. |
+| `button` | `True`: also a button, in the toolbar with `"app"`, or on the page of the server or of its virtual machine. |
+| `width`, `height` | The size of the page when it opens, 720 x 480 if left out. The person can resize the window: let the page follow it. |
+| `kinds`, `servers`, `states` | As for the actions. |
+
+`kvmstudio.js` is served beside every page, there is no file to add. It gives:
+
+| Call | What it does |
+| --- | --- |
+| `await kvmstudio.ready` | `{ theme, language, vm, server }`: `"light"` or `"dark"`, `"en"` or `"fr"`, and what the window was opened on, or `null`. |
+| `await kvmstudio.call(data)` | Calls `answer(data, place)` in `plugin.py` and gives what it returns: anything JSON can hold. What it raises comes as an error to catch. |
+| `kvmstudio.setTitle(text)` | Changes the title of the window. |
+| `kvmstudio.close()` | Closes it. The Escape key does too. |
+
+In `answer`, `place.vm` and `place.server` are the same objects as the actions
+get: `place.vm.run(...)`, `place.server.request(...)`.
+
+To look like the rest of KVM Studio, the page can use its colours, which follow
+the theme: `var(--surface)`, `var(--text)`, `var(--text-muted)`, `var(--border)`,
+`var(--border-strong)`, `var(--accent)`, `var(--accent-text)`, `var(--radius)`,
+`var(--font-ui)` and `var(--font-size)`. `<html data-theme="dark">` tells the
+theme to the style sheets.
+
+A page is kept apart from the interface of KVM Studio: it does not reach it, nor
+its API, other than through `kvmstudio.call`. So it has no `localStorage` and no
+cookies: keep things in `data_folder()`, through `answer`. It may load things
+from the Internet over HTTPS; what it needs to work is better put in the plugin.
+
 Good to know:
 
 - `login.tls` is an `ssl.SSLContext` that only accepts the certificate the
@@ -144,7 +229,11 @@ Good to know:
 
 To share a plugin, make a ZIP file of its folder.
 
-## Example
+## Examples
+
+[`examples/plugins/notebook`](../examples/plugins/notebook) keeps notes about
+each virtual machine. It is the one to start from for windows: a menu and a
+button of its own, a window for each virtual machine, and a file it keeps.
 
 [`examples/plugins/libvirt_ssh`](../examples/plugins/libvirt_ssh) manages the
 virtual machines of another Linux computer that runs libvirt, over SSH, with

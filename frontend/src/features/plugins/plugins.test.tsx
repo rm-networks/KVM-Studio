@@ -1,20 +1,36 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
-import { api, isPluginId, pluginOf, type PluginInfo, type PveServer } from "../../api/client";
+import {
+  ApiError,
+  api,
+  isPluginId,
+  pluginOf,
+  type PluginInfo,
+  type PveServer,
+} from "../../api/client";
 import { NotificationProvider } from "../../components/Notifications";
 import i18n from "../../i18n";
 import { ConnectDialog } from "../pve/ConnectDialog";
 import type { PveActions, RemoteVm } from "../pve/pveContext";
 import { remoteAllows, remoteMenu, serverMenu } from "../pve/pveMenu";
 import { PluginsDialog } from "./PluginsDialog";
-import { pluginOffers, serverDoes, setPlugins } from "./pluginStore";
+import {
+  openPluginWindow,
+  pluginOffers,
+  serverDoes,
+  serverWindows,
+  setPlugins,
+  vmWindows,
+} from "./pluginStore";
+import { PluginWindow } from "./PluginWindow";
 
 beforeAll(() => i18n.changeLanguage("en"));
 beforeEach(() => vi.spyOn(api, "keyring").mockResolvedValue({ available: false } as never));
 afterEach(() => {
   vi.restoreAllMocks();
   setPlugins([]);
+  act(() => openPluginWindow(null));
 });
 
 const HOSTS: PluginInfo = {
@@ -137,4 +153,75 @@ it("offers the actions of a plugin where it says", () => {
   expect(names(pve, false, { state: "shutoff" })).toEqual([]);
   // Its place in the plugin, not in what is shown.
   expect(pluginOffers(pve, false, null)[0]?.number).toBe(1);
+});
+
+const WINDOW: PluginInfo["windows"][number] = {
+  name: "Notes",
+  on: "app",
+  menu: "",
+  button: false,
+  width: 400,
+  height: 300,
+  kinds: [],
+  servers: [],
+  states: [],
+};
+
+it("offers the windows of a plugin where it says", () => {
+  const windows = [
+    WINDOW,
+    { ...WINDOW, name: "Of a VM", on: "vm" as const, states: ["running"] },
+    { ...WINDOW, name: "Of a server", on: "server" as const, kinds: ["proxmox"] },
+  ];
+  setPlugins([{ ...HOSTS, windows }]);
+  expect(vmWindows("running").map((w) => [w.name, w.number])).toEqual([["Of a VM", 1]]);
+  expect(vmWindows("shutoff")).toEqual([]);
+  expect(serverWindows(SERVER, false, null)).toEqual([]);
+  const node = { ...SERVER, id: "0a1b2c3d" };
+  expect(serverWindows(node, false, null).map((w) => w.name)).toEqual(["Of a server"]);
+  expect(serverWindows(node, false, { state: "running" })).toEqual([]);
+  setPlugins([{ ...HOSTS, status: "off", windows }]);
+  expect(vmWindows("running")).toEqual([]);
+});
+
+it("answers the page of its window, and nobody else", async () => {
+  vi.spyOn(api, "openPluginWindow").mockResolvedValue({ path: "/plugin-pages/k/notes.html" });
+  const ask = vi.spyOn(api, "askPlugin").mockResolvedValue({ answer: ["kept"] });
+  render(<PluginWindow />);
+  const place = { uuid: "u-1" };
+  act(() =>
+    openPluginWindow({ plugin: "notes", number: 0, name: "Notes", width: 400, height: 300, place }),
+  );
+  const frame = await screen.findByTitle<HTMLIFrameElement>("Notes");
+  expect(frame.getAttribute("sandbox")).not.toContain("allow-same-origin");
+  const page = frame.contentWindow as Window;
+  const heard = vi.spyOn(page, "postMessage").mockImplementation(() => undefined);
+  const say = (source: Window, message: object) =>
+    act(() => {
+      const data = { kvmstudio: true, ...message };
+      window.dispatchEvent(new MessageEvent("message", { source, data }));
+    });
+
+  say(window, { kind: "ask", id: 1, data: "from elsewhere" });
+  expect(ask).not.toHaveBeenCalled();
+  say(page, { kind: "ask", id: 2, data: { do: "list" } });
+  await waitFor(() =>
+    expect(heard).toHaveBeenCalledWith(
+      { kvmstudio: true, kind: "answer", id: 2, answer: ["kept"] },
+      "*",
+    ),
+  );
+  expect(ask).toHaveBeenCalledWith("notes", 0, place, { do: "list" });
+  ask.mockRejectedValue(new ApiError(502, "plugin.failed", "no disk"));
+  say(page, { kind: "ask", id: 3, data: null });
+  await waitFor(() =>
+    expect(heard).toHaveBeenCalledWith(
+      { kvmstudio: true, kind: "answer", id: 3, error: "no disk" },
+      "*",
+    ),
+  );
+  say(page, { kind: "title", title: "Notes about web" });
+  expect(screen.getByRole("dialog", { name: "Notes about web" })).toBeTruthy();
+  say(page, { kind: "close" });
+  expect(screen.queryByRole("dialog")).toBeNull();
 });

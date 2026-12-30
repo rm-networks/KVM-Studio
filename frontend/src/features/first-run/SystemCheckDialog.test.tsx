@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError, api, type SetupStatus } from "../../api/client";
+import * as drivers from "../../components/useDriver";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import "../../i18n";
 import { SystemCheckDialog } from "./SystemCheckDialog";
@@ -48,6 +49,18 @@ describe("SystemCheckDialog", () => {
     render(<SystemCheckDialog onRepaired={() => {}} onClose={() => {}} />);
     await screen.findByText(/libvirt joignable/);
     expect(screen.queryByRole("button", { name: "Réparer" })).toBeNull();
+  });
+
+  it("installs Npcap where it is missing, then looks again", async () => {
+    const check = (level: string) =>
+      ({ ...fine, checks: [{ id: "npcap", level, detail: "" }] }) as unknown as SetupStatus;
+    vi.spyOn(api, "setup").mockResolvedValueOnce(check("warn")).mockResolvedValue(check("ok"));
+    const install = vi.spyOn(drivers, "useDriver").mockReturnValue((_driver, done) => done?.());
+    render(<SystemCheckDialog onRepaired={() => {}} onClose={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Npcap/ }));
+    await screen.findByText(/Npcap prêt/);
+    expect(install).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /Npcap/ })).toBeNull();
   });
 
   it("is offered with the error", () => {
