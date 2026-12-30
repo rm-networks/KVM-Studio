@@ -33,7 +33,7 @@ from ..types import (
     PciGroup,
     UpdateWay,
 )
-from . import drivers, updates
+from . import drivers, updates, wire
 from .hardware import drive
 from .networks import Networks
 from .runtime import Runtime
@@ -245,7 +245,21 @@ class Setup:
         return [
             Check("kvm", "ok" if fast else "warn", "" if fast else "hypervisor_off"),
             Check("libvirt", "ok", f"QEMU {info.hypervisor_version}"),
+            self._npcap(),
         ]
+
+    def _npcap(self) -> Check:
+        """What bridged and routed networks go through: there, and open to this account."""
+        try:
+            wire.available()
+            cards = [a for a in self._system.adapters() if a.connected and not a.wireless]
+            for card in cards[:1]:
+                wire.check(wire.device_name(card.id), card.mac)
+        except Unsupported:
+            return Check("npcap", "warn", "")
+        except BackendError as exc:
+            return Check("npcap", "fail", exc.detail)
+        return Check("npcap", "ok", "")
 
     def account_access(self) -> GroupState:
         """Whether VMs run at full speed: now, after a restart of Windows, or not."""

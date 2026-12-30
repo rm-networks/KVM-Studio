@@ -1485,6 +1485,12 @@
         "fail": "QEMU est introuvable",
         "hint": "Réinstallez le paquet de {{app}} : il apporte ce dont il dépend."
       },
+      "npcap": {
+        "ok": "Npcap prêt pour les réseaux pontés et routés",
+        "warn": "Npcap n'est pas installé : les réseaux pontés et routés ne fonctionnent pas",
+        "fail": "Npcap n'ouvre pas la carte réseau : les réseaux pontés et routés ne fonctionnent pas",
+        "hint": "Un pilote gratuit. {{app}} le télécharge depuis son site officiel, puis son propre installateur s'ouvre : gardez les options par défaut."
+      },
       "helper": {
         "ok": "Service d'administration prêt",
         "warn": "Le service d'administration ne tourne pas",

@@ -224,7 +224,12 @@ export function FirstRunWizard({ onClose, onSaved }: Props) {
         </>
       )}
 
-      {step === "checks" && status && <HostChecks checks={status.checks} />}
+      {step === "checks" && status && (
+        <HostChecks
+          checks={status.checks}
+          onChange={() => void api.setup().then(setStatus, () => undefined)}
+        />
+      )}
 
       {step === "group" && group && (
         <>

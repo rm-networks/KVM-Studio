@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Success, Problem, Info, Warning } from "../../icons";
 import { api, type ApiError, type Diagnostics, type DiagnosticFinding } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
+import { DriverButton } from "../../components/DriverButton";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { saveTextFile } from "../../platform/files";
 import { hostClipboard } from "../../platform/hostClipboard";
@@ -45,7 +46,7 @@ function useFindingText() {
   };
 }
 
-function Row({ finding }: { finding: DiagnosticFinding }) {
+function Row({ finding, onChange }: { finding: DiagnosticFinding; onChange: () => void }) {
   const { t, i18n } = useTranslation();
   const textOf = useFindingText();
   const Icon = ICONS[finding.status];
@@ -77,6 +78,9 @@ function Row({ finding }: { finding: DiagnosticFinding }) {
       <div>
         {text}
         {hint && <p className="dialog-muted">{hint}</p>}
+        {finding.code === "check.npcap" && finding.status !== "ok" && (
+          <DriverButton driver="npcap" onDone={onChange} />
+        )}
       </div>
     </li>
   );
@@ -193,7 +197,7 @@ export function DiagnosticsDialog({ onClose }: { onClose: () => void }) {
                 <h3>{t(`diagnostics.part.${part}`)}</h3>
                 <ul>
                   {rows.map((f, i) => (
-                    <Row key={i} finding={f} />
+                    <Row key={i} finding={f} onChange={() => start(look)} />
                   ))}
                 </ul>
               </section>

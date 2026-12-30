@@ -713,7 +713,7 @@ CheckLevel = Literal["ok", "warn", "fail"]
 
 # What the first-run assistant checks on the host.
 CheckId = Literal[
-    "cpu", "kvm", "nested", "libvirt", "programs", "helper", "networkmanager", "folder"
+    "cpu", "kvm", "nested", "libvirt", "programs", "npcap", "helper", "networkmanager", "folder"
 ]
 
 

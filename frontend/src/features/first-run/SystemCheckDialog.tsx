@@ -82,7 +82,7 @@ export function SystemCheckDialog({ onRepaired, onClose }: Props) {
     >
       {error && <ErrorMessage error={error} />}
       {!status && !error && <p>{t("systemCheck.checking")}</p>}
-      {status && <HostChecks checks={status.checks} />}
+      {status && <HostChecks checks={status.checks} onChange={() => void check()} />}
       {status && group && group !== "not_needed" && (
         <p className={group === "member" ? "note" : "note note-warn"}>
           {t(`firstRun.group.state.${group}`, { user: status.user })}

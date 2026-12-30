@@ -1485,6 +1485,12 @@
         "fail": "QEMU is missing",
         "hint": "Install the package of {{app}} again: it brings what it depends on."
       },
+      "npcap": {
+        "ok": "Npcap ready for bridged and routed networks",
+        "warn": "Npcap is not installed: bridged and routed networks do not work",
+        "fail": "Npcap does not open the network adapter: bridged and routed networks do not work",
+        "hint": "A free driver. {{app}} downloads it from its official site, then its own installer opens: keep the default options."
+      },
       "helper": {
         "ok": "Administration service ready",
         "warn": "The administration service does not run",

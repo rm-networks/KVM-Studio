@@ -23,6 +23,10 @@
   font-size: var(--font-size-small);
 }
 
+.checklist .button {
+  margin-top: var(--space-1);
+}
+
 .checklist-ok > svg,
 .checklist-done > svg {
   color: var(--state-running);
