@@ -15,6 +15,8 @@ It is made for people who build and run infrastructure: administrators, network 
 engineers, teachers, students, anyone with a lab at home. If you only need to try a system once
 in a while, a simpler tool will do.
 
+**[Website](https://rm-networks.fr/kvm-studio/)** | **[Try the demo in your browser](https://rm-networks.fr/kvm-studio/demo.html)**, nothing to install
+
 ![KVM Studio: local, Proxmox VE and ESXi virtual machines in one window](docs/screenshots/demo.gif)
 
 ## Install
