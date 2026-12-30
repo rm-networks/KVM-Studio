@@ -1,4 +1,4 @@
-# Tests of 1.3.5
+# Tests of 1.3.6
 
 What was tested, how, and what was not. Two kinds of tests are told apart:
 
@@ -22,6 +22,19 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Windows Server 2025 | the machine of the CI |
 | Guests | Debian 13.7, Debian 13 with Plasma, Fedora Server 44, Ubuntu Server 26.04.1, Windows 11 24H2 and Windows Server 2025 (evaluation) |
 | Two computers with KVM Studio | Debian 13, system libvirt with AppArmor, as VMs of the Proxmox VE server |
+
+## Real tests of 1.3.6
+
+| Test | Result |
+| --- | --- |
+| Example plugin `notebook` in a browser: its window opened from the menu of a VM, from its own menu and from its button of the toolbar | done; the title follows, the note is saved and still there afterwards |
+| Its page tries to reach the interface, the storage of the browser and the session of KVM Studio | refused by the browser |
+| The same window in the application itself on Linux (Qt), pulled by its edges and corners | done; its page has no way to the programs of the window either |
+| 17 windows of KVM Studio made as small, then as large as they go | nothing leaves its frame, the lists take the room |
+| Name of the processes on Linux | `kvm-studio` |
+| The published 1.3.5 updated to 1.3.6 on Windows 10, KVM Studio open | it closes, is replaced and opens again by itself; the settings, the servers and the shortcuts are kept |
+| Task Manager of that Windows | before: "Python". Now "KVM Studio" with its icon |
+| Check This Computer on that Windows without Npcap | says it is missing and what does not work; its button downloads it and opens its installer |
 
 ## Real tests of 1.3.5
 
@@ -303,6 +316,9 @@ hardware. No graphics card was given to a VM.
 
 ## Not tested for real
 
+- In 1.3.6: Windows 11, where the only computer at hand did not answer: its Task Manager and the check of
+  Npcap were seen on Windows 10 only. The window of a plugin on Windows, where the engine that shows
+  it is the same as on Linux.
 - In 1.3.5: a real vCenter. The only one at hand never finished its installation, and nothing
   answers on its ports. Its hosts in the library were tried with vcsim, its templates with an imitated
   server only. Two servers of a Datacenter Manager that are really different.
