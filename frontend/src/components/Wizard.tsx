@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import "./Wizard.css";
 import { focusFirstField, staysOpen } from "./focus";
-import { useDragMove } from "./useDragMove";
+import { useWindowFrame } from "./useWindowFrame";
 
 interface Props {
   /** Name of the assistant, for assistive technologies and the window title. */
@@ -59,12 +59,12 @@ function Frame({
   );
 }
 
-export function Wizard({ name, mode = "dialog", width = 680, onCancel, ...frame }: Props) {
-  const drag = useDragMove();
+export function Wizard({ name, mode = "dialog", width = 680, onCancel, ...page }: Props) {
+  const frame = useWindowFrame(width);
   if (mode === "window") {
     return (
       <main className="wizard wizard-window" aria-label={name}>
-        <Frame {...frame} />
+        <Frame {...page} />
       </main>
     );
   }
@@ -74,7 +74,7 @@ export function Wizard({ name, mode = "dialog", width = 680, onCancel, ...frame 
         <RadixDialog.Overlay className="dialog-overlay" />
         <RadixDialog.Content
           className="wizard wizard-dialog"
-          style={{ ...drag.style, width: `min(${width}px, calc(100vw - 32px))` }}
+          style={frame.style}
           aria-describedby={undefined}
           onPointerDownOutside={staysOpen}
           aria-label={name}
@@ -83,7 +83,8 @@ export function Wizard({ name, mode = "dialog", width = 680, onCancel, ...frame 
           }
         >
           <RadixDialog.Title className="visually-hidden">{name}</RadixDialog.Title>
-          <Frame {...frame} onTitlePointerDown={drag.onPointerDown} />
+          <Frame {...page} onTitlePointerDown={frame.onPointerDown} />
+          {frame.handles}
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>

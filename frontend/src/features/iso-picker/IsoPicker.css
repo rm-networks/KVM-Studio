@@ -20,8 +20,7 @@
 .iso-body {
   display: flex;
   gap: var(--space-2);
-  height: min(340px, calc(100vh - 300px));
-  min-height: 160px;
+  height: max(160px, calc(min(340px, calc(100vh - 300px)) + var(--grow, 0px)));
 }
 
 .iso-tree {

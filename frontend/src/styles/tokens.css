@@ -42,6 +42,8 @@
   --selection: #1764c4;
   --selection-text: #ffffff;
   --hover: #e3ecf8;
+  --scroll: #b4b9be;
+  --scroll-hover: #7f868d;
   --focus: #1764c4;
 
   --state-running: #2e7d32;
@@ -82,6 +84,8 @@
     --selection: #1d5fae;
     --selection-text: #ffffff;
     --hover: #2a3440;
+    --scroll: #565c63;
+    --scroll-hover: #8c9299;
     --focus: #6cb2f2;
     --state-running: #5cb85f;
     --state-paused: #d6a23a;
@@ -119,6 +123,8 @@
   --selection: #1d5fae;
   --selection-text: #ffffff;
   --hover: #2a3440;
+  --scroll: #565c63;
+  --scroll-hover: #8c9299;
   --focus: #6cb2f2;
   --state-running: #5cb85f;
   --state-paused: #d6a23a;

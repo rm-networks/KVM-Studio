@@ -8,7 +8,7 @@
 .dialog {
   position: fixed;
   z-index: 45;
-  /* Centred by its margins, and moved by useDragMove. */
+  /* Centred by its margins, and moved by useWindowFrame. */
   inset: 0;
   margin: auto;
   height: fit-content;
@@ -70,7 +70,7 @@
   margin-right: auto;
 }
 
-/* Moved by the title bar (useDragMove). */
+/* Moved by the title bar (useWindowFrame). */
 .dialog-titlebar {
   touch-action: none;
 }

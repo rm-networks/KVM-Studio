@@ -1,7 +1,7 @@
 .prefs {
   display: flex;
   gap: var(--space-3);
-  height: min(440px, calc(100vh - 180px));
+  height: max(80px, calc(min(440px, calc(100vh - 180px)) + var(--grow, 0px)));
 }
 
 .prefs-sections {

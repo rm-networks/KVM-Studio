@@ -1,0 +1,64 @@
+/* What a window is resized by (useWindowFrame): a little outside its border, more in the corners. */
+.frame-edge {
+  position: absolute;
+  z-index: 1;
+  touch-action: none;
+}
+
+.frame-n,
+.frame-s {
+  right: 8px;
+  left: 8px;
+  height: 7px;
+  cursor: ns-resize;
+}
+
+.frame-e,
+.frame-w {
+  top: 8px;
+  bottom: 8px;
+  width: 7px;
+  cursor: ew-resize;
+}
+
+.frame-ne,
+.frame-nw,
+.frame-se,
+.frame-sw {
+  width: 14px;
+  height: 14px;
+}
+
+.frame-ne,
+.frame-sw {
+  cursor: nesw-resize;
+}
+
+.frame-nw,
+.frame-se {
+  cursor: nwse-resize;
+}
+
+.frame-n,
+.frame-ne,
+.frame-nw {
+  top: -4px;
+}
+
+.frame-s,
+.frame-se,
+.frame-sw {
+  bottom: -4px;
+}
+
+.frame-e,
+.frame-ne,
+.frame-se {
+  right: -4px;
+}
+
+.frame-w,
+.frame-nw,
+.frame-sw {
+  left: -4px;
+}

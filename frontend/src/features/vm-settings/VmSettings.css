@@ -1,7 +1,7 @@
 .settings {
   display: flex;
   gap: var(--space-4);
-  height: min(460px, calc(100vh - 180px));
+  height: max(80px, calc(min(460px, calc(100vh - 180px)) + var(--grow, 0px)));
 }
 
 .settings-left {

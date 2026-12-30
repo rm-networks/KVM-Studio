@@ -9,7 +9,7 @@
 }
 
 .scan-results {
-  max-height: min(360px, calc(100vh - 320px));
+  max-height: max(80px, calc(min(360px, calc(100vh - 320px)) + var(--grow, 0px)));
   overflow: auto;
 }
 

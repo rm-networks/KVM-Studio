@@ -1,5 +1,5 @@
 .guest-files-list {
-  height: 96px;
+  height: max(60px, calc(96px + var(--grow, 0px)));
   margin: 0;
   padding: 0;
   overflow: auto;

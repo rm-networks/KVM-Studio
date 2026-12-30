@@ -12,7 +12,7 @@
 }
 
 .backups-list {
-  height: 170px;
+  height: max(80px, calc(170px + var(--grow, 0px)));
   margin-top: var(--space-3);
   overflow: auto;
 }

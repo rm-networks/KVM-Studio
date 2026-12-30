@@ -1,5 +1,5 @@
 .folder-choices {
-  max-height: 220px;
+  max-height: max(80px, calc(220px + var(--grow, 0px)));
   margin: var(--space-2) 0 0;
   padding: 2px 0;
 }

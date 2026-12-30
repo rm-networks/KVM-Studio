@@ -5,7 +5,7 @@ import { X } from "../icons";
 import { APP_NAME } from "../brand";
 import "../components/Dialog.css";
 import { focusFirstField, staysOpen } from "../components/focus";
-import { useDragMove } from "../components/useDragMove";
+import { useWindowFrame } from "../components/useWindowFrame";
 import "./AboutDialog.css";
 
 interface Props {
@@ -16,18 +16,18 @@ interface Props {
 
 export function AboutDialog({ open, onOpenChange, version }: Props) {
   const { t } = useTranslation();
-  const drag = useDragMove(open);
+  const frame = useWindowFrame(460, { open });
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="dialog-overlay" />
         <Dialog.Content
           className="dialog"
-          style={{ ...drag.style, width: "min(460px, calc(100vw - 32px))" }}
+          style={frame.style}
           onPointerDownOutside={staysOpen}
           onOpenAutoFocus={(e) => focusFirstField(e, ".dialog-body", ".dialog-buttons .button")}
         >
-          <div className="dialog-titlebar" onPointerDown={drag.onPointerDown}>
+          <div className="dialog-titlebar" onPointerDown={frame.onPointerDown}>
             <Dialog.Title className="dialog-title">{t("about.title")}</Dialog.Title>
             <Dialog.Close className="icon-button" aria-label={t("about.close")}>
               <X />
@@ -48,6 +48,7 @@ export function AboutDialog({ open, onOpenChange, version }: Props) {
           <div className="dialog-buttons">
             <Dialog.Close className="button button-primary">{t("about.close")}</Dialog.Close>
           </div>
+          {frame.handles}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

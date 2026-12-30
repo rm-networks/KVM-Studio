@@ -21,7 +21,7 @@
 }
 
 .activity-log {
-  height: 340px;
+  height: max(80px, calc(340px + var(--grow, 0px)));
   margin-top: var(--space-2);
   overflow: auto;
   border: 1px solid var(--border);

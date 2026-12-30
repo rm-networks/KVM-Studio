@@ -1,5 +1,5 @@
 .account-vms {
-  max-height: 260px;
+  max-height: max(80px, calc(260px + var(--grow, 0px)));
   margin: var(--space-2) 0;
   padding: 0 var(--space-2);
   overflow: auto;

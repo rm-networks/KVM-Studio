@@ -35,7 +35,7 @@
 
 .wizard-header {
   position: relative;
-  /* Moved by its header in the main window (useDragMove). */
+  /* Moved by its header in the main window (useWindowFrame). */
   touch-action: none;
   display: flex;
   align-items: center;

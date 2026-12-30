@@ -1,5 +1,5 @@
 .net-table-wrap {
-  height: 168px;
+  height: max(80px, calc(168px + var(--grow, 0px)));
 }
 
 .net-table-wrap .table td {
@@ -81,7 +81,7 @@
 }
 
 .check-found {
-  max-height: 50vh;
+  max-height: max(80px, calc(50vh + var(--grow, 0px)));
   overflow: auto;
 }
 

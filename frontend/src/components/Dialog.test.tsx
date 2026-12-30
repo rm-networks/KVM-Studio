@@ -30,6 +30,28 @@ describe("Dialog", () => {
     expect(screen.getByRole("dialog").style.inset).toBe("0px 0px 0px 0px");
   });
 
+  it("is resized by its edges and corners, within the main window", () => {
+    render(
+      <Dialog open onOpenChange={() => undefined} title="Préférences" buttons={null}>
+        body
+      </Dialog>,
+    );
+    const dialog = screen.getByRole("dialog");
+    const pull = (edge: string, x: number, y: number) => {
+      const handle = dialog.querySelector(`.frame-${edge}`) as HTMLElement;
+      fireEvent.pointerDown(handle, { button: 0, clientX: 0, clientY: 0, pointerId: 1 });
+      fireEvent.pointerMove(handle, { clientX: x, clientY: y, pointerId: 1 });
+      fireEvent.pointerUp(handle, { pointerId: 1 });
+      const { width, height } = dialog.style;
+      return [width, height, dialog.style.getPropertyValue("--grow")];
+    };
+    expect(pull("se", 50, 20)).toEqual(["min(450px, 100vw)", "min(320px, 100vh)", "20px"]);
+    // The box is always the one of beforeAll here: 300 high, 20 of which are known as grown.
+    expect(pull("n", 0, 40)).toEqual(["min(400px, 100vw)", "min(260px, 100vh)", "-20px"]);
+    expect(pull("w", -9999, 0)[0]).toBe("min(700px, 100vw)");
+    expect(pull("e", -9999, 0)[0]).toBe("min(280px, 100vw)");
+  });
+
   it("stays when something beside it is clicked", async () => {
     const onOpenChange = vi.fn();
     render(

@@ -2,7 +2,7 @@
   display: grid;
   grid-template-columns: 210px minmax(0, 1fr);
   gap: var(--space-4);
-  height: min(520px, 62vh);
+  height: max(80px, calc(min(520px, 62vh) + var(--grow, 0px)));
 }
 
 .scripts-list {
@@ -81,7 +81,7 @@
 }
 
 .scripts-vms ul {
-  max-height: 200px;
+  max-height: max(80px, calc(200px + var(--grow, 0px)));
 }
 
 .scripts-vms li {

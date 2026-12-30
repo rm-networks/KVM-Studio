@@ -1,5 +1,5 @@
 .move-list {
-  max-height: 200px;
+  max-height: max(80px, calc(200px + var(--grow, 0px)));
   margin: var(--space-2) 0;
   padding-left: var(--space-4);
   overflow: auto;
