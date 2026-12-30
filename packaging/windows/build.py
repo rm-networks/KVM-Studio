@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -31,6 +32,9 @@ STAGE = ROOT / "build" / "windows"
 
 PYTHON = "3.14.11"
 PYTHON_SHA256 = "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964"
+# The window, and the same with a console (see launcher/launcher.c).
+LAUNCHER = "KVM Studio.exe"
+CONSOLE_LAUNCHER = "kvm-studio-console.exe"
 NOTICES = """The code of {app} is free software under the MIT license: see LICENSE.txt. This
 installer carries it together with PyQt6, which is under the GNU General Public
 License, version 3: the two together are distributed under that license, see
@@ -107,6 +111,46 @@ def add_python() -> Path:
     paths = next(python.glob("python*._pth"))
     paths.write_text(f"{paths.stem}.zip\n.\nLib\\site-packages\n", encoding="ascii")
     return packages
+
+
+def add_launchers(app: str, version: str) -> None:
+    """The programs that carry the name and the icon of the application, beside Python.
+
+    They replace python.exe and pythonw.exe too: the shortcuts and the scheduled task of an
+    older version still name them.
+    """
+    source, python = HERE / "launcher", STAGE / "python"
+    compiler = shutil.which("x86_64-w64-mingw32-gcc")
+    resources = shutil.which("x86_64-w64-mingw32-windres")
+    if sys.platform == "win32":
+        compiler, resources = compiler or shutil.which("gcc"), resources or shutil.which("windres")
+    if compiler is None or resources is None:
+        raise SystemExit("MinGW-w64 (gcc and windres) is needed to make the launchers")
+    library = next(python.glob("python3??.dll")).name
+    with tempfile.TemporaryDirectory() as made:
+        folder = Path(made)
+        names = {
+            "APP_NAME": f'L"{app}"',
+            "PYTHON_DLL": f'L"{library}"',
+            "VERSION": f'L"{version}"',
+            "VERSION_NUMBERS": f"{version.replace('.', ',')},0",
+        }
+        header = "".join(f"#define {name} {value}\n" for name, value in names.items())
+        (folder / "names.h").write_text(header, encoding="ascii")
+        shutil.copy(source / "launcher.rc", folder)
+        shutil.copy(source / "launcher.c", folder)
+        shutil.copy(source / "launcher.manifest", folder)
+        shutil.copy(ROOT / "frontend" / "public" / "favicon.ico", folder / "kvm-studio.ico")
+        subprocess.run([resources, "launcher.rc", "launcher.o"], cwd=folder, check=True)  # noqa: S603
+        for program, old, options in (
+            (LAUNCHER, "pythonw.exe", ["-mwindows"]),
+            (CONSOLE_LAUNCHER, "python.exe", ["-mconsole", "-DCONSOLE"]),
+        ):
+            command = [compiler, "-O2", "-s", "-Wall", "-Werror", "-municode", *options]
+            command += ["launcher.c", "launcher.o", "-o", program]
+            subprocess.run(command, cwd=folder, check=True)  # noqa: S603
+            shutil.copy(folder / program, python / program)
+            shutil.copy(folder / program, python / old)
 
 
 def add_packages(packages: Path) -> None:
@@ -222,6 +266,7 @@ def main() -> None:
     shutil.rmtree(STAGE, ignore_errors=True)
     STAGE.mkdir(parents=True)
     packages = add_python()
+    add_launchers(app, version)
     add_packages(packages)
     add_qemu(args.qemu)
     add_application(packages)

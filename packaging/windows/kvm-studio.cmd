@@ -1,1 +1,1 @@
-@"%~dp0python\python.exe" -m kvmstudio %*
+@"%~dp0python\kvm-studio-console.exe" -m kvmstudio %*

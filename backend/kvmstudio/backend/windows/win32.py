@@ -21,6 +21,7 @@ from ctypes import byref, wintypes
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+from ... import APP_NAME
 from ...winapi import process, rows, table
 from ..common.meters import Traffic
 from ..errors import Denied, Failed
@@ -201,6 +202,12 @@ _TASK = """<?xml version="1.0" encoding="UTF-16"?>
 """
 
 
+def _window_program() -> Path:
+    """The one without a console, under the name of the application when it is installed."""
+    named = Path(sys.executable).with_name(f"{APP_NAME}.exe")
+    return named if named.is_file() else named.with_name("pythonw.exe")
+
+
 def _schtasks(action: str, *options: str) -> int:
     done = subprocess.run(  # noqa: S603
         [str(system_program("schtasks.exe")), action, "/TN", _TASK_NAME, *options],
@@ -363,7 +370,7 @@ class Win32System:
         # The person's own key: no administrator, and it runs as them.
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, _RUN_KEY) as key:
             if wanted:
-                program = Path(sys.executable).with_name("pythonw.exe")
+                program = _window_program()
                 command = f'"{program}" -m kvmstudio --autostart'
                 winreg.SetValueEx(key, _RUN_NAME, 0, winreg.REG_SZ, command)
             else:
@@ -376,7 +383,7 @@ class Win32System:
         if not wanted:
             _schtasks("/Delete", "/F")
             return
-        program = Path(sys.executable).with_name("pythonw.exe")
+        program = _window_program()
         with tempfile.TemporaryDirectory(prefix="kvmstudio-") as folder:
             file = Path(folder) / "task.xml"
             file.write_text(_TASK.format(program=escape(str(program))), encoding="utf-16")

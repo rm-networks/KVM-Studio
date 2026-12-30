@@ -8,6 +8,7 @@ the package does not import.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import sys
 import traceback
@@ -38,6 +39,13 @@ class _Recorder:
         return getattr(self._stream, name)
 
 
+def name_process(name: str = "kvm-studio") -> None:
+    """What the system monitor of Linux shows, where it would say "python3"."""
+    if sys.platform == "linux":
+        with contextlib.suppress(OSError), open("/proc/self/comm", "w", encoding="ascii") as comm:
+            comm.write(name)
+
+
 def _has_terminal() -> bool:
     try:
         return sys.stderr.isatty()
@@ -52,6 +60,7 @@ def _has_display() -> bool:
 
 
 def run() -> int:
+    name_process()
     hidden = sys.stderr is None  # started from a shortcut of Windows: no console at all
     if hidden:
         # Windows calls this file a terminal, which nobody reads.

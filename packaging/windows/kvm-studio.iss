@@ -78,18 +78,18 @@ Type: filesandordirs; Name: "{app}\qemu"
 Source: "{#Stage}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m kvmstudio"; WorkingDir: "{app}"; IconFilename: "{app}\kvm-studio.ico"; AppUserModelID: "kvm-studio"
-Name: "{group}\{cm:EraseData,{#AppName}}"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m kvmstudio --uninstall-wizard"; WorkingDir: "{app}"; IconFilename: "{app}\kvm-studio.ico"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m kvmstudio"; WorkingDir: "{app}"; IconFilename: "{app}\kvm-studio.ico"; AppUserModelID: "kvm-studio"; Tasks: desktopicon
+Name: "{group}\{#AppName}"; Filename: "{app}\python\{#AppName}.exe"; Parameters: "-m kvmstudio"; WorkingDir: "{app}"; IconFilename: "{app}\kvm-studio.ico"; AppUserModelID: "kvm-studio"
+Name: "{group}\{cm:EraseData,{#AppName}}"; Filename: "{app}\python\{#AppName}.exe"; Parameters: "-m kvmstudio --uninstall-wizard"; WorkingDir: "{app}"; IconFilename: "{app}\kvm-studio.ico"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\python\{#AppName}.exe"; Parameters: "-m kvmstudio"; WorkingDir: "{app}"; IconFilename: "{app}\kvm-studio.ico"; AppUserModelID: "kvm-studio"; Tasks: desktopicon
 
 [Run]
 ; Windows examines each new file when it is first read, which took minutes with no window
 ; to show for it: done here, under the progress bar.
 Filename: "{app}\python\python.exe"; Parameters: "-c ""import kvmstudio.app, PyQt6.QtWebEngineWidgets"""; StatusMsg: "{cm:Preparing}"; Flags: runhidden
 Filename: "{sys}\dism.exe"; Parameters: "/online /enable-feature /featurename:HypervisorPlatform /all /norestart /quiet"; StatusMsg: "{cm:HypervisorStatus}"; Flags: runhidden; Tasks: hypervisor
-Filename: "{app}\python\pythonw.exe"; Parameters: "-m kvmstudio"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: postinstall nowait skipifsilent runasoriginaluser; Check: not NeedRestart
+Filename: "{app}\python\{#AppName}.exe"; Parameters: "-m kvmstudio"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: postinstall nowait skipifsilent runasoriginaluser; Check: not NeedRestart
 ; Started by the application itself (backend\windows\updates.py): it opens again.
-Filename: "{app}\python\pythonw.exe"; Parameters: "-m kvmstudio"; Flags: nowait runasoriginaluser; Check: Reopen
+Filename: "{app}\python\{#AppName}.exe"; Parameters: "-m kvmstudio"; Flags: nowait runasoriginaluser; Check: Reopen
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\python"
@@ -211,7 +211,9 @@ end;
 
 function AppRunning: Boolean;
 begin
-  Result := Busy('python\pythonw.exe') or Busy('python\python.exe');
+  Result := Busy('python\{#AppName}.exe') or Busy('python\kvm-studio-console.exe') or
+    // Those of a version before 1.3.6, or a shortcut it left.
+    Busy('python\pythonw.exe') or Busy('python\python.exe');
 end;
 
 function StillRunning: Boolean;

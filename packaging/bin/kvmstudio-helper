@@ -4,10 +4,15 @@
 -I: no environment variables, no user site, no current directory on sys.path.
 """
 
+import contextlib
 import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, "/opt/kvm-studio/lib")
+
+# The system monitor would say "python3".
+with contextlib.suppress(OSError), open("/proc/self/comm", "w") as comm:
+    comm.write("kvmstudio-helper")
 
 from kvmstudio_helper.__main__ import main  # noqa: E402
 

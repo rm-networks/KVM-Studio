@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Literal, TextIO
 
 from ..i18n import set_language, t
+from ..startup import name_process
 from .restart import RESTART_EXIT
 
 READY_PREFIX = "READY "
@@ -270,6 +271,7 @@ def _serve(config_path: Path, mode: Literal["desktop", "web"], port: int) -> int
 
 
 def main() -> int:
+    name_process()
     parser = argparse.ArgumentParser(prog="kvmstudio-backend")
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--mode", choices=["desktop", "web"], required=True)
