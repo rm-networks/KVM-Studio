@@ -5,8 +5,8 @@ import "./WindowFrame.css";
 // How much of a moved window stays on screen, so it can always be brought back.
 const KEEP_VISIBLE = 80;
 const TITLE_HEIGHT = 34;
-const MIN_WIDTH = 280;
-const MIN_HEIGHT = 140;
+// How small it gets, of the size it opened with: less would cut its fields and its buttons.
+const LEAST = { width: 0.75, height: 0.5 };
 const EDGES = ["n", "s", "e", "w", "ne", "nw", "se", "sw"] as const;
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
@@ -34,11 +34,11 @@ interface Frame {
   y: number;
   /** null: as wide and as high as it opened. */
   size: { width: number; height: number } | null;
-  /** How much higher than it opened; read by the lists it holds (--grow). */
-  grow: number;
+  /** The size it opened with, once it has another. */
+  opened: { width: number; height: number } | null;
 }
 
-const OPENED: Frame = { x: 0, y: 0, size: null, grow: 0 };
+const OPENED: Frame = { x: 0, y: 0, size: null, opened: null };
 
 /**
  * A window over the main one, moved by its title bar and resized by its edges and
@@ -76,33 +76,37 @@ export function useWindowFrame(
   const onResize = (e: PointerEvent<HTMLElement>, edge: string) => {
     const box = e.currentTarget.closest("[role='dialog']")?.getBoundingClientRect();
     if (e.button !== 0 || !box) return;
-    const opened = box.height - frame.grow;
+    const opened = frame.opened ?? { width: box.width, height: box.height };
+    const width = opened.width * LEAST.width;
+    // Its title and its buttons stay whole, even in a window that opened low.
+    const height = Math.max(opened.height * LEAST.height, Math.min(opened.height, 150));
     follow(e, (dx, dy) => {
       let { left, top, right, bottom } = box;
-      if (edge.includes("w")) left = clamp(left + dx, 0, right - MIN_WIDTH);
-      if (edge.includes("e")) right = clamp(right + dx, left + MIN_WIDTH, window.innerWidth);
-      if (edge.includes("n")) top = clamp(top + dy, 0, bottom - MIN_HEIGHT);
-      if (edge.includes("s")) bottom = clamp(bottom + dy, top + MIN_HEIGHT, window.innerHeight);
+      if (edge.includes("w")) left = clamp(left + dx, 0, right - width);
+      if (edge.includes("e")) right = clamp(right + dx, left + width, window.innerWidth);
+      if (edge.includes("n")) top = clamp(top + dy, 0, bottom - height);
+      if (edge.includes("s")) bottom = clamp(bottom + dy, top + height, window.innerHeight);
       setFrame({
         x: (left + right - window.innerWidth) / 2,
         y: (top + bottom - window.innerHeight) / 2,
         size: { width: right - left, height: bottom - top },
-        grow: bottom - top - opened,
+        opened,
       });
     });
   };
 
   // No transform: the engine of the window opens the drop-down lists of a
   // transformed box where that box would be without it.
-  const { x, y, size } = frame;
+  const { x, y, size, opened } = frame;
   const style: CSSProperties = {
     inset: `${y}px ${-x}px ${-y}px ${x}px`,
     width: size ? `min(${size.width}px, 100vw)` : `min(${width}px, calc(100vw - 32px))`,
   };
-  if (size) {
+  if (size && opened) {
     style.height = `min(${size.height}px, 100vh)`;
     style.maxHeight = "none";
-    Object.assign(style, { "--grow": `${frame.grow}px` });
+    // Read by the lists it holds: they take what it gained, or give what it lost.
+    Object.assign(style, { "--grow": `${size.height - opened.height}px` });
   } else if (height) style.height = `min(${height}px, calc(100vh - 32px))`;
   return {
     style,

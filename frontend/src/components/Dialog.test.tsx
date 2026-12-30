@@ -46,10 +46,11 @@ describe("Dialog", () => {
       return [width, height, dialog.style.getPropertyValue("--grow")];
     };
     expect(pull("se", 50, 20)).toEqual(["min(450px, 100vw)", "min(320px, 100vh)", "20px"]);
-    // The box is always the one of beforeAll here: 300 high, 20 of which are known as grown.
-    expect(pull("n", 0, 40)).toEqual(["min(400px, 100vw)", "min(260px, 100vh)", "-20px"]);
+    // The box is always the one of beforeAll here.
+    expect(pull("n", 0, 40)).toEqual(["min(400px, 100vw)", "min(260px, 100vh)", "-40px"]);
     expect(pull("w", -9999, 0)[0]).toBe("min(700px, 100vw)");
-    expect(pull("e", -9999, 0)[0]).toBe("min(280px, 100vw)");
+    expect(pull("e", -9999, 0)[0]).toBe("min(300px, 100vw)");
+    expect(pull("s", 0, -9999)[1]).toBe("min(150px, 100vh)");
   });
 
   it("stays when something beside it is clicked", async () => {
