@@ -34,7 +34,7 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Name of the processes on Linux | `kvm-studio` |
 | The published 1.3.5 updated to 1.3.6 on Windows 10, KVM Studio open | it closes, is replaced and opens again by itself; the settings, the servers and the shortcuts are kept |
 | Task Manager of that Windows | before: "Python". Now "KVM Studio" with its icon |
-| Check This Computer on that Windows without Npcap | says it is missing and what does not work; its button downloads it and opens its installer |
+| Check This Computer on that Windows without Npcap | says it is missing and what does not work; its button downloads it and opens its installer. Once installed, the line says by itself that Npcap is ready |
 
 ## Real tests of 1.3.5
 
