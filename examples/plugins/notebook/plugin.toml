@@ -1,0 +1,5 @@
+name = "Notebook"
+version = "1.0"
+description = "Notes about each virtual machine, in a window of their own. Shows how a plugin adds windows."
+author = "rm-networks"
+api = 3

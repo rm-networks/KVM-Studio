@@ -47,4 +47,4 @@ kvm-studio = "kvmstudio.startup:run"
 include = ["kvmstudio*"]
 
 [tool.setuptools.package-data]
-kvmstudio = ["py.typed", "guesttools/files/*/*", "locale/*.json"]
+kvmstudio = ["py.typed", "*.js", "guesttools/files/*/*", "locale/*.json"]

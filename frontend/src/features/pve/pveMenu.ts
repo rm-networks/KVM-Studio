@@ -9,7 +9,8 @@ import {
 } from "../../api/client";
 import { type MenuEntry, item, sep, sub } from "../../components/menuModel";
 import { openLink } from "../../platform/links";
-import { pluginOffers, serverDoes } from "../plugins/pluginStore";
+import { openOnServer } from "../plugins/openOnServer";
+import { pluginOffers, serverDoes, serverWindows } from "../plugins/pluginStore";
 import { powerActions, powerAllowed } from "../vm/power";
 import { copiesFrom, followed, type PveActions, type RemoteVm, webAddress } from "./pveContext";
 
@@ -39,11 +40,16 @@ export function remoteAllows({ server, vm }: RemoteVm, action: PowerAction): boo
 
 /** What the plugins add to a menu of a server, or of one of its VMs. */
 function offered(server: PveServer, pve: PveActions, vm: RemoteVm["vm"] | null): MenuEntry[] {
-  const offers = pluginOffers(server, pve.away.has(server.id), vm);
-  if (offers.length === 0) return [];
+  const silent = pve.away.has(server.id);
+  const offers = pluginOffers(server, silent, vm);
+  const windows = serverWindows(server, silent, vm);
+  if (offers.length + windows.length === 0) return [];
   return [
     sep,
     ...offers.map((offer) => item(offer.name, undefined, () => pve.plugin(offer, server, vm))),
+    ...windows.map((offer) =>
+      item(offer.name, undefined, () => openOnServer(offer, server, vm, silent)),
+    ),
   ];
 }
 

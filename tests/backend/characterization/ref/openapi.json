@@ -3171,6 +3171,7 @@
        "nested",
        "libvirt",
        "programs",
+       "npcap",
        "helper",
        "networkmanager",
        "folder"
@@ -7035,6 +7036,18 @@
     "title": "PluginAllow",
     "type": "object"
    },
+   "PluginAnswer": {
+    "properties": {
+     "answer": {
+      "title": "Answer"
+     }
+    },
+    "required": [
+     "answer"
+    ],
+    "title": "PluginAnswer",
+    "type": "object"
+   },
    "PluginConnect": {
     "properties": {
      "accepted_fingerprint": {
@@ -7184,6 +7197,13 @@
       },
       "title": "Vm Actions",
       "type": "array"
+     },
+     "windows": {
+      "items": {
+       "$ref": "#/components/schemas/PluginWindow"
+      },
+      "title": "Windows",
+      "type": "array"
      }
     },
     "required": [
@@ -7197,7 +7217,8 @@
      "digest",
      "server_type",
      "vm_actions",
-     "server_actions"
+     "server_actions",
+     "windows"
     ],
     "title": "PluginInfo",
     "type": "object"
@@ -7221,6 +7242,81 @@
      "plugins"
     ],
     "title": "PluginList",
+    "type": "object"
+   },
+   "PluginPage": {
+    "properties": {
+     "path": {
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "title": "PluginPage",
+    "type": "object"
+   },
+   "PluginPlace": {
+    "description": "What a window is on: a VM of this computer, a server or one of its VMs, or nothing.",
+    "properties": {
+     "server": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Server"
+     },
+     "unreachable": {
+      "default": false,
+      "title": "Unreachable",
+      "type": "boolean"
+     },
+     "uuid": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Uuid"
+     },
+     "vmid": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vmid"
+     }
+    },
+    "title": "PluginPlace",
+    "type": "object"
+   },
+   "PluginQuestion": {
+    "properties": {
+     "data": {
+      "title": "Data"
+     },
+     "place": {
+      "$ref": "#/components/schemas/PluginPlace"
+     }
+    },
+    "required": [
+     "place"
+    ],
+    "title": "PluginQuestion",
     "type": "object"
    },
    "PluginServerAction": {
@@ -7344,6 +7440,75 @@
      "password"
     ],
     "title": "PluginServerType",
+    "type": "object"
+   },
+   "PluginWindow": {
+    "description": "A page of the plugin; offered as an action is.",
+    "properties": {
+     "button": {
+      "title": "Button",
+      "type": "boolean"
+     },
+     "height": {
+      "title": "Height",
+      "type": "integer"
+     },
+     "kinds": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Kinds",
+      "type": "array"
+     },
+     "menu": {
+      "title": "Menu",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "on": {
+      "enum": [
+       "app",
+       "vm",
+       "server",
+       "server_vm"
+      ],
+      "title": "On",
+      "type": "string"
+     },
+     "servers": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Servers",
+      "type": "array"
+     },
+     "states": {
+      "items": {
+       "type": "string"
+      },
+      "title": "States",
+      "type": "array"
+     },
+     "width": {
+      "title": "Width",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "on",
+     "menu",
+     "button",
+     "width",
+     "height",
+     "kinds",
+     "servers",
+     "states"
+    ],
+    "title": "PluginWindow",
     "type": "object"
    },
    "PortForward": {
@@ -27534,6 +27699,250 @@
      }
     },
     "summary": "Act On Server",
+    "tags": [
+     "plugins"
+    ]
+   }
+  },
+  "/api/plugins/{plugin_id}/windows/{number}": {
+   "post": {
+    "description": "Where the page of a window of a plugin is, until KVM Studio ends.",
+    "operationId": "open_window_api_plugins__plugin_id__windows__number__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "plugin_id",
+      "required": true,
+      "schema": {
+       "title": "Plugin Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "number",
+      "required": true,
+      "schema": {
+       "title": "Number",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PluginPlace"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PluginPage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Open Window",
+    "tags": [
+     "plugins"
+    ]
+   }
+  },
+  "/api/plugins/{plugin_id}/windows/{number}/ask": {
+   "post": {
+    "description": "What the page of a window asks the code of its plugin.",
+    "operationId": "ask_api_plugins__plugin_id__windows__number__ask_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "plugin_id",
+      "required": true,
+      "schema": {
+       "title": "Plugin Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "number",
+      "required": true,
+      "schema": {
+       "title": "Number",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PluginQuestion"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PluginAnswer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Ask",
     "tags": [
      "plugins"
     ]

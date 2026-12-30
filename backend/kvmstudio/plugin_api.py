@@ -9,16 +9,18 @@ from __future__ import annotations
 import ssl
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path, PurePosixPath
 from typing import Any, Literal, Protocol
 
-VERSION = 2
+VERSION = 3
 # Those written for an older one still work.
-SUPPORTED = (1, 2)
+SUPPORTED = (1, 2, 3)
 
 VmState = Literal["running", "paused", "shutoff", "suspended", "unknown"]
 Action = Literal["start", "shutdown", "reboot", "poweroff", "reset", "pause", "resume", "suspend"]
 ServerKind = Literal["proxmox", "esxi", "plugin"]
 ServerState = Literal["connected", "disconnected", "unreachable"]
+WindowPlace = Literal["app", "vm", "server", "server_vm"]
 ProblemStatus = Literal["ok", "info", "warn", "fail"]
 
 
@@ -124,6 +126,48 @@ class ServerAction:
 
 
 @dataclass(frozen=True, slots=True)
+class Place:
+    """What a window was opened on: nothing, a VM of this computer, a server, or its VM."""
+
+    vm: LocalVm | Vm | None = None
+    server: Server | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Window:
+    """A page of the plugin, and where the interface offers to open it."""
+
+    name: str
+    page: PurePosixPath
+    answer: Callable[[Any, Place], Any] | None
+    on: WindowPlace
+    menu: str
+    button: bool
+    width: int
+    height: int
+    kinds: tuple[ServerKind, ...]
+    servers: tuple[str, ...]
+    states: tuple[str, ...]
+
+    def offered(self, place: Place) -> bool:
+        vm, server = place.vm, place.server
+        if self.on != _place_of(place):
+            return False
+        if server is not None and self.kinds and server.kind not in self.kinds:
+            return False
+        if server is not None and self.servers and not {server.host, server.name} & {*self.servers}:
+            return False
+        state = vm.state if vm else server.state if server else ""
+        return not self.states or state in self.states
+
+
+def _place_of(place: Place) -> WindowPlace:
+    if place.server is not None:
+        return "server_vm" if place.vm else "server"
+    return "vm" if place.vm else "app"
+
+
+@dataclass(frozen=True, slots=True)
 class ServerType:
     name: str
     port: int
@@ -137,11 +181,20 @@ class ServerType:
 class PluginApi:
     """Given to the function register() of a plugin."""
 
-    def __init__(self) -> None:
+    def __init__(self, data_folder: Path | None = None) -> None:
+        self._data_folder = data_folder
         self.server_type: ServerType | None = None
         self.checks: list[Callable[[], Sequence[Problem]]] = []
         self.actions: list[tuple[str, Callable[[LocalVm], str]]] = []
         self.server_actions: list[ServerAction] = []
+        self.windows: list[Window] = []
+
+    def data_folder(self) -> Path:
+        """Where the plugin keeps its files (api = 3): one that changes its own is turned off."""
+        if self._data_folder is None:
+            raise PluginError("no folder")
+        self._data_folder.mkdir(parents=True, exist_ok=True)
+        return self._data_folder
 
     def set_server_type(
         self,
@@ -216,5 +269,48 @@ class PluginApi:
         self.server_actions.append(
             ServerAction(
                 name, "vm", action, tuple(kinds), tuple(servers), tuple(states), confirm, button
+            )
+        )
+
+    def add_window(
+        self,
+        name: str,
+        page: str,
+        answer: Callable[[Any, Place], Any] | None = None,
+        *,
+        on: WindowPlace = "app",
+        menu: str = "",
+        button: bool = False,
+        width: int = 720,
+        height: int = 480,
+        kinds: Sequence[ServerKind] = (),
+        servers: Sequence[str] = (),
+        states: Sequence[str] = (),
+    ) -> None:
+        """A window that shows a page of the plugin: any HTML, CSS and JavaScript (api = 3).
+
+        page: an HTML file of the plugin; what lies beside it is served with it.
+        answer(data, place) replies to kvmstudio.call(data) of the page, with
+        anything JSON can hold. on: "app" puts it in Tools, or in the menu of the
+        name given by menu; "vm", "server" and "server_vm" put it in the menu of
+        these. button: also in the toolbar, or on the page of the server.
+        kinds, servers and states limit where, as for the actions.
+        """
+        path = PurePosixPath(page)
+        if path.is_absolute() or ".." in path.parts or path.suffix != ".html":
+            raise PluginError(f"{page} is not an HTML file of the plugin")
+        self.windows.append(
+            Window(
+                name,
+                path,
+                answer,
+                on,
+                menu,
+                button,
+                min(max(width, 240), 4000),
+                min(max(height, 120), 4000),
+                tuple(kinds),
+                tuple(servers),
+                tuple(states),
             )
         )

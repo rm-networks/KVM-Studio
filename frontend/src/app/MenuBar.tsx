@@ -11,6 +11,7 @@ import { setAutofit, useAutofit } from "../features/console/consoleRegistry";
 import { useViewers } from "../features/console/viewers";
 import { useVmMenu } from "../features/vm/vmMenu";
 import type { Layout } from "./App";
+import { appWindows, openPluginWindow, usePlugins } from "../features/plugins/pluginStore";
 import { TOOLS, type Tool } from "./tools";
 import "./MenuBar.css";
 
@@ -113,6 +114,7 @@ export function MenuBar({
   remoteEntries,
 }: Props) {
   const { t } = useTranslation();
+  usePlugins();
   const autofit = useAutofit();
   const shared = useViewers(vm?.uuid ?? "") >= 2;
   const m = (key: string) => t(`menu.${key}`);
@@ -126,7 +128,15 @@ export function MenuBar({
   });
 
   // Only what works is listed: features still to come have no entry at all.
-  const menus: [string, Entry[]][] = [
+  const pluginMenus = new Map<string, Entry[]>();
+  for (const offer of appWindows())
+    pluginMenus.set(offer.menu, [
+      ...(pluginMenus.get(offer.menu) ?? []),
+      item(offer.name, undefined, () => openPluginWindow({ ...offer, place: {} })),
+    ]);
+  const inTools = pluginMenus.get("") ?? [];
+  pluginMenus.delete("");
+  const menus: [string, Entry[], string?][] = [
     [
       "file",
       [
@@ -203,8 +213,18 @@ export function MenuBar({
     ],
     [
       "tools",
-      onTool ? TOOLS.map((tool) => item(m(`tool.${tool}`), undefined, () => onTool(tool))) : [],
+      onTool
+        ? [
+            ...TOOLS.map((tool) => item(m(`tool.${tool}`), undefined, () => onTool(tool))),
+            ...(inTools.length > 0 ? [sep, ...inTools] : []),
+          ]
+        : [],
     ],
+    ...[...pluginMenus].map(([name, entries]): [string, Entry[], string] => [
+      `plugin ${name}`,
+      entries,
+      name,
+    ]),
     [
       "help",
       [
@@ -241,10 +261,10 @@ export function MenuBar({
     <Menubar.Root className="menubar" onValueChange={(menu) => menu && onMenuOpen?.(menu)}>
       {menus
         .filter(([, entries]) => entries.length > 0)
-        .map(([key, entries]) => (
+        .map(([key, entries, name]) => (
           <Menubar.Menu key={key} value={key}>
             <Menubar.Trigger className="menubar-trigger">
-              {m(key)}
+              {name ?? m(key)}
               {key === "help" && newVersion && (
                 <span
                   className="menubar-mark"

@@ -11,7 +11,7 @@ import { useConsole } from "../console/consoleRegistry";
 import { hotkeyKeys, hotkeyLabel, useHotkeys } from "../console/hotkeys";
 import { formatSize } from "../../i18n/units";
 import { useLibraryActions } from "../library/libraryActionsContext";
-import { usePlugins } from "../plugins/pluginStore";
+import { openPluginWindow, usePlugins, vmWindows } from "../plugins/pluginStore";
 import { powerActions, vmAllows } from "./power";
 import { useVmActions } from "./vmActionsContext";
 
@@ -126,6 +126,24 @@ export function useVmMenu(
       ),
     ),
   );
+
+  // A plugin runs on this computer: it knows nothing of the VMs of another KVM Studio.
+  if (vm && here)
+    offered.push(
+      ...vmWindows(vm.state).map((offer) =>
+        item(
+          offer.name,
+          undefined,
+          on((v) =>
+            openPluginWindow({
+              ...offer,
+              place: { uuid: v.uuid },
+              vm: { name: v.name, state: v.state },
+            }),
+          ),
+        ),
+      ),
+    );
 
   const manage: MenuEntry[] = [
     item(m("clone"), undefined, whole(actions.clone)),

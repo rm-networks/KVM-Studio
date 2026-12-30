@@ -35,6 +35,7 @@ const HOSTS: PluginInfo = {
   },
   vm_actions: [],
   server_actions: [],
+  windows: [],
 };
 const SERVER: PveServer = {
   id: "plug-libvirt_ssh-0a1b2c",

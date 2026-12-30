@@ -141,7 +141,7 @@ _KINDS: list[tuple[frozenset[str], re.Pattern[str], str]] = [
 # Routes that change nothing worth telling: a console, a display order, notes.
 QUIET = re.compile(
     r"^/api/(auth/(link|redeem)|restart|copies/unfinished/[^/]+|tasks/[^/]+/cancel"
-    r"|library/(order|folders.*)|server-folders(/order|/closed)?"
+    r"|library/(order|folders.*)|server-folders(/order|/closed)?|plugins/[^/]+/windows/.+"
     r"|updates/(check|skip)|diagnostics/disks|labs/(places|layout|plan)|tutorials/[^/]+|networks/([^/]+/plan|diagnosis)|(scan|import)/plan|vms/[^/]+/(notes|guest-tools.*)"
     r"|(pve|esxi)/servers/[^/]+/vms/[^/]+/(console|clipboard/(send|fetch)|guest-tools.*)"
     # The pieces of a copy, told once by its beginning or its end.

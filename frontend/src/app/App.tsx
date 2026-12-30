@@ -82,6 +82,7 @@ import { PeersContext, findPeer } from "../features/peers/peersContext";
 import { PeerTab } from "../features/peers/PeerTab";
 import { usePeers } from "../features/peers/usePeers";
 import { type PowerTarget, vmAllows } from "../features/vm/power";
+import { PluginWindow } from "../features/plugins/PluginWindow";
 import { useVmActions } from "../features/vm/vmActionsContext";
 import { LabDesigner } from "../features/lab-designer/LabDesigner";
 import { VmTab } from "../features/vm/VmTab";
@@ -873,6 +874,7 @@ function MainWindow() {
                         onClose={() => setFilesFor(null)}
                       />
                     )}
+                    {!guest && <PluginWindow />}
                     {pveDialogs}
                     {peerDialogs}
                     {guestToolsFor && vmByUuid.get(guestToolsFor) && (

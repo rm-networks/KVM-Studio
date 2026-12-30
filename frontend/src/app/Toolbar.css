@@ -8,6 +8,11 @@
   border-bottom: 1px solid var(--border);
 }
 
+.tool-named {
+  width: auto;
+  padding: 0 var(--space-2);
+}
+
 .tool-narrow {
   width: 16px;
   margin-left: -2px;

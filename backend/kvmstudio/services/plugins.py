@@ -12,6 +12,7 @@ import io
 import json
 import logging
 import re
+import secrets
 import shutil
 import sys
 import tempfile
@@ -31,6 +32,7 @@ from ..plugin_api import (
     SUPPORTED,
     LocalVm,
     Login,
+    Place,
     PluginApi,
     PluginError,
     Problem,
@@ -38,6 +40,7 @@ from ..plugin_api import (
     ServerType,
     Session,
     Vm,
+    Window,
 )
 from ..private_files import write_private
 from ..pve import client as tls
@@ -49,6 +52,7 @@ MANIFEST = "plugin.toml"
 CODE = "plugin.py"
 MAX_FILES = 500
 MAX_SIZE = 20 * 1024 * 1024
+MAX_PAGES = 50
 _ID = re.compile(r"^[a-z][a-z0-9_]{1,30}$")
 PREFIX = "plug-"
 T = TypeVar("T")
@@ -106,6 +110,9 @@ class Plugins:
         self._lock = threading.RLock()
         self._loaded: dict[str, Plugin] = {}
         self._servers: dict[str, PluginServers] = {}
+        # The windows opened: the plugin and the folder of the page, under a key only
+        # the interface was told.
+        self._pages: dict[str, tuple[str, Path]] = {}
 
     @property
     def folder(self) -> Path:
@@ -200,7 +207,8 @@ class Plugins:
     def _load(self, plugin: Plugin) -> None:
         folder = self.folder / plugin.id
         name = f"kvmstudio_plugin_{plugin.id}"
-        plugin.api, plugin.error = PluginApi(), ""
+        data = self.folder.with_name("plugin-data") / plugin.id
+        plugin.api, plugin.error = PluginApi(data), ""
         try:
             for known in [m for m in sys.modules if m == name or m.startswith(f"{name}.")]:
                 del sys.modules[known]
@@ -214,6 +222,9 @@ class Plugins:
             sys.modules[name] = module
             spec.loader.exec_module(module)
             module.register(plugin.api)
+            for window in plugin.api.windows:
+                if not (folder / window.page).is_file():
+                    raise PluginError(f"no {window.page}")
             plugin.status = "on"
         except Exception as exc:
             log.warning("plugin %s", plugin.id, exc_info=exc)
@@ -312,6 +323,46 @@ class Plugins:
             raise ApiException(409, "plugin.no_action", action.name)
         given = (server,) if vm is None else (server, vm)
         return str(guarded(lambda: action.run(*given)) or "")[:5000]
+
+    def _window(self, plugin_id: str, number: int, place: Place) -> Window:
+        """Where the plugin offers it, and nowhere else."""
+        plugin = next((p for p in self.active() if p.id == plugin_id), None)
+        windows = plugin.api.windows if plugin else []
+        if not 0 <= number < len(windows):
+            raise ApiException(404, "plugin.not_found", f"no window {number}")
+        if not windows[number].offered(place):
+            raise ApiException(409, "plugin.no_action", windows[number].name)
+        return windows[number]
+
+    def open_window(self, plugin_id: str, number: int, place: Place) -> tuple[str, str]:
+        """The key its page is served under, and the name of the page."""
+        window = self._window(plugin_id, number, place)
+        if self.get(plugin_id).status != "on":
+            raise ApiException(409, "plugin.changed", plugin_id)
+        key = secrets.token_urlsafe(32)
+        with self._lock:
+            while len(self._pages) >= MAX_PAGES:
+                del self._pages[next(iter(self._pages))]
+            self._pages[key] = (plugin_id, self.folder / plugin_id / window.page.parent)
+        return key, window.page.name
+
+    def page_file(self, key: str, name: str) -> Path | None:
+        """A file beside the page of an open window."""
+        with self._lock:
+            plugin_id, folder = self._pages.get(key, ("", Path()))
+            if plugin_id not in self._loaded:
+                return None
+        file = (folder / name).resolve()
+        inside = file.is_relative_to(folder.resolve()) and file.is_file()
+        return file if inside and "__pycache__" not in file.parts else None
+
+    def ask(self, plugin_id: str, number: int, place: Place, data: Any) -> Any:
+        """What the page of a window asks the code of its plugin."""
+        window = self._window(plugin_id, number, place)
+        answer = window.answer
+        if answer is None:
+            raise ApiException(409, "plugin.failed", f"{window.name} answers nothing")
+        return guarded(lambda: json.loads(json.dumps(answer(data, place))))
 
 
 def _told(exc: Exception) -> str:

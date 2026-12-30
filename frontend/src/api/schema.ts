@@ -5007,6 +5007,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/plugins/{plugin_id}/windows/{number}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Open Window
+     * @description Where the page of a window of a plugin is, until KVM Studio ends.
+     */
+    post: operations["open_window_api_plugins__plugin_id__windows__number__post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/plugins/{plugin_id}/windows/{number}/ask": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Ask
+     * @description What the page of a window asks the code of its plugin.
+     */
+    post: operations["ask_api_plugins__plugin_id__windows__number__ask_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/usb": {
     parameters: {
       query?: never;
@@ -6390,7 +6430,15 @@ export interface components {
        * @enum {string}
        */
       id:
-        "cpu" | "kvm" | "nested" | "libvirt" | "programs" | "helper" | "networkmanager" | "folder";
+        | "cpu"
+        | "kvm"
+        | "nested"
+        | "libvirt"
+        | "programs"
+        | "npcap"
+        | "helper"
+        | "networkmanager"
+        | "folder";
       /**
        * Level
        * @enum {string}
@@ -7805,6 +7853,11 @@ export interface components {
       /** Digest */
       digest: string;
     };
+    /** PluginAnswer */
+    PluginAnswer: {
+      /** Answer */
+      answer: unknown;
+    };
     /** PluginConnect */
     PluginConnect: {
       /** Host */
@@ -7855,6 +7908,8 @@ export interface components {
       vm_actions: string[];
       /** Server Actions */
       server_actions: components["schemas"]["PluginServerAction"][];
+      /** Windows */
+      windows: components["schemas"]["PluginWindow"][];
     };
     /** PluginList */
     PluginList: {
@@ -7862,6 +7917,34 @@ export interface components {
       folder: string;
       /** Plugins */
       plugins: components["schemas"]["PluginInfo"][];
+    };
+    /** PluginPage */
+    PluginPage: {
+      /** Path */
+      path: string;
+    };
+    /**
+     * PluginPlace
+     * @description What a window is on: a VM of this computer, a server or one of its VMs, or nothing.
+     */
+    PluginPlace: {
+      /** Uuid */
+      uuid?: string | null;
+      /** Server */
+      server?: string | null;
+      /** Vmid */
+      vmid?: number | null;
+      /**
+       * Unreachable
+       * @default false
+       */
+      unreachable: boolean;
+    };
+    /** PluginQuestion */
+    PluginQuestion: {
+      place: components["schemas"]["PluginPlace"];
+      /** Data */
+      data?: unknown;
     };
     /**
      * PluginServerAction
@@ -7910,6 +7993,33 @@ export interface components {
       actions: string[];
       /** Password */
       password: boolean;
+    };
+    /**
+     * PluginWindow
+     * @description A page of the plugin; offered as an action is.
+     */
+    PluginWindow: {
+      /** Name */
+      name: string;
+      /**
+       * On
+       * @enum {string}
+       */
+      on: "app" | "vm" | "server" | "server_vm";
+      /** Menu */
+      menu: string;
+      /** Button */
+      button: boolean;
+      /** Width */
+      width: number;
+      /** Height */
+      height: number;
+      /** Kinds */
+      kinds: string[];
+      /** Servers */
+      servers: string[];
+      /** States */
+      states: string[];
     };
     /**
      * PortForward
@@ -37772,6 +37882,186 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["TaskInfo"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  open_window_api_plugins__plugin_id__windows__number__post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        plugin_id: string;
+        number: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PluginPlace"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PluginPage"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  ask_api_plugins__plugin_id__windows__number__ask_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        plugin_id: string;
+        number: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PluginQuestion"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PluginAnswer"];
         };
       };
       /** @description Unauthorized */

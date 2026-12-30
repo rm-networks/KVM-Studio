@@ -8,6 +8,9 @@ In window mode the page is only shown by the window, whose bridge to Python
 (pywebview) is built with new Function() and runs evaluate_js with eval():
 there, and only there, scripts may evaluate strings. The guests of LAN
 sharing come over HTTPS, never through the window.
+
+The pages of plugins hold what their author wants. The sandbox gives them an
+origin of their own, away from the token, and only our page may frame them.
 """
 
 from __future__ import annotations
@@ -34,6 +37,11 @@ def policy(*, window: bool = False) -> str:
 
 
 CSP = policy()
+PLUGIN_PAGES = "/plugin-pages/"
+PLUGIN_CSP = (
+    "sandbox allow-scripts allow-forms allow-modals allow-popups"
+    " allow-popups-to-escape-sandbox allow-downloads; frame-ancestors 'self'"
+)
 HSTS = "max-age=31536000"
 
 
@@ -47,15 +55,17 @@ class SecurityHeaders:
             await self.app(scope, receive, send)
             return
         secure = scope.get("scheme") == "https"
+        framed = scope["path"].startswith(PLUGIN_PAGES)
+        csp = PLUGIN_CSP if framed else CSP if secure else self.window_csp
 
         async def with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
-                headers["Content-Security-Policy"] = CSP if secure else self.window_csp
+                headers["Content-Security-Policy"] = csp
                 headers["X-Content-Type-Options"] = "nosniff"
-                headers["X-Frame-Options"] = "DENY"
+                headers["X-Frame-Options"] = "SAMEORIGIN" if framed else "DENY"
                 headers["Referrer-Policy"] = "no-referrer"
-                if headers.get("content-type", "").startswith("text/html"):
+                if not framed and headers.get("content-type", "").startswith("text/html"):
                     # Asked for again each time: it names the files of its version, and a
                     # browser would keep showing the one before an update.
                     headers["Cache-Control"] = "no-cache"

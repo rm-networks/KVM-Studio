@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from starlette.routing import BaseRoute
 
-from . import APP_NAME, __version__
+from . import APP_NAME, __version__, plugin_pages
 from .activity_log import ActivityLog
 from .api import (
     activity as activity_api,
@@ -369,6 +369,7 @@ def create_app(
     app.add_api_websocket_route("/api/peers/{peer_id}/api/vms/{uuid}/serial", peer_serial)
     app.add_api_websocket_route("/ws/events", events_socket)
 
+    app.include_router(plugin_pages.router)
     if frontend_dir is not None:
         app.mount("/", StaticFiles(directory=frontend_dir, html=True), name="frontend")
     else:

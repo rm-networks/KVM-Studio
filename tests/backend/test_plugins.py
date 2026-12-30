@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import shutil
 import textwrap
 import time
 import zipfile
@@ -280,7 +281,7 @@ def test_actions_on_servers_and_their_vms(
 
 def test_older_plugins_still_load(found: Plugins, tmp_path: Path) -> None:
     manifest = tmp_path / "plugins" / "hosts" / "plugin.toml"
-    for version, status in ((1, "off"), (2, "off"), (3, "unusable")):
+    for version, status in ((1, "off"), (2, "off"), (3, "off"), (4, "unusable")):
         manifest.write_text(MANIFEST.replace("api = 1", f"api = {version}"))
         assert found.all()[0].status == status
 
@@ -296,4 +297,77 @@ def test_an_action_answers_with_a_sentence(found: Plugins) -> None:
 def test_the_example_can_be_read() -> None:
     folder = Path(__file__).parents[2] / "examples" / "plugins"
     listed = Plugins(folder, folder / "none.json").all()
-    assert [(p.id, p.status) for p in listed] == [("libvirt_ssh", "off")]
+    assert [(p.id, p.status) for p in listed] == [("libvirt_ssh", "off"), ("notebook", "off")]
+
+
+def test_the_windows_of_the_notebook(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    examples = Path(__file__).parents[2] / "examples" / "plugins"
+    folder = tmp_path / "plugins"
+    shutil.copytree(examples / "notebook", folder / "notebook")
+    backend = FakeBackend()
+    vm = {"uuid": backend.state.add_vm("web").uuid}
+    app = create_app(Config(), backend, TOKEN, mode="desktop")
+    app.state.plugins = found = Plugins(folder, tmp_path / "plugins.json")
+    found.allow("notebook", found.all()[0].digest)
+    http = TestClient(app, base_url="http://127.0.0.1", headers=AUTH)
+    listed = http.get("/api/plugins").json()["plugins"][0]
+    assert [(w["name"], w["on"], w["menu"], w["button"]) for w in listed["windows"]] == [
+        ("All Notes", "app", "Notebook", True),
+        ("Notes…", "vm", "", False),
+    ]
+    windows = "/api/plugins/notebook/windows"
+
+    # Only where it is offered.
+    assert http.post(f"{windows}/1", json={}).json()["error"]["code"] == "plugin.no_action"
+    assert http.post(f"{windows}/0", json=vm).json()["error"]["code"] == "plugin.no_action"
+    assert http.post(f"{windows}/7", json={}).status_code == 404
+
+    page = http.post(f"{windows}/1", json=vm).json()["path"]
+    anyone = TestClient(app, base_url="http://127.0.0.1")  # a frame sends no token
+    shown = anyone.get(page)
+    assert "<textarea" in shown.text
+    policy = shown.headers["content-security-policy"]
+    # An origin of its own: with ours, a page would read the token.
+    assert policy.startswith("sandbox ")
+    assert "allow-same-origin" not in policy
+    assert "frame-ancestors 'self'" in policy
+    assert shown.headers["x-frame-options"] == "SAMEORIGIN"
+    beside = page.rpartition("/")[0]
+    kinds = {
+        name: anyone.get(f"{beside}/{name}").headers["content-type"].partition(";")[0]
+        for name in ("note.js", "style.css", "kvmstudio.js")
+    }
+    assert kinds == {
+        "note.js": "text/javascript",
+        "style.css": "text/css",
+        "kvmstudio.js": "text/javascript",
+    }
+    # Neither the code of the plugin, nor anything else of the computer.
+    for name in ("../plugin.py", "%2e%2e/plugin.py", "..%2f..%2fplugins.json", "/etc/passwd", ""):
+        assert anyone.get(f"{beside}/{name}").status_code == 404
+    assert anyone.get("/plugin-pages/guess/note.html").status_code == 404
+
+    def ask(place: dict[str, str], data: object, number: int = 1) -> Any:
+        body = {"place": place, "data": data}
+        return http.post(f"{windows}/{number}/ask", json=body).json()
+
+    assert ask(vm, {"do": "write", "text": "Backed up"}) == {"answer": "Backed up"}
+    assert ask(vm, {"do": "read"}) == {"answer": "Backed up"}
+    assert ask({}, {"do": "list"}, 0) == {"answer": [{"name": "web", "text": "Backed up"}]}
+    assert ask(vm, {})["error"] == {"code": "plugin.failed", "detail": "KeyError: 'do'"}
+    # What it keeps is not among its files, which would turn it off.
+    assert found.all()[0].status == "on"
+
+    (folder / "notebook" / "web" / "note.js").write_text("changed()")
+    assert http.post(f"{windows}/1", json=vm).json()["error"]["code"] == "plugin.changed"
+    http.post("/api/plugins/notebook/refuse")
+    assert anyone.get(page).status_code == 404
+
+
+@pytest.mark.parametrize("page", ["/etc/a.html", "../a.html", "a.txt", "missing.html"])
+def test_a_window_shows_a_page_of_its_plugin(found: Plugins, tmp_path: Path, page: str) -> None:
+    code = f"def register(api):\n    api.add_window('W', {page!r})\n"
+    (tmp_path / "plugins" / "hosts" / "plugin.py").write_text(code)
+    plugin = found.allow("hosts", found.all()[0].digest)
+    assert (plugin.status, page in plugin.error) == ("failed", True)

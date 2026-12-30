@@ -157,6 +157,7 @@ export type ScriptVm = components["schemas"]["ScriptVm"];
 export type ScriptVms = components["schemas"]["ScriptVms"];
 export type ScriptRun = components["schemas"]["ScriptRun"];
 export type PluginInfo = components["schemas"]["PluginInfo"];
+export type PluginPlace = Partial<components["schemas"]["PluginPlace"]>;
 export type PluginList = components["schemas"]["PluginList"];
 export type PluginConnect = components["schemas"]["PluginConnect"];
 export type PackageState = components["schemas"]["PackageState"];
@@ -535,6 +536,13 @@ export const api = {
     action: number,
     body: { server: string; vmid: number | null; unreachable: boolean },
   ) => request<TaskInfo>("POST", `/api/plugins/${id}/server-actions/${action}`, body),
+  openPluginWindow: (id: string, number: number, place: PluginPlace) =>
+    request<{ path: string }>("POST", `/api/plugins/${id}/windows/${number}`, place),
+  askPlugin: (id: string, number: number, place: PluginPlace, data: unknown) =>
+    request<{ answer: unknown }>("POST", `/api/plugins/${id}/windows/${number}/ask`, {
+      place,
+      data,
+    }),
   esxiNetworks: (server: string, node: string) =>
     request<EsxiNetwork[]>("GET", `${pvePath(server)}/networks${onNode(node)}`),
   esxiCreateNetwork: (server: string, node: string, body: EsxiNetworkCreate) =>

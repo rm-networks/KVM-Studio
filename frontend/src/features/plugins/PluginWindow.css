@@ -1,0 +1,13 @@
+/* The page takes the whole window: its margins are its own. */
+.dialog-body:has(> .plugin-page) {
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+}
+
+.plugin-page {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: var(--surface);
+}

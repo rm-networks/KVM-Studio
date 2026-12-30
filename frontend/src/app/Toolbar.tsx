@@ -15,6 +15,7 @@ import {
 import type { ConsoleHandle } from "../features/console/consoleRegistry";
 import { SendKeyItems } from "../features/console/SendKeyItems";
 import { powerActions, type PowerTarget } from "../features/vm/power";
+import { appWindows, openPluginWindow, usePlugins } from "../features/plugins/pluginStore";
 import type { SnapshotKind } from "../features/snapshots/SnapshotRequest";
 
 import "./Toolbar.css";
@@ -61,6 +62,8 @@ export function Toolbar({
   onSnapshot,
 }: Props) {
   const { t } = useTranslation();
+  usePlugins();
+  const windows = appWindows().filter((offer) => offer.button);
   const l = (key: string) => t(`toolbar.${key}`);
 
   return (
@@ -130,6 +133,17 @@ export function Toolbar({
       <span className="toolbar-separator" />
       <Tool icon={Panel} label={l("library")} pressed={libraryVisible} onClick={onToggleLibrary} />
       <Tool icon={FullScreen} label={l("fullscreen")} onClick={onFullscreen} />
+      {windows.length > 0 && <span className="toolbar-separator" />}
+      {windows.map((offer) => (
+        <button
+          key={`${offer.plugin} ${offer.number}`}
+          type="button"
+          className="icon-button tool-named"
+          onClick={() => openPluginWindow({ ...offer, place: {} })}
+        >
+          {offer.name}
+        </button>
+      ))}
     </div>
   );
 }
