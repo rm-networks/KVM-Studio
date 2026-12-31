@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from kvmstudio.errors import ApiException
-from kvmstudio.esxi import access, ssh_disk, vms
+from kvmstudio.esxi import access, files, ssh_disk, vms
 from kvmstudio.esxi.client import HOST, EsxiClient, Ref, el, ref, text
 from kvmstudio.esxi.layers import _readable
 from kvmstudio.esxi.servers import EsxiServers
@@ -90,6 +90,7 @@ def client(server: Server) -> VcenterClient:
         "rootFolder": ROOT,
         "propertyCollector": ("PropertyCollector", "propertyCollector"),
         "fileManager": ("FileManager", "FileManager"),
+        "virtualDiskManager": ("VirtualDiskManager", "virtualDiskManager"),
     }
     made._shared.places, made._shared.read = [_place(1), _place(2)], time.monotonic()
     return made
@@ -124,6 +125,20 @@ def test_files_are_asked_in_the_datacenter_of_the_host(client: VcenterClient) ->
     conn, where = client.on("esx1")._way("/folder/a.iso?dcPath=ha-datacenter&dsName=ds", 5)
     conn.close()
     assert where == "/folder/a.iso?dcPath=Lab%2FParis&dsName=ds"
+
+
+def test_disks_are_copied_and_moved_in_the_datacenter_of_the_host(
+    client: VcenterClient, server: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A real vCenter server 9 refuses "[datastore] path" alone: "dcPath".
+    there = client.on("esx1")
+    monkeypatch.setattr(type(there), "run", lambda self, *a, **_k: self.call(*a))
+    files.copy_disk(there, "[ds] a.vmdk", "[ds] b.vmdk", lambda: None)
+    files.move_disk(there, "[ds] b.vmdk", "[ds] c.vmdk")
+    assert [(m, named) for m, _, named in server.asked[-2:]] == [
+        ("CopyVirtualDisk_Task", [("Datacenter", "datacenter-3")] * 2),
+        ("MoveVirtualDisk_Task", [("Datacenter", "datacenter-3")] * 2),
+    ]
 
 
 def test_a_host_shows_the_certificate_the_server_tells(

@@ -22,6 +22,7 @@ Better:
 
 - In the console, the picture follows the keyboard and the mouse sooner, here and on Proxmox VE:
   88 ms from the key to the picture before, 35 ms now. ESXi, at 26 ms, did not need it.
+- vCenter was tried on a real one, 9.0, and not only on a simulator.
 
 Fixed:
 
@@ -30,6 +31,8 @@ Fixed:
   suspended and why, and leaves it running unless you choose otherwise.
 - The snapshot buttons of the toolbar were greyed out on the VMs of Proxmox VE, ESXi and the
   managers. They work there as on a VM of this computer.
+- Copies of VMs to a vCenter failed: "A specified parameter was not correct: dcPath".
+- A vCenter without any connected host showed an empty page. It says so.
 
 ## 1.3.6 (2026-12-30)
 

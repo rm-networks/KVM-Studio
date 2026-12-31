@@ -92,8 +92,8 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
   with the session of that account open and not locked. Text only, 1 MB at most.
 - ESXi has no tools CD for Linux: they come from the distribution.
 - ESXi under the free licence refuses every change.
-- vCenter was only tried with a simulator, which has neither consoles nor copies of VMs: see
-  [SERVERS.md](SERVERS.md#vcenter).
+- vCenter was tried with one host. Moving a VM from a host to another was only tried with a simulator:
+  see [SERVERS.md](SERVERS.md#vcenter).
 - A Proxmox Datacenter Manager does not hand on everything: see
   [SERVERS.md](SERVERS.md#proxmox-datacenter-manager). It shows a paused VM as running.
 - Copying a VM from Proxmox VE takes `root@pam`.

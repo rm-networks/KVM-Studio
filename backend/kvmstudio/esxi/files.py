@@ -8,7 +8,11 @@ from .client import DATACENTER, EsxiClient, el, ref
 
 _FILES = ("FileManager", "ha-nfc-file-manager")
 _DISKS = ("VirtualDiskManager", "ha-vdiskmanager")
-_WHERE = ref("datacenter", ("Datacenter", DATACENTER))
+# A vCenter server has several; the call that reads "[datastore]" wants to know which.
+_WHERE, _FROM, _TO = (
+    ref(name, ("Datacenter", DATACENTER))
+    for name in ("datacenter", "sourceDatacenter", "destDatacenter")
+)
 
 
 def make_folder(client: EsxiClient, path: str) -> None:
@@ -26,7 +30,9 @@ def copy_disk(client: EsxiClient, source: str, dest: str, tick: Callable[[], Non
         "CopyVirtualDisk_Task",
         _DISKS,
         el("sourceName", source),
+        _FROM,
         el("destName", dest),
+        _TO,
         el(
             "destSpec",
             el("diskType", "thin"),
@@ -38,4 +44,9 @@ def copy_disk(client: EsxiClient, source: str, dest: str, tick: Callable[[], Non
 
 
 def move_disk(client: EsxiClient, source: str, dest: str) -> None:
-    client.run("MoveVirtualDisk_Task", _DISKS, el("sourceName", source), el("destName", dest))
+    client.run(
+        "MoveVirtualDisk_Task",
+        _DISKS,
+        *(el("sourceName", source), _FROM),
+        *(el("destName", dest), _TO),
+    )

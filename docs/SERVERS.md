@@ -164,10 +164,12 @@ File > Connect to Server, ESXi or vCenter. The user is written whole, for instan
 `administrator@vsphere.local`. Each host is chosen at the top of the tab of the server, and has the
 pages of an ESXi server. Manage > Move to Another Node takes a VM to another host, running or not.
 
-This was written against the documented API and tried with a simulator, not with a real vCenter. The
-consoles and the copies of VMs, which the simulator does not have, were never run. Only standard
-networks are shown, users stay in its own page, there is no shell, and a running VM does not arrive
-through vCenter: connect to the host for that.
+Since 1.3.7 this is tried on a real vCenter 9.0 with one ESXi host. Moves between hosts were only tried
+with a simulator. Only standard networks are shown, users stay in its own page, there is no shell, and a
+running VM does not arrive through vCenter: connect to the host for that.
+
+An ESXi host gets a new certificate when it joins a vCenter. Connected to directly, it then asks you
+to check its certificate again.
 
 ## In the library
 

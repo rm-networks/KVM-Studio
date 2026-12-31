@@ -216,12 +216,12 @@ the name of the application in the Task Manager.
 ## 1.3.7: done
 
 A faster console, closing that waits for the suspension and says what cannot be suspended, serial port
-and graphics card of existing VMs, details of VMs for plugins, snapshot buttons on servers, and more
-on the VMs of a Datacenter Manager.
+and graphics card of existing VMs, details of VMs for plugins, snapshot buttons on servers, more
+on the VMs of a Datacenter Manager, and vCenter tried with a real one.
 
 ## Next
 
-vCenter tried with a real one.
+vCenter with several hosts.
 
 A signed installer for Windows. Without a certificate, SmartScreen warns.
 

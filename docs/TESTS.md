@@ -15,7 +15,7 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Proxmox VE | 9.3.1, one node, and a cluster of two nodes in VMs |
 | ESXi | 9.0.0, one host |
 | Proxmox Datacenter Manager | 1.2.2, with one Proxmox VE server added twice |
-| vCenter | none: vcsim 0.56.2, a simulator |
+| vCenter | 9.0.0, with the ESXi host above |
 | Windows 10 | with Npcap 1.90, and as a guest, of ESXi too |
 | Windows 11 | 25H2, as a computer with KVM Studio |
 | Ubuntu 26.04.1 | server, libvirt 12.0, QEMU 10.2, as a computer with KVM Studio |
@@ -37,6 +37,10 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | The published 1.3.6 updated to 1.3.7 on Windows 11 and on Ubuntu 26.04 | done; settings and VMs are kept. With a VM on, the setup for Windows stops without touching it |
 | Windows 11: serial port added to a VM, card changed from standard to virtio | the VM starts with both, the Serial Console view is there; a card this QEMU does not have is refused |
 | Windows 11: a running VM suspended as at closing, then started | it goes on where it was, with what was typed before |
+| vCenter 9.0: sign-in, pages of the host, VM made with its disc image and its network, console and keyboard, suspension, snapshots with and without memory, going back, memory, new disk, removal | done |
+| VM with a snapshot, off, copied from that vCenter to this computer, with it and without | done |
+| VM and template copied from this computer to that vCenter | before: refused, "dcPath". Now done, the VM starts there, the template stays one, nothing is left behind |
+| vCenter without any host | before: an empty page. Now it says so |
 
 ## Real tests of 1.3.6
 
@@ -332,7 +336,8 @@ hardware. No graphics card was given to a VM.
 ## Not tested for real
 
 - In 1.3.7: closing with a VM that has 3D acceleration or a PCI device of the computer. This computer
-  has neither: the refusal of QEMU was imitated, from its own words.
+  has neither: the refusal of QEMU was imitated, from its own words. A VM moved between two hosts of a
+  vCenter: there is one host here.
 - In 1.3.6: Windows 11, where the only computer at hand did not answer: its Task Manager and the check of
   Npcap were seen on Windows 10 only. The window of a plugin on Windows, where the engine that shows
   it is the same as on Linux.
