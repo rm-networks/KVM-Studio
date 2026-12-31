@@ -7,7 +7,8 @@ import { useNotifier } from "../../components/notifier";
 import { useTasks } from "../../components/taskContext";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import type { RemoteVm } from "./pveContext";
-import { NAME, type NewSnapshot, NOTHING, SnapshotFields } from "./SnapshotFields";
+import { NAME, type NewSnapshot, NOTHING } from "./newSnapshot";
+import { SnapshotFields } from "./SnapshotFields";
 
 interface Props {
   remote: RemoteVm;

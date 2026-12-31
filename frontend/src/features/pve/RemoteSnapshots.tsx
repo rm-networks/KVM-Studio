@@ -9,7 +9,8 @@ import { useTasks } from "../../components/taskContext";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { treeRows } from "../snapshots/snapshotTree";
 import type { RemoteVm } from "./pveContext";
-import { NAME, type NewSnapshot, NOTHING, SnapshotFields } from "./SnapshotFields";
+import { NAME, type NewSnapshot, NOTHING } from "./newSnapshot";
+import { SnapshotFields } from "./SnapshotFields";
 import { asError } from "./useNode";
 import "../snapshots/SnapshotManager.css";
 
