@@ -575,7 +575,8 @@
       "no_os": "La définition de cette machine virtuelle est incomplète : elle ne peut pas être modifiée ici.",
       "unknown_profile": "Système invité inconnu.",
       "nested_unsupported": "Ce n'est pas un réglage de cet ordinateur.",
-      "confirm": "Ce changement peut empêcher le système installé de démarrer : il faut le confirmer."
+      "confirm": "Ce changement peut empêcher le système installé de démarrer : il faut le confirmer.",
+      "video_unsupported": "Le QEMU de cet ordinateur n'a pas cette carte graphique."
     },
     "qemu": {
       "missing": "QEMU est absent : réinstallez {{app}}."
@@ -1688,9 +1689,17 @@
     "video": "Carte graphique",
     "videoModel": {
       "virtio": "virtio (images entières)",
-      "bochs": "Standard"
+      "bochs": "Standard",
+      "vga": "VGA standard",
+      "qxl": "QXL (SPICE)",
+      "vmvga": "SVGA II (vmvga)",
+      "cirrus": "Cirrus (très vieux systèmes)",
+      "none": "Aucune"
     },
     "videoHint": "virtio évite les images coupées en deux quand une fenêtre bouge vite. Windows a besoin pour cela des pilotes des outils invité ; sans eux, l'écran fonctionne comme avec la carte standard.",
+    "videoNone": "La console reste noire : pour une machine virtuelle qui affiche son image sur une carte qui lui est confiée, ou qui s'utilise par le réseau.",
+    "serial": "Port série",
+    "serialHint": "Donne une console texte, avec copier-coller. L'invité doit s'en servir : console=ttyS0 sur un Linux.",
     "nested": "Machines virtuelles dans celle-ci (VT-x, AMD-V)",
     "nestedHint": "Pour Hyper-V, WSL 2, KVM ou un autre hyperviseur dans l'invité. Un Windows s'en sert alors aussi pour se protéger : il est plus lent, et un instantané ne peut plus garder sa mémoire.",
     "notes": "Notes",

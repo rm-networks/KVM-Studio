@@ -9,13 +9,15 @@ from __future__ import annotations
 
 import os
 import threading
+from dataclasses import replace
 from pathlib import Path
+from typing import get_args
 
 import libvirt
 from lxml import etree
 
 from ..errors import Conflict, Invalid, Unsupported
-from ..profiles import PROFILES
+from ..profiles import PROFILES, VideoModel
 from ..types import (
     BootDevice,
     BootKind,
@@ -23,6 +25,7 @@ from ..types import (
     OptionsChange,
 )
 from .connection import LibvirtConnection
+from .console import has_serial
 from .metadata import metadata_values, set_metadata
 from .xml import family
 from .xml.devices import SPICE_AGENT_PORT, vdagent_channel
@@ -118,7 +121,31 @@ def _set_video(root: etree._Element, wanted: str) -> None:
         video = etree.SubElement(devices, "video")
     for el in (*video.findall("model"), *video.findall("driver")):
         video.remove(el)
-    video.insert(0, etree.Element("model", type=wanted, heads="1", primary="yes"))
+    model = etree.Element("model", type=wanted)
+    if wanted != "none":
+        model.set("heads", "1")
+        model.set("primary", "yes")
+    video.insert(0, model)
+
+
+def _video_models(c: libvirt.virConnect) -> list[VideoModel]:
+    """What this QEMU emulates; the two it always had when libvirt does not say."""
+    try:
+        caps = _parse(c.getDomainCapabilities(None, "x86_64", "q35", "kvm", 0))
+    except libvirt.libvirtError:
+        return ["virtio", "bochs"]
+    known = {v.text for v in caps.iterfind("devices/video/enum[@name='modelType']/value")}
+    return [model for model in get_args(VideoModel) if model in known] or ["virtio", "bochs"]
+
+
+def _set_serial(root: etree._Element, wanted: bool) -> None:
+    devices = root.find("devices")
+    if devices is None:  # libvirt always writes it
+        return
+    for el in (*devices.findall("serial"), *devices.findall("console")):
+        devices.remove(el)
+    if wanted:
+        etree.SubElement(devices, "serial", type="pty")
 
 
 def _installed(root: etree._Element) -> bool:
@@ -169,6 +196,7 @@ def read(xml: str, *, active: bool, autostart: bool) -> Options:
         boot=boot_devices(root),
         clipboard=_clipboard(root),
         video=_video(root),
+        serial=has_serial(xml),
         reset_nvram_pending=meta.get(RESET_NVRAM_KEY) == "yes",
         notes=root.findtext("description", ""),
     )
@@ -177,11 +205,12 @@ def read(xml: str, *, active: bool, autostart: bool) -> Options:
 def get(conn: LibvirtConnection, uuid: str) -> Options:
     def op(c: libvirt.virConnect) -> Options:
         dom = c.lookupByUUIDString(uuid)
-        return read(
+        found = read(
             dom.XMLDesc(libvirt.VIR_DOMAIN_XML_INACTIVE),
             active=bool(dom.isActive()),
             autostart=bool(dom.autostart()),
         )
+        return replace(found, video_models=_video_models(c))
 
     return conn.run(op)
 
@@ -411,6 +440,9 @@ def update(conn: LibvirtConnection, uuid: str, change: OptionsChange) -> bool:
         video_changed = change.video is not None and change.video != now.video
         if (firmware_changed or secure_changed or tpm_changed or video_changed) and active:
             raise Conflict("options.must_be_off", "Power off the virtual machine to change this")
+        if video_changed and change.video not in _video_models(c):
+            raise Unsupported("options.video_unsupported", "This QEMU has no such graphics card")
+        serial_changed = change.serial is not None and change.serial != now.serial
         risky = firmware_changed or (tpm_changed and not change.tpm)
         if risky and now.installed and not change.confirmed:
             raise Conflict(
@@ -432,6 +464,8 @@ def update(conn: LibvirtConnection, uuid: str, change: OptionsChange) -> bool:
             _set_tpm(root, change.tpm)
         if change.video is not None and video_changed:
             _set_video(root, change.video)
+        if change.serial is not None and serial_changed:
+            _set_serial(root, change.serial)
         if change.on_reboot is not None:
             _set_text(root, "on_reboot", change.on_reboot, before="on_crash")
         if change.on_crash is not None:
@@ -456,14 +490,18 @@ def update(conn: LibvirtConnection, uuid: str, change: OptionsChange) -> bool:
             values[RESET_NVRAM_KEY] = ""
         if values:
             set_metadata(defined, **values)
-        config_only = family_changed or any(
-            v is not None
-            for v in (
-                change.on_reboot,
-                change.on_crash,
-                change.boot,
-                change.boot_menu,
-                change.clipboard,
+        config_only = (
+            family_changed
+            or serial_changed
+            or any(
+                v is not None
+                for v in (
+                    change.on_reboot,
+                    change.on_crash,
+                    change.boot,
+                    change.boot_menu,
+                    change.clipboard,
+                )
             )
         )
         return active and config_only

@@ -575,7 +575,8 @@
       "no_os": "The definition of this virtual machine is not complete: it cannot be changed here.",
       "unknown_profile": "Unknown guest system.",
       "nested_unsupported": "This is not a setting of this computer.",
-      "confirm": "This change may stop the installed system from starting: it has to be confirmed."
+      "confirm": "This change may stop the installed system from starting: it has to be confirmed.",
+      "video_unsupported": "The QEMU of this computer does not have this graphics card."
     },
     "qemu": {
       "missing": "QEMU is missing: install {{app}} again."
@@ -1688,9 +1689,17 @@
     "video": "Graphics card",
     "videoModel": {
       "virtio": "virtio (whole pictures)",
-      "bochs": "Standard"
+      "bochs": "Standard",
+      "vga": "Standard VGA",
+      "qxl": "QXL (SPICE)",
+      "vmvga": "SVGA II (vmvga)",
+      "cirrus": "Cirrus (very old systems)",
+      "none": "None"
     },
     "videoHint": "virtio avoids pictures cut in two when a window moves fast. Windows needs the drivers of the guest tools for that; without them the screen works as with the standard card.",
+    "videoNone": "The console stays black: for a virtual machine that shows its picture on a card given to it, or that is used over the network.",
+    "serial": "Serial port",
+    "serialHint": "Opens a text console, with copy and paste. The guest has to use it: console=ttyS0 on a Linux.",
     "nested": "Virtual machines inside this one (VT-x, AMD-V)",
     "nestedHint": "For Hyper-V, WSL 2, KVM or another hypervisor in the guest. A Windows then also uses it to protect itself: it is slower, and a snapshot can no longer keep its memory.",
     "notes": "Notes",

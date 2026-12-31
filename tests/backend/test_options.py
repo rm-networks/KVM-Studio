@@ -164,7 +164,10 @@ def test_graphics_card(lib_client: TestClient, vm: libvirt.virDomain) -> None:
     models = [dict(m.attrib) for m in root.iterfind("devices/video/model")]
     assert models == [{"type": "virtio", "heads": "1", "primary": "yes"}]
     assert lib_client.get(url, headers=AUTH).json()["video"] == "virtio"
-    assert lib_client.put(url, json={"video": "qxl"}, headers=AUTH).status_code == 422
+    assert lib_client.put(url, json={"video": "voodoo"}, headers=AUTH).status_code == 422
+    # The test driver names no model: only the two every QEMU has are offered.
+    unknown = lib_client.put(url, json={"video": "qxl"}, headers=AUTH)
+    assert unknown.json()["error"]["code"] == "options.video_unsupported"
     vm.create()
     refused = lib_client.put(url, json={"video": "bochs"}, headers=AUTH)
     vm.destroy()
@@ -298,3 +301,34 @@ def test_guest_system_applies_its_features(lib_client: TestClient, vm: libvirt.v
     assert root.find("features/hyperv") is None
     assert root.find("clock/timer[@name='hypervclock']") is None
     assert attr(root, "clock", "offset") == "utc"
+
+
+def test_every_model_this_qemu_has(
+    lib_client: TestClient, vm: libvirt.virDomain, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(options, "_video_models", lambda c: ["virtio", "qxl", "none"])
+    url = f"/api/vms/{vm.UUIDString()}/options"
+    assert lib_client.get(url, headers=AUTH).json()["video_models"] == ["virtio", "qxl", "none"]
+    for model in ("qxl", "none"):
+        assert lib_client.put(url, json={"video": model}, headers=AUTH).status_code == 200
+        assert lib_client.get(url, headers=AUTH).json()["video"] == model
+    # Without a card there is no screen to be the first one.
+    assert [dict(m.attrib) for m in config(vm).iterfind("devices/video/model")] == [
+        {"type": "none"}
+    ]
+
+
+def test_serial_port(lib_client: TestClient, vm: libvirt.virDomain) -> None:
+    url = f"/api/vms/{vm.UUIDString()}/options"
+    before = lib_client.get(url, headers=AUTH).json()["serial"]
+    for wanted in (not before, before, True):
+        assert lib_client.put(url, json={"serial": wanted}, headers=AUTH).status_code == 200
+        assert lib_client.get(url, headers=AUTH).json()["serial"] is wanted
+    assert len(config(vm).findall("devices/serial")) == 1
+    # A running VM gets it at its next start.
+    vm.create()
+    waiting = lib_client.put(url, json={"serial": False}, headers=AUTH)
+    vm.destroy()
+    assert waiting.json()["restart_required"] is True
+    assert config(vm).find("devices/serial") is None
+    assert config(vm).find("devices/console") is None

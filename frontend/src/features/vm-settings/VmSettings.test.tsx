@@ -52,6 +52,8 @@ const options = {
     { kind: "nic", id: "52:54:00:aa:bb:cc", detail: "kvmnet8", enabled: false },
   ],
   clipboard: true,
+  video_models: ["virtio", "bochs", "qxl", "none"],
+  serial: false,
   nested: null as boolean | null,
   video: "bochs",
   reset_nvram_pending: false,
@@ -164,6 +166,33 @@ describe("VmSettings", () => {
       expect(calls).toEqual([
         { method: "PUT", path: "/api/vms/u1/notes", body: { notes: "WAN on LAN-1" } },
       ]),
+    );
+  });
+
+  it("adds a serial port and picks one of the graphics cards of this computer", async () => {
+    const calls = mockApi();
+    render(
+      <NotificationProvider>
+        <VmSettings vm={makeVm({ uuid: "u1", name: "FW-OPN" })} onClose={() => undefined} />
+      </NotificationProvider>,
+    );
+    fireEvent.click(await screen.findByRole("tab", { name: "Options" }));
+    const card = await screen.findByLabelText("Carte graphique");
+    expect([...card.querySelectorAll("option")].map((o) => o.value)).toEqual([
+      "virtio",
+      "bochs",
+      "qxl",
+      "none",
+    ]);
+    fireEvent.change(card, { target: { value: "none" } });
+    expect(screen.getByText(/console reste noire/)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Port série"));
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.path.endsWith("/options"))?.body).toMatchObject({
+        video: "none",
+        serial: true,
+      }),
     );
   });
 

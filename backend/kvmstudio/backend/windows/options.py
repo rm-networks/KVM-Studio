@@ -6,10 +6,11 @@ import os
 import threading
 from pathlib import Path
 
-from ..errors import Conflict, Invalid
+from ..errors import Conflict, Invalid, Unsupported
 from ..profiles import PROFILES
 from ..types import BootDevice, BootKind, Options, OptionsChange
 from . import kept_state
+from .command import VIDEO_DEVICES
 from .runtime import Runtime
 from .store import Machine, Store
 
@@ -67,6 +68,8 @@ class OptionsOf:
             boot=boot_devices(machine),
             clipboard=machine.clipboard,
             video=machine.video,
+            video_models=["virtio", "bochs"],
+            serial=machine.serial,
             nested=machine.nested,
             notes=machine.notes,
         )
@@ -81,6 +84,8 @@ class OptionsOf:
         variables_change = (firmware, secure) != (now.firmware, now.secure_boot)
         tpm = change.tpm if change.tpm is not None else now.tpm
         video = change.video or now.video
+        if video != now.video and video not in VIDEO_DEVICES:
+            raise Unsupported("options.video_unsupported", "This QEMU has no such graphics card")
         if variables_change or tpm != now.tpm or video != now.video:
             if now.active:
                 raise Conflict(
@@ -118,10 +123,12 @@ class OptionsOf:
                 machine.boot_menu = change.boot_menu
             if change.clipboard is not None:
                 machine.clipboard = change.clipboard
+            if change.serial is not None:
+                machine.serial = change.serial
             if change.nested is not None:
                 machine.nested = change.nested
         waits = (change.profile, change.boot, change.on_reboot, change.on_crash,
-                 change.boot_menu, change.clipboard, change.nested)  # fmt: skip
+                 change.boot_menu, change.clipboard, change.serial, change.nested)  # fmt: skip
         return now.active and any(v is not None for v in waits)
 
     def after_reboot(self, uuid: str) -> bool:

@@ -19,7 +19,7 @@ import pytest
 
 from kvmstudio.backend.common import live_space
 from kvmstudio.backend.common.qemu_img import snapshot_names
-from kvmstudio.backend.errors import BackendError, Conflict, NotFound
+from kvmstudio.backend.errors import BackendError, Conflict, NotFound, Unsupported
 from kvmstudio.backend.types import NewVm, NicChoice, OptionsChange, ScanChoice
 from kvmstudio.backend.windows import WindowsBackend, live_copy, qmp, runtime, wire
 from kvmstudio.backend.windows.command import Sockets, build, device_id
@@ -472,6 +472,11 @@ def test_automatic_start_is_told_to_the_session(
 ) -> None:
     uuid = backend.creation.create(config, new_vm("early"))
     assert system.with_session == []
+    assert backend.options.get(uuid).video_models == ["virtio", "bochs"]
+    with pytest.raises(Unsupported):
+        backend.options.update(uuid, OptionsChange(video="qxl"))
+    backend.options.update(uuid, OptionsChange(serial=True))
+    assert backend.options.get(uuid).serial is True
     backend.options.update(uuid, OptionsChange(autostart=True))
     assert system.with_session == [True]
     assert backend.start_automatic() == []

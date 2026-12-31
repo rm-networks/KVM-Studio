@@ -28,8 +28,6 @@ const PANES: { id: Pane; icon: typeof Cpu }[] = [
 
 const DEVICE_ICON = { disk: HardDrive, cdrom: Disc, nic: NetworkIcon } as const;
 
-const VIDEO_MODELS = ["virtio", "bochs"];
-
 interface Props {
   options: VmOptions;
   draft: OptionsDraft;
@@ -128,17 +126,29 @@ export function OptionsTab({ options, draft, onChange }: Props) {
                 disabled={!off}
                 onChange={(e) => set({ video: e.target.value })}
               >
-                {!VIDEO_MODELS.includes(options.video) && (
+                {!(options.video_models as string[]).includes(options.video) && (
                   <option value={options.video}>{options.video || "-"}</option>
                 )}
-                {VIDEO_MODELS.map((model) => (
+                {options.video_models.map((model) => (
                   <option key={model} value={model}>
                     {t(`options.videoModel.${model}`)}
                   </option>
                 ))}
               </select>
             </label>
-            <p className="muted">{t("options.videoHint")}</p>
+            <p className="muted">
+              {t(draft.video === "none" ? "options.videoNone" : "options.videoHint")}
+            </p>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={draft.serial}
+                onChange={(e) => set({ serial: e.target.checked })}
+              />
+              {t("options.serial")}
+            </label>
+            <p className="muted">{t("options.serialHint")}</p>
+            {draft.serial !== options.serial && nextStartNote}
             {draft.nested !== null && (
               <>
                 <label className="check">

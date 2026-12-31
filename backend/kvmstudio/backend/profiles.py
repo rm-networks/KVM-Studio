@@ -16,7 +16,7 @@ NicModel = Literal["virtio", "e1000e", "rtl8139", "vmxnet3"]
 # bochs: a plain screen memory, read while the guest writes to it, so a picture
 # may come out cut in two. virtio: whole pictures, once the guest has the driver;
 # until then Windows uses it as a plain screen.
-VideoModel = Literal["virtio", "bochs"]
+VideoModel = Literal["virtio", "bochs", "vga", "qxl", "vmvga", "cirrus", "none"]
 
 
 @dataclass(frozen=True, slots=True)

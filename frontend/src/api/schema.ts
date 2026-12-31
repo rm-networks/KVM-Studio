@@ -7661,6 +7661,10 @@ export interface components {
       clipboard: boolean;
       /** Video */
       video: string;
+      /** Video Models */
+      video_models: ("virtio" | "bochs" | "vga" | "qxl" | "vmvga" | "cirrus" | "none")[];
+      /** Serial */
+      serial: boolean;
       /** Nested */
       nested: boolean | null;
       /** Reset Nvram Pending */
@@ -7691,7 +7695,9 @@ export interface components {
       /** Clipboard */
       clipboard?: boolean | null;
       /** Video */
-      video?: ("virtio" | "bochs") | null;
+      video?: ("virtio" | "bochs" | "vga" | "qxl" | "vmvga" | "cirrus" | "none") | null;
+      /** Serial */
+      serial?: boolean | null;
       /** Nested */
       nested?: boolean | null;
       /**

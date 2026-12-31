@@ -228,6 +228,9 @@ class Options:
     clipboard: bool = True
     # The model of the graphics card; "" without one.
     video: str = ""
+    # Those the QEMU of this computer has.
+    video_models: list[VideoModel] = field(default_factory=lambda: ["virtio", "bochs"])
+    serial: bool = False
     # The guest can run virtual machines of its own; None where that is not a setting.
     nested: bool | None = None
     reset_nvram_pending: bool = False
@@ -248,6 +251,7 @@ class OptionsChange:
     boot: list[tuple[BootKind, str, bool]] | None = None
     clipboard: bool | None = None
     video: VideoModel | None = None
+    serial: bool | None = None
     nested: bool | None = None
     # Changing the firmware or removing the TPM of an installed VM may leave it
     # unable to start: the interface asks first and says so here.

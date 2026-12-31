@@ -36,6 +36,8 @@ class Options(BaseModel):
     boot: list[BootDevice]
     clipboard: bool
     video: str
+    video_models: list[VideoModel]
+    serial: bool
     nested: bool | None
     reset_nvram_pending: bool
     notes: str
@@ -59,6 +61,7 @@ class OptionsChange(BaseModel):
     boot: list[BootEntry] | None = None
     clipboard: bool | None = None
     video: VideoModel | None = None
+    serial: bool | None = None
     nested: bool | None = None
     confirmed: bool = False
 
