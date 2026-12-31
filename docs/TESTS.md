@@ -410,7 +410,7 @@ hardware. No graphics card was given to a VM.
 | Running VMs and snapshots moved between this computer, Proxmox VE and ESXi | new | a short stop at the end; no snapshots to ESXi; the memory of snapshots stays behind; from Linux only |
 | Several VMs at once, one progress for all operations | new | |
 | Backups, jobs and disk moves of Proxmox VE | new | containers are listed only |
-| vCenter | partial | never tried with a real one |
+| vCenter | partial | one host only; moves between hosts not seen |
 | Proxmox Datacenter Manager | partial | what it does not hand on; a move between two of its servers was not seen to its end |
 | Actions of plugins on servers | new | |
 | ESXi administration | better | what its licence refuses |
@@ -429,7 +429,7 @@ hardware. No graphics card was given to a VM.
 | Bridged on Windows | new | needs Npcap; no Wi-Fi |
 | Network editor, reservations, VLANs, routed networks | better | Npcap for routed networks on Windows |
 | Network diagram and designer | better | |
-| Speed of the console | there | not measured again |
+| Speed of the console | better | |
 | Copy and paste, display that follows, time | better | no copy from GNOME on Wayland; the display of Windows does not follow; through a window on ESXi |
 | Shared folders | better | on Linux, one folder in a Windows guest; slower on Windows |
 | Notices that stay closed | there | |
