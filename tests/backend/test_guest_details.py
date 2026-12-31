@@ -45,7 +45,7 @@ class Guest:
     def __init__(self, answers: dict[str, Any], files: dict[str, str], said: str = "") -> None:
         self.answers, self.files, self.said = answers, files, said
 
-    def ask(self, command: str) -> Any:
+    def query(self, command: str) -> Any:
         if command not in self.answers:
             raise ApiException(409, "guest.files_disabled", command)
         return self.answers[command]

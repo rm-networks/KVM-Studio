@@ -438,8 +438,13 @@ answer: {
  "profile": null,
  "reset_nvram_pending": false,
  "secure_boot": false,
+ "serial": false,
  "tpm": false,
- "video": ""
+ "video": "",
+ "video_models": [
+  "virtio",
+  "bochs"
+ ]
 }
 
 ### GET /api/vms/6695eb01-f6a4-8304-79aa-97f2502e193f/display
@@ -1591,8 +1596,13 @@ answer: {
  "profile": "linux",
  "reset_nvram_pending": false,
  "secure_boot": false,
+ "serial": false,
  "tpm": false,
- "video": "virtio"
+ "video": "virtio",
+ "video_models": [
+  "virtio",
+  "bochs"
+ ]
 }
 
 ### GET /api/vms/6513270e-269e-4d37-b2a7-4de452e6b438/display
@@ -1666,8 +1676,13 @@ answer: {
  "profile": "windows11",
  "reset_nvram_pending": false,
  "secure_boot": true,
+ "serial": false,
  "tpm": true,
- "video": "virtio"
+ "video": "virtio",
+ "video_models": [
+  "virtio",
+  "bochs"
+ ]
 }
 
 ### GET /api/vms/d23f0824-128b-4f33-8c5c-7fd0a6a3a450/display
@@ -1784,8 +1799,13 @@ answer: {
  "profile": "firewall",
  "reset_nvram_pending": false,
  "secure_boot": false,
+ "serial": true,
  "tpm": false,
- "video": "virtio"
+ "video": "virtio",
+ "video_models": [
+  "virtio",
+  "bochs"
+ ]
 }
 
 ### GET /api/vms/6b0d549b-6f03-475a-9600-a35a099950d8/display
@@ -2537,8 +2557,13 @@ answer: {
  "profile": "linux",
  "reset_nvram_pending": false,
  "secure_boot": false,
+ "serial": false,
  "tpm": false,
- "video": "virtio"
+ "video": "virtio",
+ "video_models": [
+  "virtio",
+  "bochs"
+ ]
 }
 
 ### PUT /api/vms/6513270e-269e-4d37-b2a7-4de452e6b438/options
@@ -2667,8 +2692,13 @@ answer: {
  "profile": "windows10",
  "reset_nvram_pending": false,
  "secure_boot": false,
+ "serial": false,
  "tpm": true,
- "video": "virtio"
+ "video": "virtio",
+ "video_models": [
+  "virtio",
+  "bochs"
+ ]
 }
 
 ### GET /api/vms/d23f0824-128b-4f33-8c5c-7fd0a6a3a450/options
@@ -2702,8 +2732,13 @@ answer: {
  "profile": "linux",
  "reset_nvram_pending": true,
  "secure_boot": false,
+ "serial": false,
  "tpm": true,
- "video": "virtio"
+ "video": "virtio",
+ "video_models": [
+  "virtio",
+  "bochs"
+ ]
 }
 
 ### POST /api/vms/6b0d549b-6f03-475a-9600-a35a099950d8/display/vnc
@@ -4791,8 +4826,13 @@ answer: {
  "profile": "other",
  "reset_nvram_pending": false,
  "secure_boot": false,
+ "serial": false,
  "tpm": false,
- "video": "bochs"
+ "video": "bochs",
+ "video_models": [
+  "virtio",
+  "bochs"
+ ]
 }
 
 ### GET /api/vms/36f675cc-81e7-4ef5-a8e2-5d940ed90475/hardware
@@ -4852,8 +4892,13 @@ answer: {
  "profile": "windows-server",
  "reset_nvram_pending": false,
  "secure_boot": false,
+ "serial": false,
  "tpm": false,
- "video": "virtio"
+ "video": "virtio",
+ "video_models": [
+  "virtio",
+  "bochs"
+ ]
 }
 
 ### GET /api/vms/6513270e-269e-4d37-b2a7-4de452e6b438/hardware
@@ -4925,8 +4970,13 @@ answer: {
  "profile": "windows10",
  "reset_nvram_pending": false,
  "secure_boot": false,
+ "serial": false,
  "tpm": true,
- "video": "virtio"
+ "video": "virtio",
+ "video_models": [
+  "virtio",
+  "bochs"
+ ]
 }
 
 ### GET /api/vms/6695eb01-f6a4-8304-79aa-97f2502e193f/hardware
@@ -4988,8 +5038,13 @@ answer: {
  "profile": null,
  "reset_nvram_pending": false,
  "secure_boot": false,
+ "serial": false,
  "tpm": false,
- "video": ""
+ "video": "",
+ "video_models": [
+  "virtio",
+  "bochs"
+ ]
 }
 
 ### GET /api/vms/6b0d549b-6f03-475a-9600-a35a099950d8/hardware
@@ -5092,8 +5147,13 @@ answer: {
  "profile": "firewall",
  "reset_nvram_pending": false,
  "secure_boot": false,
+ "serial": true,
  "tpm": false,
- "video": "virtio"
+ "video": "virtio",
+ "video_models": [
+  "virtio",
+  "bochs"
+ ]
 }
 
 ### GET /api/vms/8d116ece-1738-47d9-bd9c-172411e20b8f/hardware
@@ -5153,8 +5213,13 @@ answer: {
  "profile": "nested",
  "reset_nvram_pending": false,
  "secure_boot": false,
+ "serial": false,
  "tpm": false,
- "video": "virtio"
+ "video": "virtio",
+ "video_models": [
+  "virtio",
+  "bochs"
+ ]
 }
 
 ### GET /api/vms/907a70c3-1012-4037-b64c-e4228c38fb29/hardware
@@ -5229,8 +5294,13 @@ answer: {
  "profile": "other",
  "reset_nvram_pending": false,
  "secure_boot": false,
+ "serial": false,
  "tpm": false,
- "video": "bochs"
+ "video": "bochs",
+ "video_models": [
+  "virtio",
+  "bochs"
+ ]
 }
 
 ### GET /api/vms/90c192cf-d3ac-44af-8f21-ddb66cad4a26/hardware
@@ -5290,8 +5360,13 @@ answer: {
  "profile": "other",
  "reset_nvram_pending": false,
  "secure_boot": false,
+ "serial": false,
  "tpm": false,
- "video": "bochs"
+ "video": "bochs",
+ "video_models": [
+  "virtio",
+  "bochs"
+ ]
 }
 
 ### GET /api/vms/9531985d-5d9d-49f8-9818-e811892f902b/hardware
@@ -5351,8 +5426,13 @@ answer: {
  "profile": "windows10",
  "reset_nvram_pending": false,
  "secure_boot": false,
+ "serial": false,
  "tpm": false,
- "video": "virtio"
+ "video": "virtio",
+ "video_models": [
+  "virtio",
+  "bochs"
+ ]
 }
 
 ### GET /api/vms/d23f0824-128b-4f33-8c5c-7fd0a6a3a450/hardware
@@ -5412,6 +5492,11 @@ answer: {
  "profile": "linux",
  "reset_nvram_pending": true,
  "secure_boot": false,
+ "serial": false,
  "tpm": true,
- "video": "virtio"
+ "video": "virtio",
+ "video_models": [
+  "virtio",
+  "bochs"
+ ]
 }

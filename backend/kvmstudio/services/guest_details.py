@@ -32,7 +32,7 @@ ConvertTo-Json @{ gateways = $g; dns = $d } -Compress
 
 
 class Guest(Protocol):
-    def ask(self, command: str) -> Any:
+    def query(self, command: str) -> Any:
         """A command of the agent without arguments, "guest-" left out."""
 
 
@@ -64,8 +64,8 @@ def addresses(rows: list[tuple[str, int]]) -> tuple[Address, ...]:
 
 
 def _system(guest: Guest) -> GuestSystem:
-    told = guest.ask("get-osinfo")
-    name = _or_unknown(lambda: str(guest.ask("get-host-name")["host-name"])) or ""
+    told = guest.query("get-osinfo")
+    name = _or_unknown(lambda: str(guest.query("get-host-name")["host-name"])) or ""
     return GuestSystem(
         id=str(told.get("id", "")),
         name=str(told.get("pretty-name") or told.get("name") or ""),
@@ -77,7 +77,7 @@ def _system(guest: Guest) -> GuestSystem:
 
 def _interfaces(guest: Guest) -> tuple[Interface, ...]:
     found = []
-    for card in guest.ask("network-get-interfaces"):
+    for card in guest.query("network-get-interfaces"):
         held = addresses(
             [(a["ip-address"], int(a["prefix"])) for a in card.get("ip-addresses") or ()]
         )
@@ -97,7 +97,7 @@ def _disks(guest: Guest) -> tuple[GuestDisk, ...]:
             size=row.get("total-bytes"),
             used=row.get("used-bytes"),
         )
-        for row in guest.ask("get-fsinfo")
+        for row in guest.query("get-fsinfo")
     )
 
 

@@ -6461,6 +6461,10 @@
       "title": "Secure Boot",
       "type": "boolean"
      },
+     "serial": {
+      "title": "Serial",
+      "type": "boolean"
+     },
      "tpm": {
       "title": "Tpm",
       "type": "boolean"
@@ -6468,6 +6472,22 @@
      "video": {
       "title": "Video",
       "type": "string"
+     },
+     "video_models": {
+      "items": {
+       "enum": [
+        "virtio",
+        "bochs",
+        "vga",
+        "qxl",
+        "vmvga",
+        "cirrus",
+        "none"
+       ],
+       "type": "string"
+      },
+      "title": "Video Models",
+      "type": "array"
      }
     },
     "required": [
@@ -6485,6 +6505,8 @@
      "boot",
      "clipboard",
      "video",
+     "video_models",
+     "serial",
      "nested",
      "reset_nvram_pending",
      "notes"
@@ -6625,6 +6647,17 @@
       ],
       "title": "Secure Boot"
      },
+     "serial": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Serial"
+     },
      "tpm": {
       "anyOf": [
        {
@@ -6641,7 +6674,12 @@
        {
         "enum": [
          "virtio",
-         "bochs"
+         "bochs",
+         "vga",
+         "qxl",
+         "vmvga",
+         "cirrus",
+         "none"
         ],
         "type": "string"
        },

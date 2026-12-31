@@ -32,6 +32,9 @@ function keysReaching(ws: WebSocketRoute, keys: string[]) {
       } else if (read[0] === 2) {
         // Physical keys, as QEMU offers them (pseudo-encoding -258).
         send([0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 254, 254]);
+      } else if (read[0] === 255 && read.readUInt32BE(8) === 0) {
+        // The release of no key, which QEMU drops: it only has the picture come sooner.
+        expect(read.readUInt16BE(2)).toBe(0);
       } else if (read[0] === 255) {
         keys.push(`${read.readUInt16BE(2) ? "+" : "-"}${read.readUInt32BE(8).toString(16)}`);
       }

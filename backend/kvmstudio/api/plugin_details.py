@@ -23,7 +23,7 @@ class _LocalGuest:
     def __init__(self, ctx: AppContext, uuid: str) -> None:
         self._ctx, self._uuid = ctx, uuid
 
-    def ask(self, command: str) -> Any:
+    def query(self, command: str) -> Any:
         return self._ctx.backend.guest_tools.ask_agent(self._uuid, f"guest-{command}", {})
 
 
