@@ -123,7 +123,7 @@ def test_a_vm_that_cannot_be_suspended_is_never_cut(language: i18n.Language) -> 
     assert client.acted == ["suspend"]
     (_title, text, _info) = FakeBox.shown[0]
     assert i18n.t("close.vm.no_save_3d", language) in text
-    assert "other : raw words" in text
+    assert "other: raw words" in text
 
 
 def test_a_long_suspension_is_waited_for(monkeypatch: Any) -> None:

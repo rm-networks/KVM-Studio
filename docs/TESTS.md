@@ -1,4 +1,4 @@
-# Tests of 1.3.6
+# Tests of 1.3.7
 
 What was tested, how, and what was not. Two kinds of tests are told apart:
 
@@ -22,6 +22,18 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Windows Server 2025 | the machine of the CI |
 | Guests | Debian 13.7, Debian 13 with Plasma, Fedora Server 44, Ubuntu Server 26.04.1, Windows 11 24H2 and Windows Server 2025 (evaluation) |
 | Two computers with KVM Studio | Debian 13, system libvirt with AppArmor, as VMs of the Proxmox VE server |
+
+## Real tests of 1.3.7
+
+| Test | Result |
+| --- | --- |
+| From a key to its picture in a browser, 12 keys, median, on a VM that only writes what it receives | this computer: 88 ms before, 35 ms now. Proxmox VE: 91 and 39 ms. ESXi: 26 ms, unchanged |
+| The messages that make the picture come sooner, 300 of them on a Debian guest | the guest receives nothing; one press of Shift does reach it |
+| Each graphics card of the list on a VM of this computer, with a serial port added | the seven start; with "None" there is no picture, as said |
+| Snapshot buttons of the toolbar on VMs of Proxmox VE, ESXi and a Datacenter Manager: taken, gone back to, manager opened | done on the three |
+| VM suspended to disk, then resumed, through a Datacenter Manager | done |
+| Menu of a VM of a Datacenter Manager, before and after signing in to its server | before: it offers to sign in there, the address already filled in. After: the menu and the settings of Proxmox VE |
+| Details asked by a plugin on a VM of this computer, of Proxmox VE and of ESXi | addresses, masks, gateways, DNS servers, disks and system; without the agent they are unknown, not empty |
 
 ## Real tests of 1.3.6
 
@@ -316,6 +328,8 @@ hardware. No graphics card was given to a VM.
 
 ## Not tested for real
 
+- In 1.3.7: closing with a VM that has 3D acceleration or a PCI device of the computer. This computer
+  has neither: the refusal of QEMU was imitated, from its own words.
 - In 1.3.6: Windows 11, where the only computer at hand did not answer: its Task Manager and the check of
   Npcap were seen on Windows 10 only. The window of a plugin on Windows, where the engine that shows
   it is the same as on Linux.

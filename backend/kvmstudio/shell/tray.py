@@ -126,7 +126,7 @@ def confirm_close(
         progress.close()
     if not left:
         return True
-    lines = [f"  {n}" + (f" : {reasons[n]}" if n in reasons else "") for n in left]
+    lines = [f"  {n}" + (f": {reasons[n]}" if n in reasons else "") for n in left]
     text = t("close.stuck", lang, count=len(left)) + "\n\n" + "\n".join(lines)
     # Nothing is lost by pressing Enter: powering off is never the default.
     choice = ask(
