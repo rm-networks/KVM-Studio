@@ -160,6 +160,7 @@ presses on a VM that only writes what it receives, median from the key to the pi
 | Console | Before | 1.3.7 |
 |---|---|---|
 | VM of this computer | 88 ms | 35 ms |
+| VM of a Windows computer, over the network | 88 ms | 37 ms |
 | VM of Proxmox VE, over the network | 91 ms | 39 ms |
 | VM of ESXi, over the network | 26 ms | unchanged |
 
