@@ -213,6 +213,12 @@ Snapshots taken with the VM on and templates kept by the copies, managers that f
 Windows of plugins, windows that can be resized, Npcap checked with the computer, scroll bars, and
 the name of the application in the Task Manager.
 
+## 1.3.7: done
+
+A faster console, closing that waits for the suspension and says what cannot be suspended, serial port
+and graphics card of existing VMs, details of VMs for plugins, snapshot buttons on servers, and more
+on the VMs of a Datacenter Manager.
+
 ## Next
 
 vCenter tried with a real one.

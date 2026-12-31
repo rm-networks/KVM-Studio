@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.3.7 (2026-12-31)
+
+A console that answers sooner, closing that never cuts a VM in silence, and more on the VMs that
+already exist.
+
+New:
+
+- A serial port can be given to a VM that exists, or taken back: Settings > Options > General. It
+  takes effect at its next start.
+- On Linux, the graphics card of a VM is chosen among all those QEMU has: virtio, standard, VGA, QXL,
+  SVGA II, Cirrus, or none for a VM that shows its picture on a card of its own.
+- Plugins can ask what a VM is made of, on this computer, Proxmox VE and ESXi: addresses and masks,
+  gateways, DNS servers, interfaces, disks and system. What is unknown is told apart from what is
+  empty. See [docs/PLUGINS.md](docs/PLUGINS.md#what-a-virtual-machine-is-made-of).
+- A VM of a Proxmox Datacenter Manager can be suspended to disk. Once you are signed in to its
+  server too, its menu and its settings offer all that Proxmox VE does: disks, network cards, clones,
+  backups, files. Its menu offers to sign in there.
+
+Better:
+
+- In the console, the picture follows the keyboard and the mouse sooner, here and on Proxmox VE:
+  88 ms from the key to the picture before, 35 ms now. ESXi, at 26 ms, did not need it.
+
+Fixed:
+
+- When KVM Studio closed and suspended the VMs, it waited 15 seconds only, then offered to power off
+  those still being written, as its first choice. It waits for the end, says which VM cannot be
+  suspended and why, and leaves it running unless you choose otherwise.
+- The snapshot buttons of the toolbar were greyed out on the VMs of Proxmox VE, ESXi and the
+  managers. They work there as on a VM of this computer.
+
 ## 1.3.6 (2026-12-30)
 
 Plugins get windows of their own, and every window can be resized.

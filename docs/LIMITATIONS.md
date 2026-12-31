@@ -1,6 +1,6 @@
 # Limitations
 
-What KVM Studio 1.3.6 does not do, or only in part. The differences of the Windows
+What KVM Studio 1.3.7 does not do, or only in part. The differences of the Windows
 version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 
 ## Virtual machines
@@ -24,6 +24,10 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
   all. Fedora and Windows are not concerned.
 - With a QEMU older than 10.1 (Debian 13), a running VM that has copy and paste takes no
   snapshot, automatic ones included, and is not suspended: QEMU refuses.
+- A VM with 3D acceleration, or with a PCI device of this computer, cannot be suspended: QEMU cannot
+  save the state of either. When KVM Studio closes, it says so and leaves the VM running.
+- On Windows, the graphics card of a VM is virtio or the standard one. The others are for Linux.
+- With "None" as its graphics card, a VM has no picture in the console.
 - On Windows, threads per core are given to a VM on computers with an Intel CPU. With an
   AMD CPU it was not tried.
 - On Windows, a VM with Secure Boot or a TPM made by KVM Studio 1.2.8 or older stays as it

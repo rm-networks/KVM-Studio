@@ -60,6 +60,9 @@ its screen through its basic driver. A VM made before 1.2.5 keeps its card: with
 off, change it in Settings > Options > General > Graphics card, after the guest tools are
 installed.
 
+On Linux, the list also has the other cards of QEMU, for systems that have no driver for these two:
+VGA, QXL, SVGA II and Cirrus. "None" is for a VM that shows its picture on a card given to it.
+
 ## CPU: sockets, cores and threads
 
 Windows 10 and 11 limit the sockets they use: one for Home, two for Pro and
@@ -150,6 +153,18 @@ to QEMU through libvirt, then through the console relay (web mode, 127.0.0.1),
 
 The relay adds about 2.5 ms; the WebSocket compression about 0.3 ms. The
 update rate with on-screen activity was the same direct and through the relay.
+Since 1.3.7, the console asks QEMU to look at the screen again after each key, click or move. QEMU
+looked once when the key arrived, too early for the guest, then waited 80 ms. In a browser, 12 key
+presses on a VM that only writes what it receives, median from the key to the picture:
+
+| Console | Before | 1.3.7 |
+|---|---|---|
+| VM of this computer | 88 ms | 35 ms |
+| VM of Proxmox VE, over the network | 91 ms | 39 ms |
+| VM of ESXi, over the network | 26 ms | unchanged |
+
+QEMU draws at most 33 pictures a second: that limit is its own.
+
 The remaining time is QEMU's update cycle and the guest itself. Absolute values
 from a nested VM say nothing about a laptop: compare on the same machine.
 

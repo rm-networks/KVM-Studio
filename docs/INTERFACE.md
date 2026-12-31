@@ -62,6 +62,8 @@ window.
   or ESXi server, another KVM Studio), its versions and its number of VMs, then the
   task under way with a Cancel button. From two tasks on, their overall progress: a click
   opens the list, where each is cancelled, or all.
+- The snapshot buttons of the toolbar work on the VMs of servers too. Without a snapshot to go
+  back to, the second one says so.
 - A running VM with a serial console shows Screen and Serial Console views
   above its console; the console shows how many people are on it when the
   VMs are shared on the local network. While two people or more are on it,

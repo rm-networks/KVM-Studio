@@ -184,9 +184,13 @@ keeps the servers where it finds something, by their name or by that of a VM.
 ## Proxmox Datacenter Manager
 
 Its Proxmox VE servers appear in the library under it, with what the manager hands on:
-VMs, power, console, options, snapshots, tasks, load and shell. The rest takes a connection to the
+VMs, power, suspension to disk, console, options, snapshots, tasks, load and shell. The rest takes a connection to the
 server itself: disks and network cards of a VM, new VMs, images, networks, access, backups, and
 copies from and to this computer. Its Proxmox Backup Server are not shown.
+
+Sign in to that server as well (Sign In to Its Server for the Rest, in the menu of a VM or of the server)
+and its VMs under the manager get the full menu and the full settings of Proxmox VE: KVM Studio goes to the
+server for them. It has to be the same address in both places, and the same VM, number and name.
 
 Move to Another Server hands a VM from one of its servers to another. The manager has to be allowed
 to do it by both.
