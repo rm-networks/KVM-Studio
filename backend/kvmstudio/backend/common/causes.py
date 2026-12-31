@@ -32,6 +32,11 @@ _CAUSES = [
         (r"Is another process using the image", "vm.file_in_use"),
         (r"Image is not in \S+ format", "vm.file_format"),
         (r"vdagent chardev doesn't yet support migration", "vm.copy_paste_unsaved"),
+        (r"(?:virgl|rutabaga) is not yet migratable", "vm.no_save_3d"),
+        (
+            r"cannot migrate a domain with <hostdev|does not support migration through qemu",
+            "vm.no_save_device",
+        ),
         (r"Unable to find '?efi'? firmware", "vm.no_firmware"),
         (r"network '.*' is not active", "net.not_active"),
         (r"Cannot get interface MTU on", "net.no_bridge"),

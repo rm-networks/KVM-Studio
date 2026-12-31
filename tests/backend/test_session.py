@@ -50,7 +50,7 @@ def test_session_client_for_the_tray(monkeypatch: Any) -> None:
     calls: list[tuple[str, str, Any]] = []
     config = {"workspace": {"on_close": "keep", "close_reminder": True}}
 
-    def fake(method: str, path: str, body: Any = None) -> Any:
+    def fake(method: str, path: str, body: Any = None, timeout: float = 0) -> Any:
         calls.append((method, path, body))
         if path == "/preferences" and method == "GET":
             return {"config": config}
@@ -67,4 +67,4 @@ def test_session_client_for_the_tray(monkeypatch: Any) -> None:
         "/preferences",
         {"workspace": {"on_close": "keep", "close_reminder": False}},
     )
-    assert client.act("shutdown") == ["fw"]
+    assert client.act("shutdown") == [("fw", "x", "y")]

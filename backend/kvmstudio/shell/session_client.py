@@ -13,6 +13,8 @@ from typing import Any
 from urllib.parse import urlsplit
 
 TIMEOUT = 15.0
+# The memory of the VMs is written to a disk that may be slow.
+ACT_TIMEOUT = 3600.0
 
 
 class SessionClient:
@@ -21,7 +23,7 @@ class SessionClient:
         self._base = f"{parts.scheme}://{parts.netloc}/api"
         self._token = parts.fragment.removeprefix("token=")
 
-    def _call(self, method: str, path: str, body: Any = None) -> Any:
+    def _call(self, method: str, path: str, body: Any = None, timeout: float = TIMEOUT) -> Any:
         data = json.dumps(body).encode() if body is not None else None
         request = urllib.request.Request(  # noqa: S310 (our own 127.0.0.1 URL)
             self._base + path,
@@ -29,7 +31,7 @@ class SessionClient:
             method=method,
             headers={"Authorization": f"Bearer {self._token}", "Content-Type": "application/json"},
         )
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as answer:  # noqa: S310
+        with urllib.request.urlopen(request, timeout=timeout) as answer:  # noqa: S310
             raw = answer.read()
         return json.loads(raw) if raw else None
 
@@ -61,7 +63,10 @@ class SessionClient:
         config.setdefault("workspace", {})["close_reminder"] = False
         self._call("PUT", "/preferences", config)
 
-    def act(self, action: str) -> list[str]:
-        """suspend, shutdown or poweroff every running VM; returns the names that failed."""
-        result = self._call("POST", f"/session/running/{action}")
-        return [f["name"] for f in result["failed"]]
+    def act(self, action: str) -> list[tuple[str, str, str]]:
+        """suspend, shutdown or poweroff every running VM.
+
+        Returns those that failed: name, code and what the hypervisor said.
+        """
+        result = self._call("POST", f"/session/running/{action}", timeout=ACT_TIMEOUT)
+        return [(f["name"], f["code"], f["detail"]) for f in result["failed"]]

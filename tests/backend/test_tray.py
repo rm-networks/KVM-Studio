@@ -6,7 +6,9 @@ import os
 import subprocess
 import sys
 import textwrap
+import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, ClassVar
 
 import pytest
@@ -76,6 +78,8 @@ class FakeClient:
     def __init__(self, policy: str) -> None:
         self.policy = policy
         self.hidden = False
+        self.acted: list[str] = []
+        self.fails: list[tuple[str, str, str]] = []
 
     def running(self) -> list[str]:
         return ["test-vm"]
@@ -86,8 +90,9 @@ class FakeClient:
     def workspace(self) -> dict[str, Any]:
         return {"on_close": self.policy.removesuffix("-windows"), "close_reminder": True}
 
-    def act(self, _action: str) -> list[str]:
-        return []
+    def act(self, action: str) -> list[tuple[str, str, str]]:
+        self.acted.append(action)
+        return self.fails if action == "suspend" else []
 
     def hide_reminder(self) -> None:
         self.hidden = True
@@ -106,6 +111,38 @@ def test_confirm_close_with_running_vms(language: i18n.Language, policy: str, re
     assert APP_NAME in info
     # "Do not show this again" is ticked by the fake: it is taken into account.
     assert client.hidden is (policy == "keep")
+
+
+@pytest.mark.parametrize("language", i18n.LANGUAGES)
+def test_a_vm_that_cannot_be_suspended_is_never_cut(language: i18n.Language) -> None:
+    FakeBox.shown = []
+    client: Any = FakeClient("suspend")
+    client.fails = [("test-vm", "vm.no_save_3d", "virgl"), ("other", "libvirt.error", "raw words")]
+    # The first button, which Enter presses, leaves them as they are.
+    assert tray.confirm_close(FakeWidgets, None, client, "quit", language) is True
+    assert client.acted == ["suspend"]
+    (_title, text, _info) = FakeBox.shown[0]
+    assert i18n.t("close.vm.no_save_3d", language) in text
+    assert "other : raw words" in text
+
+
+def test_a_long_suspension_is_waited_for(monkeypatch: Any) -> None:
+    waits: list[int] = []
+    client: Any = FakeClient("suspend")
+
+    def slowly(_action: str) -> list[tuple[str, str, str]]:
+        time.sleep(0.6)
+        return []
+
+    monkeypatch.setattr(client, "act", slowly)
+    progress = SimpleNamespace(setCancelButton=lambda _b: None, close=lambda: waits.append(-1))
+    monkeypatch.setattr(tray, "_progress", lambda *_: progress)
+    core = SimpleNamespace(QThread=SimpleNamespace(msleep=lambda ms: time.sleep(ms / 1000)))
+    app = SimpleNamespace(processEvents=lambda: waits.append(1))
+    widgets = SimpleNamespace(QMessageBox=FakeBox, QApplication=app)
+    assert tray.confirm_close(widgets, core, client, "quit", "en") is True
+    assert waits[0] == 1
+    assert waits[-1] == -1
 
 
 GUARDED = textwrap.dedent(

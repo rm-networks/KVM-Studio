@@ -287,7 +287,9 @@
       "cpu_missing": "The CPU of this computer lacks functions this virtual machine asks for. In Settings > CPU, choose the CPU of this computer.",
       "no_iommu": "This computer does not let a PCI device go to a virtual machine: turn VT-d or AMD-Vi on in its firmware, or take the device out of the virtual machine.",
       "bad_threads": "The number of CPUs must be a multiple of the threads per core.",
-      "no_answer": "The virtual machine did not answer in time: the disk of this computer may be very busy. Look at its state, then try again."
+      "no_answer": "The virtual machine did not answer in time: the disk of this computer may be very busy. Look at its state, then try again.",
+      "no_save_3d": "3D acceleration is on, and its state cannot be saved. Shut the virtual machine down, or turn 3D off in its settings while it is off.",
+      "no_save_device": "It uses a device of this computer whose state cannot be saved. Shut it down, or take the device out of it first."
     },
     "request": {
       "invalid": "Invalid request."

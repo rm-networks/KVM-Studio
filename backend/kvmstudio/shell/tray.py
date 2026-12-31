@@ -11,6 +11,7 @@ import contextlib
 import importlib
 import os
 import signal
+import threading
 import webbrowser
 from collections.abc import Callable
 from pathlib import Path
@@ -25,6 +26,8 @@ Outcome = Literal["quit", "desktop", "backend_exited"]
 
 # Clean shutdown: how long the guests get before offering to force.
 SHUTDOWN_WAIT_S = 60
+# Why a VM may not be suspended, where the text of the hypervisor says little.
+_REASONS = ("vm.no_save_3d", "vm.no_save_device", "vm.copy_paste_unsaved")
 
 
 def confirm_close(
@@ -95,16 +98,16 @@ def confirm_close(
         if choice == 0:
             return True
         policy = offered[choice]
-    try:
-        left = client.act(policy)
-    except (OSError, ValueError, KeyError):
-        left = names
+    stopped = _act(widgets, core, client, policy, title, lang)
+    if stopped is None:
+        left, reasons = names, {}
+        with contextlib.suppress(OSError, ValueError, KeyError):
+            left = client.running()
+    else:
+        left = [name for name, _, _ in stopped]
+        reasons = {name: _reason(code, detail, lang) for name, code, detail in stopped}
     if policy == "shutdown" and not left:
-        progress = widgets.QProgressDialog(
-            t("close.stopping", lang), t("close.cancel", lang), 0, SHUTDOWN_WAIT_S
-        )
-        progress.setWindowTitle(title)
-        progress.setMinimumDuration(0)
+        progress = _progress(widgets, title, t("close.stopping", lang), SHUTDOWN_WAIT_S, lang)
         left = names
         for second in range(SHUTDOWN_WAIT_S):
             progress.setValue(second)
@@ -123,21 +126,59 @@ def confirm_close(
         progress.close()
     if not left:
         return True
-    text = t("close.stuck", lang, count=len(left)) + "\n\n" + "\n".join(f"  {n}" for n in left)
+    lines = [f"  {n}" + (f" : {reasons[n]}" if n in reasons else "") for n in left]
+    text = t("close.stuck", lang, count=len(left)) + "\n\n" + "\n".join(lines)
+    # Nothing is lost by pressing Enter: powering off is never the default.
     choice = ask(
         [
-            (t("close.power_off", lang), box.ButtonRole.DestructiveRole),
             (t("close.leave_running", lang), box.ButtonRole.AcceptRole),
+            (t("close.power_off", lang), box.ButtonRole.DestructiveRole),
             cancel,
         ],
         t("close.power_off_warning", lang),
     )
     if choice == 2:
         return False
-    if choice == 0:
+    if choice == 1:
         with contextlib.suppress(OSError, ValueError, KeyError):
             client.act("poweroff")
     return True
+
+
+def _progress(widgets: Any, title: str, text: str, steps: int, lang: Language) -> Any:
+    progress = widgets.QProgressDialog(text, t("close.cancel", lang), 0, steps)
+    progress.setWindowTitle(title)
+    progress.setMinimumDuration(0)
+    return progress
+
+
+def _act(
+    widgets: Any, core: Any, client: SessionClient, policy: str, title: str, lang: Language
+) -> list[tuple[str, str, str]] | None:
+    """What client.act() says, the desktop kept alive meanwhile; None without an answer."""
+    answer: list[list[tuple[str, str, str]]] = []
+
+    def work() -> None:
+        with contextlib.suppress(OSError, ValueError, KeyError):
+            answer.append(client.act(policy))
+
+    thread = threading.Thread(target=work, daemon=True)
+    thread.start()
+    thread.join(0.3)
+    if thread.is_alive():
+        text = "close.suspending" if policy == "suspend" else "close.stopping"
+        progress = _progress(widgets, title, t(text, lang), 0, lang)
+        # What is being written cannot be given up halfway.
+        progress.setCancelButton(None)
+        while thread.is_alive():
+            core.QThread.msleep(100)
+            widgets.QApplication.processEvents()
+        progress.close()
+    return answer[0] if answer else None
+
+
+def _reason(code: str, detail: str, lang: Language) -> str:
+    return t(f"close.{code}", lang) if code in _REASONS else detail
 
 
 def _has_display() -> bool:

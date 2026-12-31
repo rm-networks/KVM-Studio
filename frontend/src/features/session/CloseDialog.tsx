@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { api, type Config, type RunningVm } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
+import { useErrorText } from "../../components/errorText";
 import { useNotifier } from "../../components/notifier";
 import { features } from "../../platform/features";
 import "../vm/DeleteDialog.css";
@@ -45,7 +46,10 @@ export function CloseDialog({ reason, onProceed, onCancel }: Props) {
   const [vms, setVms] = useState<RunningVm[]>([]);
   const [config, setConfig] = useState<Config | null>(null);
   const [hideReminder, setHideReminder] = useState(false);
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  // Also set by Cancel: what still runs then must not close the window at its end.
   const proceeded = useRef(false);
+  const errorText = useErrorText();
 
   const proceed = useCallback(() => {
     if (proceeded.current) return;
@@ -61,16 +65,31 @@ export function CloseDialog({ reason, onProceed, onCancel }: Props) {
         if (result.failed.length === 0) proceed();
         else {
           setVms(result.failed.map((f) => ({ uuid: f.name, name: f.name })));
+          setReasons(
+            Object.fromEntries(
+              result.failed.map((f) => [
+                f.name,
+                f.code === "libvirt.error" ? f.detail : errorText(f.code),
+              ]),
+            ),
+          );
           setStep({ kind: "stuck" });
         }
       })
-      .catch((err: unknown) => {
+      .catch(async (err: unknown) => {
         notifyError(t("close.failed"), err);
-        setStep({ kind: "stuck" });
+        // Some may be suspended already: only those that still run are listed.
+        const running = await api.runningVms().catch(() => null);
+        if (running?.length === 0) proceed();
+        else {
+          if (running) setVms(running);
+          setStep({ kind: "stuck" });
+        }
       });
-  }, [proceed, notifyError, t]);
+  }, [proceed, notifyError, errorText, t]);
 
   const shutdown = useCallback(() => {
+    setReasons({});
     setStep({ kind: "stopping", left: SHUTDOWN_WAIT_S });
     api.closeAction("shutdown").catch((err: unknown) => notifyError(t("close.failed"), err));
   }, [notifyError, t]);
@@ -87,7 +106,8 @@ export function CloseDialog({ reason, onProceed, onCancel }: Props) {
         else if (policy === "ask" || (reason === "update" && policy === "keep"))
           setStep({ kind: "ask" });
         else if (policy === "suspend" && features().suspend) suspend();
-        else if (policy === "suspend" || policy === "shutdown") shutdown();
+        else if (policy === "suspend") setStep({ kind: "ask" });
+        else if (policy === "shutdown") shutdown();
         else if (prefs.config.workspace.close_reminder) setStep({ kind: "reminder" });
         else proceed();
       })
@@ -130,12 +150,21 @@ export function CloseDialog({ reason, onProceed, onCancel }: Props) {
   const list = (
     <ul className="delete-files">
       {vms.map((vm) => (
-        <li key={vm.uuid}>{vm.name}</li>
+        <li key={vm.uuid}>
+          {vm.name}
+          {step.kind === "stuck" && reasons[vm.name] && (
+            <p className="delete-muted">{reasons[vm.name]}</p>
+          )}
+        </li>
       ))}
     </ul>
   );
+  const giveUp = () => {
+    proceeded.current = true;
+    onCancel();
+  };
   const cancel = (
-    <button type="button" className="button" onClick={onCancel}>
+    <button type="button" className="button" onClick={giveUp}>
       {t("common.cancel")}
     </button>
   );
@@ -146,7 +175,7 @@ export function CloseDialog({ reason, onProceed, onCancel }: Props) {
     <Dialog
       open
       width={520}
-      onOpenChange={(open) => !open && onCancel()}
+      onOpenChange={(open) => !open && giveUp()}
       title={t(TITLES[reason])}
       buttons={
         step.kind === "reminder" ? (
@@ -175,6 +204,16 @@ export function CloseDialog({ reason, onProceed, onCancel }: Props) {
           </>
         ) : step.kind === "stuck" ? (
           <>
+            {reason !== "update" && (
+              <button type="button" className="button button-primary" onClick={proceed} autoFocus>
+                {t("close.leaveRunning")}
+              </button>
+            )}
+            {Object.keys(reasons).length > 0 && (
+              <button type="button" className="button" onClick={shutdown}>
+                {t("close.shutdown")}
+              </button>
+            )}
             <button
               type="button"
               className="button button-danger"
@@ -187,11 +226,6 @@ export function CloseDialog({ reason, onProceed, onCancel }: Props) {
             >
               {t("close.powerOff")}
             </button>
-            {reason !== "update" && (
-              <button type="button" className="button" onClick={proceed}>
-                {t("close.leaveRunning")}
-              </button>
-            )}
             {cancel}
           </>
         ) : (
