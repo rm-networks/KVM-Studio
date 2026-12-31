@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { PveServer, PveVm } from "../../api/client";
 import "../../i18n";
-import { type PveActions, PveContext } from "./pveContext";
+import { direct, type PveActions, PveContext } from "./pveContext";
+import { remoteMenu, serverMenu } from "./pveMenu";
 import { PveTree } from "./PveTree";
 
 const base: PveServer = {
@@ -139,5 +140,54 @@ describe("the managers in the library", () => {
     expect(rows()).toContain("1 pdm.lan (ne répond pas)");
     expect(screen.getByText("lyon").closest(".tree-row")?.className).toContain("away");
     expect(screen.getByText("web")).toBeTruthy();
+  });
+});
+
+describe("a VM known through a manager", () => {
+  const web = vm("web", 100);
+  const actions = (servers: PveServer[], own: PveVm[] = []) =>
+    ({
+      servers,
+      vms: new Map([
+        ["pdm-1.paris", [web]],
+        ["s1", own],
+      ]),
+      connect: vi.fn(),
+      connectTo: vi.fn(),
+      clone: vi.fn(),
+      away: new Map(),
+    }) as unknown as PveActions;
+  const t = ((key: string) => key) as never;
+  const labels = (entries: ReturnType<typeof remoteMenu>) =>
+    entries.flatMap((e) => ("label" in e ? [e.label] : []));
+  const remote = { server: paris, vm: web };
+  const press = (entries: ReturnType<typeof remoteMenu>, label: string) => {
+    const found = entries.find((e) => "label" in e && e.label === label);
+    (found as { onSelect?: () => void }).onSelect?.();
+  };
+
+  it("does all its server does once signed in to that one too", () => {
+    const pve = actions([pdm, paris, base], [web]);
+    expect(direct(remote, pve)?.server.id).toBe("s1");
+    const menu = labels(remoteMenu(remote, pve, t));
+    expect(menu).toEqual(expect.arrayContaining(["menu.files", "menu.guestTools", "pdm.move"]));
+    expect(menu).not.toContain("pdm.direct");
+  });
+
+  it("never takes another VM of the same number for it", () => {
+    expect(direct(remote, actions([pdm, paris, base], [vm("other", 100)]))).toBeNull();
+    expect(direct(remote, actions([pdm, paris, { ...base, host: "x" }], [web]))).toBeNull();
+    expect(direct(remote, actions([pdm, paris, { ...base, connected: false }], [web]))).toBeNull();
+  });
+
+  it("offers to sign in to its server, new or known", () => {
+    const fresh = actions([pdm, paris]);
+    press(remoteMenu(remote, fresh, t), "pdm.direct");
+    expect(fresh.connectTo).toHaveBeenCalledWith("PVE.lan");
+    const off = { ...base, connected: false };
+    const known = actions([pdm, paris, off]);
+    press(serverMenu(paris, known, t), "pdm.direct");
+    expect(known.connect).toHaveBeenCalledWith(off);
+    expect(labels(serverMenu(paris, actions([pdm, paris, base]), t))).not.toContain("pdm.direct");
   });
 });

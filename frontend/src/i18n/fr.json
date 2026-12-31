@@ -3240,7 +3240,8 @@
     "keep": "La garder ici aussi, éteinte",
     "moveTask": "Déplacement de {{name}} vers {{server}}",
     "moveDone": "{{name}} est maintenant sur {{server}}",
-    "hardwareHint": "Ses disques et cartes réseau se modifient sur le serveur Proxmox VE lui-même."
+    "hardwareHint": "Ses disques et cartes réseau se modifient sur le serveur Proxmox VE lui-même.",
+    "direct": "Se connecter à son serveur pour le reste…"
   },
   "serverBackups": {
     "menu": "Sauvegarder…",

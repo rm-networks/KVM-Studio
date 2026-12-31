@@ -3240,7 +3240,8 @@
     "keep": "Keep it here too, shut down",
     "moveTask": "Moving {{name}} to {{server}}",
     "moveDone": "{{name}} is now on {{server}}",
-    "hardwareHint": "Its disks and network cards are changed on the Proxmox VE server itself."
+    "hardwareHint": "Its disks and network cards are changed on the Proxmox VE server itself.",
+    "direct": "Sign In to Its Server for the Rest…"
   },
   "serverBackups": {
     "menu": "Back Up…",

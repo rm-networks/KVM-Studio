@@ -32,6 +32,8 @@ export interface PveActions {
   away: Away;
   /** Asks who signs in, on a new server or on a known one. */
   connect: (server?: PveServer) => void;
+  /** The same on a server a manager told the address of. */
+  connectTo: (host: string) => void;
   disconnect: (server: PveServer) => void;
   /** Asks for the name it is shown with. */
   rename: (server: PveServer) => void;
@@ -105,6 +107,22 @@ export const twin = (managed: string[], servers: PveServer[]) => {
   const there = managed.map((host) => host.toLowerCase());
   return servers.some((s) => !s.through && !s.manager && there.includes(s.host.toLowerCase()));
 };
+
+/** The same VM of a Datacenter Manager on its own server, when that one is signed in to as well. */
+export function direct(
+  remote: RemoteVm,
+  pve: Pick<PveActions, "servers" | "vms">,
+): RemoteVm | null {
+  if (!isManagedId(remote.server.id) || remote.vm.container) return null;
+  const { vmid, name } = remote.vm;
+  for (const server of pve.servers) {
+    if (server.through || server.manager || !server.connected || isEsxiId(server.id)) continue;
+    if (isPluginId(server.id) || !twin(remote.server.hosts, [server])) continue;
+    const vm = pve.vms.get(server.id)?.find((v) => v.vmid === vmid && v.name === name);
+    if (vm && !vm.container) return { server, vm };
+  }
+  return null;
+}
 
 /** Whether a server of the list is also known through a manager. */
 export const alsoManaged = (server: PveServer, servers: PveServer[]) =>

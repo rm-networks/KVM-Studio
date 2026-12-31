@@ -12,7 +12,15 @@ import { openLink } from "../../platform/links";
 import { openOnServer } from "../plugins/openOnServer";
 import { pluginOffers, serverDoes, serverWindows } from "../plugins/pluginStore";
 import { powerActions, powerAllowed } from "../vm/power";
-import { copiesFrom, followed, type PveActions, type RemoteVm, webAddress } from "./pveContext";
+import {
+  copiesFrom,
+  direct,
+  followed,
+  type PveActions,
+  type RemoteVm,
+  twin,
+  webAddress,
+} from "./pveContext";
 
 /** A container has no pause, and stops as a whole. */
 const CONTAINER_POWER = ["start", "shutdown", "reboot", "poweroff"] as const;
@@ -104,7 +112,10 @@ function ownMenu(remote: RemoteVm, pve: PveActions, t: TFunction): MenuEntry[] {
       ]),
       item(t("pve.openWeb"), undefined, () => openLink(webAddress(server, vm.vmid))),
     ];
-  if (isManagedId(server.id)) return managedMenu(remote, pve, t);
+  if (isManagedId(server.id)) {
+    const there = direct(remote, pve);
+    return there ? directMenu(remote, there, pve, t) : managedMenu(remote, pve, t);
+  }
   return [
     item(t("menu.openTab"), undefined, () => pve.openTab(remote)),
     sep,
@@ -191,15 +202,37 @@ function ownMenu(remote: RemoteVm, pve: PveActions, t: TFunction): MenuEntry[] {
 }
 
 /** What a Datacenter Manager hands on for the VMs of its servers. */
+/** Signed in to its server as well: all that one does, and the moves of the manager. */
+function directMenu(remote: RemoteVm, there: RemoteVm, pve: PveActions, t: TFunction): MenuEntry[] {
+  return [
+    item(t("menu.openTab"), undefined, () => pve.openTab(remote)),
+    ...ownMenu(there, pve, t).slice(1),
+    ...(remote.vm.template ? [] : [sep, moveEntry(remote, pve, t)]),
+  ];
+}
+
+function moveEntry(remote: RemoteVm, pve: PveActions, t: TFunction): MenuEntry {
+  const { through, id } = remote.server;
+  const others = pve.servers.some((s) => s.through === through && s.id !== id);
+  return item(t("pdm.move"), undefined, others ? () => pve.elsewhere(remote) : undefined);
+}
+
+/** A manager hands neither disks nor new VMs on: its server does, once signed in to. */
+function signInEntries(server: PveServer, pve: PveActions, t: TFunction): MenuEntry[] {
+  const [host] = server.hosts;
+  const known = pve.servers.find((s) => twin(server.hosts, [s]));
+  if (!host || known?.connected) return [];
+  const signIn = () => (known ? pve.connect(known) : pve.connectTo(host));
+  return [item(t("pdm.direct"), undefined, signIn)];
+}
+
 function managedMenu(remote: RemoteVm, pve: PveActions, t: TFunction): MenuEntry[] {
   const { server, vm } = remote;
-  const others = pve.servers.some((s) => s.through === server.through && s.id !== server.id);
   return [
     item(t("menu.openTab"), undefined, () => pve.openTab(remote)),
     sep,
-    sub(
-      t("menu.power"),
-      (vm.container ? CONTAINER_POWER : powerActions((a) => remoteAllows(remote, a))).map(
+    sub(t("menu.power"), [
+      ...(vm.container ? CONTAINER_POWER : powerActions((a) => remoteAllows(remote, a))).map(
         (action) =>
           item(
             t(`power.${action}`),
@@ -207,7 +240,16 @@ function managedMenu(remote: RemoteVm, pve: PveActions, t: TFunction): MenuEntry
             remoteAllows(remote, action) ? () => pve.power(remote, action) : undefined,
           ),
       ),
-    ),
+      ...(vm.container
+        ? []
+        : [
+            item(
+              t("pve.suspend"),
+              undefined,
+              vm.state === "running" ? () => pve.power(remote, "suspend") : undefined,
+            ),
+          ]),
+    ]),
     item(
       t("menu.snapshotManager"),
       undefined,
@@ -215,13 +257,15 @@ function managedMenu(remote: RemoteVm, pve: PveActions, t: TFunction): MenuEntry
     ),
     sep,
     ...(vm.movable ? [item(t("pve.migrate"), undefined, () => pve.migrate([remote]))] : []),
-    ...(vm.container || vm.template
-      ? []
-      : [item(t("pdm.move"), undefined, others ? () => pve.elsewhere(remote) : undefined)]),
+    ...(vm.container || vm.template ? [] : [moveEntry(remote, pve, t)]),
     item(t("pve.openWeb"), undefined, () => openLink(webAddress(server))),
     ...(vm.container
       ? []
-      : [sep, item(t("menu.settings"), ["Ctrl", "D"], () => pve.settings(remote))]),
+      : [
+          ...signInEntries(server, pve, t),
+          sep,
+          item(t("menu.settings"), ["Ctrl", "D"], () => pve.settings(remote)),
+        ]),
   ];
 }
 
@@ -234,6 +278,7 @@ export function serverMenu(server: PveServer, pve: PveActions, t: TFunction): Me
             ? []
             : [item(t("menu.newVm"), undefined, () => pve.create(server))]),
           sep,
+          ...(isManagedId(server.id) ? signInEntries(server, pve, t) : []),
           item(t("pve.disconnect"), undefined, () => pve.disconnect(server)),
         ]
       : [item(t("pve.connectAgain"), undefined, () => pve.connect(server))]),

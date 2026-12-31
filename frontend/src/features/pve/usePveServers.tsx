@@ -31,6 +31,7 @@ import { CreateDialog } from "./CreateDialog";
 import { DownloadDialog } from "./DownloadDialog";
 import { ElsewhereDialog } from "./ElsewhereDialog";
 import {
+  direct,
   type CopySource,
   type PveActions,
   type RemoteVm,
@@ -48,7 +49,7 @@ import { UploadDialog } from "./UploadDialog";
 const POLL_MS = 5000;
 
 type Pending =
-  | { kind: "connect"; server?: PveServer; peer?: PeerInfo }
+  | { kind: "connect"; server?: PveServer; peer?: PeerInfo; host?: string }
   | { kind: "create"; server: PveServer }
   | { kind: "forget" | "rename"; server: PveServer }
   | { kind: "power"; remote: RemoteVm; action: "poweroff" | "reset" }
@@ -188,6 +189,7 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
             vms,
             away,
             connect: (server) => setPending({ kind: "connect", server }),
+            connectTo: (host) => setPending({ kind: "connect", host }),
             disconnect: (server) => {
               void api.pveDisconnect(server.id).then(readServers, readServers);
             },
@@ -205,7 +207,8 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
                 setPending({ kind: "power", remote, action });
               else runPower(remote, action);
             },
-            settings: (remote) => setPending({ kind: "settings", remote }),
+            settings: (remote) =>
+              setPending({ kind: "settings", remote: direct(remote, { servers, vms }) ?? remote }),
             snapshots: (remote, what = "manager") =>
               setPending({ kind: "snapshots", remote, what }),
             files: (remote, paths) => setPending({ kind: "files", remote, paths }),
@@ -259,6 +262,7 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
       <ConnectDialog
         server={pending.server}
         peer={pending.peer}
+        host={pending.host}
         onPeer={(peer) => {
           close();
           onPeer(peer);

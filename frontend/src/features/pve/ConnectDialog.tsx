@@ -39,6 +39,8 @@ interface Props {
   server?: PveServer;
   /** Another KVM Studio already known, likewise. */
   peer?: PeerInfo;
+  /** The address to propose for a new one. */
+  host?: string;
   onConnected: (server: PveServer) => void;
   onPeer: (peer: PeerInfo) => void;
   onClose: () => void;
@@ -48,7 +50,7 @@ const REFUSED = ["keyring.nothing", "pve.login_failed", "peers.login_failed"];
 const FINGERPRINT = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/;
 
 /** File > Connect to Server: who signs in, then whether the server is the right one. */
-export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Props) {
+export function ConnectDialog({ server, peer, host, onConnected, onPeer, onClose }: Props) {
   const { t } = useTranslation();
   const form = useId();
   const known = server ?? peer;
@@ -70,7 +72,7 @@ export function ConnectDialog({ server, peer, onConnected, onPeer, onClose }: Pr
   // A plugin may sign in without one: with a key of the account.
   const noPassword = kind === "plugin" && type?.password === false;
   const [address, setAddress] = useState(
-    known ? (known.port === port ? known.host : `${known.host}:${known.port}`) : "",
+    known ? (known.port === port ? known.host : `${known.host}:${known.port}`) : (host ?? ""),
   );
   const proxmox = kind === "pve" || kind === "pdm";
   const before = proxmox && server ? splitUser(server.username) : null;
