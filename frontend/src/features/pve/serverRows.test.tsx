@@ -104,6 +104,19 @@ describe("the storages of a server", () => {
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "local" } });
     await waitFor(() => expect(volumes).toHaveBeenCalledWith("s1", "pve", "local"));
   });
+
+  it("says that a vCenter server has no host yet", async () => {
+    vi.spyOn(api, "pveNodes").mockResolvedValue([]);
+    const center = { ...server, id: "esxi-1", manager: "vcenter" as const };
+    render(
+      <PveContext.Provider value={actions}>
+        <ServerTab server={center} active />
+      </PveContext.Provider>,
+    );
+    await screen.findByText(/Aucun hôte|No host/);
+    const create = screen.getByRole("button", { name: /Nouvelle|New/ });
+    expect((create as HTMLButtonElement).disabled).toBe(true);
+  });
 });
 
 describe("a server and its VMs in the library", () => {

@@ -287,7 +287,8 @@ function Shell({ server, node }: PanelProps) {
 export function ServerTab({ server, active }: { server: PveServer | null; active: boolean }) {
   const { t } = useTranslation();
   const pve = usePve();
-  const [nodes, setNodes] = useState<string[]>([]);
+  const [found, setNodes] = useState<string[]>();
+  const nodes = found ?? [];
   const [chosen, setChosen] = useState("");
   // A host clicked in the library.
   const wanted = server ? pve?.asked.get(server.id) : undefined;
@@ -305,6 +306,8 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
   const [confirming, setConfirming] = useState<"reboot" | "shutdown" | null>(null);
   const id =
     server?.connected && !isPluginId(server.id) && server.manager !== "pdm" ? server.id : null;
+  // Those of a vCenter server come and go.
+  const hosts = server?.hosts.join();
 
   useEffect(() => {
     if (!id) return;
@@ -320,7 +323,7 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
     return () => {
       gone = true;
     };
-  }, [id]);
+  }, [id, hosts]);
 
   const takes = id !== null && !isManagedId(id) && panel !== "shell";
   usePastedFiles(active && takes, (paths) => server && pve?.sendFiles(server, paths));
@@ -364,7 +367,12 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
         )}
         <div className="server-buttons">
           {!isManagedId(server.id) && (
-            <button type="button" className="button" onClick={() => pve.create(server)}>
+            <button
+              type="button"
+              className="button"
+              disabled={found?.length === 0}
+              onClick={() => pve.create(server)}
+            >
               {t("menu.newVm")}
             </button>
           )}
@@ -405,6 +413,7 @@ export function ServerTab({ server, active }: { server: PveServer | null; active
         ))}
       </div>
       {error && <ErrorMessage error={error} />}
+      {found?.length === 0 && <p className="muted">{t("errors.esxi.no_host")}</p>}
       {node && (
         <>
           {panel !== "shell" && (
