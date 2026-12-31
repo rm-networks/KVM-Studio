@@ -281,7 +281,7 @@ def test_actions_on_servers_and_their_vms(
 
 def test_older_plugins_still_load(found: Plugins, tmp_path: Path) -> None:
     manifest = tmp_path / "plugins" / "hosts" / "plugin.toml"
-    for version, status in ((1, "off"), (2, "off"), (3, "off"), (4, "unusable")):
+    for version, status in ((1, "off"), (2, "off"), (3, "off"), (4, "off"), (5, "unusable")):
         manifest.write_text(MANIFEST.replace("api = 1", f"api = {version}"))
         assert found.all()[0].status == status
 

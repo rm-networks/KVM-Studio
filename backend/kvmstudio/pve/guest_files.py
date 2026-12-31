@@ -67,6 +67,10 @@ class RemoteFiles:
                 raise ApiException(409, "pve.too_old_for_files", exc.detail) from exc
             raise refusal(exc.detail) from exc
 
+    def ask(self, command: str) -> Any:
+        """A question to the agent, "guest-" left out."""
+        return self._call("GET", command, {})["result"]
+
     def _read(self, path: str, offset: int, count: int) -> tuple[bytes, bool]:
         answer = self._call(
             "GET", "file-read", {"file": path, "offset": offset, "count": count, "decode": 0}

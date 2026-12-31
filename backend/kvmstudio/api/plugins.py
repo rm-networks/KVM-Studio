@@ -5,6 +5,7 @@ Owner only: a plugin has every right of the account.
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Any, Literal
 
 from fastapi import APIRouter, Request, Response
@@ -22,6 +23,7 @@ from ..security_headers import PLUGIN_PAGES
 from ..services import activity, plugins
 from ..services.plugins import Plugins
 from ..services.tasks import Task, TaskRegistry
+from . import plugin_details
 from .clone import TaskInfo, task_info
 from .guest import guest_agent
 from .pve import (
@@ -304,6 +306,7 @@ def _local_vm(ctx: Context, uuid: str) -> LocalVm:
         summary.name,
         summary.state,
         lambda command: guest_agent(ctx, uuid).run(command),
+        lambda: plugin_details.local(ctx, uuid),
     )
 
 
@@ -347,10 +350,12 @@ def _of_server(
         return server, found.servers_of(known.id).client(known.id).vm(body.vmid)
     if kind == "esxi":
         there = esxi_vms.find(esxi.client(known.id), body.vmid)
+        look = partial(plugin_details.esxi, esxi.client(known.id), there)
     else:
         there = pve_vms.find(pve.client(known.id), body.vmid)
+        look = partial(plugin_details.pve, pve.client(known.id), there)
     return server, Vm(
-        str(there.vmid), there.name, there.state, there.vcpus, there.memory_mib, there.node
+        str(there.vmid), there.name, there.state, there.vcpus, there.memory_mib, there.node, look
     )
 
 

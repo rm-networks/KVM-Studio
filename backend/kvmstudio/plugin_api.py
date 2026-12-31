@@ -6,15 +6,16 @@ change with any version. A plugin says which version of it it was written for.
 
 from __future__ import annotations
 
+import ipaddress
 import ssl
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, Protocol
 
-VERSION = 3
+VERSION = 4
 # Those written for an older one still work.
-SUPPORTED = (1, 2, 3)
+SUPPORTED = (1, 2, 3, 4)
 
 VmState = Literal["running", "paused", "shutoff", "suspended", "unknown"]
 Action = Literal["start", "shutdown", "reboot", "poweroff", "reset", "pause", "resume", "suspend"]
@@ -29,6 +30,92 @@ class PluginError(Exception):
 
 
 @dataclass(frozen=True, slots=True)
+class Address:
+    ip: str
+    prefix: int
+
+    @property
+    def mask(self) -> str:
+        """The prefix as IPv4 writes it, 255.255.255.0; empty for an IPv6 address."""
+        network = ipaddress.ip_network(f"{self.ip}/{self.prefix}", strict=False)
+        return str(network.netmask) if network.version == 4 else ""
+
+
+@dataclass(frozen=True, slots=True)
+class Interface:
+    """A network interface as the guest sees it, loopback left out."""
+
+    # Empty when the server does not tell how the guest calls it.
+    name: str
+    mac: str
+    addresses: tuple[Address, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class GuestDisk:
+    """A file system the guest has mounted. Sizes in bytes, None when not told."""
+
+    mount: str
+    device: str = ""
+    file_system: str = ""
+    size: int | None = None
+    used: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class GuestSystem:
+    # "debian", "mswindows"... as the guest calls itself.
+    id: str
+    name: str
+    version: str = ""
+    kernel: str = ""
+    host_name: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class Card:
+    """A network card given to the VM, whatever its system does with it."""
+
+    mac: str
+    network: str
+    model: str
+    connected: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Drive:
+    """A disk or a CD drive given to the VM; an empty drive has no volume."""
+
+    name: str
+    device: Literal["disk", "cdrom"]
+    bus: str
+    volume: str
+
+
+@dataclass(frozen=True, slots=True)
+class Details:
+    """What is known of a VM (api = 4).
+
+    None: unknown. An empty tuple: known, and there is none.
+    """
+
+    # Its hardware, known whether it runs or not.
+    cards: tuple[Card, ...] | None = None
+    drives: tuple[Drive, ...] | None = None
+    # Whether the guest agent, or the tools of an ESXi guest, answered. What follows needs it.
+    agent: bool = False
+    system: GuestSystem | None = None
+    interfaces: tuple[Interface, ...] | None = None
+    gateways: tuple[str, ...] | None = None
+    dns: tuple[str, ...] | None = None
+    disks: tuple[GuestDisk, ...] | None = None
+
+
+def _nothing_known() -> Details:
+    return Details()
+
+
+@dataclass(frozen=True, slots=True)
 class Vm:
     """A VM of a server."""
 
@@ -40,6 +127,8 @@ class Vm:
     memory_mib: int = 0
     # The host it is on, when the server is a cluster.
     node: str = ""
+    # Asks the server and the guest again at each call; changes nothing (api = 4).
+    details: Callable[[], Details] = field(default=_nothing_known, repr=False, compare=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +170,8 @@ class LocalVm:
     state: str
     # Runs a program in its guest, through the agent: exit code and output.
     run: Callable[[Sequence[str]], tuple[int, str]] = field(repr=False)
+    # Its hardware, and what its agent says of the guest (api = 4); changes nothing.
+    details: Callable[[], Details] = field(default=_nothing_known, repr=False, compare=False)
 
 
 @dataclass(frozen=True, slots=True)

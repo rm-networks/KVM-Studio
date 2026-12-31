@@ -129,6 +129,46 @@ An action runs in the background, as a task the person sees. It is given:
   what its `connect` returned.
 - `vm`: a `Vm`, as the ones `vms()` returns.
 
+### What a virtual machine is made of
+
+`vm.details()` asks for the hardware of a virtual machine and for what its guest
+says of itself. It works on those of this computer, of Proxmox VE and of ESXi,
+changes nothing, and asks again at each call. Needs `api = 4`.
+
+```python
+def summary(vm):
+    found = vm.details()
+    if found.interfaces is None:
+        return "Unknown: the guest agent does not answer"
+    lines = [f"{i.name} {a.ip} {a.mask}" for i in found.interfaces for a in i.addresses]
+    return "\n".join(lines) or "No address"
+```
+
+**`None` means unknown, an empty tuple means none.** A machine that is off, or
+whose agent does not answer, has `None` where a running one without a DNS server
+has `()`.
+
+| Field | What it holds | Known without the agent |
+| --- | --- | --- |
+| `cards` | Network cards given to the machine: `mac`, `network`, `model`, `connected`. | Yes |
+| `drives` | Disks and CD drives given to it: `name`, `device`, `bus`, `volume`. | Yes |
+| `agent` | Whether the guest agent, or the tools of an ESXi guest, answered. | Yes |
+| `system` | `id`, `name`, `version`, `kernel`, `host_name`. | No |
+| `interfaces` | Interfaces as the guest sees them: `name`, `mac`, and `addresses` with `ip`, `prefix` and `mask`. Loopback is left out. | No |
+| `gateways` | Default gateways, the preferred one first. | No |
+| `dns` | DNS servers. | No |
+| `disks` | File systems: `mount`, `device`, `file_system`, `size` and `used` in bytes. | No |
+
+What can stay unknown while the agent answers:
+
+- Some systems, Red Hat and those made from it among them, forbid the agent to
+  read files: `gateways` and `dns` are then `None`. So they are on systems
+  other than Linux and Windows.
+- ESXi does not tell how the guest names its interfaces, nor its version and kernel.
+- Through a Datacenter Manager, the guest cannot be asked.
+
+A guest writes these answers itself: do not trust them more than the guest.
+
 ### Windows
 
 What a window shows is up to the plugin: a form, a table, a chart, a canvas, a
