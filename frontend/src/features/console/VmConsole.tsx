@@ -33,6 +33,7 @@ import { followMouse } from "./consoleMouse";
 import { pressCombo } from "./keys";
 import { socketUrl } from "./socketUrl";
 import { isShared, subscribeViewers, useViewers } from "./viewers";
+import { quickEcho } from "./quickEcho";
 import { repairAfterMovement } from "./wholePicture";
 import "./VmConsole.css";
 
@@ -273,6 +274,7 @@ function openScreen(
   const mouse = followMouse(rfb, screen);
   const bridge = new ClipboardBridge(rfb, hostClipboard);
   const stopRepair = repairAfterMovement(rfb, () => isShared(uuid));
+  const echo = quickEcho(rfb, screen);
 
   const timer = setTimeout(() => {
     setStatus((s) => (s === "connecting" ? "timeout" : s));
@@ -307,7 +309,10 @@ function openScreen(
     resizes.observe(screen);
     scheduleFit();
     registerConsole(uuid, {
-      sendKeys: (keys) => pressCombo((s, c, d) => rfb.sendKey(s, c, d), keys),
+      sendKeys: (keys) => {
+        pressCombo((s, c, d) => rfb.sendKey(s, c, d), keys);
+        echo.input();
+      },
       grab: () => rfb.focus(),
       grabbed: false,
     });
@@ -385,6 +390,7 @@ function openScreen(
     stopAutofit();
     stopViewers();
     stopRepair();
+    echo.close();
     mouse.close();
     unregisterConsole(uuid);
     takeKeys(false);
