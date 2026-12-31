@@ -74,7 +74,7 @@ import {
   isServerTab,
   takesCopies,
 } from "../features/pve/pveContext";
-import { remoteAllows, remoteMenu } from "../features/pve/pveMenu";
+import { keepsSnapshots, remoteAllows, remoteMenu } from "../features/pve/pveMenu";
 import { ServerTab } from "../features/pve/ServerTab";
 import { PveVmTab } from "../features/pve/PveVmTab";
 import { usePveServers } from "../features/pve/usePveServers";
@@ -671,9 +671,13 @@ function MainWindow() {
                         vmConsole={vmConsole}
                         onFullscreen={consoleFullscreenFor ? toggleConsoleFullscreen : undefined}
                         onSnapshot={
-                          currentVm && !currentVm.template
-                            ? (kind) => setSnapshotFor({ uuid: currentVm.uuid, kind })
-                            : undefined
+                          currentRemote
+                            ? keepsSnapshots(currentRemote)
+                              ? (kind) => pve?.snapshots(currentRemote, kind)
+                              : undefined
+                            : currentVm && !currentVm.template
+                              ? (kind) => setSnapshotFor({ uuid: currentVm.uuid, kind })
+                              : undefined
                         }
                       />
                     )}

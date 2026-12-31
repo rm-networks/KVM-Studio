@@ -9,6 +9,7 @@ import { useTasks } from "../../components/taskContext";
 import { ConfirmDialog } from "../vm/ConfirmDialog";
 import { treeRows } from "../snapshots/snapshotTree";
 import type { RemoteVm } from "./pveContext";
+import { NAME, type NewSnapshot, NOTHING, SnapshotFields } from "./SnapshotFields";
 import { asError } from "./useNode";
 import "../snapshots/SnapshotManager.css";
 
@@ -18,8 +19,6 @@ interface Props {
   onClose: () => void;
 }
 
-const NAME = /^[A-Za-z][A-Za-z0-9_-]{1,39}$/;
-
 /** The snapshots of a remote VM, kept by its server. */
 export function RemoteSnapshots({ remote, onChanged, onClose }: Props) {
   const { t, i18n } = useTranslation();
@@ -27,13 +26,10 @@ export function RemoteSnapshots({ remote, onChanged, onClose }: Props) {
   const { server, vm } = remote;
   const [snaps, setSnaps] = useState<PveSnapshot[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [memory, setMemory] = useState(false);
+  const [next, setNext] = useState<NewSnapshot>(NOTHING);
   const [confirming, setConfirming] = useState<"revert" | "delete" | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
-  const on = vm.state === "running" || vm.state === "paused";
 
   const load = useCallback(
     () =>
@@ -137,52 +133,18 @@ export function RemoteSnapshots({ remote, onChanged, onClose }: Props) {
         </div>
         <fieldset className="group">
           <legend>{t("snapshots.takeButton")}</legend>
-          <div className="form">
-            <label htmlFor="pve-snap-name">{t("snapshots.name")}</label>
-            <input
-              id="pve-snap-name"
-              type="text"
-              value={name}
-              maxLength={40}
-              onChange={(e) => setName(e.target.value)}
-            />
-            <label htmlFor="pve-snap-text">{t("snapshots.description")}</label>
-            <input
-              id="pve-snap-text"
-              type="text"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </div>
-          {name !== "" && !NAME.test(name) && (
-            <p className="field-error">{t("errors.pve.bad_snapshot_name")}</p>
-          )}
-          {on && !vm.container && (
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={memory}
-                onChange={(e) => setMemory(e.target.checked)}
-              />
-              {t("snapshots.memory")}
-            </label>
-          )}
+          <SnapshotFields remote={remote} value={next} onChange={setNext} />
           <button
             type="button"
             className="button"
-            disabled={busy || !NAME.test(name) || snaps?.some((s) => s.name === name)}
+            disabled={busy || !NAME.test(next.name) || snaps?.some((s) => s.name === next.name)}
             onClick={() => {
               follow(
-                api.pveTakeSnapshot(server.id, vm.vmid, {
-                  name,
-                  description,
-                  memory: on && memory,
-                }),
+                api.pveTakeSnapshot(server.id, vm.vmid, next),
                 label,
-                t("snapshots.taken", { name }),
+                t("snapshots.taken", { name: next.name }),
               );
-              setName("");
-              setDescription("");
+              setNext(NOTHING);
             }}
           >
             {t("snapshots.takeButton")}

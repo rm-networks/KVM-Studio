@@ -20,6 +20,7 @@ import { GuestFilesDialog } from "../files/GuestFilesDialog";
 import { GuestTextDialog } from "../files/GuestTextDialog";
 import { GuestToolsDialog } from "../guest-tools/GuestToolsDialog";
 import { type PluginOffer, readPlugins, usePlugins } from "../plugins/pluginStore";
+import type { SnapshotKind } from "../snapshots/SnapshotRequest";
 import { shownName } from "./address";
 import { useAway } from "./away";
 import { BackupDialog } from "./BackupDialog";
@@ -37,6 +38,7 @@ import {
   takesCopies,
   serverTab,
 } from "./pveContext";
+import { RemoteSnapshotRequest } from "./RemoteSnapshotRequest";
 import { RemoteSnapshots } from "./RemoteSnapshots";
 import { SendFilesDialog } from "./SendFilesDialog";
 import { ServerNameDialog } from "./ServerNameDialog";
@@ -51,10 +53,10 @@ type Pending =
   | { kind: "forget" | "rename"; server: PveServer }
   | { kind: "power"; remote: RemoteVm; action: "poweroff" | "reset" }
   | {
-      kind:
-        "settings" | "snapshots" | "text" | "tools" | "clone" | "unlock" | "template" | "delete";
+      kind: "settings" | "text" | "tools" | "clone" | "unlock" | "template" | "delete";
       remote: RemoteVm;
     }
+  | { kind: "snapshots"; remote: RemoteVm; what: SnapshotKind }
   | { kind: "elsewhere"; remote: RemoteVm }
   | { kind: "migrate" | "backup"; remotes: RemoteVm[] }
   | { kind: "plugin"; offer: PluginOffer; server: PveServer; vm: PveVm | null }
@@ -204,7 +206,8 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
               else runPower(remote, action);
             },
             settings: (remote) => setPending({ kind: "settings", remote }),
-            snapshots: (remote) => setPending({ kind: "snapshots", remote }),
+            snapshots: (remote, what = "manager") =>
+              setPending({ kind: "snapshots", remote, what }),
             files: (remote, paths) => setPending({ kind: "files", remote, paths }),
             text: (remote) => setPending({ kind: "text", remote }),
             guestTools: (remote) => setPending({ kind: "tools", remote }),
@@ -296,7 +299,17 @@ export function usePveServers({ enabled, library, localVms, openTab, onPeer }: O
       />
     );
   } else if (pending?.kind === "snapshots") {
-    dialogs = <RemoteSnapshots remote={pending.remote} onChanged={refresh} onClose={close} />;
+    dialogs =
+      pending.what === "manager" ? (
+        <RemoteSnapshots remote={pending.remote} onChanged={refresh} onClose={close} />
+      ) : (
+        <RemoteSnapshotRequest
+          remote={pending.remote}
+          kind={pending.what}
+          onChanged={refresh}
+          onClose={close}
+        />
+      );
   } else if (pending?.kind === "files") {
     const { server, vm } = pending.remote;
     dialogs = (

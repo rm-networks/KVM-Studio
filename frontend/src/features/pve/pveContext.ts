@@ -12,6 +12,7 @@ import {
 
 import { features } from "../../platform/features";
 import type { PluginOffer } from "../plugins/pluginStore";
+import type { SnapshotKind } from "../snapshots/SnapshotRequest";
 import type { Away } from "./away";
 
 /** A VM of a server, with the server it is on. */
@@ -43,7 +44,7 @@ export interface PveActions {
   asked: ReadonlyMap<string, { host: string }>;
   power: (remote: RemoteVm, action: PvePower) => void;
   settings: (remote: RemoteVm) => void;
-  snapshots: (remote: RemoteVm) => void;
+  snapshots: (remote: RemoteVm, kind?: SnapshotKind) => void;
   /** Copies files with a VM; those given are ready to be sent. */
   files: (remote: RemoteVm, paths?: string[]) => void;
   /** The clipboard of a VM of an ESXi server. */

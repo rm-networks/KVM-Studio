@@ -38,6 +38,9 @@ export function remoteAllows({ server, vm }: RemoteVm, action: PowerAction): boo
   return !vm.template && powerAllowed(vm.state, action);
 }
 
+/** Whether its server keeps snapshots of it. */
+export const keepsSnapshots = ({ server, vm }: RemoteVm) => !isPluginId(server.id) && !vm.template;
+
 /** What the plugins add to a menu of a server, or of one of its VMs. */
 function offered(server: PveServer, pve: PveActions, vm: RemoteVm["vm"] | null): MenuEntry[] {
   const silent = pve.away.has(server.id);
