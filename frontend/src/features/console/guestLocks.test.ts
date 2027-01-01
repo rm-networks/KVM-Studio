@@ -1,7 +1,7 @@
 import RFB from "@novnc/novnc";
 import { expect, it, vi } from "vitest";
 
-import { followLocks, VMWARE_LEDS } from "./lockKeys";
+import { followLocks, VMWARE_LEDS } from "./guestLocks";
 
 const send = vi.hoisted(() => vi.fn());
 vi.mock("@novnc/novnc", () => ({ default: { messages: { clientEncodings: send } } }));

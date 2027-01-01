@@ -31,7 +31,7 @@ import {
 } from "./consoleRegistry";
 import { followMouse } from "./consoleMouse";
 import { pressCombo } from "./keys";
-import { followLocks, type Locks } from "./lockKeys";
+import { followLocks, type Locks } from "./guestLocks";
 import { socketUrl } from "./socketUrl";
 import { isShared, subscribeViewers, useViewers } from "./viewers";
 import { quickEcho } from "./quickEcho";

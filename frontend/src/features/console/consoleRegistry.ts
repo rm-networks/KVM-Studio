@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 import type { Key } from "./keys";
-import type { Locks } from "./lockKeys";
+import type { Locks } from "./guestLocks";
 
 /** What the menus and the toolbar can do with a connected console. */
 export interface ConsoleHandle {
