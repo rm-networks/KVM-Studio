@@ -165,11 +165,11 @@ def digests(disk: Disk) -> Iterator[tuple[int, str]]:
         yield number, digest(disk.read(at, min(BLOCK, disk.size - at))) if full else ""
 
 
-def at_socket(path: str) -> Callable[[], socket.socket]:
+def at_socket(path: str, patience: float = 60) -> Callable[[], socket.socket]:
     def connect() -> socket.socket:
         made = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
-            made.settimeout(60)
+            made.settimeout(patience)
             made.connect(path)
         except BaseException:
             made.close()
@@ -180,7 +180,8 @@ def at_socket(path: str) -> Callable[[], socket.socket]:
 
 
 def main(path: str) -> None:
-    for number, found in digests(Disk(at_socket(path))):
+    # Beside the disk, only a storage kept busy makes it wait.
+    for number, found in digests(Disk(at_socket(path, 600))):
         sys.stdout.write(f"{number} {found}\n")
     sys.stdout.write("end\n")
 

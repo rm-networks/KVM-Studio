@@ -16,6 +16,7 @@ puts it right. The source stays where it is, powered off.
 from __future__ import annotations
 
 import contextlib
+import logging
 import queue
 import re
 import threading
@@ -30,6 +31,8 @@ from ..errors import ApiException
 from . import nbd
 from .patience import UNREACHABLE, Patience
 from .tasks import Task
+
+log = logging.getLogger(__name__)
 
 SNAPSHOTS_LEFT = "snapshots_left"
 MEMORY_LEFT = "snapshot_memory_left"
@@ -276,15 +279,24 @@ def bring(
                 count = min(nbd.BLOCK, start + length - at)
                 yield at, reads.run(lambda d, at=at, n=count: d.read(at, n))  # type: ignore[misc]
 
+    def rows() -> Iterator[tuple[int, str | None]]:
+        """Each block and its digest, None for one to read."""
+        last = -1
+        try:
+            for last, found in there or ():
+                yield last, found
+            if there is not None:
+                return
+        except ApiException as exc:
+            # A slow disk or a cut connection: the rest is read from here, which can wait.
+            log.warning("digests of a disk stopped at block %d: %s", last, exc.detail)
+        for number, some in reads.run(lambda d: list(d.blocks())):
+            if number > last:
+                yield number, None if some else ""
+
     def changes() -> Iterator[tuple[int, bytes | None]]:
         """Each block and its content, None when it is the same."""
-        rows: Iterator[tuple[int, str | None]]
-        if there is not None:
-            rows = iter(there)
-        else:
-            full = list(reads.run(lambda d: list(d.blocks())))
-            rows = ((n, None if some else "") for n, some in full)
-        for number, found in rows:
+        for number, found in rows():
             if found == known.get(number, ""):
                 yield number, None
                 continue

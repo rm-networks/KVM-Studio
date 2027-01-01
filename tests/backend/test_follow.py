@@ -193,6 +193,28 @@ def test_a_connection_that_breaks_comes_back(monkeypatch: pytest.MonkeyPatch) ->
     assert known == {0: nbd.digest(A), 1: nbd.digest(B)}
 
 
+def test_digests_that_stop_on_the_way_do_not_stop_the_copy() -> None:
+    source, dest = Memory(A + B + ZERO + C), Memory(A + A + A + A)
+    known = {n: nbd.digest(A) for n in range(4)}
+
+    def there() -> Iterator[tuple[int, str]]:
+        yield 0, nbd.digest(A)
+        yield 1, nbd.digest(B)
+        raise ApiException(502, "pve.ssh_failed", "timed out")
+
+    written = follow.bring(
+        Task("t", "copy"),
+        follow.Layer(lambda: source),
+        lambda: dest,
+        known,
+        there(),
+        lambda _done, _size: None,
+    )
+    assert bytes(dest.data) == A + B + ZERO + C
+    assert dest.written == [1, 2, 3]
+    assert written == 3 * BLOCK
+
+
 def test_only_the_parts_that_differ_are_written() -> None:
     source, dest = Memory(A + B + C), Memory(C + C + C)
     known = {n: nbd.digest(C) for n in range(3)}
