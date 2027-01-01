@@ -16,6 +16,7 @@ puts it right. The source stays where it is, powered off.
 from __future__ import annotations
 
 import contextlib
+import errno
 import logging
 import queue
 import re
@@ -46,6 +47,8 @@ UNFINISHED = "This copy is not finished."
 # Another pass while the VM runs, as long as there is this much left to bring.
 _ENOUGH = 256 * nbd.BLOCK
 _AHEAD = 8
+# Blocks written between two flushes: what is kept in memory to be written again.
+_KEPT = 64
 _POLL_S = 2.0
 _ASK_AGAIN_S = 60.0
 
@@ -210,12 +213,51 @@ class _Steady(Generic[D]):
                 self.drop()
                 self._patience.wait(ApiException(503, UNREACHABLE, str(exc)))
             except OSError as exc:
+                if exc.errno in (errno.ENOSPC, errno.EDQUOT):
+                    raise ApiException(409, "copy.no_space", str(exc)) from exc
                 raise ApiException(502, "copy.disk", str(exc)) from exc
 
     def drop(self) -> None:
         if self._disk is not None:
             self._disk.close()
             self._disk = None
+
+
+class _Sent:
+    """What is written to a disk, kept until the disk has it for good.
+
+    A server whose power is cut loses what it had only in memory: once back, all that
+    was not flushed is written again.
+    """
+
+    def __init__(self, dest: Writer, task: Task) -> None:
+        self._dest = dest
+        self._kept: list[Callable[[Any], None]] = []
+        self._disk = _Steady(self._connect, task)
+        self.size: int = self._disk.run(lambda d: d.size)
+
+    def _connect(self) -> Any:
+        disk = self._dest()
+        try:
+            for work in self._kept:
+                work(disk)
+        except BaseException:
+            disk.close()
+            raise
+        return disk
+
+    def run(self, work: Callable[[Any], None]) -> None:
+        self._disk.run(work)
+        self._kept.append(work)
+        if len(self._kept) >= _KEPT:
+            self.flush()
+
+    def flush(self) -> None:
+        self._disk.run(lambda d: d.flush())
+        self._kept.clear()
+
+    def drop(self) -> None:
+        self._disk.drop()
 
 
 def _ahead(items: Iterator[T]) -> Iterator[T]:
@@ -268,9 +310,9 @@ def bring(
 
     there: the digests of the source, when it can work them out. Returns the bytes written.
     """
-    reads, writes = _Steady(source.connect, task), _Steady(dest, task)
+    reads, writes = _Steady(source.connect, task), _Sent(dest, task)
     size = reads.run(lambda d: d.size)
-    if writes.run(lambda d: d.size) < size:
+    if writes.size < size:
         raise ApiException(502, "copy.disk", "the new disk is smaller than the one copied")
 
     def parts() -> Iterator[tuple[int, bytes]]:
@@ -320,7 +362,7 @@ def bring(
                 # Neither what it was, nor empty.
                 for number in range(at // nbd.BLOCK, (at + len(part) - 1) // nbd.BLOCK + 1):
                     known[number] = "?"
-            writes.run(lambda d: d.flush())
+            writes.flush()
             return written
         for number, data in _ahead(changes()):
             at = number * nbd.BLOCK
@@ -335,7 +377,7 @@ def bring(
                 writes.run(lambda d, at=at, n=count: d.clear(at, n))  # type: ignore[misc]
                 known.pop(number, None)
             written += count
-        writes.run(lambda d: d.flush())
+        writes.flush()
     finally:
         reads.drop()
         writes.drop()

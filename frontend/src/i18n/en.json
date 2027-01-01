@@ -718,7 +718,8 @@
     "copy": {
       "not_found": "This copy is over or already running.",
       "disk": "A disk could not be read or written during the copy.",
-      "not_here": "Moving a VM that runs, or its snapshots, only works on Linux."
+      "not_here": "Moving a VM that runs, or its snapshots, only works on Linux.",
+      "no_space": "The disk the copy goes to is full. The copy was undone, and the original is as it was. Free some room there, then try again."
     },
     "easy": {
       "unknown_media": "This image cannot be installed automatically. Easy Install takes 64-bit Windows 11, Windows 10 and Windows Server, Ubuntu Server 22.04 or later, Debian 12 or later (netinst), and Fedora Server 42 or later.",

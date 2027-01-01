@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import errno
 import re
 from collections.abc import Iterator
 from pathlib import Path
@@ -191,6 +192,67 @@ def test_a_connection_that_breaks_comes_back(monkeypatch: pytest.MonkeyPatch) ->
     assert written == 2 * BLOCK
     assert bytes(dest.data) == A + B
     assert known == {0: nbd.digest(A), 1: nbd.digest(B)}
+
+
+def test_a_server_whose_power_is_cut_gets_again_what_it_had_not_kept(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(Patience, "wait", lambda _self, _exc: None)
+    monkeypatch.setattr(follow, "_KEPT", 3)
+
+    class Cut(Memory):
+        """Loses what was not flushed, once in the middle and once before the end."""
+
+        def __init__(self, size: int) -> None:
+            super().__init__(bytes(size))
+            self.kept, self.calls, self.flushes = bytes(size), 0, 0
+
+        def write(self, at: int, data: bytes) -> None:
+            self.calls += 1
+            if self.calls == 6:
+                self.power_cut()
+            super().write(at, data)
+
+        def flush(self) -> None:
+            self.flushes += 1
+            if self.flushes == 3:
+                self.power_cut()
+            self.kept = bytes(self.data)
+
+        def power_cut(self) -> None:
+            self.data[:] = self.kept
+            raise ConnectionResetError("cut")
+
+    content = b"".join(bytes([n + 1]) * BLOCK for n in range(8))
+    dest = Cut(len(content))
+    known: dict[int, str] = {}
+    follow.bring(
+        Task("t", "copy"),
+        follow.Layer(lambda: Memory(content)),
+        lambda: dest,
+        known,
+        None,
+        lambda _done, _size: None,
+    )
+    assert dest.kept == content
+    assert known == {n: nbd.digest(bytes([n + 1]) * BLOCK) for n in range(8)}
+
+
+def test_a_full_disk_is_told_as_such() -> None:
+    class Full(Memory):
+        def write(self, at: int, data: bytes) -> None:
+            raise OSError(errno.ENOSPC, "writing to file failed")
+
+    with pytest.raises(ApiException) as refused:
+        follow.bring(
+            Task("t", "copy"),
+            follow.Layer(lambda: Memory(A)),
+            lambda: Full(ZERO),
+            {},
+            None,
+            lambda _done, _size: None,
+        )
+    assert refused.value.code == "copy.no_space"
 
 
 def test_digests_that_stop_on_the_way_do_not_stop_the_copy() -> None:

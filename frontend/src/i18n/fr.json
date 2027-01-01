@@ -718,7 +718,8 @@
     "copy": {
       "not_found": "Cette copie est terminée ou déjà en cours.",
       "disk": "Un disque n'a pas pu être lu ou écrit pendant la copie.",
-      "not_here": "Déplacer une VM allumée, ou ses instantanés, ne marche que sur Linux."
+      "not_here": "Déplacer une VM allumée, ou ses instantanés, ne marche que sur Linux.",
+      "no_space": "Le disque où va la copie est plein. La copie a été annulée, et l'original est resté tel quel. Libérez de la place à cet endroit, puis réessayez."
     },
     "easy": {
       "unknown_media": "Cette image ne peut pas être installée automatiquement. L'installation facile accepte Windows 11, Windows 10 et Windows Server en 64 bits, Ubuntu Server 22.04 ou plus récent, Debian 12 ou plus récent (netinst) et Fedora Server 42 ou plus récent.",
