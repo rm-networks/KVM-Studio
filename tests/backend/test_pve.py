@@ -525,6 +525,32 @@ def test_a_server_lets_go_when_the_network_is_cut(tmp_path: Path) -> None:
     assert held.read_bytes() == b"x" * ssh.BLOCK + b"y" * 10
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="a script stands for ssh")
+def test_a_disk_is_served_again_once_the_server_is_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls, heard = tmp_path / "calls", tmp_path / "heard"
+    # Cut, then away for two tries, then there.
+    program = tmp_path / "ssh"
+    program.write_text(
+        f"#!/bin/sh\necho x >> {calls}\n"
+        f"case $(wc -l < {calls}) in\n"
+        "1) echo ready; exit 255;;\n2|3) exit 255;;\n"
+        f"*) echo ready; exec cat > {heard};;\nesac\n"
+    )
+    program.chmod(0o755)
+    monkeypatch.setattr(ssh, "_tool", lambda _name: str(program))
+    monkeypatch.setattr(ssh, "RETRY_S", 0.02)
+    monkeypatch.setattr(ssh, "_BEAT_S", 0.0)
+    with ssh.remote_volume("server", SSH_KEY, "x", "local:1/a.raw", "raw", write=True):
+        for _ in range(200):
+            if heard.exists() and heard.read_bytes():
+                break
+            time.sleep(0.05)
+        assert heard.read_bytes().startswith(b"\n")
+    assert calls.read_text().count("x") == 4
+
+
 def test_a_vm_goes_from_a_server_to_another(
     studio: Studio, pve: FakePve, tmp_path_factory: pytest.TempPathFactory,
     served: list[tuple[str, ...]], library: Path,

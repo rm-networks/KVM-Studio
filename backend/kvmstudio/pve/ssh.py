@@ -335,15 +335,15 @@ def remote_volume(
             nonlocal proc
             beat = time.monotonic()
             while not over.wait(RETRY_S):
-                if proc.stdin is not None and time.monotonic() - beat > _BEAT_S:
-                    beat = time.monotonic()
-                    with contextlib.suppress(OSError):  # ssh has ended: seen below
-                        proc.stdin.write(b"\n")
-                        proc.stdin.flush()
                 if proc.poll() is not None:
                     end(proc)
                     with contextlib.suppress(ApiException):
                         proc = connect()
+                elif proc.stdin is not None and time.monotonic() - beat > _BEAT_S:
+                    beat = time.monotonic()
+                    with contextlib.suppress(OSError):  # ssh has just ended
+                        proc.stdin.write(b"\n")
+                        proc.stdin.flush()
 
         keeper = threading.Thread(target=keep, name="ssh-volume", daemon=True)
         keeper.start()
