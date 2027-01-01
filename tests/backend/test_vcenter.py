@@ -7,6 +7,8 @@ answers written down.
 from __future__ import annotations
 
 import ssl
+import subprocess
+import sys
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -193,6 +195,31 @@ def test_ssh_is_turned_off_after_the_last_copy_and_only_if_it_was_off() -> None:
     with ssh_disk.turned_on(client):
         pass
     assert client.called == []
+
+
+def test_ssh_is_turned_on_again_on_a_server_that_restarted() -> None:
+    client, tries = Alone(), []
+
+    def start(
+        more: list[str], script: str, terminal: int | None = None
+    ) -> subprocess.Popen[bytes]:
+        tries.append(client.running)
+        # Says the size of the file, as the server does, once SSH answers.
+        says = "import sys; sys.stdout.buffer.write(bytes(7) + b'x'); sys.stdout.flush()"
+        fails = "import sys; sys.exit(255)"
+        pipe = subprocess.PIPE
+        program = [sys.executable, "-c", says if client.running else fails]
+        return subprocess.Popen(program, stdin=pipe, stdout=pipe, stderr=pipe)  # noqa: S603
+
+    with ssh_disk.turned_on(client):
+        client.running = False
+        disk = ssh_disk.opened(client, start, "[store] a/a-flat.vmdk")
+        assert (disk.size, tries) == (ord("x"), [False, True])
+        disk.close()
+    assert client.called == ["StartService", "StartService", "StopService"]
+    # Nobody copies: what the administrator turned off stays so.
+    ssh_disk._on_again(client)
+    assert not client.running
 
 
 @pytest.mark.parametrize("user", ["root", "vpxuser", "admin", "a b", "x;reboot", "-x", ""])

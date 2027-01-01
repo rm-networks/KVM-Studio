@@ -1,4 +1,4 @@
-# Tests of 1.3.7
+# Tests of 1.3.8
 
 What was tested, how, and what was not. Two kinds of tests are told apart:
 
@@ -22,6 +22,28 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Windows Server 2025 | the machine of the CI |
 | Guests | Debian 13.7, Debian 13 with Plasma, Fedora Server 44, Ubuntu Server 26.04.1, Windows 11 24H2 and Windows Server 2025 (evaluation) |
 | Two computers with KVM Studio | Debian 13, system libvirt with AppArmor, as VMs of the Proxmox VE server |
+
+## Real tests of 1.3.8
+
+The VMs are Debian 13 with UEFI. At each start the guest compares its files with the digests made when
+it was installed, and a program in it writes ten numbered lines a second: a copy that loses the last
+changes of a running VM leaves a hole. The storage of this lab is slow and shared: the times are those
+of a bad day, not a measure.
+
+| Test | Result |
+| --- | --- |
+| VM of 10 GB (3.5 used), off, from this computer to Proxmox VE, and to ESXi | 25 and 31 minutes with other copies beside; starts, files identical |
+| The same, running, from ESXi to this computer | 16 minutes; starts, files identical, none of 710 lines missing |
+| KVM Studio killed while the disk of a VM that is off was prepared for Proxmox VE, taken up from Home, then the network cut for two minutes | says that the server is unreachable and keeps what was sent; taken up again, goes on at 39 %; starts, files identical |
+| KVM Studio killed during the copy of a running VM, to Proxmox VE and to ESXi | before: a VM without its content stayed there. Now it is removed at the next connection, SSH of the ESXi is off again, the original has not stopped, and the copy is offered again |
+| That copy started again, then the network cut for 40 seconds, to Proxmox VE and to ESXi | goes on by itself; starts, files identical, none of 2179 and 4215 lines missing |
+| Proxmox VE restarted during the copy of a disk of 50 GB | goes on by itself 40 seconds after the server is back |
+| Library on a disk too small for the copy | refused at once from ESXi. Proxmox VE does not say what a thin disk holds: the copy stops when the disk is full, says so, and leaves nothing |
+| KVM Studio killed during the backup of a running VM | before: QEMU went on writing a hidden file. Now it is stopped at the next start, the VM has not stopped |
+| KVM Studio killed during the backup of a VM that is off | nothing is left but a note of a few bytes, which the next backup removes |
+| Backup to a disk too small | says that the folder has no room, nothing is left, the VM has not stopped |
+| Verify Backup, on the same file with and without one bit changed in its middle | intact, then damaged, with the name of the disk |
+| Caps Lock and Num Lock pressed in the console of a VM of Proxmox VE and of ESXi, left, entered again | the status bar follows, shows nothing outside, and agrees with the keyboard after the return |
 
 ## Real tests of 1.3.7
 

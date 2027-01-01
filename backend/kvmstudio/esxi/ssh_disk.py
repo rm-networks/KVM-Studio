@@ -94,6 +94,14 @@ def turned_on(client: EsxiClient, left: Leftovers | None = None) -> Iterator[Non
             left.removed(ours_to_stop.volume)
 
 
+def _on_again(client: EsxiClient) -> None:
+    """A server that restarted has SSH off again, in the middle of a copy that turned it on."""
+    with _lock, contextlib.suppress(ApiException):
+        system, running = _service(client)
+        if not running and _users.get(client.host):
+            client.call("StartService", system, el("id", _SERVICE))
+
+
 def turn_off(client: EsxiClient) -> None:
     """What a copy that was cut had turned on, unless another uses it now."""
     with _lock:
@@ -159,6 +167,7 @@ def opened(client: EsxiClient, start: ssh.Start, path: str) -> Written:
             ssh.end(proc)
             if time.monotonic() > end:
                 raise
+            _on_again(client)
             time.sleep(1)  # the service has just been turned on
         except BaseException:
             ssh.end(proc)
