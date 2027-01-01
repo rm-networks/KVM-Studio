@@ -12,6 +12,8 @@ if TYPE_CHECKING:
 
 # A connection that breaks is tried again for this long, as long as nothing comes.
 PATIENCE_S = 120.0
+# The same when nothing waits for the copy: a server takes minutes to restart.
+RESTART_S = 600.0
 RETRY_S = 2.0
 UNREACHABLE = "pve.unreachable"
 # The other end is gone, and may come back: a server, or the guest that restarts.
@@ -29,8 +31,9 @@ def is_lost(exc: BaseException) -> bool:
 class Patience:
     """Counts from the last thing that went through."""
 
-    def __init__(self, task: Task) -> None:
+    def __init__(self, task: Task, seconds: float | None = None) -> None:
         self._task = task
+        self._seconds = PATIENCE_S if seconds is None else seconds
         self._since = time.monotonic()
 
     def went_on(self) -> None:
@@ -38,7 +41,7 @@ class Patience:
 
     def wait(self, exc: BackendError) -> None:
         """Raises exc when it is no broken connection, or has lasted too long."""
-        if not is_lost(exc) or time.monotonic() - self._since > PATIENCE_S:
+        if not is_lost(exc) or time.monotonic() - self._since > self._seconds:
             raise exc
         self._task.cancel.wait(RETRY_S)
         self._task.report(self._task.progress)  # ends here when it was cancelled

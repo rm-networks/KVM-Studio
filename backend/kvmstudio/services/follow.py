@@ -30,7 +30,7 @@ from typing import Any, Generic, Protocol, TypeVar
 
 from ..errors import ApiException
 from . import nbd
-from .patience import UNREACHABLE, Patience
+from .patience import RESTART_S, UNREACHABLE, Patience
 from .tasks import Task
 
 log = logging.getLogger(__name__)
@@ -196,10 +196,10 @@ D = TypeVar("D", bound=_Closes)
 class _Steady(Generic[D]):
     """A disk reached through a connection that may break, and come back."""
 
-    def __init__(self, connect: Callable[[], D], task: Task) -> None:
+    def __init__(self, connect: Callable[[], D], task: Task, patience: float | None) -> None:
         self._connect = connect
         self._disk: D | None = None
-        self._patience = Patience(task)
+        self._patience = Patience(task, patience)
 
     def run(self, work: Callable[[D], T]) -> T:
         while True:
@@ -211,7 +211,9 @@ class _Steady(Generic[D]):
                 return done
             except (ConnectionError, TimeoutError, nbd.Lost, FileNotFoundError) as exc:
                 self.drop()
-                self._patience.wait(ApiException(503, UNREACHABLE, str(exc)))
+                # No file: the connection that carries the disk was not made again.
+                said = "the connection ended" if isinstance(exc, FileNotFoundError) else str(exc)
+                self._patience.wait(ApiException(503, UNREACHABLE, said))
             except OSError as exc:
                 if exc.errno in (errno.ENOSPC, errno.EDQUOT):
                     raise ApiException(409, "copy.no_space", str(exc)) from exc
@@ -230,10 +232,10 @@ class _Sent:
     was not flushed is written again.
     """
 
-    def __init__(self, dest: Writer, task: Task) -> None:
+    def __init__(self, dest: Writer, task: Task, patience: float | None) -> None:
         self._dest = dest
         self._kept: list[Callable[[Any], None]] = []
-        self._disk = _Steady(self._connect, task)
+        self._disk = _Steady(self._connect, task, patience)
         self.size: int = self._disk.run(lambda d: d.size)
 
     def _connect(self) -> Any:
@@ -305,12 +307,13 @@ def bring(
     known: dict[int, str],
     there: Digests | None,
     tell: Callable[[int, int], None],
+    patience: float | None = None,
 ) -> int:
     """Make dest what source is; known: the digests of what dest holds, kept up to date.
 
     there: the digests of the source, when it can work them out. Returns the bytes written.
     """
-    reads, writes = _Steady(source.connect, task), _Sent(dest, task)
+    reads, writes = _Steady(source.connect, task, patience), _Sent(dest, task, patience)
     size = reads.run(lambda d: d.size)
     if writes.size < size:
         raise ApiException(502, "copy.disk", "the new disk is smaller than the one copied")
@@ -421,7 +424,7 @@ def _follow(task: Task, name: str, feed: Feed, disks: int, place: Place) -> list
     steps = (len(feed.states) + 1 + feed.running) * disks
     step = 0
 
-    def one_pass(snapshot: str) -> int:
+    def one_pass(snapshot: str, patience: float | None = RESTART_S) -> int:
         nonlocal step
         written = 0
         for i in range(disks):
@@ -435,7 +438,7 @@ def _follow(task: Task, name: str, feed: Feed, disks: int, place: Place) -> list
             there = feed.digests(i, snapshot) if feed.digests else None
             with feed.read(i, snapshot, task) as layers, place.write(i) as dest:
                 for layer in layers:
-                    written += bring(task, layer, dest, known[i], there, tell)
+                    written += bring(task, layer, dest, known[i], there, tell, patience)
             step += 1
         return written
 
@@ -452,7 +455,8 @@ def _follow(task: Task, name: str, feed: Feed, disks: int, place: Place) -> list
             break
     try:
         _wait_off(task, feed)
-        one_pass("")
+        # The VM is off: it starts again soon if this does not go on.
+        one_pass("", None)
         place.finish()
     except BaseException:
         # It was running before, and nothing else does its work.
