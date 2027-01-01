@@ -7,6 +7,8 @@ import { type TaskTracker, type TrackedTask, TaskTrackerContext } from "./taskCo
 
 const POLL_MS = 1000;
 
+const COPY = /^(pve|peer)_(upload|download|transfer)$|^guest_files$/;
+
 /** Background tasks the status bar follows after their dialog is closed. */
 export function TaskTrackerProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
@@ -23,11 +25,20 @@ export function TaskTrackerProvider({ children }: { children: ReactNode }) {
       if (info.state === "done")
         notify(typeof task.doneTitle === "string" ? task.doneTitle : task.doneTitle(info.result));
       else if (info.state === "cancelled") notify(t("tasks.cancelled", { label: task.label }));
-      else
+      else {
         notifyError(
           task.label,
           new ApiError(0, info.error_code ?? "task.failed", info.error_detail ?? ""),
         );
+        // What was copied is kept when the other end is lost: say where to go on.
+        if (COPY.test(info.kind))
+          api.cutCopies().then(
+            (cut) =>
+              cut.some((copy) => copy.target === info.target) &&
+              notify(t("cutCopies.title"), t("cutCopies.goOn", { name: info.target })),
+            () => undefined,
+          );
+      }
       endings.current.get(info.id)?.(info);
       endings.current.delete(info.id);
     },

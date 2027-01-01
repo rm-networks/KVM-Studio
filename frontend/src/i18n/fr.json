@@ -512,7 +512,7 @@
       "exists": "Un fichier de ce nom existe déjà dans le dossier.",
       "iso_library": "Ce dossier est une bibliothèque ISO, en lecture seule.",
       "unwritable": "Impossible d'écrire dans ce dossier.",
-      "no_space": "Il n'y a plus de place dans le dossier choisi.",
+      "no_space": "Il n'y a plus de place dans le dossier choisi, et rien n'y a été laissé. Libérez-en, ou choisissez un autre dossier.",
       "failed": "L'export a échoué ; rien n'a été laissé derrière.",
       "no_disk": "La machine virtuelle n'a pas de disque à exporter."
     },
@@ -2728,6 +2728,7 @@
     "title": "Copies interrompues",
     "intro": "Elles reprennent là où elles se sont arrêtées, une fois le serveur ou la machine virtuelle joignable.",
     "again": "Repart du début. Si la machine virtuelle était allumée, vérifiez qu'elle l'est toujours : elle a pu être éteinte pour la fin de la copie.",
+    "goOn": "La copie de {{name}} peut être reprise, ou abandonnée, depuis l'onglet Accueil.",
     "resume": "Reprendre",
     "giveUp": "Abandonner…",
     "giveUpTitle": "Abandonner la copie de {{name}} ?",

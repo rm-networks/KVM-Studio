@@ -22,10 +22,10 @@ const running: TaskInfo = {
   phase: "",
 };
 
-function Start({ onEnd }: { onEnd: () => void }) {
+function Start({ onEnd, info = running }: { onEnd?: () => void; info?: TaskInfo }) {
   const { track } = useTasks();
   return (
-    <button type="button" onClick={() => track(running, "Instantané de FW", "Pris", onEnd)}>
+    <button type="button" onClick={() => track(info, "Instantané de FW", "Pris", onEnd)}>
       start
     </button>
   );
@@ -73,5 +73,33 @@ describe("TaskTracker", () => {
     expect(screen.queryByRole("progressbar")).toBeNull();
     expect(screen.getByText("Instantané de FW : annulé")).toBeTruthy();
     expect(onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["FW", true],
+    ["Web", false],
+  ])("says where a copy that failed goes on, when it can (%s)", async (target, kept) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify([{ id: "c1", target: "FW" }])))),
+    );
+    const info: TaskInfo = {
+      ...running,
+      kind: "pve_upload",
+      state: "failed",
+      error_code: "pve.unreachable",
+      target,
+    };
+    render(
+      <NotificationProvider>
+        <TaskTrackerProvider>
+          <Start info={info} />
+        </TaskTrackerProvider>
+      </NotificationProvider>,
+    );
+    fireEvent.click(screen.getByText("start"));
+    await act(async () => Promise.resolve());
+    await new Promise((done) => setTimeout(done, 20));
+    expect(screen.queryByText(/^La copie de FW peut être reprise/) !== null).toBe(kept);
   });
 });

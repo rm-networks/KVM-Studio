@@ -512,7 +512,7 @@
       "exists": "A file with this name already exists in the folder.",
       "iso_library": "This folder is an ISO library, which is read only.",
       "unwritable": "This folder cannot be written.",
-      "no_space": "There is no space left in the folder chosen.",
+      "no_space": "There is no space left in the folder chosen, and nothing was left in it. Free some, or choose another folder.",
       "failed": "The export failed; nothing was left behind.",
       "no_disk": "The virtual machine has no disk to export."
     },
@@ -2728,6 +2728,7 @@
     "title": "Interrupted copies",
     "intro": "They go on from where they stopped, once the server or the virtual machine is reachable.",
     "again": "Starts again from the beginning. If the virtual machine was running, check that it still is: it may have been shut down for the end of the copy.",
+    "goOn": "The copy of {{name}} can be taken up again, or given up, from the Home tab.",
     "resume": "Resume",
     "giveUp": "Give up…",
     "giveUpTitle": "Give up the copy of {{name}}?",
