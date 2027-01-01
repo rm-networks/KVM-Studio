@@ -118,7 +118,11 @@ def test_a_damaged_backup_is_found(lab: Lab, tmp_path: Path) -> None:
     at = data.index(b"KDMV") + 70_000  # inside the disk
     data[at] ^= 0xFF
     file.write_bytes(data)
-    assert _finish(lab, lab.http.post(f"{url}/check", json=check))["state"] == "failed"
+    damaged = _finish(lab, lab.http.post(f"{url}/check", json=check))
+    assert (damaged["state"], damaged["error_code"]) == ("failed", "backup.damaged")
+    # Cut short, as a full disk or a key pulled out leaves it.
+    file.write_bytes(file.read_bytes()[:5000])
+    assert code(lab.http.post(f"{url}/check", json=check)) == "backup.damaged"
 
 
 def test_the_schedule_makes_room_only_once_it_has_a_new_one(

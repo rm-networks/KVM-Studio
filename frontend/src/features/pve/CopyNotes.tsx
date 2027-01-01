@@ -13,6 +13,8 @@ interface Props {
   folder?: string;
   /** Whether the disks are written on this computer, even on their way. */
   here?: boolean;
+  /** A backup, which holds the TPM. */
+  whole?: boolean;
 }
 
 const factsOf = (source: CopySource, folder?: string) =>
@@ -21,7 +23,7 @@ const factsOf = (source: CopySource, folder?: string) =>
     : api.copyFacts(source.local.uuid, folder);
 
 /** Said before a copy or an export: the TPM that stays behind, the room that may be missing. */
-export function CopyNotes({ sources, there, folder, here = true }: Props) {
+export function CopyNotes({ sources, there, folder, here = true, whole = false }: Props) {
   const { t } = useTranslation();
   const [found, setFound] = useState<CopyFacts[]>([]);
   // The same virtual machines, whatever list they come in.
@@ -60,7 +62,7 @@ export function CopyNotes({ sources, there, folder, here = true }: Props) {
           </span>
         </div>
       )}
-      {found.some((facts) => facts.tpm) && (
+      {!whole && found.some((facts) => facts.tpm) && (
         <div className="note note-warn">
           <span>{t("copyNotes.tpm")}</span>
         </div>

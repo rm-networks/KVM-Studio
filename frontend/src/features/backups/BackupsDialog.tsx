@@ -14,6 +14,7 @@ import { Dialog } from "../../components/Dialog";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { useTasks } from "../../components/taskContext";
 import { features } from "../../platform/features";
+import { CopyNotes } from "../pve/CopyNotes";
 import { BrowseButton } from "../files/BrowseButton";
 import { formatSize } from "../../i18n/units";
 import "./BackupsDialog.css";
@@ -220,6 +221,12 @@ export function BackupsDialog({ vm, onRestore, onClose }: Props) {
                 ? t("backups.absent")
                 : t("backups.free", { size: formatSize(found?.free ?? 0) })}
             </p>
+            <CopyNotes
+              key={settings.folder}
+              sources={[{ local: vm }]}
+              folder={settings.folder}
+              whole
+            />
             {!canRun && <p className="muted">{t("backups.offFirst")}</p>}
           </>
         )}

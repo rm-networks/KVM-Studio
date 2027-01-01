@@ -15,7 +15,7 @@ import os
 import re
 import shutil
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -243,10 +243,20 @@ def prepare(
     return job
 
 
+@contextlib.contextmanager
+def _damage_told(path: Path) -> Iterator[None]:
+    """A backup that cannot be read again is not a file to import once more."""
+    try:
+        yield
+    except BackendError as exc:
+        raise ApiException(409, "backup.damaged", f"{path}: {exc.detail}") from exc
+
+
 def prepare_check(backend: Backend, uuid: str, file: str) -> Job:
     """Read a whole backup again and compare it with the digests it holds."""
     path = one(backend, uuid, file)
-    appliance = backend.storage.read_appliance(path)
+    with _damage_told(path):
+        appliance = backend.storage.read_appliance(path)
     held = [*appliance.disks, *appliance.state.values()]
     missing = [d.name for d in held if d.name not in appliance.sums]
     if missing:
@@ -262,8 +272,9 @@ def prepare_check(backend: Backend, uuid: str, file: str) -> Job:
             task.measure("checking", done, total)
             task.report(done / total, path.name)
 
-        for disk in held:
-            backend.storage.verify_foreign(disk, appliance.sums[disk.name], on_read)
+        with _damage_told(path):
+            for disk in held:
+                backend.storage.verify_foreign(disk, appliance.sums[disk.name], on_read)
         return {"path": str(path)}
 
     return job

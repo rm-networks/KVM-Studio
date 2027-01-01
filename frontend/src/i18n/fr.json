@@ -656,7 +656,8 @@
       "not_deleted": "La sauvegarde n'a pas pu être supprimée.",
       "no_digest": "Cette sauvegarde ne contient pas d'empreintes : elle ne peut pas être vérifiée.",
       "no_space": "Pas assez de place à côté de la machine virtuelle pour la copier pendant qu'elle fonctionne.",
-      "failed": "La copie de la machine virtuelle allumée a échoué."
+      "failed": "La copie de la machine virtuelle allumée a échoué.",
+      "damaged": "Cette sauvegarde est abîmée, ou illisible : ne comptez pas dessus. Faites-en une autre, sur un autre disque si cela se reproduit."
     },
     "handover": {
       "not_found": "Cette copie est terminée ou a été abandonnée.",
@@ -2630,7 +2631,7 @@
     "byHand": "À la demande",
     "now": "Sauvegarder maintenant",
     "restore": "Restaurer…",
-    "check": "Vérifier",
+    "check": "Vérifier la sauvegarde",
     "delete": "Supprimer",
     "free": "{{size}} libres dans ce dossier.",
     "absent": "Ce dossier n'est pas accessible : le disque est peut-être débranché.",
@@ -2639,7 +2640,7 @@
     "task": "Sauvegarde de {{name}}",
     "done": "{{name}} est sauvegardée",
     "checking": "Vérification d'une sauvegarde de {{name}}",
-    "intact": "La sauvegarde de {{name}} est intacte",
+    "intact": "La sauvegarde de {{name}} a été relue en entier, elle est intacte",
     "deleteIntro": "Supprimer définitivement cette sauvegarde ?",
     "missing": {
       "firmware": "sans les réglages UEFI",

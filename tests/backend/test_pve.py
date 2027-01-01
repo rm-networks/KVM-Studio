@@ -254,6 +254,28 @@ def test_a_vm_goes_to_the_server(studio: Studio, pve: FakePve, library: Path) ->
     assert code(studio.http.post(f"{base}/upload", json=body)) == "vm.not_shut_off"
 
 
+def test_without_room_to_wait_the_disks_go_straight_in_those_of_the_vm(
+    studio: Studio, pve: FakePve, library: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    uuid, base = _local_vm(studio, library), studio.connect()
+    straight: list[str] = []
+
+    def moved(*_args: Any, name: str, **_named: Any) -> Any:
+        straight.append(name)
+        return lambda _task: {}
+
+    monkeypatch.setattr(transfer, "_moved", moved)
+    body = {"uuid": uuid, "node": "pve", "storage": "local", "bridge": "vmbr0", "name": "Web"}
+    facts = studio.http.get("/api/copies/facts", params={"vm": uuid}).json()
+    assert (facts["tpm"], facts["free"] > 0) == (False, True)
+    # The disk waits there, then is copied: twice its size.
+    size = facts["needed"]
+    for free, expected in ((2 * size, []), (2 * size - 1, ["Web"])):
+        pve.free = free
+        studio.finish(studio.http.post(f"{base}/upload", json=body))
+        assert straight == expected
+
+
 def test_a_failed_upload_leaves_nothing(studio: Studio, pve: FakePve, library: Path) -> None:
     uuid = _local_vm(studio, library)
     base = studio.connect()

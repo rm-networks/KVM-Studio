@@ -540,6 +540,27 @@ class _There:
         self.client.wait(remote.power(self.client, self.vm, "start"))
 
 
+def _staged(source: Source, same: bool) -> int:
+    """Bytes the storage where the disks wait has to hold, with the VM itself if it is there."""
+    return source.used * (2 if same else 1)
+
+
+def _straight(source: Source, backend: Backend, client: PveClient, node: str, storage: str) -> bool:
+    """Whether the disks are written in those of the VM, for lack of room to wait there.
+
+    Such a copy starts again when it is cut, so it is not the usual way.
+    """
+    if (
+        source.feed is None
+        or not backend.capabilities.follow_disks
+        or client.is_token
+        or client.username != "root@pam"
+    ):
+        return False
+    staging = import_storage(client, node)
+    return _staged(source, storage == staging.name) > staging.free
+
+
 def to_server(
     source: Source,
     servers: Servers,
@@ -559,7 +580,7 @@ def to_server(
     remote.check_name(name)
     client = servers.client(server.id)
     places = _places(source.disks)
-    if source.followed:
+    if source.followed or _straight(source, backend, client, node, storage):
         source.unlock()
         return _moved(
             source, servers, server, backend, accepted_key,
@@ -568,8 +589,8 @@ def to_server(
         )  # fmt: skip
     space = working_space(config, source)
     staging = import_storage(client, node).name
-    _room(client, node, staging, source.used)
-    _room(client, node, storage, source.used * (2 if storage == staging else 1))
+    _room(client, node, staging, _staged(source, storage == staging))
+    _room(client, node, storage, source.used)
     source.unlock()
     deliver = sender(servers, server, backend, client, node, accepted_key)
 

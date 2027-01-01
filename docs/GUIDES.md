@@ -201,9 +201,9 @@ lost with that disk. VM > Snapshot Manager takes them, by hand or automatically.
 On Debian, Ubuntu and Arch Linux, [a VM with UEFI takes none](LIMITATIONS.md#virtual-machines).
 
 A backup is a whole copy in another folder, best on another disk. VM > Backups sets
-the folder, how often, and how many to keep. Check reads a backup again and
-compares it with its digest. Restore makes a new VM and leaves the present one
-alone. The VM can run meanwhile. Scheduled backups and
+the folder, how often, and how many to keep. Verify Backup reads a backup again, whole,
+and compares everything in it with the digests made with it: the disks, the UEFI variables
+and the TPM. Nothing is restored. Restore makes a new VM and leaves the present one alone. The VM can run meanwhile. Scheduled backups and
 automatic snapshots are also made while KVM Studio is closed, as long as your session is
 open. On Linux, to have them made even after you log out:
 `sudo loginctl enable-linger $USER`.

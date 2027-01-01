@@ -654,9 +654,10 @@
       "no_folder": "Choose a backup folder first.",
       "not_found": "This backup is no longer there.",
       "not_deleted": "The backup could not be deleted.",
-      "no_digest": "This backup holds no digests: it cannot be checked.",
+      "no_digest": "This backup holds no digests: it cannot be verified.",
       "no_space": "Not enough room next to the virtual machine to copy it while it runs.",
-      "failed": "The copy of the running virtual machine failed."
+      "failed": "The copy of the running virtual machine failed.",
+      "damaged": "This backup is damaged, or cannot be read: do not count on it. Make a new one, on another disk if it happens again."
     },
     "handover": {
       "not_found": "This copy is over, or was given up.",
@@ -2529,7 +2530,7 @@
       "backup": {
         "make": "Backup",
         "auto": "Scheduled backup",
-        "check": "Backup checked",
+        "check": "Backup verified",
         "settings": "Backup settings",
         "delete": "Backup deleted",
         "restore": "Backup restored"
@@ -2555,7 +2556,7 @@
       "import": "Import",
       "lab": "Machines of a folder",
       "backup": "Backup",
-      "backup_check": "Check of a backup",
+      "backup_check": "Verification of a backup",
       "peer_download": "Copy from another computer",
       "peer_upload": "Copy to another computer",
       "handover": "Copy between computers",
@@ -2630,7 +2631,7 @@
     "byHand": "On demand",
     "now": "Back Up Now",
     "restore": "Restore…",
-    "check": "Check",
+    "check": "Verify Backup",
     "delete": "Delete",
     "free": "{{size}} free in this folder.",
     "absent": "This folder cannot be reached: the disk may be unplugged.",
@@ -2638,8 +2639,8 @@
     "hint": "A backup is a whole copy, in the OVA format, with the UEFI settings and the TPM. Choose a folder on another disk. Restoring makes a new machine and leaves this one alone. Protect the backups of an encrypted Windows: they hold the key of its TPM.",
     "task": "Backup of {{name}}",
     "done": "{{name}} is backed up",
-    "checking": "Checking a backup of {{name}}",
-    "intact": "The backup of {{name}} is intact",
+    "checking": "Verification of a backup of {{name}}",
+    "intact": "The backup of {{name}} was read again whole and is intact",
     "deleteIntro": "Delete this backup for good?",
     "missing": {
       "firmware": "without the UEFI settings",
