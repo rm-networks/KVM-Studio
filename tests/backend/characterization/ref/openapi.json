@@ -851,6 +851,37 @@
     "title": "ConsoleKey",
     "type": "object"
    },
+   "CopyFacts": {
+    "description": "What to know before a VM is copied or exported.",
+    "properties": {
+     "free": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Free"
+     },
+     "needed": {
+      "title": "Needed",
+      "type": "integer"
+     },
+     "tpm": {
+      "title": "Tpm",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "tpm",
+     "needed",
+     "free"
+    ],
+    "title": "CopyFacts",
+    "type": "object"
+   },
    "CpuMemory": {
     "properties": {
      "memory_mib": {
@@ -1139,6 +1170,11 @@
    "CutCopy": {
     "description": "A copy that was cut, and the request that takes it up with ?resume=<id>.",
     "properties": {
+     "again": {
+      "default": false,
+      "title": "Again",
+      "type": "boolean"
+     },
      "body": {
       "additionalProperties": true,
       "title": "Body",
@@ -12503,6 +12539,164 @@
     "summary": "Redeem",
     "tags": [
      "auth"
+    ]
+   }
+  },
+  "/api/copies/facts": {
+   "get": {
+    "description": "Of a VM of this computer (vm), or of a server (server and vmid).\n\nfolder: where an export goes; otherwise where the VMs of this computer are.",
+    "operationId": "facts_api_copies_facts_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "vm",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Vm"
+      }
+     },
+     {
+      "in": "query",
+      "name": "server",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Server"
+      }
+     },
+     {
+      "in": "query",
+      "name": "vmid",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Vmid"
+      }
+     },
+     {
+      "in": "query",
+      "name": "folder",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Folder"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CopyFacts"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Facts",
+    "tags": [
+     "copies"
     ]
    }
   },
