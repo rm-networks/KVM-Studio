@@ -198,6 +198,11 @@
     "lost": "Lost connection to libvirt, retrying…",
     "release": "Press Ctrl+Alt to release the keyboard and mouse",
     "grabHint": "Click in the console or press Ctrl+G to direct input to the VM",
+    "capsLock": "Caps",
+    "numLock": "Num",
+    "lockOn": "on",
+    "lockOff": "off",
+    "locks": "In the virtual machine: Caps Lock {{caps}}, Num Lock {{num}}",
     "server": {
       "connected": "Connected to {{name}}",
       "away": "{{name}} does not answer, retrying…",
@@ -2713,9 +2718,15 @@
     "given": "This computer gets the device back when the virtual machine stops.",
     "confirmRemove": "Take this device back, with those that go with it?"
   },
+  "copyNotes": {
+    "tpm": "The TPM stays behind, and the copy gets a new one. If Windows is encrypted with BitLocker, write its recovery key down first: the copy asks for it when it starts.",
+    "roomHere": "This computer may lack room: up to {{needed}} to write, {{free}} free.",
+    "roomThere": "{{name}} may lack room: up to {{needed}} to write, {{free}} free."
+  },
   "cutCopies": {
     "title": "Interrupted copies",
     "intro": "They go on from where they stopped, once the server or the virtual machine is reachable.",
+    "again": "Starts again from the beginning. If the virtual machine was running, check that it still is: it may have been shut down for the end of the copy.",
     "resume": "Resume",
     "giveUp": "Give up…",
     "giveUpTitle": "Give up the copy of {{name}}?",

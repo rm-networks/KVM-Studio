@@ -69,16 +69,34 @@ def _follow(dom: libvirt.virDomain, task: Task) -> None:
             task.report(0)
             time.sleep(_POLL_S)
     except BaseException:
-        with contextlib.suppress(libvirt.libvirtError):
-            dom.abortJob()
-            for _ in range(40):  # QEMU lets go of the copies before they are removed
-                if dom.jobStats().get("type", 0) == libvirt.VIR_DOMAIN_JOB_NONE:
-                    break
-                time.sleep(0.25)
+        _let_go(dom)
         raise
     ended = dom.jobStats(libvirt.VIR_DOMAIN_JOB_STATS_COMPLETED)
     if ended.get("type") != libvirt.VIR_DOMAIN_JOB_COMPLETED or not ended.get("success", True):
         raise Failed("backup.failed", str(ended.get("errmsg") or "the copy was interrupted"))
+
+
+def _let_go(dom: libvirt.virDomain) -> None:
+    """Ends the copy: QEMU lets go of the files before they are removed."""
+    with contextlib.suppress(libvirt.libvirtError):
+        dom.abortJob()
+        for _ in range(40):
+            if dom.jobStats().get("type", 0) == libvirt.VIR_DOMAIN_JOB_NONE:
+                break
+            time.sleep(0.25)
+
+
+def stop_into(conn: libvirt.virConnect, folder: Path) -> None:
+    """QEMU goes on with a copy without the one who asked for it, even once its file is
+    removed: the disk fills with what nobody sees, and the next backup is refused."""
+    for dom in conn.listAllDomains(libvirt.VIR_CONNECT_LIST_DOMAINS_ACTIVE):
+        try:
+            job = etree.fromstring(dom.backupGetXMLDesc())  # type: ignore[attr-defined]
+        except libvirt.libvirtError:  # none
+            continue
+        targets = [Path(t.get("file", "")) for t in job.iterfind("disks/disk/target")]
+        if any(target.is_relative_to(folder) for target in targets):
+            _let_go(dom)
 
 
 @contextmanager

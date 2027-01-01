@@ -8,6 +8,7 @@ import { useTasks } from "../../components/taskContext";
 import { features } from "../../platform/features";
 import { shownName } from "./address";
 import { NodeFields } from "./NodeFields";
+import { CopyNotes } from "./CopyNotes";
 import { FollowFields } from "./FollowFields";
 import { type CopySource, followed } from "./pveContext";
 import { type UnknownKey, unknownKey } from "./sshKey";
@@ -213,6 +214,11 @@ export function UploadDialog({ sources, servers, initial, onDone, onClose }: Pro
               <span>{t("esxi.noTemplates")}</span>
             </div>
           )}
+          <CopyNotes
+            sources={sources}
+            there={storages.find((s) => s.name === into)}
+            here={!running}
+          />
           {esxi && <p className="muted">{t("esxi.copyHint")}</p>}
         </>
       )}

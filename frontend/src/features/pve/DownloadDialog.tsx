@@ -8,6 +8,7 @@ import { useTasks } from "../../components/taskContext";
 import { NetworkOptions } from "../../components/NetworkOptions";
 import { isValidName } from "../library/names";
 import { shownName } from "./address";
+import { CopyNotes } from "./CopyNotes";
 import { FollowFields } from "./FollowFields";
 import { followed, type RemoteVm } from "./pveContext";
 import { type UnknownKey, unknownKey } from "./sshKey";
@@ -156,6 +157,7 @@ export function DownloadDialog({ remote, initialFolder = "", library, taken, onC
               onSnapshots={setSnapshots}
             />
           )}
+          <CopyNotes sources={[{ remote }]} />
           <p className="muted">{t("pve.downloadHint")}</p>
         </>
       )}

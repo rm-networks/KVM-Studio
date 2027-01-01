@@ -7,17 +7,17 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
-from typing import cast
+from typing import Any, cast
 
 import pytest
 
 from kvmstudio.backend import Backend
 from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.backend.select import as_backend
-from kvmstudio.backend.types import DiskRef
+from kvmstudio.backend.types import DiskRef, VmFiles
 from kvmstudio.services import unfinished
 from kvmstudio.services.tasks import Task
-from kvmstudio.services.unfinished import Sent
+from kvmstudio.services.unfinished import Asked, Sent
 
 VOLUME = "local:import/kvmstudio-0123456789ab-0.qcow2"
 
@@ -77,6 +77,74 @@ def test_the_folder_of_a_vm_is_never_removed(backend: Backend, tmp_path: Path) -
     holding = SimpleNamespace(vms=SimpleNamespace(files=lambda: [record]))
     assert unfinished.clean_here(cast(Backend, holding)) == []
     assert used.exists()
+
+
+def _half_made(folder: Path, *, name: str = "", active: bool = False) -> tuple[Any, list[str]]:
+    """A backend with one VM in this folder, and what is asked of it."""
+    disk = DiskRef("disk", "file", str(folder / "a.qcow2"), "sda", False, ())
+    vm = VmFiles("u", name or folder.name, active, (disk,), None, {})
+    asked: list[str] = []
+    vms = SimpleNamespace(
+        files=lambda: [vm],
+        undefine=lambda uuid, delete_nvram: asked.append(f"undefine {uuid} {delete_nvram}"),
+        stop_copies=lambda path: asked.append(f"stop {path.name}"),
+    )
+    return SimpleNamespace(vms=vms), asked
+
+
+def _cut_while_bringing_disks(folder: Path) -> None:
+    task = Task(id="moved", kind="pve_download")
+    task.leftovers.can_go_on(Asked("pve_download", "/api/x", {"live": True}, "Web", 1.0))
+    task.leftovers.from_the_start()
+    task.leftovers.half_made(True)
+    task.leftovers.add_folder(folder)
+    task.leftovers.leave()
+
+
+def test_a_vm_half_made_goes_and_its_copy_can_be_asked_again(tmp_path: Path) -> None:
+    folder = tmp_path / "Web"
+    folder.mkdir()
+    _cut_while_bringing_disks(folder)
+    backend, asked = _half_made(folder)
+    assert unfinished.clean_here(backend) == [folder]
+    assert asked == ["undefine u True", "stop Web"]
+    assert not folder.exists()
+    # Nothing is left to remove, and what was asked is still offered.
+    assert unfinished.clean_here(backend) == []
+    (left,) = unfinished.can_go_on()
+    assert (left.folders, left.done.get("again")) == ([], True)
+
+
+@pytest.mark.parametrize("since", [{"name": "Mine"}, {"active": True}])
+def test_a_vm_taken_over_by_the_person_is_kept(tmp_path: Path, since: dict[str, Any]) -> None:
+    folder = tmp_path / "Web"
+    folder.mkdir()
+    _cut_while_bringing_disks(folder)
+    backend, asked = _half_made(folder, **since)
+    assert unfinished.clean_here(backend) == []
+    assert asked == []
+    assert folder.exists()
+
+
+@pytest.mark.parametrize(
+    ("volume", "ours"),
+    [
+        ("vm:01234567-89ab-cdef-0123-456789abcdef", True),
+        ("vm:100", False),
+        ("dir:[store] kvmstudio-0123456789ab", True),
+        ("dir:[store] Web", False),
+        ("snapshot:12:kvmstudio-move-0a1b2c", True),
+        ("snapshot:12:before update", False),
+        ("service:TSM-SSH", True),
+        ("service:vpxa", False),
+    ],
+)
+def test_only_what_a_copy_made_is_undone_there(tmp_path: Path, volume: str, ours: bool) -> None:
+    cut(tmp_path / "never", volume)
+    unfinished.clean_here(_half_made(tmp_path)[0])
+    deleted: list[str] = []
+    unfinished.clean_there("pve", 8006, lambda _n, v: deleted.append(v))
+    assert deleted == ([volume] if ours else [])
 
 
 def test_files_on_a_server_wait_for_it(backend: Backend, tmp_path: Path) -> None:

@@ -363,6 +363,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/copies/facts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Facts
+     * @description Of a VM of this computer (vm), or of a server (server and vmid).
+     *
+     *     folder: where an export goes; otherwise where the VMs of this computer are.
+     */
+    get: operations["facts_api_copies_facts_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/copies/unfinished": {
     parameters: {
       query?: never;
@@ -5517,6 +5539,18 @@ export interface components {
       /** Password */
       password: string;
     };
+    /**
+     * CopyFacts
+     * @description What to know before a VM is copied or exported.
+     */
+    CopyFacts: {
+      /** Tpm */
+      tpm: boolean;
+      /** Needed */
+      needed: number;
+      /** Free */
+      free: number | null;
+    };
     /** CpuMemory */
     CpuMemory: {
       /** Memory Mib */
@@ -5668,6 +5702,11 @@ export interface components {
       target: string;
       /** Since */
       since: number;
+      /**
+       * Again
+       * @default false
+       */
+      again: boolean;
     };
     /** DefaultNetwork */
     DefaultNetwork: {
@@ -11157,6 +11196,94 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["TaskInfo"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  facts_api_copies_facts_get: {
+    parameters: {
+      query?: {
+        vm?: string | null;
+        server?: string | null;
+        vmid?: number | null;
+        folder?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CopyFacts"];
         };
       };
       /** @description Unauthorized */

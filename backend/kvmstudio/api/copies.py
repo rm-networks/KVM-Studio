@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import contextlib
+import shutil
 import threading
 import time
 from collections.abc import Callable
 from dataclasses import asdict
 from functools import partial
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Request, Response
@@ -148,6 +150,50 @@ def _same(before: Asked, now: Asked) -> bool:
     return what(before) == what(now)
 
 
+class CopyFacts(BaseModel):
+    """What to know before a VM is copied or exported."""
+
+    # It stays behind: an encrypted Windows then asks for its recovery key.
+    tpm: bool
+    # Bytes its disks hold; what they could hold at most when the server does not say.
+    needed: int
+    # Bytes free here, where the copy goes or passes; None when the folder cannot be read.
+    free: int | None
+
+
+@router.get("/facts")
+def facts(
+    ctx: Context,
+    request: Request,
+    vm: str | None = None,
+    server: str | None = None,
+    vmid: int | None = None,
+    folder: str | None = None,
+) -> CopyFacts:
+    """Of a VM of this computer (vm), or of a server (server and vmid).
+
+    folder: where an export goes; otherwise where the VMs of this computer are.
+    """
+    if vm is not None:
+        source = copies.from_computer(ctx.backend, vm, live=_running(ctx, vm))
+    elif server is not None and vmid is not None:
+        how = How(live=ctx.backend.capabilities.follow_disks)
+        source = from_server(ctx, request, server, vmid, None, how)
+    else:
+        raise ApiException(422, "http.error", "a VM is needed")
+    place = Path(folder) if folder else copies.work_folder(ctx.config)
+    try:
+        free = shutil.disk_usage(place).free
+    except OSError:
+        free = None
+    needed = source.used or sum(disk.size for disk in source.disks)
+    return CopyFacts(tpm=source.tpm, needed=needed, free=free)
+
+
+def _running(ctx: Context, uuid: str) -> bool:
+    return ctx.backend.vms.record(uuid).active and ctx.backend.capabilities.follow_disks
+
+
 class CutCopy(BaseModel):
     """A copy that was cut, and the request that takes it up with ?resume=<id>."""
 
@@ -157,11 +203,17 @@ class CutCopy(BaseModel):
     body: dict[str, Any]
     target: str
     since: float
+    # It starts again, and the VM it copied may have been shut down for its end.
+    again: bool = False
 
 
 @router.get("/unfinished")
 def cut_copies() -> list[CutCopy]:
-    return [CutCopy(id=cut.id, **asdict(cut.asked)) for cut in unfinished.can_go_on() if cut.asked]
+    return [
+        CutCopy(id=cut.id, **asdict(cut.asked), again=bool(cut.done.get("again")))
+        for cut in unfinished.can_go_on()
+        if cut.asked
+    ]
 
 
 @router.delete("/unfinished/{operation}", status_code=204)

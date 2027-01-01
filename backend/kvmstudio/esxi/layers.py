@@ -21,6 +21,7 @@ from ..pve.hardware import RemoteHardware
 from ..pve.vms import RemoteVm
 from ..services import follow, nbd
 from ..services.tasks import Task
+from ..services.unfinished import Leftovers, Sent
 from . import files, host, vms
 from .client import EsxiClient, file_path, kind_of, text
 
@@ -107,6 +108,7 @@ class _Layers:
         # Disk -> its files already read.
         self._read: dict[int, set[str]] = {}
         self._frozen = ""
+        self._left: Leftovers | None = None
         self.feed: follow.Feed | None = None
 
     def _config(self, snapshot: str) -> ET.Element:
@@ -117,10 +119,13 @@ class _Layers:
     def state(self) -> str:
         return vms.find(self._client, self._vm.vmid).state
 
-    def _freeze(self) -> str:
+    def _freeze(self, task: Task) -> str:
         """A snapshot of now: what it holds no longer changes."""
         if not self._frozen:
             name = f"{_TEMPORARY}-{secrets.token_hex(3)}"
+            self._left, client = task.leftovers, self._client
+            taken = Sent(client.host, client.port, "", f"snapshot:{self._vm.vmid}:{name}")
+            self._left.add_sent(taken)
             vms.take_snapshot(self._client, self._vm, name, follow.UNFINISHED, memory=False)
             self._frozen = name
         rows, _ = _snapshots(self._client, self._vm)
@@ -129,6 +134,8 @@ class _Layers:
     def release(self) -> None:
         if self._frozen:
             vms.on_snapshot(self._client, self._vm, self._frozen, "delete")
+            if self._left is not None:
+                self._left.removed(f"snapshot:{self._vm.vmid}:{self._frozen}")
             self._frozen = ""
 
     @contextlib.contextmanager
@@ -136,7 +143,7 @@ class _Layers:
         seen = self._read.setdefault(disk, set())
         running = self.state() == "running"
         if running and not snapshot:
-            snapshot = self._freeze()
+            snapshot = self._freeze(task)
         chain = _chain(self._config(snapshot), disk)
         # None of it is in use once the VM is off.
         with contextlib.ExitStack() as held:
@@ -155,8 +162,10 @@ class _Layers:
         datastore = file.removeprefix("[").partition("] ")[0]
         host.check_room(self._client, datastore, self._used)
         folder = f"[{datastore}] kvmstudio-{secrets.token_hex(6)}"
-        files.make_folder(self._client, folder)
+        sent = Sent(self._client.host, self._client.port, "", f"dir:{folder}")
+        task.leftovers.add_sent(sent)
         try:
+            files.make_folder(self._client, folder)
             task.enter("snapshot")
             copy = f"{folder}/disk.vmdk"
             files.copy_disk(self._client, file, copy, lambda: task.report(task.progress))
@@ -165,6 +174,7 @@ class _Layers:
         finally:
             with contextlib.suppress(ApiException):
                 files.delete(self._client, folder)
+                task.leftovers.removed(sent.volume)
 
     @contextlib.contextmanager
     def _layer(self, file: str, name: str, task: Task) -> Iterator[follow.Layer]:

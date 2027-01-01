@@ -7,7 +7,9 @@ files it sent there. The file is locked while the operation runs: one that is
 found unlocked at the next start belongs to an operation that was cut.
 
 A copy that can go on also keeps what was asked, and how far it is: nothing of
-it is removed until the person takes it up again or gives it up.
+it is removed until the person takes it up again or gives it up. One that brings
+the disks of a VM already made there starts again instead: what it made goes as
+for the others, and only what was asked stays.
 """
 
 from __future__ import annotations
@@ -30,11 +32,14 @@ if TYPE_CHECKING:
     from ..backend import Backend
 
 # Only names KVM Studio gives are ever deleted on a server: a disk on its way, the
-# folder of its pieces, or a VM half made, by the identifier it was given.
+# folder of its pieces, a VM half made, by the identifier it was given, a snapshot
+# taken for the time of a copy, or SSH that was turned on for it.
 _SENT = re.compile(
     r"^(?:[A-Za-z0-9_.-]+:import/kvmstudio-[0-9a-f]{12}-[a-z0-9]+\.(?:qcow2|raw)"
     r"|vm:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
-    r"|dir:\[[^\[\]/\\]+\] kvmstudio-[0-9a-f]{12})$"
+    r"|dir:\[[^\[\]/\\]+\] kvmstudio-[0-9a-f]{12}"
+    r"|snapshot:\d+:kvmstudio-move-[0-9a-f]{6}"
+    r"|service:TSM-SSH)$"
 )
 _LOCK_AT = 1 << 30
 
@@ -125,6 +130,18 @@ class Leftovers:
         with self._guard:
             self.done.update(done)
             self._write(flushed=False)
+
+    def from_the_start(self) -> None:
+        """This copy is undone when it is cut; taken up, it is made again."""
+        with self._guard:
+            self.done["again"] = True
+            self._write()
+
+    def half_made(self, half: bool) -> None:
+        """Whether the VM of the folder noted is still without all it should have."""
+        with self._guard:
+            self.done["half_made"] = half
+            self._write()
 
     def start_over(self) -> None:
         """What was copied is no longer worth anything."""
@@ -245,7 +262,7 @@ def _files() -> list[Path]:
 def _each(change: Callable[[Leftovers], None]) -> None:
     """Apply change to every operation that was cut, and forget those left with nothing.
 
-    One that can go on is left as it is.
+    One that can go on from where it was is left as it is.
     """
     for path in _files():
         with contextlib.suppress(OSError):
@@ -253,34 +270,42 @@ def _each(change: Callable[[Leftovers], None]) -> None:
                 if not lock_file(file):
                     continue
                 found = _read(file, path.stem)
-                if found is not None and found.asked is not None:
+                if found is not None and found.asked and not found.done.get("again"):
                     continue
                 if found is not None:
                     change(found)
                     file.seek(0)
                     file.truncate()
                     file.write(found.as_json())
-            if found is None or not (found.folders or found.sent):
+            if found is None or not (found.folders or found.sent or found.asked):
                 path.unlink(missing_ok=True)
 
 
 def clean_here(backend: Backend) -> list[Path]:
     """Remove the folders of the operations that were cut; those removed.
 
-    A folder that a VM uses is kept: the operation had made its VM already.
+    A folder that a VM uses is kept, once the operation had finished its VM.
     """
     removed: list[Path] = []
-    used: list[Path] | None = None
 
     def clean(cut: Leftovers) -> None:
-        nonlocal used
-        if used is None:
-            used = [Path(d.path) for vm in backend.vms.files() for d in vm.disks if d.path]
+        vms = backend.vms.files()
         for path in list(cut.folders):
             if path.is_dir() and not path.is_symlink():
-                if any(disk.is_relative_to(path) for disk in used):
-                    pass  # the VM was made: its folder is no leftover
-                else:
+                using = [
+                    vm
+                    for vm in vms
+                    if any(d.path and Path(d.path).is_relative_to(path) for d in vm.disks)
+                ]
+                # Started or renamed since, it is the person's.
+                if cut.done.get("half_made") and all(
+                    vm.name == path.name and not vm.active for vm in using
+                ):
+                    for vm in using:
+                        backend.vms.undefine(vm.uuid, delete_nvram=True)
+                    using = []
+                if not using:
+                    backend.vms.stop_copies(path)
                     shutil.rmtree(path)
                     removed.append(path)
             cut.folders.remove(path)

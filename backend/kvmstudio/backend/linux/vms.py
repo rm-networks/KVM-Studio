@@ -16,7 +16,7 @@ from ...paths import rebased, resolve
 from .. import errors as e
 from ..common import qemu_img
 from ..types import CloseAction, DirectBoot, DomainSummary, PowerAction, VmFiles, VmRecord
-from . import domain_xml, firmware, iso_access, tpm
+from . import domain_xml, firmware, iso_access, live_copy, tpm
 from .connection import LibvirtConnection, summarize
 from .disk_format import set_backing_store
 from .errors import facet, kind_of
@@ -229,6 +229,10 @@ class Vms:
             dom.undefineFlags(flags)
 
         self._conn.run(op)
+
+    def stop_copies(self, folder: Path) -> None:
+        """Ends the copies of disks a KVM Studio that is gone was making in this folder."""
+        self._conn.run(lambda c: live_copy.stop_into(c, folder))
 
     def snapshot_count(self, uuid: str) -> int:
         return self._conn.run(lambda c: int(c.lookupByUUIDString(uuid).snapshotNum(0)))

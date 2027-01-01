@@ -198,6 +198,11 @@
     "lost": "Connexion à libvirt perdue, nouvelle tentative…",
     "release": "Appuyez sur Ctrl+Alt pour libérer le clavier et la souris",
     "grabHint": "Cliquez dans la console ou appuyez sur Ctrl+G pour diriger la saisie vers la VM",
+    "capsLock": "Maj",
+    "numLock": "Num",
+    "lockOn": "activé",
+    "lockOff": "désactivé",
+    "locks": "Dans la machine virtuelle : Verr Maj {{caps}}, Verr Num {{num}}",
     "server": {
       "connected": "Connecté à {{name}}",
       "away": "{{name}} ne répond pas, nouvelle tentative…",
@@ -2713,9 +2718,15 @@
     "given": "Cet ordinateur récupère le périphérique quand la machine virtuelle s'arrête.",
     "confirmRemove": "Reprendre ce périphérique, avec ceux qui vont avec lui ?"
   },
+  "copyNotes": {
+    "tpm": "Le TPM reste sur l'original, la copie en reçoit un neuf. Si Windows est chiffré avec BitLocker, notez d'abord sa clé de récupération : la copie la demande au démarrage.",
+    "roomHere": "La place risque de manquer sur cet ordinateur : jusqu'à {{needed}} à écrire, {{free}} libres.",
+    "roomThere": "La place risque de manquer sur {{name}} : jusqu'à {{needed}} à écrire, {{free}} libres."
+  },
   "cutCopies": {
     "title": "Copies interrompues",
     "intro": "Elles reprennent là où elles se sont arrêtées, une fois le serveur ou la machine virtuelle joignable.",
+    "again": "Repart du début. Si la machine virtuelle était allumée, vérifiez qu'elle l'est toujours : elle a pu être éteinte pour la fin de la copie.",
     "resume": "Reprendre",
     "giveUp": "Abandonner…",
     "giveUpTitle": "Abandonner la copie de {{name}} ?",

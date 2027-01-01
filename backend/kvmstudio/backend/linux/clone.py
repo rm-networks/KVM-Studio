@@ -253,6 +253,7 @@ def run(conn: LibvirtConnection, plan: ClonePlan, task: Task) -> dict[str, Any]:
             done += max(disk.size, 1)
         task.report(0.95, plan.name)
         xml = clone_xml(plan)
+        task.leftovers.half_made(True)
         conn.run(lambda c: c.defineXML(xml))
         defined = True
         warnings = _copy_state(conn, plan, created)

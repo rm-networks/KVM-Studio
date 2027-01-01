@@ -74,6 +74,7 @@ def prepare(
             _verify(task)
             files = _convert(task)
             task.enter("creating")
+            task.leftovers.half_made(True)
             uuid = backend.creation.create(
                 config,
                 NewVm(

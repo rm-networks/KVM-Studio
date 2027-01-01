@@ -313,6 +313,10 @@ def to_computer(
         assert source.feed is not None  # noqa: S101 - what makes it followed
         warnings = [NO_TPM] if source.tpm else []
         task.source, task.destination = source.host, str(parent)
+        left = task.leftovers
+        left.from_the_start()
+        left.half_made(True)
+        left.add_folder(vm_dir)
         vm_dir.mkdir()
         files, uuid = [file_of(i) for i in range(len(source.disks))], None
         try:
@@ -322,7 +326,7 @@ def to_computer(
             backend.hardware.set_notes(uuid, follow.UNFINISHED)
             if source.uefi and not _firmware_here(uuid):
                 warnings.append(NO_FIRMWARE)
-            place = _Here(backend, uuid, files, source.notes)
+            place = _Here(backend, uuid, files, source.notes, left)
             warnings += follow.follow(task, name, source.feed, len(files), place, vm_dir)
         except BaseException:
             if uuid is not None:
@@ -358,6 +362,7 @@ def to_computer(
                 done += disk.size
             task.enter("creating")
             task.leftovers.last_step()
+            task.leftovers.half_made(True)
             uuid = backend.creation.create(
                 config,
                 new_vm(files),
@@ -403,6 +408,7 @@ class _Here:
     uuid: str
     files: list[Path]
     notes: str
+    left: Leftovers
     taken: set[str] = field(default_factory=set)
 
     @contextlib.contextmanager
@@ -418,6 +424,8 @@ class _Here:
 
     def finish(self) -> None:
         self.backend.hardware.set_notes(self.uuid, self.notes)
+        self.left.last_step()
+        self.left.half_made(False)
 
     def start(self) -> None:
         self.backend.vms.power(self.uuid, "start")

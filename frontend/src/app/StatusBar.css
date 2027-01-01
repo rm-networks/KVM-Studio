@@ -42,6 +42,15 @@
   color: var(--accent-fg);
 }
 
+.lock-keys {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+.lock-keys > [data-on="false"] {
+  opacity: 0.4;
+}
+
 .statusbar-task {
   display: flex;
   align-items: center;

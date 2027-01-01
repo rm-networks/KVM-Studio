@@ -16,6 +16,7 @@ import { useTasks } from "../../components/taskContext";
 import { NetworkOptions } from "../../components/NetworkOptions";
 import { isValidName } from "../library/names";
 import { shownName } from "../pve/address";
+import { CopyNotes } from "../pve/CopyNotes";
 import { useWarnings } from "../pve/useWarnings";
 
 interface Props {
@@ -187,6 +188,7 @@ export function PeerCopyDialog({
         </select>
       </div>
       {used && <p className="field-error">{t("errors.vm.exists")}</p>}
+      <CopyNotes sources={[{ local: vm }]} />
       <p className="muted">{t("pve.downloadHint")}</p>
     </Dialog>
   );

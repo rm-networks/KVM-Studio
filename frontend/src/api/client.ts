@@ -116,6 +116,7 @@ export type ActivityEntry = components["schemas"]["ActivityEntry"];
 export type ImportPlan = components["schemas"]["ImportPlan"];
 export type ImportRequest = components["schemas"]["ImportRequest"];
 export type CutCopy = components["schemas"]["CutCopy"];
+export type CopyFacts = components["schemas"]["CopyFacts"];
 export type TaskInfo = components["schemas"]["TaskInfo"];
 export type PciGroup = components["schemas"]["PciGroup"];
 export type Passthrough = components["schemas"]["Passthrough"];
@@ -320,6 +321,14 @@ export const api = {
   /** Every operation of this computer under way. */
   tasks: () => request<TaskInfo[]>("GET", "/api/tasks"),
   activity: () => request<ActivityEntry[]>("GET", "/api/activity"),
+  /** Before a copy or an export. Another computer only says what its settings tell. */
+  copyFacts: async (uuid: string, folder?: string): Promise<CopyFacts> => {
+    if (prefixOf(uuid)) return { tpm: (await api.options(uuid)).tpm, needed: 0, free: null };
+    const into = folder ? `&folder=${encodeURIComponent(folder)}` : "";
+    return request("GET", `/api/copies/facts?vm=${uuid}${into}`);
+  },
+  pveCopyFacts: (server: string, vmid: number) =>
+    request<CopyFacts>("GET", `/api/copies/facts?server=${server}&vmid=${vmid}`),
   cutCopies: () => request<CutCopy[]>("GET", "/api/copies/unfinished"),
   resumeCopy: (copy: CutCopy) =>
     request<TaskInfo>("POST", `${copy.path}?resume=${copy.id}`, copy.body),

@@ -157,6 +157,9 @@ class VmsFacet(Protocol):
     def undefine(self, uuid: str, *, delete_nvram: bool) -> None:
         """Forget the VM, with its saved state and its snapshots; its disks stay."""
 
+    def stop_copies(self, folder: Path) -> None:
+        """Ends the copies of disks a KVM Studio that is gone was making in this folder."""
+
     def snapshot_count(self, uuid: str) -> int:
         """How many snapshots the VM has."""
 

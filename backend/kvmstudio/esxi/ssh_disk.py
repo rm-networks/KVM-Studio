@@ -17,6 +17,7 @@ from collections.abc import Iterator
 from ..errors import ApiException
 from ..pve import ssh
 from ..services import nbd
+from ..services.unfinished import Leftovers, Sent
 from .client import HOST, EsxiClient, Ref, el, text
 
 _SERVICE = "TSM-SSH"
@@ -58,27 +59,45 @@ def _service(client: EsxiClient) -> tuple[Ref, bool]:
 
 
 @contextlib.contextmanager
-def turned_on(client: EsxiClient) -> Iterator[None]:
-    """SSH answers; off again afterwards if it was."""
+def turned_on(client: EsxiClient, left: Leftovers | None = None) -> Iterator[None]:
+    """SSH answers; off again afterwards if it was.
+
+    left: notes that it is to be turned off, in case the server is lost meanwhile.
+    """
+    ours_to_stop = Sent(client.host, client.port, "", f"service:{_SERVICE}")
     with _lock:
         system, running = _service(client)
         ours = _users.get(client.host, 0)
         if ours or not running:
             _users[client.host] = ours + 1
+        if left is not None and (ours or not running):
+            left.add_sent(ours_to_stop)
         if not running:
             client.call("StartService", system, el("id", _SERVICE))
     try:
         yield
     finally:
         with _lock:
-            left = _users.get(client.host, 0) - 1
-            if left == 0:
+            count = _users.get(client.host, 0) - 1
+            stopped = count != 0
+            if count == 0:
                 with contextlib.suppress(ApiException):
                     client.call("StopService", system, el("id", _SERVICE))
-            if left <= 0:
+                    stopped = True
+            if count <= 0:
                 _users.pop(client.host, None)
             else:
-                _users[client.host] = left
+                _users[client.host] = count
+        if left is not None and stopped:
+            left.removed(ours_to_stop.volume)
+
+
+def turn_off(client: EsxiClient) -> None:
+    """What a copy that was cut had turned on, unless another uses it now."""
+    with _lock:
+        system, running = _service(client)
+        if running and not _users.get(client.host):
+            client.call("StopService", system, el("id", _SERVICE))
 
 
 def host_key(client: EsxiClient) -> str:

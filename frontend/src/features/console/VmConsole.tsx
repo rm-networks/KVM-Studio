@@ -31,6 +31,7 @@ import {
 } from "./consoleRegistry";
 import { followMouse } from "./consoleMouse";
 import { pressCombo } from "./keys";
+import { followLocks, type Locks } from "./lockKeys";
 import { socketUrl } from "./socketUrl";
 import { isShared, subscribeViewers, useViewers } from "./viewers";
 import { quickEcho } from "./quickEcho";
@@ -275,6 +276,11 @@ function openScreen(
   const bridge = new ClipboardBridge(rfb, hostClipboard);
   const stopRepair = repairAfterMovement(rfb, () => isShared(uuid));
   const echo = quickEcho(rfb, screen);
+  let locks: Locks | undefined;
+  followLocks(rfb, (told) => {
+    locks = told;
+    updateConsole(uuid, { locks });
+  });
 
   const timer = setTimeout(() => {
     setStatus((s) => (s === "connecting" ? "timeout" : s));
@@ -315,6 +321,7 @@ function openScreen(
       },
       grab: () => rfb.focus(),
       grabbed: false,
+      locks,
     });
   };
   const onDisconnect = () => {

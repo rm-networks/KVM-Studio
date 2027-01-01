@@ -18,7 +18,7 @@ from kvmstudio.backend.types import DiskRef, ServedDisk
 from kvmstudio.config import Config
 from kvmstudio.errors import ApiException
 from kvmstudio.pve import client as pve_client
-from kvmstudio.pve import ssh, upload
+from kvmstudio.pve import ssh, transfer, upload
 from kvmstudio.pve import vms as remote
 from kvmstudio.pve.servers import Servers
 from kvmstudio.services import follow, patience
@@ -531,6 +531,28 @@ def test_what_a_cut_copy_left_goes_at_the_next_connection(studio: Studio, pve: F
             break
         time.sleep(0.05)
     assert pve.uploads == {}
+
+
+def test_a_vm_half_made_there_goes_at_the_next_connection(studio: Studio, pve: FakePve) -> None:
+    ours, other = "01234567-89ab-cdef-0123-456789abcdef", "11234567-89ab-cdef-0123-456789abcdef"
+    cut = {"description": follow.UNFINISHED}
+    pve.add(100, name="half", smbios1=f"uuid={ours}", **cut)
+    # Another one, and one the person has since made their own.
+    pve.add(101, name="another", smbios1=f"uuid={other}", **cut)
+    studio.connect()
+    client = studio.http.app.state.pve_servers  # type: ignore[attr-defined]
+    client = client.client(client.all()[0].id)
+    left = Leftovers("cut")
+    left.add_sent(Sent(client.host, client.port, "pve", f"vm:{ours}"))
+    left.leave()
+    assert transfer.clean(client) == [f"vm:{ours}"]
+    assert set(pve.vms) == {101}
+    left = Leftovers("cut")
+    left.add_sent(Sent(client.host, client.port, "pve", f"vm:{other}"))
+    left.leave()
+    pve.vms[101]["description"] = "Mine"
+    transfer.clean(client)
+    assert set(pve.vms) == {101}
 
 
 def test_a_container_is_driven_like_a_vm_and_nothing_more(studio: Studio, pve: FakePve) -> None:

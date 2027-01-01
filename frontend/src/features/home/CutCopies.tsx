@@ -56,6 +56,7 @@ export function CutCopies() {
                   timeStyle: "short",
                 })}
               </span>
+              {copy.again && <span className="muted">{t("cutCopies.again")}</span>}
             </div>
             <button type="button" className="button" disabled={busy} onClick={() => resume(copy)}>
               {t("cutCopies.resume")}

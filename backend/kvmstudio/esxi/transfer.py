@@ -50,7 +50,7 @@ from ..services.copies import (
 )
 from ..services.patience import Patience
 from ..services.tasks import Task
-from ..services.unfinished import Sent
+from ..services.unfinished import Leftovers, Sent
 from . import devices, files, host, layers, ssh_disk, vms
 from .client import FOLDER, HOST, EsxiClient, Ref, el, file_path, number, text
 from .stream import unpack
@@ -393,7 +393,9 @@ def to_server(
             source.unlock()
             raise ApiException(409, "esxi.live_through_vcenter", name)
         source.unlock()
-        return _moved(source, client, wanted, storage, name, work_folder(config), left_there)
+        half_made = Sent(client.host, client.port, "", f"vm:{identifier}")
+        space = work_folder(config)
+        return _moved(source, client, wanted, half_made, storage, name, space, left_there)
     space = working_space(config, source)
     source.unlock()
 
@@ -486,6 +488,7 @@ def _moved(
     source: Source,
     client: EsxiClient,
     wanted: ET.Element,
+    half_made: Sent,
     storage: str,
     name: str,
     space: Path,
@@ -503,12 +506,17 @@ def _moved(
         ]
         task.source, task.destination = source.host, client.host
         task.enter("creating")
-        vm = None
+        left = task.leftovers
+        for sent in list(left.sent):
+            _remove(client, sent, task)
+        left.from_the_start()
         try:
             with (
-                ssh_disk.turned_on(client),
+                ssh_disk.turned_on(client, left),
                 tempfile.TemporaryDirectory(prefix=".transfer-", dir=space) as work,
             ):
+                left.add_folder(Path(work))
+                left.add_sent(half_made)
                 made = client.run("CreateVM_Task", FOLDER, wanted, *client.beside())
                 vm = vms.find(client, int(made.text or 0) if made is not None else 0)
                 plan = devices.Plan([])
@@ -520,14 +528,12 @@ def _moved(
                 key = ssh_disk.host_key(client)
                 with ssh.login(client.host, key, client.secret, client.username) as (_, start):
                     places = [d.data or "" for d in devices.exported_disks(config)]
-                    there = _There(client, vm, start, places, source.notes)
+                    there = _There(client, vm, start, places, source.notes, left, half_made)
                     warnings += follow.follow(
                         task, name, feed, len(source.disks), there, Path(work)
                     )
         except BaseException:
-            if vm is not None:
-                with contextlib.suppress(ApiException):
-                    vms.delete(client, vms.find(client, vm.vmid))
+            _remove(client, half_made, task)
             raise
         return {"vmid": vm.vmid, "name": name, "warnings": warnings}
 
@@ -543,6 +549,8 @@ class _There:
     ssh: ssh.Start
     places: list[str]
     notes: str
+    left: Leftovers
+    half_made: Sent
 
     @contextlib.contextmanager
     def write(self, disk: int) -> Iterator[follow.Writer]:
@@ -555,6 +563,8 @@ class _There:
     def finish(self) -> None:
         note = el("annotation", self.notes)
         self.client.run("ReconfigVM_Task", vms.vm_ref(self.vm), el("spec", note))
+        self.left.last_step()
+        self.left.removed(self.half_made.volume)
 
     def start(self) -> None:
         vms.power(self.client, self.vm, "start")
@@ -572,6 +582,15 @@ def _delete(client: EsxiClient, volume: str) -> None:
     kind, _, what = volume.partition(":")
     if kind == "dir":
         files.delete(client, what)
+        return
+    if kind == "service":
+        ssh_disk.turn_off(client)
+        return
+    if kind == "snapshot":
+        vmid, _, name = what.partition(":")
+        vm = next((vm for vm in vms.list_vms(client) if vm.vmid == int(vmid)), None)
+        if vm is not None and any(s.name == name for s in vms.snapshots(client, vm)):
+            vms.on_snapshot(client, vm, name, "delete")
         return
     for place in client.places():
         found = place.read(HOST, "config.instanceUuid", through="vm", of="VirtualMachine")

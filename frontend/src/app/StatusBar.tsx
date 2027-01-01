@@ -7,6 +7,7 @@ import { useTasks } from "../components/taskContext";
 import { progressText } from "../features/activity/progress";
 import type { ConsoleHandle } from "../features/console/consoleRegistry";
 import type { Connection } from "./connection";
+import { LockKeys } from "../features/console/LockKeys";
 import "./StatusBar.css";
 
 interface Props {
@@ -37,6 +38,7 @@ export function StatusBar({
     <footer className="statusbar">
       {connection ? <ServerPart {...connection} /> : <LocalPart info={info} lost={libvirtLost} />}
       <span className="statusbar-spacer" />
+      <LockKeys vmConsole={vmConsole} />
       {vmConsole && (
         <span className={vmConsole.grabbed ? "statusbar-grab active" : "statusbar-grab"}>
           {vmConsole.grabbed ? t("status.release") : t("status.grabHint")}

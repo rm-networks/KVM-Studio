@@ -1,12 +1,15 @@
 import { useSyncExternalStore } from "react";
 
 import type { Key } from "./keys";
+import type { Locks } from "./lockKeys";
 
 /** What the menus and the toolbar can do with a connected console. */
 export interface ConsoleHandle {
   sendKeys: (keys: Key[]) => void;
   grab: () => void;
   grabbed: boolean;
+  /** Undefined as long as the server has not told them. */
+  locks?: Locks;
 }
 
 const consoles = new Map<string, ConsoleHandle>();

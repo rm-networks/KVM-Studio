@@ -42,6 +42,8 @@ const { FakeRfb, instances } = vi.hoisted(() => {
     _display = { flip: () => undefined };
     _cursor = { change: () => undefined, _target: null };
     _canvas = document.createElement("canvas");
+    _remoteCapsLock: boolean | null = null;
+    _remoteNumLock: boolean | null = null;
     _keyboard = { _allKeysUp: () => (this.keysUp += 1) };
 
     constructor(_target: HTMLElement, url: string, options: { wsProtocols?: string[] }) {
@@ -64,6 +66,13 @@ const { FakeRfb, instances } = vi.hoisted(() => {
       this.cad += 1;
     }
     focus() {}
+    _handleRect() {
+      return true;
+    }
+    _handleLedEvent() {
+      return true;
+    }
+    _sendEncodings() {}
   }
   return { FakeRfb, instances };
 });

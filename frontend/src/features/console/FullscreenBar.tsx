@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ChevronDown, Keyboard, Restore, Power } from "../../icons";
 import { powerActions, type PowerTarget } from "../vm/power";
 import type { ConsoleHandle } from "./consoleRegistry";
+import { LockKeys } from "./LockKeys";
 import { SendKeyItems } from "./SendKeyItems";
 import "./FullscreenBar.css";
 
@@ -66,6 +67,7 @@ export function FullscreenBar({ vm, vmConsole, onExit }: Props) {
       }}
     >
       <span className="fullscreen-bar-name">{vm.name}</span>
+      <LockKeys vmConsole={vmConsole} />
       <DropdownMenu.Root open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenu.Trigger className="fullscreen-bar-button" title={t("toolbar.powerMenu")}>
           <Power aria-hidden />

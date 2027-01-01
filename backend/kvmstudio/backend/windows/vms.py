@@ -125,6 +125,9 @@ class Vms:
                     disk.format = qemu_img.format_from_name(disk.path)
                     disk.backing = []
 
+    def stop_copies(self, folder: Path) -> None:
+        """They end when this KVM Studio finds the VM again: see runtime."""
+
     def undefine(self, uuid: str, *, delete_nvram: bool) -> None:
         machine = self._store.get(uuid)
         if self._runtime.active(uuid):

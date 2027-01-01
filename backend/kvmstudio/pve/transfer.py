@@ -6,6 +6,7 @@ import contextlib
 import secrets
 import shutil
 import tempfile
+import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -356,6 +357,7 @@ def import_storage(client: PveClient, node: str) -> remote.Storage:
 
 
 def _room(client: PveClient, node: str, storage: str, needed: int) -> None:
+    """Before anything is copied; an account may not be told the room there is."""
     free = next((s.free for s in remote.storages(client, node) if s.name == storage), None)
     if free is not None and needed > free:
         raise ApiException(
@@ -453,14 +455,21 @@ def _moved(
             ",format=qcow2" if fmt == "qcow2" else ""
         )
     form["description"] = follow.UNFINISHED
+    identifier = str(uuid.uuid4())
+    form["smbios1"] = f"uuid={identifier}"
+    half_made = Sent(client.host, client.port, node, f"vm:{identifier}")
 
     def job(task: Task) -> dict[str, Any]:
         told = [NO_TPM] if source.tpm else []
         task.source, task.destination = source.host, client.host
         task.enter("creating")
-        vm = None
+        left = task.leftovers
+        _forget_sent(client, left)
+        left.from_the_start()
         try:
             with tempfile.TemporaryDirectory(prefix=".transfer-", dir=space) as work:
+                left.add_folder(Path(work))
+                left.add_sent(half_made)
                 variables = Path(work) / f"kvmstudio-{secrets.token_hex(6)}-efi.raw"
                 given = source.uefi and source.firmware and source.firmware(variables)
                 vm = remote.find(client, _create_there(client, node, form))
@@ -480,13 +489,12 @@ def _moved(
                     told.append(NO_FIRMWARE)
                 volumes = {d.key: d.volume for d in config.disks}
                 there = _There(
-                    client, vm, (address, key), [volumes[p] for p in places], fmt, source
-                )
+                    client, vm, (address, key), [volumes[p] for p in places], fmt, source,
+                    left, half_made,
+                )  # fmt: skip
                 told += follow.follow(task, name, feed, len(places), there, Path(work))
         except BaseException:
-            if vm is not None:
-                with contextlib.suppress(ApiException):
-                    client.wait(remote.delete(client, remote.find(client, vm.vmid)))
+            _forget_sent(client, left)
             raise
         return {"vmid": vm.vmid, "name": name, "warnings": told}
 
@@ -503,6 +511,8 @@ class _There:
     volumes: list[str]
     format: str
     source: Source
+    left: Leftovers
+    half_made: Sent
     taken: set[str] = field(default_factory=set)
 
     @contextlib.contextmanager
@@ -523,6 +533,8 @@ class _There:
         path = f"{remote.path_of(self.vm)}/config"
         notes = self.source.notes
         self.client.put(path, {"description": notes} if notes else {"delete": "description"})
+        self.left.last_step()
+        self.left.removed(self.half_made.volume)
 
     def start(self) -> None:
         self.client.wait(remote.power(self.client, self.vm, "start"))
@@ -556,6 +568,8 @@ def to_server(
         )  # fmt: skip
     space = working_space(config, source)
     staging = import_storage(client, node).name
+    _room(client, node, staging, source.used)
+    _room(client, node, storage, source.used * (2 if storage == staging else 1))
     source.unlock()
     deliver = sender(servers, server, backend, client, node, accepted_key)
 
@@ -638,11 +652,29 @@ def to_server(
 
 
 def _forget_sent(client: PveClient, left: Leftovers) -> None:
-    """Remove from the server what waited there for the VM."""
+    """Remove from the server what waited there for the VM, or the VM half made.
+
+    Now, or at the next connection if the server no longer answers.
+    """
     for sent in list(left.sent):
         with contextlib.suppress(ApiException):
-            client.wait(client.delete(_content(sent.node, sent.volume)))
+            _delete(client, sent.node, sent.volume)
             left.removed(sent.volume)
+
+
+def _delete(client: PveClient, node: str, volume: str) -> None:
+    kind, _, identifier = volume.partition(":")
+    if kind != "vm":
+        client.wait(client.delete(_content(node, volume)))
+        return
+    for vm in remote.list_vms(client):
+        if vm.container or vm.node != node or vm.state != "shutoff":
+            continue
+        config = client.get(f"{remote.path_of(vm)}/config")
+        given = remote.properties(str(config.get("smbios1", "")))[1].get("uuid")
+        noted = str(config.get("description", "")).strip()
+        if given == identifier and noted == follow.UNFINISHED:
+            client.wait(remote.delete(client, vm))
 
 
 def _content(node: str, volume: str) -> str:
@@ -667,7 +699,7 @@ def clean(client: PveClient) -> list[str]:
 
     def delete(node: str, volume: str) -> None:
         try:
-            client.wait(client.delete(_content(node, volume)))
+            _delete(client, node, volume)
         except ApiException as exc:
             if exc.code == "pve.unreachable":
                 raise OSError(exc.detail) from exc  # kept for the next connection

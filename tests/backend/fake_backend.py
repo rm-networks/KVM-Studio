@@ -274,6 +274,9 @@ class FakeVms:
             adopted.append(replace(disk, path=copy, format=fmt, backing_paths=()))
         vm.disks = adopted
 
+    def stop_copies(self, folder: Path) -> None:
+        pass
+
     def undefine(self, uuid: str, *, delete_nvram: bool) -> None:
         with self._state.lock:
             self._state.vm(uuid)

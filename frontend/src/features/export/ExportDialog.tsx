@@ -9,6 +9,7 @@ import { folderPicker } from "../../platform/folders";
 import { inFolder, isAbsolutePath } from "../../platform/paths";
 import { PathPicker } from "../files/PathPicker";
 import { isValidName } from "../library/names";
+import { CopyNotes } from "../pve/CopyNotes";
 
 const FORMATS: ExportFormat[] = ["ova", "ovf", "qcow2", "vmdk", "vdi", "vhdx", "raw"];
 
@@ -109,6 +110,7 @@ export function ExportDialog({ vm, start, onClose }: Props) {
           </button>
         </div>
       </div>
+      <CopyNotes sources={[{ local: vm }]} folder={isAbsolutePath(folder) ? folder : undefined} />
       <p className="muted">
         {t(format === "ova" || format === "ovf" ? "export.hint" : "export.diskHint")}
       </p>
