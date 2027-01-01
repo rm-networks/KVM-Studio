@@ -399,6 +399,9 @@ Owner only, like everything that concerns other computers.
 - **F-147** Backups of Proxmox VE (1.3.3, owner only): made, listed, restored, deleted, and the jobs of the datacenter. A disk moved to another storage.
 - **F-148** vCenter (1.3.3, owner only): each host as an ESXi server, VMs moved between hosts. Tried on a real one since 1.3.7, moves between hosts with a simulator.
 - **F-149** Proxmox Datacenter Manager (1.3.3, owner only): its Proxmox VE servers in the library, with what it hands on.
+- **F-150** Said before a copy, an export or a backup (1.3.8): the TPM that stays behind and the BitLocker recovery key to keep, the room that may be missing here or on the server.
+- **F-151** Caps Lock and Num Lock of the VM in the status bar and in full screen once one is in it (1.3.8), as the guest tells them; nothing otherwise.
+- **F-152** Verify Backup (1.3.8, owner only): the whole file read again and compared with its digests, nothing restored.
 - The creation of containers and the other settings stay in the web interface of the server, one click away.
 
 ## 7. Prioritization

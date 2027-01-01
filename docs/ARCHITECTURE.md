@@ -580,13 +580,18 @@ source goes to any destination.
   file (`services/unfinished.py`). One found unlocked at the next start belongs to
   an operation that was cut. A copy between machines, or of a file to a VM, keeps what
   it needs to go on: it is offered again on Home, and goes on from the last piece both
-  sides have. Anything else is cleaned up; on a server, at the next connection.
+  sides have. Anything else is cleaned up; on a server, at the next connection. That goes for a VM
+  half made too, known by the identifier it was given and by its notes, for a temporary snapshot,
+  and for SSH turned on for the copy.
 - ESXi refuses a disk in several pieces, so a disk sent there is one file. When its
   sending is cut, that disk starts again; the disks already sent are kept.
 - A VM that runs, or that takes its snapshots along, goes through `services/follow.py`. The source
   gives states, the oldest first: each snapshot, then the present. Only what changed since the state
   before is read, over NBD or SSH, and is laid at the destination in the same order. For a running VM,
   the last state is read once it is off. The source is never changed, but for a temporary snapshot.
+  What was written since the last flush is kept in memory (64 MiB) and written again after a cut: a
+  server whose power fails loses what it had not put on its disk. A disk served over SSH stops being
+  so when nothing is heard for 30 seconds, since a cut network is not told to the server.
 - Between two KVM Studio, one side only answers requests (`services/handover.py`,
   `/api/handover`), so that a computer behind a firewall can still copy both ways.
   Disks travel as qcow2 in pieces with their place, which is how a cut copy goes

@@ -150,7 +150,8 @@ server does not answer, its last known VMs stay in the library, greyed out.
   account.
 - VMs that are off are copied over HTTPS with the checksum of each disk. A copy
   cut by the network goes on from where it was, except the disk on its way to ESXi, which
-  starts again.
+  starts again. The host then makes its own disk of the one it received, which takes as long as its
+  storage is slow: the copy stays on "Creating the virtual machine" meanwhile.
 - The network the host itself is managed through is never offered for a change.
 - **Shell**, and a VM moved with its snapshots or while it runs, go through SSH. When it is off on the
   host, KVM Studio turns it on for that time, then off again. The key of the host is compared with

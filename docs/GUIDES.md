@@ -141,8 +141,13 @@ Anywhere else, shut it down first.
 - A copy between two servers goes through this computer, which needs the room for
   the largest disk.
 
-- Cut by the network, a copy goes on by itself. Cut by the end of KVM Studio, it is
-  offered again on Home. A disk on its way to ESXi starts again from its beginning.
+- KVM Studio says beforehand when the TPM stays behind, and when the room may be missing here or
+  on the server.
+- Cut by the network, a copy goes on by itself when it comes back within two minutes, ten when a
+  VM is copied while it runs or with its snapshots, so that a server can restart meanwhile. Cut
+  by the end of KVM Studio, it is offered again on Home. It goes on from where it was, except a
+  disk on its way to ESXi, a VM copied while it runs and one copied with its snapshots: these start
+  again, and what they had made is removed first.
 
 ## Files in and out of a VM
 
