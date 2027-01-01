@@ -219,6 +219,11 @@ A faster console, closing that waits for the suspension and says what cannot be 
 and graphics card of existing VMs, details of VMs for plugins, snapshot buttons on servers, more
 on the VMs of a Datacenter Manager, and vCenter tried with a real one.
 
+## 1.3.8: done
+
+Copies and backups that leave nothing behind when they are cut, warnings before a copy, Verify Backup,
+and the lock keys of a VM in the status bar.
+
 ## Next
 
 vCenter with several hosts.

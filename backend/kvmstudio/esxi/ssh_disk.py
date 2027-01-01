@@ -27,13 +27,15 @@ _lock = threading.Lock()
 _users: dict[str, int] = {}
 
 # Run there: says the size of the file, then writes what it is sent. An empty part
-# asks for all to be on the disk.
+# asks for all to be on the disk. Nothing for two minutes: the network may be cut, and the
+# file would stay held. Who still writes connects again.
 _PROGRAM = """
-import os, struct, sys
+import os, signal, struct, sys
 i, o = sys.stdin.buffer, sys.stdout.buffer
 f = os.open(sys.argv[1], os.O_RDWR)
 o.write(struct.pack(">Q", os.lseek(f, 0, 2))); o.flush()
 while True:
+    signal.alarm(120)
     head = i.read(12)
     if len(head) < 12: break
     at, n = struct.unpack(">QI", head)

@@ -1,6 +1,6 @@
 # Limitations
 
-What KVM Studio 1.3.7 does not do, or only in part. The differences of the Windows
+What KVM Studio 1.3.8 does not do, or only in part. The differences of the Windows
 version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 
 ## Virtual machines

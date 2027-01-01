@@ -29,6 +29,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -40,6 +41,10 @@ from ..services import nbd
 
 SSH_TIMEOUT = 15
 RETRY_S = 1.0
+# A cut network is not told to the server, which would hold the disk for hours: it stops
+# serving it when it hears nothing for a while.
+_BEAT_S = 5.0
+_SILENCE_S = 30
 BLOCK = 1024 * 1024
 # What ssh ends with when the connection fails, and not the script.
 _SSH_FAILED = 255
@@ -157,7 +162,7 @@ def _remote_script(
     keyed: bool = False,
     snapshot: str = "",
     write: bool = False,
-    then: str = "echo ready; cat > /dev/null",
+    then: str = f"echo ready; bash -c 'while read -r -t {_SILENCE_S}; do :; done'",
 ) -> str:
     """Exports the volume until our end of the connection closes.
 
@@ -328,7 +333,13 @@ def remote_volume(
 
         def keep() -> None:
             nonlocal proc
+            beat = time.monotonic()
             while not over.wait(RETRY_S):
+                if proc.stdin is not None and time.monotonic() - beat > _BEAT_S:
+                    beat = time.monotonic()
+                    with contextlib.suppress(OSError):  # ssh has ended: seen below
+                        proc.stdin.write(b"\n")
+                        proc.stdin.flush()
                 if proc.poll() is not None:
                     end(proc)
                     with contextlib.suppress(ApiException):
@@ -427,6 +438,9 @@ def _write_script(volume: str) -> str:
     """Says how much of the file is there, then writes what comes at that place."""
     return (
         f'{_file_of(volume)}; [ -e "$p" ] || : > "$p" || exit 1; '
+        # The one a cut network left waiting: it would hold the room of the file once removed.
+        'for o in /proc/[0-9]*/fd/1; do [ "$o" -ef "$p" ] && o=${o#/proc/} && kill "${o%%/*}"; '
+        "done; "
         # From a whole block: writes past the memory take nothing else.
         's=$(($(stat -c %s "$p") / 1048576 * 1048576)); echo "$s"; '
         # Past the memory of the server where the storage can: a large file would fill it

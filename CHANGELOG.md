@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.3.8 (2027-01-01)
+
+Copies and backups that can be cut at any moment without leaving anything behind, and that say
+beforehand what will be missing.
+
+New:
+
+- Verify Backup reads a whole backup again and compares it with what was written, without restoring
+  it. It says what to do when it is damaged.
+- Before a copy, an export or a backup, KVM Studio says when the TPM stays behind, when to keep the
+  BitLocker recovery key, and how much room is needed and free.
+- Entering a VM shows its Caps Lock and Num Lock in the status bar, here, on Proxmox VE and on ESXi.
+  Nothing is shown when the VM does not tell them.
+
+Better:
+
+- A copy to Proxmox VE whose storage has no room to hold the disks on their way writes them straight
+  in those of the VM, instead of failing halfway.
+- When a copy fails because the other end is lost, the message says that it can be taken up again
+  from Home.
+
+Fixed:
+
+- KVM Studio killed during the copy of a running VM, or of a VM with snapshots, left a half-made VM
+  and its disks, a temporary snapshot or SSH turned on on ESXi, and Resume failed. All is undone at
+  the next start, or at the next connection to the server, and the copy can be started again.
+- KVM Studio killed during the backup of a running VM: the backup went on inside QEMU, filled the
+  disk with a hidden file, and the next one was refused. It is stopped at the next start.
+- A copy to Proxmox VE or ESXi checked the room of the server halfway only. It does before anything
+  is copied.
+- The copy of a running VM from a busy Proxmox VE server failed when a part of the disk took more
+  than a minute to be read. It goes on.
+
 ## 1.3.7 (2026-12-31)
 
 A console that answers sooner, closing that never cuts a VM in silence, and more on the VMs that

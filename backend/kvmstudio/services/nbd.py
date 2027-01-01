@@ -180,8 +180,12 @@ def at_socket(path: str, patience: float = 60) -> Callable[[], socket.socket]:
 
 
 def main(path: str) -> None:
-    # Beside the disk, only a storage kept busy makes it wait.
+    """Run by a server, beside the disk: only a storage kept busy makes it wait."""
+    import signal  # not whole on Windows, where this does not run
+
     for number, found in digests(Disk(at_socket(path, 600))):
+        # Ends once nobody reads any more: a cut network is not told.
+        signal.alarm(900)
         sys.stdout.write(f"{number} {found}\n")
     sys.stdout.write("end\n")
 

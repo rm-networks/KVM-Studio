@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import subprocess
+import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -474,6 +475,54 @@ def test_the_export_of_a_volume_ends_with_the_connection(tmp_path: Path) -> None
             break
         time.sleep(0.02)
     assert not running()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="what a server runs")
+def test_a_server_lets_go_when_the_network_is_cut(tmp_path: Path) -> None:
+    tools, held = tmp_path / "bin", tmp_path / "disk"
+    tools.mkdir()
+    (tools / "perl").write_text(f"#!/bin/sh\nprintf %s {held}\n")
+    (tools / "qemu-nbd").write_text("#!/bin/sh\n")
+    for tool in tools.iterdir():
+        tool.chmod(0o755)
+    env = {"PATH": f"{tools}:/usr/bin:/bin"}
+
+    def run(script: str) -> subprocess.Popen[bytes]:
+        pipe = subprocess.PIPE
+        return subprocess.Popen(  # noqa: S602 - as sshd runs it
+            script, shell=True, env=env, stdin=pipe, stdout=pipe, executable="/bin/bash"
+        )
+
+    # A disk served stops being so once nothing is heard, though its input stays open.
+    folder = tmp_path / "remote"
+    script = ssh._remote_script(str(folder), "local:1/a.raw", "raw")
+    with run(script.replace(f"-t {ssh._SILENCE_S}", "-t 1")) as served:
+        assert served.stdin is not None
+        for _ in range(3):
+            time.sleep(0.6)
+            served.stdin.write(b"\n")
+            served.stdin.flush()
+        assert served.poll() is None
+        assert folder.exists()
+        served.wait(timeout=10)
+    assert not folder.exists()
+
+    # A file left half sent: the next one ends the writer that still waits.
+    with run(ssh._write_script("local:import/a.raw")) as first:
+        assert first.stdin is not None
+        assert first.stdout is not None
+        assert first.stdout.readline() == b"0\n"
+        first.stdin.write(b"x" * 1500000)
+        first.stdin.flush()
+        for _ in range(100):
+            if held.stat().st_size == ssh.BLOCK:
+                break
+            time.sleep(0.05)
+        with run(ssh._write_script("local:import/a.raw")) as second:
+            out, _ = second.communicate(b"y" * 10, timeout=10)
+        assert out == f"{ssh.BLOCK}\n".encode()
+        assert first.wait(timeout=10) != 0
+    assert held.read_bytes() == b"x" * ssh.BLOCK + b"y" * 10
 
 
 def test_a_vm_goes_from_a_server_to_another(
