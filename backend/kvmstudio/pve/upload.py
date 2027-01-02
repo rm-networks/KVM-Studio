@@ -41,21 +41,24 @@ def checksum(file: Path, task: Task) -> str:
     return digest.hexdigest()
 
 
-def check_room(client: PveClient, node: str, storage: str, size: int) -> None:
+def check_room(
+    client: PveClient, node: str, storage: str, size: int, *, direct: bool = False
+) -> None:
     """Refuse a file the server cannot hold, before it fills its system disk.
 
-    Proxmox VE receives it in /var/tmp, then copies it to the storage: twice the
-    room is needed when both are on the same disk.
+    Unless it is sent directly, Proxmox VE receives it in /var/tmp, then copies it to
+    the storage: twice the room is needed when both are on the same disk.
     """
     found = next((s for s in remote.storages(client, node) if s.name == storage), None)
     if found is None:
         return  # the server says why it refuses it
     rooms = [(found.free, size)]
-    # An account may not be allowed to see it.
-    with contextlib.suppress(ApiException):
-        disk = client.get(f"/nodes/{node}/status")["rootfs"]
-        free = int(disk.get("avail", disk["total"] - disk["used"]))
-        rooms.append((free, 2 * size if disk["total"] == found.total else size))
+    if not direct:
+        # An account may not be allowed to see it.
+        with contextlib.suppress(ApiException):
+            disk = client.get(f"/nodes/{node}/status")["rootfs"]
+            free = int(disk.get("avail", disk["total"] - disk["used"]))
+            rooms.append((free, 2 * size if disk["total"] == found.total else size))
     for free, needed in rooms:
         if needed > free:
             detail = f"{needed} bytes needed, {free} bytes free on {node}"

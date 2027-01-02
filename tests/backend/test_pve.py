@@ -277,6 +277,29 @@ def test_without_room_to_wait_the_disks_go_straight_in_those_of_the_vm(
         assert straight == expected
 
 
+@pytest.mark.parametrize("direct", [True, False])
+def test_the_room_asked_for_is_the_one_the_way_takes_before_the_disk_is_converted(
+    studio: Studio,
+    pve: FakePve,
+    library: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    direct: bool,
+) -> None:
+    uuid, base = _local_vm(studio, library), studio.connect()
+    size = studio.http.get("/api/copies/facts", params={"vm": uuid}).json()["needed"]
+    monkeypatch.setattr(transfer, "_straight", lambda *_args: False)
+    monkeypatch.setattr(transfer, "_room", lambda *_args: None)
+    monkeypatch.setattr(transfer, "sender", lambda *_args: (lambda *_a: "", direct))
+    pve.free = 2 * size - 1
+    body = {"uuid": uuid, "node": "pve", "storage": "local-lvm", "name": "Web"}
+    answer = studio.http.post(f"{base}/upload", json=body)
+    # Over SSH the file goes to its storage at once; otherwise Proxmox VE holds it twice.
+    if direct:
+        assert answer.status_code == 202
+    else:
+        assert code(answer) == "pve.no_space_there"
+
+
 def test_a_failed_upload_leaves_nothing(studio: Studio, pve: FakePve, library: Path) -> None:
     uuid = _local_vm(studio, library)
     base = studio.connect()

@@ -122,7 +122,8 @@ def _reader(
 
 
 # Sends a file to a storage of a node, telling how far it is; the volume it became.
-_Send = Callable[[Task, str, Path, Tell], str]
+# Then whether it goes there directly.
+_Send = tuple[Callable[[Task, str, Path, Tell], str], bool]
 
 
 def sender(
@@ -145,13 +146,13 @@ def sender(
         or not backend.capabilities.remote_disk_copy
         or not ssh.SENDS
     ):
-        return through_the_api
+        return through_the_api, False
     address = _address(client, node)
     try:
         key = _ssh_key(servers, server, address, accepted_key)
     except ApiException as exc:
         if exc.code in ("pve.no_ssh", "pve.ssh_unreachable"):
-            return through_the_api
+            return through_the_api, False
         raise
 
     def over_ssh(task: Task, storage: str, file: Path, tell: Tell) -> str:
@@ -184,7 +185,7 @@ def sender(
             raise ApiException(409, "pve.damaged", f"{volume}: {expected} expected, {found} found")
         return volume
 
-    return over_ssh
+    return over_ssh, True
 
 
 def source(
@@ -592,7 +593,8 @@ def to_server(
     _room(client, node, staging, _staged(source, storage == staging))
     _room(client, node, storage, source.used)
     source.unlock()
-    deliver = sender(servers, server, backend, client, node, accepted_key)
+    deliver, direct = sender(servers, server, backend, client, node, accepted_key)
+    check_room(client, node, staging, source.used, direct=direct)
 
     form = _form(source, node=node, storage=storage, bridge=bridge, name=name, places=places)
 
@@ -639,7 +641,7 @@ def to_server(
                     converted(0)
                     disk.write(task, image, "qcow2", converted)
                     # It goes through this storage, often the system disk of the server.
-                    check_room(client, node, staging, image.stat().st_size)
+                    check_room(client, node, staging, image.stat().st_size, direct=direct)
                     sync_file(image)
                     left.mark(written=i + 1)
                 volume = send(image, uploaded)

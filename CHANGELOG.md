@@ -37,7 +37,8 @@ Fixed:
 - The backup of a running VM whose guest agent was slow to answer showed no progress, and could wait
   for ever. On Windows, such a VM could stay with its file systems frozen.
 - A copy to Proxmox VE or ESXi checked the room of the server halfway only. It does before anything
-  is copied.
+  is copied. And it asked for twice the room needed when the disks go through SSH, which refused copies
+  that fit.
 - The copy of a running VM from a busy Proxmox VE server failed when a part of the disk took more
   than a minute to be read. It goes on.
 - The copy of a running VM waits up to ten minutes for a server that restarts, then goes on. Before, it

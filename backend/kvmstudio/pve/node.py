@@ -214,7 +214,10 @@ def content_of(name: str) -> Content | None:
 
 
 # Gives what sends a file of this kind, once the person accepted the key it may need.
-Deliver = Callable[[Content], Callable[[Task, str, Path, Callable[[float], None]], str]]
+# Then whether it goes straight to its storage.
+Deliver = Callable[
+    [Content], tuple[Callable[[Task, str, Path, Callable[[float], None]], str], bool]
+]
 
 
 def prepare_file(
@@ -233,8 +236,8 @@ def prepare_file(
     name = stored_name(file.name)
     if any(f.name == name for f in _files(client, node, storage, content)):
         raise ApiException(409, "pve.file_exists", name)
-    check_room(client, node, storage, file.stat().st_size)
-    send = deliver(content)
+    send, direct = deliver(content)
+    check_room(client, node, storage, file.stat().st_size, direct=direct)
 
     def job(task: Task) -> dict[str, Any]:
         def tell(part: float) -> None:
