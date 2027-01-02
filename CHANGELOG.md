@@ -35,6 +35,8 @@ Fixed:
 
 - The copy of a running VM waits up to ten minutes for a server that restarts, then goes on. Before, it
   stopped there, or waited for ever for an ESXi server whose SSH was off again after its restart.
+- A connection that broke after a quiet moment of more than two minutes, in the copy of a large disk,
+  was not tried again and the copy stopped. It is.
 - A Proxmox VE or ESXi server that lost its power during the copy of a running VM, and was back at
   once, could be missing what it had received last and not yet written. It is sent again.
 - A Proxmox VE server kept a disk in use after the network was cut during a copy, which then could not
