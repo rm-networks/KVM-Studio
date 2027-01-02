@@ -200,9 +200,7 @@ def test_ssh_is_turned_off_after_the_last_copy_and_only_if_it_was_off() -> None:
 def test_ssh_is_turned_on_again_on_a_server_that_restarted() -> None:
     client, tries = Alone(), []
 
-    def start(
-        more: list[str], script: str, terminal: int | None = None
-    ) -> subprocess.Popen[bytes]:
+    def start(more: list[str], script: str, terminal: int | None = None) -> subprocess.Popen[bytes]:
         tries.append(client.running)
         # Says the size of the file, as the server does, once SSH answers.
         says = "import sys; sys.stdout.buffer.write(bytes(7) + b'x'); sys.stdout.flush()"
