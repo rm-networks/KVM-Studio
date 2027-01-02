@@ -39,11 +39,13 @@ of a bad day, not a measure.
 | KVM Studio killed during the copy of a running VM, to Proxmox VE and to ESXi | before: a VM without its content stayed there. Now it is removed at the next connection, SSH of the ESXi is off again, the original has not stopped, and the copy is offered again |
 | That copy started again, then the network cut for 40 seconds, to Proxmox VE and to ESXi | goes on by itself; starts, files identical, none of 2179 and 4215 lines missing |
 | Proxmox VE restarted during the copy of a disk of 50 GB | goes on by itself 40 seconds after the server is back |
+| ESXi restarted during the copy of a running VM | before: the copy waited for ever, SSH being off again. Now it is turned on again and the copy goes on; starts, files identical, and the last of the 7149 lines is the one of the original. SSH is off afterwards |
 | Library on a disk too small for the copy | refused at once from ESXi. Proxmox VE does not say what a thin disk holds: the copy stops when the disk is full, says so, and leaves nothing |
 | KVM Studio killed during the backup of a running VM | before: QEMU went on writing a hidden file. Now it is stopped at the next start, the VM has not stopped |
 | KVM Studio killed during the backup of a VM that is off | nothing is left but a note of a few bytes, which the next backup removes |
 | Backup to a disk too small | says that the folder has no room, nothing is left, the VM has not stopped |
 | Verify Backup, on the same file with and without one bit changed in its middle | intact, then damaged, with the name of the disk |
+| Export of a VM to a folder too small | the window says it before, with what is needed and what is free |
 | A backup with one bit changed, restored; then the same backup, whole | refused before anything is made, with the name of the disk; restored in 6 minutes, starts, files identical, none of 4215 lines missing |
 | Update from 1.3.7 on Debian 13, a VM running | the VM has not stopped; settings, VM and notes are kept |
 | Update from 1.3.7 on Windows 11, with the installer | settings are kept |
