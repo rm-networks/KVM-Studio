@@ -28,6 +28,8 @@ Fixed:
   the next start, or at the next connection to the server, and the copy can be started again.
 - KVM Studio killed during the backup of a running VM: the backup went on inside QEMU, filled the
   disk with a hidden file, and the next one was refused. It is stopped at the next start.
+- The backup of a running VM whose guest agent was slow to answer showed no progress, and could wait
+  for ever. On Windows, such a VM could stay with its file systems frozen.
 - A copy to Proxmox VE or ESXi checked the room of the server halfway only. It does before anything
   is copied.
 - The copy of a running VM from a busy Proxmox VE server failed when a part of the disk took more
