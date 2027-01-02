@@ -180,6 +180,9 @@ class VmsFacet(Protocol):
     def set_tpm_state(self, uuid: str, source: Path) -> bool:
         """Give the TPM of a VM that never ran this state; False when it cannot use it."""
 
+    def tpm_too_new(self, source: Path) -> bool:
+        """Whether this state was made by a newer TPM emulator than the one here can read."""
+
     def set_template(self, uuid: str, template: bool) -> None:
         """Make a shut-off VM without snapshots a template, its disks read only, or back."""
 

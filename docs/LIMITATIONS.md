@@ -11,6 +11,9 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
   not. The UEFI variables only suit the firmware they come from: restored on a computer
   with another one, the VM starts with new ones, and KVM Studio says so. A TPM kept with a
   secret of libvirt is not saved.
+- A TPM made on a recent system (libtpms 0.10: Fedora 45, KVM Studio for Windows) cannot be
+  read by an older one (libtpms 0.9, as on Debian 13). Restored there, the VM gets a new TPM, and
+  KVM Studio says so before: a Windows with BitLocker asks for its recovery key.
 - The state of the TPM in a backup is not encrypted: whoever reads the backup has the disk
   and its keys. Keep it where only you can read.
 - With KVM Studio closed, scheduled backups and automatic snapshots take an open session

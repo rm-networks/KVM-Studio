@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import shutil
+import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -11,7 +12,7 @@ from typing import Any
 
 from ..backend import Backend
 from ..backend.profiles import DiskBus
-from ..backend.types import NewVm, NicChoice, StateKind
+from ..backend.types import Appliance, NewVm, NicChoice, StateKind
 from ..config import Config
 from ..errors import ApiException
 from ..paths import library_root
@@ -39,6 +40,18 @@ def addresses(backend: Backend) -> set[str]:
     """Those of the network cards of the VMs here: two never share one."""
     uuids = [vm.uuid for vm in backend.vms.summaries()]
     return {nic.mac.lower() for uuid in uuids for nic in backend.hardware.get(uuid).nics}
+
+
+def warnings(backend: Backend, appliance: Appliance) -> list[str]:
+    """What to know of a file before a VM is made of it."""
+    kept = appliance.state.get("tpm")
+    if kept is None:
+        return appliance.warnings
+    with tempfile.TemporaryDirectory(prefix="kvmstudio-import-") as folder:
+        file = Path(folder) / "tpm"
+        backend.storage.extract_foreign(kept, file)
+        too_new = backend.vms.tpm_too_new(file)
+    return [*appliance.warnings, *(["tpm_too_new"] if too_new else [])]
 
 
 def prepare(

@@ -208,13 +208,14 @@ On Debian, Ubuntu and Arch Linux, [a VM with UEFI takes none](LIMITATIONS.md#vir
 A backup is a whole copy in another folder, best on another disk. VM > Backups sets
 the folder, how often, and how many to keep. Verify Backup reads a backup again, whole,
 and compares everything in it with the digests made with it: the disks, the UEFI variables
-and the TPM. Nothing is restored. Restore makes a new VM and leaves the present one alone. The VM can run meanwhile. Scheduled backups and
-automatic snapshots are also made while KVM Studio is closed, as long as your session is
+and the TPM. Nothing is restored. Restore makes a new VM and leaves the present one alone. The VM
+can run meanwhile. Scheduled backups and automatic snapshots are also made while KVM Studio is closed, as long as your session is
 open. On Linux, to have them made even after you log out:
 `sudo loginctl enable-linger $USER`.
 
 A backup also holds the UEFI variables and the state of the TPM, where Windows keeps the
-key of BitLocker: keep it in a folder that only you can read. Restore offers the former
+key of BitLocker: keep it in a folder that only you can read. Keep the recovery key too: an older
+system may not read a TPM made on a newer one, and Restore then says that the VM gets a new one. Restore offers the former
 addresses of the network cards; if the first VM is still there, take new ones.
 
 ## A lab that starts in order

@@ -163,6 +163,9 @@ class Vms:
     def set_tpm_state(self, uuid: str, source: Path) -> bool:
         return kept_state.import_tpm(self._store.get(uuid), source)
 
+    def tpm_too_new(self, source: Path) -> bool:
+        return False  # the one of KVM Studio is as new as those of Linux
+
     def set_template(self, uuid: str, template: bool) -> None:
         not_running(self._runtime, uuid)
         with self._store.edit(uuid) as machine:

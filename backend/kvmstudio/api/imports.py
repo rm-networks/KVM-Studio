@@ -95,6 +95,7 @@ async def plan(ctx: Context, body: ImportSource) -> ImportPlan:
     """Reads the file; nothing is made."""
     found = await run_in_threadpool(ctx.backend.storage.read_appliance, _path(body.path))
     used = await run_in_threadpool(importing.addresses, ctx.backend)
+    warnings = await run_in_threadpool(importing.warnings, ctx.backend, found)
     return ImportPlan(
         name=found.name,
         profile=found.profile,
@@ -112,7 +113,7 @@ async def plan(ctx: Context, body: ImportSource) -> ImportPlan:
             for n in found.nics
         ],
         notes=found.notes,
-        warnings=found.warnings,
+        warnings=warnings,
         ignored=found.ignored,
     )
 

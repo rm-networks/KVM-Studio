@@ -347,6 +347,9 @@ class Vms:
     def set_tpm_state(self, uuid: str, source: Path) -> bool:
         return tpm.import_state(self._conn, uuid, source)
 
+    def tpm_too_new(self, source: Path) -> bool:
+        return tpm.too_new(source)
+
     def set_template(self, uuid: str, template: bool) -> None:
         def op(c: libvirt.virConnect) -> list[Path]:
             dom = c.lookupByUUIDString(uuid)

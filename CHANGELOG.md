@@ -25,6 +25,10 @@ Better:
 
 Fixed:
 
+- A backup of a VM with a TPM, restored on a computer whose system is older (from Fedora to Debian 13 for
+  instance), made a VM that did not start, without saying why. The restore window now says that the
+  older system cannot read this TPM, and the VM gets a new one: a BitLocker disk asks for its recovery
+  key. Nothing was lost: a VM restored before can be restored again.
 - KVM Studio killed during the copy of a running VM, or of a VM with snapshots, left a half-made VM
   and its disks, a temporary snapshot or SSH turned on on ESXi, and Resume failed. All is undone at
   the next start, or at the next connection to the server, and the copy can be started again.

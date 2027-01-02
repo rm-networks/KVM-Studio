@@ -285,6 +285,7 @@
       "copy_paste_unsaved": "Le QEMU de cet ordinateur est antérieur à la version 10.1 : il ne sait pas enregistrer la mémoire d'une machine virtuelle qui a le copier-coller. Éteignez-la d'abord, ou désactivez le copier-coller dans Paramètres > Options > Isolation.",
       "file_in_use": "Un disque de cette machine virtuelle est utilisé par une autre, ou par un autre programme.",
       "file_format": "Un disque de cette machine virtuelle est abîmé, ou n'est pas dans le format indiqué par ses paramètres.",
+      "tpm_refused": "Cet ordinateur ne sait pas lire le TPM de cette machine virtuelle, souvent parce qu'il vient d'un système plus récent. Mettez à jour les paquets swtpm et libtpms. Si la machine vient d'une sauvegarde, vous pouvez aussi la restaurer à nouveau : elle reçoit un TPM neuf, et un disque BitLocker demandera sa clé de récupération.",
       "no_firmware": "Aucun firmware UEFI de cet ordinateur ne convient à ces réglages. Désactivez Secure Boot, ou installez le paquet du firmware UEFI (edk2 ou OVMF).",
       "parent_missing": "Le disque sur lequel celui-ci est construit a disparu. C'est un clone lié ou un instantané : remettez le disque d'origine à sa place.",
       "disk_damaged": "Un disque de cette machine virtuelle est endommagé : QEMU n'y écrit plus. Restaurez une sauvegarde, ou réparez-en une copie avec qemu-img check -r all.",
@@ -2591,7 +2592,8 @@
     "hint": "Le fichier est seulement lu. SATA convient à un système venu d'un autre hyperviseur : aucun pilote à ajouter.",
     "warning": {
       "disk_only": "Un disque seul ne décrit pas sa machine virtuelle : vérifiez le système, la mémoire et le firmware.",
-      "no_manifest": "Ce fichier n'a pas de sommes de contrôle : une copie abîmée ne peut pas être détectée."
+      "no_manifest": "Ce fichier n'a pas de sommes de contrôle : une copie abîmée ne peut pas être détectée.",
+      "tpm_too_new": "Son TPM vient d'un système plus récent que celui-ci, qui ne sait pas le lire : la machine reçoit un TPM neuf, et un disque BitLocker demandera sa clé de récupération. Gardez la clé sous la main, ou mettez d'abord cet ordinateur à jour (paquets swtpm et libtpms)."
     },
     "macKept": "garde son adresse {{mac}}",
     "macNew": "prend une nouvelle adresse : une machine d'ici a déjà l'ancienne",

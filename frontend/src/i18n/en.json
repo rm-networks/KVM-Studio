@@ -285,6 +285,7 @@
       "copy_paste_unsaved": "The QEMU of this computer is older than 10.1: it cannot save the memory of a virtual machine that has copy and paste. Shut it down first, or turn copy and paste off in Settings > Options > Isolation.",
       "file_in_use": "A disk of this virtual machine is in use by another one, or by another program.",
       "file_format": "A disk of this virtual machine is damaged, or is not in the format its settings say.",
+      "tpm_refused": "This computer cannot read the TPM of this virtual machine, often because it was made by a newer system. Update the swtpm and libtpms packages. If the machine comes from a backup, you can also restore it again: it gets a new TPM, and a BitLocker disk asks for its recovery key.",
       "no_firmware": "No UEFI firmware of this computer fits these settings. Turn Secure Boot off, or install the UEFI firmware package (edk2 or OVMF).",
       "parent_missing": "The disk this one is built on is missing. It is a linked clone or a snapshot: put the original disk back where it was.",
       "disk_damaged": "A disk of this virtual machine is damaged: QEMU does not write to it any more. Restore a backup, or repair a copy of it with qemu-img check -r all.",
@@ -2591,7 +2592,8 @@
     "hint": "The file is only read. SATA suits a system that comes from another hypervisor: it needs no extra driver.",
     "warning": {
       "disk_only": "A disk alone does not describe its virtual machine: check the system, the memory and the firmware.",
-      "no_manifest": "This file has no checksums: a damaged copy cannot be detected."
+      "no_manifest": "This file has no checksums: a damaged copy cannot be detected.",
+      "tpm_too_new": "Its TPM was made by a newer system than this one, which cannot read it: the machine gets a new TPM, and a BitLocker disk asks for its recovery key. Have the key at hand, or update this computer first (swtpm and libtpms packages)."
     },
     "macKept": "keeps its address {{mac}}",
     "macNew": "takes a new address: a machine here has the former one",

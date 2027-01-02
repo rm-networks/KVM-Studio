@@ -38,6 +38,7 @@ _CAUSES = [
             "vm.no_save_device",
         ),
         (r"Unable to find '?efi'? firmware", "vm.no_firmware"),
+        (r"tpm-emulator: TPM result for CMD_INIT", "vm.tpm_refused"),
         (r"network '.*' is not active", "net.not_active"),
         (r"Cannot get interface MTU on", "net.no_bridge"),
     )

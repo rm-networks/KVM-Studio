@@ -301,6 +301,9 @@ class FakeVms:
     def set_tpm_state(self, uuid: str, source: Path) -> bool:
         return False
 
+    def tpm_too_new(self, source: Path) -> bool:
+        return source.read_bytes() == b"newer"
+
     def set_template(self, uuid: str, template: bool) -> None:
         vm = self._state.vm(uuid)
         if vm.active:

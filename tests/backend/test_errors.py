@@ -94,6 +94,8 @@ def test_an_account_without_access_is_told_apart_from_a_stopped_service() -> Non
                  "libvirt.invalid_state"),
         (9, 10, "operation failed: Unable to find 'efi' firmware that is compatible with the"
                 " current configuration", "vm.no_firmware"),
+        (1, 10, "QEMU unexpectedly closed the monitor (vm='w'): qemu-system-x86_64: tpm-emulator:"
+                 " TPM result for CMD_INIT: 0x101 operation failed", "vm.tpm_refused"),
         (1, 10, "internal error: QEMU unexpectedly closed the monitor (vm='cz'): qemu: cannot set"
                 " up guest memory 'pc.ram': Cannot allocate memory", "host.no_memory"),
         (1, 10, 'internal error: qemu: -blockdev {"a":1}: Failed to get "write" lock\n'

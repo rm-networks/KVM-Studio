@@ -272,7 +272,9 @@ export function ImportDialog({ path, library, initialFolder, taken, onImported, 
             </p>
           )}
           {plan.tpm && !draft.tpm && <p className="muted">{t("import.noTpm")}</p>}
-          <p className="muted">{t(plan.disk_bus ? "import.backupHint" : "import.hint")}</p>
+          {!plan.warnings.includes("tpm_too_new") && (
+            <p className="muted">{t(plan.disk_bus ? "import.backupHint" : "import.hint")}</p>
+          )}
         </>
       )}
     </Dialog>

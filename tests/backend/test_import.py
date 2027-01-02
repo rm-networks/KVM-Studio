@@ -5,10 +5,12 @@ from __future__ import annotations
 import hashlib
 import io
 import os
+import struct
 import subprocess
 import tarfile
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -17,6 +19,7 @@ from fastapi.testclient import TestClient
 from kvmstudio.app import create_app
 from kvmstudio.backend.common import appliance, foreign, ova, ovf, qemu_img
 from kvmstudio.backend.errors import BackendError
+from kvmstudio.backend.linux import tpm
 from kvmstudio.backend.linux.connection import LibvirtConnection
 from kvmstudio.backend.types import Kept, StateKind
 from kvmstudio.config import Config
@@ -351,6 +354,49 @@ def test_a_backup_comes_back_with_its_addresses(
         assert clash.json()["error"]["code"] == "import.mac_used"
     finally:
         conn.run(lambda c: c.lookupByUUIDString(uuid).undefine())
+
+
+def tpm_of(format_needed: int, *, encrypted: int = 0) -> bytes:
+    """The start of a state, as swtpm 0.10 writes it."""
+    there = struct.pack(">HIHIH", 1, 9506, 4, 0xAB364723, format_needed)
+    return struct.pack(">BBHHI", 2, 1, 10, encrypted, 9522) + there + bytes(100)
+
+
+@pytest.mark.parametrize(
+    ("state", "here", "expected"),
+    [
+        (tpm_of(4), 0x000902, True),  # Fedora 45 to Debian 13, seen for real
+        (tpm_of(4), 0x000A02, False),
+        (tpm_of(3), 0x000902, False),
+        (tpm_of(5), 0x000A02, True),
+        (tpm_of(5), 0x000B00, False),  # one that came later: it is not guessed
+        (tpm_of(4), None, False),
+        (tpm_of(4, encrypted=1), 0x000902, False),
+        (b"short", 0x000902, False),
+    ],
+)
+def test_a_tpm_made_by_a_newer_system_is_known_before(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, state: bytes, here: int | None, expected: bool
+) -> None:
+    def library(_name: str) -> Any:
+        if here is None:
+            raise OSError("no such library")
+        return SimpleNamespace(TPMLIB_GetVersion=lambda: here)
+
+    monkeypatch.setattr(tpm.ctypes, "CDLL", library)
+    file = tmp_path / "state"
+    file.write_bytes(state)
+    assert tpm.too_new(file) is expected
+
+
+def test_a_restore_says_beforehand_that_the_tpm_will_be_new(
+    http: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = str(backup(tmp_path))
+    assert http.post("/api/import/plan", json={"path": path}).json()["warnings"] == []
+    monkeypatch.setattr(tpm, "too_new", lambda file: file.read_bytes() == b"tpm" * 100)
+    plan = http.post("/api/import/plan", json={"path": path}).json()
+    assert plan["warnings"] == ["tpm_too_new"]
 
 
 @pytest.mark.parametrize("way", ["ova", "ovf", "vmdk", "vdi", "vhdx", "qcow2", "raw", "backup"])
