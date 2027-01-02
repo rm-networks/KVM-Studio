@@ -38,7 +38,7 @@ of a bad day, not a measure.
 | KVM Studio killed while the disk of a VM that is off was prepared for Proxmox VE, taken up from Home, then the network cut for two minutes | says that the server is unreachable and keeps what was sent; taken up again, goes on at 39 %; starts, files identical |
 | KVM Studio killed during the copy of a running VM, to Proxmox VE and to ESXi | before: a VM without its content stayed there. Now it is removed at the next connection, SSH of the ESXi is off again, the original has not stopped, and the copy is offered again |
 | That copy started again, then the network cut for 40 seconds, to Proxmox VE and to ESXi | goes on by itself; starts, files identical, none of 2179 and 4215 lines missing |
-| Proxmox VE restarted during the copy of a disk of 50 GB | goes on by itself 40 seconds after the server is back |
+| Disk of 50 GB with 40 GB of data, off, to Proxmox VE, which is restarted on the way | goes on by itself 40 seconds after the server is back; 43 minutes in all; starts, the 40 files identical |
 | ESXi restarted during the copy of a running VM | before: the copy waited for ever, SSH being off again. Now it is turned on again and the copy goes on; starts, files identical, and the last of the 7149 lines is the one of the original. SSH is off afterwards |
 | Library on a disk too small for the copy | refused at once from ESXi. Proxmox VE does not say what a thin disk holds: the copy stops when the disk is full, says so, and leaves nothing |
 | KVM Studio killed during the backup of a running VM | before: QEMU went on writing a hidden file. Now it is stopped at the next start, the VM has not stopped |
