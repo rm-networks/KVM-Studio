@@ -47,6 +47,7 @@ of a bad day, not a measure.
 | The small one with a snapshot, off, to Proxmox VE, and to ESXi | 6 and 35 minutes; both start, files identical, no line missing. On Proxmox VE the snapshot is there, and going back to it gives the 250 lines of then. ESXi takes no snapshot, which is said |
 | Windows 11 with BitLocker, TPM and Secure Boot, 23 GB used of 40, off, to Proxmox VE | the first time refused halfway for a room that was there, the second said to have failed while the VM was there: both fixed. The recovery key is asked once; BitLocker on, witness files identical |
 | From KVM Studio for Windows 11, a small Linux VM, off: to ESXi, and from Proxmox VE back to Windows | 15 and 3 minutes; they start, files identical |
+| The same from Windows to a busy Proxmox VE server | before: failed twice, once with the VM there, once with what was sent deleted too early. Now 9 minutes; starts, files identical. Two more from Fedora, 12 and 10 minutes |
 | The same Windows 11, off, to an ESXi server busy with another disk | 2 h 13; the recovery key is asked, then it starts; BitLocker and Secure Boot on, no TPM there, witness files identical |
 | KVM Studio killed while the disk of a VM that is off was prepared for Proxmox VE, taken up from Home, then the network cut for two minutes | says that the server is unreachable and keeps what was sent; taken up again, goes on at 39 %; starts, files identical |
 | KVM Studio killed during the copy of a running VM, to Proxmox VE and to ESXi | before: a VM without its content stayed there. Now it is removed at the next connection, SSH of the ESXi is off again, the original has not stopped, and the copy is offered again |
@@ -382,9 +383,10 @@ hardware. No graphics card was given to a VM.
 
 ## Not tested for real
 
-- In 1.3.8: copies whose server really loses its power: it was restarted, and KVM Studio killed. The wait
-  for a server silent for minutes, and the long start on a saturated disk, were seen to fail and then
-  corrected: only their automatic tests, or none for the start, have run since. Copies of large disks from and to KVM
+- In 1.3.8: copies whose server really loses its power: it was restarted, and KVM Studio killed. A
+  server silent for minutes, one that answers too late, and the long start on a saturated disk were
+  seen to fail, then corrected. The same copies pass since, but whether the server was as late again is
+  not known; the long start was not reproduced. Copies of large disks from and to KVM
   Studio for Windows, whose test computer has no room. Two pointers on the desktop of a
   Linux of Proxmox VE.
 - In 1.3.7: closing with a VM that has 3D acceleration or a PCI device of the computer. This computer
