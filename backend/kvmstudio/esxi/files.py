@@ -24,8 +24,10 @@ def delete(client: EsxiClient, path: str) -> None:
     client.run("DeleteDatastoreFile_Task", _FILES, el("name", path), _WHERE)
 
 
-def copy_disk(client: EsxiClient, source: str, dest: str, tick: Callable[[], None]) -> None:
-    """A thin disk made of another one, whatever its form; tick may raise to give up."""
+def copy_disk(
+    client: EsxiClient, source: str, dest: str, on_progress: Callable[[float], None]
+) -> None:
+    """A thin disk made of another one, whatever its form; on_progress may raise to give up."""
     client.run(
         "CopyVirtualDisk_Task",
         _DISKS,
@@ -39,7 +41,7 @@ def copy_disk(client: EsxiClient, source: str, dest: str, tick: Callable[[], Non
             el("adapterType", "lsiLogic"),
             kind="VirtualDiskSpec",
         ),
-        tick=tick,
+        on_progress=lambda _task, part: on_progress(part),
     )
 
 

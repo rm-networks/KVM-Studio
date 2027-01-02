@@ -135,7 +135,7 @@ def test_disks_are_copied_and_moved_in_the_datacenter_of_the_host(
     # A real vCenter server 9 refuses "[datastore] path" alone: "dcPath".
     there = client.on("esx1")
     monkeypatch.setattr(type(there), "run", lambda self, *a, **_k: self.call(*a))
-    files.copy_disk(there, "[ds] a.vmdk", "[ds] b.vmdk", lambda: None)
+    files.copy_disk(there, "[ds] a.vmdk", "[ds] b.vmdk", lambda _p: None)
     files.move_disk(there, "[ds] b.vmdk", "[ds] c.vmdk")
     assert [(m, named) for m, _, named in server.asked[-2:]] == [
         ("CopyVirtualDisk_Task", [("Datacenter", "datacenter-3")] * 2),

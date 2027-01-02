@@ -311,6 +311,7 @@ class EsxiClient:
         """
         task = ("Task", text(self.call(method, target, *args), "returnval"))
         since = time.monotonic()
+        part = 0.0
         while True:
             try:
                 info = self.value(task, "info")
@@ -319,6 +320,8 @@ class EsxiClient:
                 # The server goes on without us: its task is asked for again.
                 if exc.code != "pve.unreachable" or time.monotonic() - since > TASK_SILENCE_S:
                     raise
+                if on_progress is not None:
+                    on_progress(task, part)
                 tick()
                 time.sleep(_TASK_POLL)
                 continue
@@ -331,8 +334,9 @@ class EsxiClient:
                 name = kind_of(fault) if fault is not None else ""
                 status, code = _CODES.get(name, (409, "pve.task_failed"))
                 raise ApiException(status, code, text(error, "localizedMessage") or name)
+            part = number(info, "progress") / 100
             if on_progress is not None:
-                on_progress(task, number(info, "progress") / 100)
+                on_progress(task, part)
             tick()
             time.sleep(_TASK_POLL)
 

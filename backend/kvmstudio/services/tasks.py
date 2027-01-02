@@ -94,9 +94,9 @@ class Task:
         while len(marks) > 2 and now - marks[0][0] > SPEED_WINDOW_S:
             marks.popleft()
 
-    def enter(self, phase: Phase) -> None:
-        """A phase whose size is not known."""
-        self.phase, self.done_bytes, self.total_bytes = phase, None, None
+    def enter(self, phase: Phase, done: int | None = None, total: int | None = None) -> None:
+        """A phase whose size is not known, or told too seldom for a speed."""
+        self.phase, self.done_bytes, self.total_bytes = phase, done, total
         self._marks.clear()
 
     @property

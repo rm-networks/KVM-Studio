@@ -20,10 +20,11 @@ from kvmstudio.backend.types import DiskRef, ForeignDisk
 from kvmstudio.config import Config
 from kvmstudio.errors import ApiException
 from kvmstudio.esxi import client as esxi_client
-from kvmstudio.esxi import devices, transfer
+from kvmstudio.esxi import devices, files, host, layers, transfer
 from kvmstudio.pve import client as pve_client
 from kvmstudio.pve import ssh
 from kvmstudio.services import copies, patience
+from kvmstudio.services.tasks import Cancelled, Task
 from kvmstudio.services.unfinished import Leftovers, Sent
 
 from .conftest import TOKEN
@@ -353,3 +354,26 @@ def test_a_template_becomes_a_vm_where_there_are_none(lab: Lab, library: Path) -
     lab.backend.vms.set_template(uuid, True)
     task = lab.finish(lab.http.post(f"{lab.base}/upload", json=there(uuid=uuid)))
     assert (task["state"], task["result"]["warnings"]) == ("done", ["template_not_there"]), task
+
+
+def test_the_copy_an_esxi_server_makes_of_a_disk_shows_how_far_it_is(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    task = Task("pve_download", "web")
+    heard: list[Any] = []
+
+    def copy(_client: Any, _source: str, _dest: str, on_progress: Any) -> None:
+        on_progress(0.25)
+        heard.append((task.phase, task.done_bytes, task.total_bytes, task.speed))
+        task.cancel.set()
+        on_progress(0.5)
+
+    monkeypatch.setattr(files, "copy_disk", copy)
+    monkeypatch.setattr(files, "make_folder", lambda *_a: None)
+    monkeypatch.setattr(files, "delete", lambda *_a: heard.append("deleted"))
+    monkeypatch.setattr(host, "check_room", lambda *_a: None)
+    client: Any = SimpleNamespace(host="h", port=443)
+    disks = layers._Layers(client, FakeBackend(), SimpleNamespace(vmid=1), 800)  # type: ignore[arg-type]
+    with pytest.raises(Cancelled), disks._copied("[ds] web/web.vmdk", 800, task):
+        pass
+    assert heard == [("snapshot", 200, 800, None), "deleted"]

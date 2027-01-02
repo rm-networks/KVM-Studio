@@ -453,7 +453,8 @@ def to_server(
                 # A name of its own: the server may still be making the one of a cut copy.
                 made_disk = f"[{storage}] {folder}/{secrets.token_hex(3)}-{i}.vmdk"
                 files.copy_disk(
-                    client, sent_disk, made_disk, lambda tell=tell: tell(0.8)  # type: ignore[misc]
+                    client, sent_disk, made_disk,
+                    lambda p, tell=tell: tell(0.8 + 0.2 * p),  # type: ignore[misc]
                 )  # fmt: skip
                 left.mark(disks=[*left.done["disks"], made_disk], sent="")
                 files.delete(client, sent_disk)

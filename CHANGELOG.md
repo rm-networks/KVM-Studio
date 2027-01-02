@@ -20,6 +20,8 @@ Better:
   in those of the VM, instead of failing halfway.
 - When a copy fails because the other end is lost, the message says that it can be taken up again
   from Home.
+- While an ESXi server copies or converts a disk, which takes an hour for a large one, KVM Studio
+  shows how far it is instead of staying at the same point.
 
 Fixed:
 
@@ -34,7 +36,6 @@ Fixed:
   is copied.
 - The copy of a running VM from a busy Proxmox VE server failed when a part of the disk took more
   than a minute to be read. It goes on.
-
 - The copy of a running VM waits up to ten minutes for a server that restarts, then goes on. Before, it
   stopped there, or waited for ever for an ESXi server whose SSH was off again after its restart.
 - A connection that broke after a quiet moment of more than two minutes, in the copy of a large disk,

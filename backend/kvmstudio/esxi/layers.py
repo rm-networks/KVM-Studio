@@ -23,7 +23,7 @@ from ..services import follow, nbd
 from ..services.tasks import Task
 from ..services.unfinished import Leftovers, Sent
 from . import files, host, vms
-from .client import EsxiClient, file_path, kind_of, text
+from .client import EsxiClient, file_path, kind_of, number, text
 
 _SECTOR_AT = 48
 _TEMPORARY = "kvmstudio-move"
@@ -72,11 +72,14 @@ def _readable(delta: Path) -> None:
             file.write(bytes(8))
 
 
-def _chain(config: ET.Element, disk: int) -> list[str]:
+def _disk(config: ET.Element, disk: int) -> ET.Element:
+    return [d for d in config.findall("hardware/device") if kind_of(d) == "VirtualDisk"][disk]
+
+
+def _chain(device: ET.Element) -> list[str]:
     """The files of a disk, the oldest first."""
-    found = [d for d in config.findall("hardware/device") if kind_of(d) == "VirtualDisk"]
     chain: list[str] = []
-    backing = found[disk].find("backing")
+    backing = device.find("backing")
     while backing is not None:
         chain.insert(0, text(backing, "fileName"))
         backing = backing.find("parent")
@@ -144,11 +147,12 @@ class _Layers:
         running = self.state() == "running"
         if running and not snapshot:
             snapshot = self._freeze(task)
-        chain = _chain(self._config(snapshot), disk)
+        device = _disk(self._config(snapshot), disk)
+        chain, size = _chain(device), number(device, "capacityInKB") * 1024
         # None of it is in use once the VM is off.
         with contextlib.ExitStack() as held:
             if running:
-                yield [held.enter_context(self._copied(chain[-1], task))]
+                yield [held.enter_context(self._copied(chain[-1], size, task))]
             else:
                 new = [file for file in chain if file not in seen]
                 yield [
@@ -158,7 +162,7 @@ class _Layers:
         seen.update(chain)
 
     @contextlib.contextmanager
-    def _copied(self, file: str, task: Task) -> Iterator[follow.Layer]:
+    def _copied(self, file: str, size: int, task: Task) -> Iterator[follow.Layer]:
         datastore = file.removeprefix("[").partition("] ")[0]
         host.check_room(self._client, datastore, self._used)
         folder = f"[{datastore}] kvmstudio-{secrets.token_hex(6)}"
@@ -166,9 +170,15 @@ class _Layers:
         task.leftovers.add_sent(sent)
         try:
             files.make_folder(self._client, folder)
-            task.enter("snapshot")
+
+            # An hour for a large disk: how far it is shows that it goes on.
+            def tell(part: float) -> None:
+                task.report(task.progress)
+                task.enter("snapshot", int(part * size), size)
+
+            tell(0)
             copy = f"{folder}/disk.vmdk"
-            files.copy_disk(self._client, file, copy, lambda: task.report(task.progress))
+            files.copy_disk(self._client, file, copy, tell)
             with self._layer(copy, "copy", task) as layer:
                 yield layer
         finally:
