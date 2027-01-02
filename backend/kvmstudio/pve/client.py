@@ -378,7 +378,12 @@ class PveClient:
     def stop(self, upid: str) -> None:
         self.delete(_task_path(upid))
 
-    def wait(self, upid: Any, tick: Callable[[], None] = lambda: None) -> None:
+    def wait(
+        self,
+        upid: Any,
+        tick: Callable[[], None] = lambda: None,
+        silence: float = TASK_SILENCE_S,
+    ) -> None:
         """Follow a task of the server to its end; tick may raise to stop waiting."""
         if not isinstance(upid, str) or not upid.startswith("UPID:"):
             return  # done at once
@@ -390,7 +395,7 @@ class PveClient:
                 since = time.monotonic()
             except ApiException as exc:
                 # The server goes on without us: its task is asked for again.
-                if exc.code != "pve.unreachable" or time.monotonic() - since > TASK_SILENCE_S:
+                if exc.code != "pve.unreachable" or time.monotonic() - since > silence:
                     raise
                 tick()
                 time.sleep(_TASK_POLL)

@@ -33,7 +33,7 @@ from ..services.copies import (
     work_folder,
     working_space,
 )
-from ..services.patience import Patience
+from ..services.patience import RESTART_S, Patience
 from ..services.tasks import Task
 from ..services.unfinished import Leftovers, Sent
 from . import snapshots as snaps
@@ -709,7 +709,10 @@ def _create_there(client: PveClient, node: str, form: dict[str, Any]) -> int:
     for last in (False, False, True):
         vmid = remote.next_id(client)
         try:
-            client.wait(client.post(f"/nodes/{node}/qemu", {**form, "vmid": vmid}))
+            # Writing the disks can leave a small server without an answer for minutes.
+            client.wait(
+                client.post(f"/nodes/{node}/qemu", {**form, "vmid": vmid}), silence=RESTART_S
+            )
             return vmid
         except ApiException as exc:
             if last or "already exists" not in exc.detail:

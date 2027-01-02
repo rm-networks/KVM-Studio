@@ -9,6 +9,7 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -298,6 +299,34 @@ def test_the_room_asked_for_is_the_one_the_way_takes_before_the_disk_is_converte
         assert answer.status_code == 202
     else:
         assert code(answer) == "pve.no_space_there"
+
+
+def test_a_server_silent_while_it_writes_the_disks_is_waited_for(
+    studio: Studio, pve: FakePve, library: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Seen for real: it was done one second after KVM Studio had given up.
+    uuid, base, now = _local_vm(studio, library), studio.connect(), [0.0]
+    clock = SimpleNamespace(
+        monotonic=lambda: now[0], sleep=lambda _s: now.__setitem__(0, now[0] + 60), time=time.time
+    )
+    real, posted = pve_client.PveClient.get, pve_client.PveClient.post
+    making: list[str] = []
+
+    def post(self: pve_client.PveClient, path: str, *args: Any, **query: Any) -> Any:
+        making.extend([path] if path.endswith("/qemu") else [])
+        return posted(self, path, *args, **query)
+
+    def get(self: pve_client.PveClient, path: str, **query: Any) -> Any:
+        if making and now[0] < 500:
+            raise ApiException(503, "pve.unreachable", "timed out")
+        return real(self, path, **query)
+
+    monkeypatch.setattr(pve_client, "time", clock)
+    monkeypatch.setattr(pve_client.PveClient, "get", get)
+    monkeypatch.setattr(pve_client.PveClient, "post", post)
+    body = {"uuid": uuid, "node": "pve", "storage": "local", "name": "Web"}
+    task = studio.finish(studio.http.post(f"{base}/upload", json=body))
+    assert (task["state"], now[0] >= 500) == ("done", True), task
 
 
 def test_a_failed_upload_leaves_nothing(studio: Studio, pve: FakePve, library: Path) -> None:

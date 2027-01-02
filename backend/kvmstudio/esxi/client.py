@@ -304,6 +304,7 @@ class EsxiClient:
         *args: ET.Element | None,
         tick: Callable[[], None] = lambda: None,
         on_progress: Callable[[Ref, float], None] | None = None,
+        silence: float = TASK_SILENCE_S,
     ) -> ET.Element | None:
         """A method that starts a task, followed to its end; what it made.
 
@@ -318,7 +319,7 @@ class EsxiClient:
                 since = time.monotonic()
             except ApiException as exc:
                 # The server goes on without us: its task is asked for again.
-                if exc.code != "pve.unreachable" or time.monotonic() - since > TASK_SILENCE_S:
+                if exc.code != "pve.unreachable" or time.monotonic() - since > silence:
                     raise
                 if on_progress is not None:
                     on_progress(task, part)

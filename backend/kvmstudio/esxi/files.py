@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from ..services.patience import RESTART_S
 from .client import DATACENTER, EsxiClient, el, ref
 
 _FILES = ("FileManager", "ha-nfc-file-manager")
@@ -42,6 +43,7 @@ def copy_disk(
             kind="VirtualDiskSpec",
         ),
         on_progress=lambda _task, part: on_progress(part),
+        silence=RESTART_S,
     )
 
 
