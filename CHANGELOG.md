@@ -9,8 +9,8 @@ New:
 
 - Verify Backup reads a whole backup again and compares it with what was written, without restoring
   it. It says what to do when it is damaged.
-- Before a copy, an export or a backup, KVM Studio says when the TPM stays behind, when to keep the
-  BitLocker recovery key, and how much room is needed and free.
+- Before a copy, an export or a backup, KVM Studio says when the room is missing, with what is needed
+  and what is free, when the TPM stays behind, and when to keep the BitLocker recovery key.
 - Entering a VM shows its Caps Lock and Num Lock in the status bar, here, on Proxmox VE and on ESXi.
   Nothing is shown when the VM does not tell them.
 
