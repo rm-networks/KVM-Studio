@@ -39,6 +39,7 @@ of a bad day, not a measure.
 | The same, off, from ESXi to Proxmox VE | 21 minutes; starts, files identical |
 | The same, running, from ESXi to Proxmox VE, which was restarted on the way | 27 minutes; starts, files identical, none of 5672 lines missing |
 | Disk of 50 GB with 40 GB of data, running, from Proxmox VE to this computer | 42 minutes; starts, the 40 files identical, and the last of the 11301 lines is the one of the original |
+| The same disk, running, from this computer to ESXi | the first time it stopped at 91 %: a connection broken after a quiet moment was not tried again. Fixed: 95 minutes, with a backup beside; starts, the 40 files identical, and the last of the 14429 lines is the one of the original |
 | KVM Studio killed while the disk of a VM that is off was prepared for Proxmox VE, taken up from Home, then the network cut for two minutes | says that the server is unreachable and keeps what was sent; taken up again, goes on at 39 %; starts, files identical |
 | KVM Studio killed during the copy of a running VM, to Proxmox VE and to ESXi | before: a VM without its content stayed there. Now it is removed at the next connection, SSH of the ESXi is off again, the original has not stopped, and the copy is offered again |
 | That copy started again, then the network cut for 40 seconds, to Proxmox VE and to ESXi | goes on by itself; starts, files identical, none of 2179 and 4215 lines missing |
@@ -46,6 +47,8 @@ of a bad day, not a measure.
 | ESXi restarted during the copy of a running VM | before: the copy waited for ever, SSH being off again. Now it is turned on again and the copy goes on; starts, files identical, and the last of the 7149 lines is the one of the original. SSH is off afterwards |
 | Library on a disk too small for the copy | refused at once from ESXi. Proxmox VE does not say what a thin disk holds: the copy stops when the disk is full, says so, and leaves nothing |
 | KVM Studio killed during the backup of a running VM | before: QEMU went on writing a hidden file. Now it is stopped at the next start, the VM has not stopped |
+| The same, with a Windows 11 | nothing is left, the VM has not stopped and its disks are not frozen |
+| Backup of a Windows 11 whose agent took minutes to answer | before: 0 % with no end. Now it begins after a minute and shows where it is |
 | KVM Studio killed during the backup of a VM that is off | nothing is left but a note of a few bytes, which the next backup removes |
 | Backup to a disk too small | says that the folder has no room, nothing is left, the VM has not stopped |
 | Verify Backup, on the same file with and without one bit changed in its middle | intact, then damaged, with the name of the disk |
