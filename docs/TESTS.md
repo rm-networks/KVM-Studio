@@ -35,6 +35,8 @@ of a bad day, not a measure.
 | --- | --- |
 | VM of 10 GB (3.5 used), off, from this computer to Proxmox VE, and to ESXi | 25 and 31 minutes with other copies beside; starts, files identical |
 | The same, running, from ESXi to this computer | 16 minutes; starts, files identical, none of 710 lines missing |
+| The same, off, from ESXi to this computer | 19 minutes; starts, files identical |
+| The same, running, from ESXi to Proxmox VE, which was restarted on the way | 27 minutes; starts, files identical, none of 5672 lines missing |
 | KVM Studio killed while the disk of a VM that is off was prepared for Proxmox VE, taken up from Home, then the network cut for two minutes | says that the server is unreachable and keeps what was sent; taken up again, goes on at 39 %; starts, files identical |
 | KVM Studio killed during the copy of a running VM, to Proxmox VE and to ESXi | before: a VM without its content stayed there. Now it is removed at the next connection, SSH of the ESXi is off again, the original has not stopped, and the copy is offered again |
 | That copy started again, then the network cut for 40 seconds, to Proxmox VE and to ESXi | goes on by itself; starts, files identical, none of 2179 and 4215 lines missing |
