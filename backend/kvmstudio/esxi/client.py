@@ -177,29 +177,37 @@ class EsxiClient:
     def _connection(self, timeout: float = TIMEOUT) -> http.client.HTTPSConnection:
         return http.client.HTTPSConnection(self.host, self.port, timeout=timeout, context=self.tls)
 
-    def call(self, method: str, target: Ref, *args: ET.Element | None) -> ET.Element:
+    def call(
+        self, method: str, target: Ref, *args: ET.Element | None, timeout: float = TIMEOUT
+    ) -> ET.Element:
         """The answer of a method of an object of the server."""
         cookie = self._cookie
         try:
-            return self._send(method, target, args)
+            return self._send(method, target, args, timeout)
         except ApiException as exc:
             if exc.code != "pve.signed_out" or not cookie:
                 raise
         self._renew(cookie)
-        return self._send(method, target, args)
+        return self._send(method, target, args, timeout)
 
     def _renew(self, cookie: str) -> None:
         with self._lock:
             if self._cookie == cookie:  # else another call signed in meanwhile
                 self._sign_in()
 
-    def _send(self, method: str, target: Ref, args: tuple[ET.Element | None, ...]) -> ET.Element:
+    def _send(
+        self,
+        method: str,
+        target: Ref,
+        args: tuple[ET.Element | None, ...],
+        timeout: float = TIMEOUT,
+    ) -> ET.Element:
         body = el(method, ref("_this", target), *args)
         body.set("xmlns", "urn:vim25")
         headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction": "urn:vim25/7.0"}
         if self._cookie:
             headers.update(self.headers())
-        conn = self._connection()
+        conn = self._connection(timeout)
         try:
             conn.request(
                 "POST",

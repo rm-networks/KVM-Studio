@@ -80,7 +80,7 @@ def server(monkeypatch: pytest.MonkeyPatch) -> Server:
     monkeypatch.setattr(
         EsxiClient,
         "_send",
-        lambda self, method, target, args: made.send(self, method, target, args),
+        lambda self, method, target, args, timeout=20: made.send(self, method, target, args),
     )
     return made
 
@@ -178,7 +178,9 @@ class Alone(EsxiClient):
             return el("val", "service")
         return el("val", el("row", el("key", "TSM-SSH"), el("running", self.running)))
 
-    def call(self, method: str, target: Ref, *args: ET.Element | None) -> ET.Element:
+    def call(
+        self, method: str, target: Ref, *args: ET.Element | None, timeout: float = 20
+    ) -> ET.Element:
         self.called.append(method)
         self.running = {"StartService": True, "StopService": False}.get(method, self.running)
         return el("Answer")

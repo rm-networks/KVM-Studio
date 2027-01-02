@@ -377,3 +377,20 @@ def test_the_copy_an_esxi_server_makes_of_a_disk_shows_how_far_it_is(
     with pytest.raises(Cancelled), disks._copied("[ds] web/web.vmdk", 800, task):
         pass
     assert heard == [("snapshot", 200, 800, None), "deleted"]
+
+
+def test_a_busy_server_has_time_to_make_the_folder_of_the_disks(
+    lab: Lab, library: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Seen for real: more than twenty seconds, and the copy failed before it began.
+    given: list[float] = []
+    real = esxi_client.EsxiClient._send
+
+    def send(self: Any, method: str, target: Any, args: Any, timeout: float = 20.0) -> Any:
+        if method == "MakeDirectory":
+            given.append(timeout)
+        return real(self, method, target, args, timeout)
+
+    monkeypatch.setattr(esxi_client.EsxiClient, "_send", send)
+    test_a_vm_goes_to_the_server(lab, library)
+    assert min(given, default=0) >= 300

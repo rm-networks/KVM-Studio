@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from urllib.parse import quote, urlsplit
 
 from ..errors import ApiException
-from ..pve.client import tls_context, unreachable
+from ..pve.client import TIMEOUT, tls_context, unreachable
 from ..pve.migrate import Migration, Target
 from ..pve.vms import RemoteVm, Storage
 from ..services.tasks import Cancelled, Task
@@ -149,13 +149,19 @@ class VcenterClient(EsxiClient):
             return known
         return target
 
-    def _send(self, method: str, target: Ref, args: tuple[ET.Element | None, ...]) -> ET.Element:
+    def _send(
+        self,
+        method: str,
+        target: Ref,
+        args: tuple[ET.Element | None, ...],
+        timeout: float = TIMEOUT,
+    ) -> ET.Element:
         turned = copy.deepcopy(args)
         for arg in turned:
             for node in arg.iter() if arg is not None else ():
                 if kind := node.get("type"):
                     node.text = self._named((kind, node.text or ""))[1]
-        answer = super()._send(method, self._named(target), turned)
+        answer = super()._send(method, self._named(target), turned, timeout)
         root = self._shared.content.get("rootFolder")
         for node in answer.iter():
             if kind := node.get("type"):

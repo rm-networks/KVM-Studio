@@ -8,6 +8,8 @@ from ..services.patience import RESTART_S
 from .client import DATACENTER, EsxiClient, el, ref
 
 _FILES = ("FileManager", "ha-nfc-file-manager")
+# Not a task: the server answers once it is done, and its disk may be busy.
+_FOLDER_S = 300.0
 _DISKS = ("VirtualDiskManager", "ha-vdiskmanager")
 # A vCenter server has several; the call that reads "[datastore]" wants to know which.
 _WHERE, _FROM, _TO = (
@@ -17,7 +19,7 @@ _WHERE, _FROM, _TO = (
 
 
 def make_folder(client: EsxiClient, path: str) -> None:
-    client.call("MakeDirectory", _FILES, el("name", path), _WHERE)
+    client.call("MakeDirectory", _FILES, el("name", path), _WHERE, timeout=_FOLDER_S)
 
 
 def delete(client: EsxiClient, path: str) -> None:
