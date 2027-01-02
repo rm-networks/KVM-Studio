@@ -19,6 +19,7 @@ import libvirt
 from lxml import etree
 
 from ...services.tasks import Task
+from ..common.freeze import held_still
 from ..common.live_space import empty_images
 from ..errors import Failed
 from .connection import LibvirtConnection
@@ -46,16 +47,8 @@ def _description(disks: list[LiveDisk], others: list[str], copies: list[Path]) -
 
 
 def _begin(dom: libvirt.virDomain, xml: str) -> None:
-    frozen = False
-    with contextlib.suppress(libvirt.libvirtError):  # no agent
-        dom.fsFreeze()
-        frozen = True
-    try:
+    with held_still(dom.fsFreeze, dom.fsThaw, libvirt.libvirtError):
         dom.backupBegin(xml, None, libvirt.VIR_DOMAIN_BACKUP_BEGIN_REUSE_EXTERNAL)
-    finally:
-        if frozen:
-            with contextlib.suppress(libvirt.libvirtError):
-                dom.fsThaw()
 
 
 def _follow(dom: libvirt.virDomain, task: Task) -> None:

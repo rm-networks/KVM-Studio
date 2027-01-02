@@ -11,10 +11,12 @@ import contextlib
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ...services.tasks import Task
+from ..common.freeze import held_still
 from ..common.live_space import empty_images
 from ..errors import BackendError, Failed
 from .agent import AgentError
@@ -25,21 +27,18 @@ if TYPE_CHECKING:
 
 _NODE = "copy-"
 _POLL_S = 0.5
-_FREEZE_S = 30.0
+# A guest busy with its disk may take minutes: nothing waits for it.
+_ANSWER_S = 3600.0
 
 
 def _begin(runtime: Runtime, uuid: str, actions: list[dict[str, Any]]) -> None:
-    frozen = False
-    with contextlib.suppress(AgentError):
-        runtime.ask_agent(uuid, "guest-fsfreeze-freeze", timeout=_FREEZE_S)
-        frozen = True
-    try:
+    def ask(command: str) -> Any:
+        return runtime.ask_agent(uuid, command, timeout=_ANSWER_S)
+
+    freeze, thaw = partial(ask, "guest-fsfreeze-freeze"), partial(ask, "guest-fsfreeze-thaw")
+    with held_still(freeze, thaw, AgentError, BackendError):
         # One transaction: every disk is copied as it is at the same instant.
         runtime.execute(uuid, "transaction", actions=actions)
-    finally:
-        if frozen:
-            with contextlib.suppress(AgentError):
-                runtime.ask_agent(uuid, "guest-fsfreeze-thaw", timeout=_FREEZE_S)
 
 
 def _follow(runtime: Runtime, uuid: str, names: set[str], task: Task) -> None:
