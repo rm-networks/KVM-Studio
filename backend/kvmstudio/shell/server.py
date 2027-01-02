@@ -139,7 +139,8 @@ class BackgroundServer:
             if isinstance(end, BaseException) and not server.should_exit:
                 raise end
 
-    def start(self, timeout: float = 10.0) -> None:
+    def start(self, timeout: float = 240.0) -> None:
+        """A failure is seen at once: the time is for a disk so busy that all is slow to load."""
         self._thread.start()
         deadline = time.monotonic() + timeout
         while not all(server.started for server in self._servers):

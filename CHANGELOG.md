@@ -45,6 +45,7 @@ Fixed:
 - A Proxmox VE server kept a disk in use after the network was cut during a copy, which then could not
   go on.
 - A copy, an export or a backup stopped by a full disk says so.
+- On a computer whose disk was very busy, KVM Studio gave up starting after ten seconds.
 
 ## 1.3.7 (2026-12-31)
 
