@@ -21,6 +21,7 @@ What was tested, how, and what was not. Two kinds of tests are told apart:
 | Ubuntu 26.04.1 | server, libvirt 12.0, QEMU 10.2, as a computer with KVM Studio |
 | Windows Server 2025 | the machine of the CI |
 | Guests | Debian 13.7, Debian 13 with Plasma, Fedora Server 44, Ubuntu Server 26.04.1, Windows 11 24H2 and Windows Server 2025 (evaluation) |
+| Debian 13.8 | as a computer with KVM Studio |
 | Two computers with KVM Studio | Debian 13, system libvirt with AppArmor, as VMs of the Proxmox VE server |
 
 ## Real tests of 1.3.8
@@ -43,7 +44,10 @@ of a bad day, not a measure.
 | KVM Studio killed during the backup of a VM that is off | nothing is left but a note of a few bytes, which the next backup removes |
 | Backup to a disk too small | says that the folder has no room, nothing is left, the VM has not stopped |
 | Verify Backup, on the same file with and without one bit changed in its middle | intact, then damaged, with the name of the disk |
-| Caps Lock and Num Lock pressed in the console of a VM of Proxmox VE and of ESXi, left, entered again | the status bar follows, shows nothing outside, and agrees with the keyboard after the return |
+| A backup with one bit changed, restored; then the same backup, whole | refused before anything is made, with the name of the disk; restored in 6 minutes, starts, files identical, none of 4215 lines missing |
+| Update from 1.3.7 on Debian 13, a VM running | the VM has not stopped; settings, VM and notes are kept |
+| Update from 1.3.7 on Windows 11, with the installer | settings are kept |
+| Caps Lock and Num Lock pressed in the console of a Linux VM of this computer, of Proxmox VE and of ESXi, left, entered again | the status bar follows, shows nothing outside, and agrees with the keyboard after the return |
 
 ## Real tests of 1.3.7
 

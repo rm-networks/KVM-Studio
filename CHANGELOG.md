@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.8 (2027-01-01)
+## 1.3.8 (2027-01-02)
 
 Copies and backups that can be cut at any moment without leaving anything behind, and that say
 beforehand what will be missing.
@@ -32,6 +32,14 @@ Fixed:
   is copied.
 - The copy of a running VM from a busy Proxmox VE server failed when a part of the disk took more
   than a minute to be read. It goes on.
+
+- The copy of a running VM waits up to ten minutes for a server that restarts, then goes on. Before, it
+  stopped there, or waited for ever for an ESXi server whose SSH was off again after its restart.
+- A Proxmox VE or ESXi server that lost its power during the copy of a running VM, and was back at
+  once, could be missing what it had received last and not yet written. It is sent again.
+- A Proxmox VE server kept a disk in use after the network was cut during a copy, which then could not
+  go on.
+- A copy, an export or a backup stopped by a full disk says so.
 
 ## 1.3.7 (2026-12-31)
 
