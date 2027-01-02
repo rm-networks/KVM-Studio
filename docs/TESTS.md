@@ -38,6 +38,7 @@ of a bad day, not a measure.
 | The same, off, from Proxmox VE to this computer | 4 minutes; starts, files identical |
 | The same, off, from ESXi to this computer | 19 minutes; starts, files identical |
 | The same, off, from Proxmox VE to ESXi | refused twice while the ESXi was full of other copies, saying so; then 22 minutes; starts, files identical |
+| The same, running, from Proxmox VE to ESXi | 7 minutes; starts, files identical, and the last of the 12112 lines is the one of the original |
 | The same, off, from ESXi to Proxmox VE | 21 minutes; starts, files identical |
 | The same, running, from ESXi to Proxmox VE, which was restarted on the way | 27 minutes; starts, files identical, none of 5672 lines missing |
 | Disk of 50 GB with 40 GB of data, running, from Proxmox VE to this computer | 42 minutes; starts, the 40 files identical, and the last of the 11301 lines is the one of the original |
