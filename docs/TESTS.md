@@ -379,6 +379,11 @@ hardware. No graphics card was given to a VM.
 
 ## Not tested for real
 
+- In 1.3.8: copies whose server really loses its power: it was restarted, and KVM Studio killed. The wait
+  for a server silent for minutes, and the long start on a saturated disk, were seen to fail and then
+  corrected: only their automatic tests, or none for the start, have run since. Copies of large disks from and to KVM
+  Studio for Windows, whose test computer has no room. Two pointers on the desktop of a
+  Linux of Proxmox VE.
 - In 1.3.7: closing with a VM that has 3D acceleration or a PCI device of the computer. This computer
   has neither: the refusal of QEMU was imitated, from its own words. A VM moved between two hosts of a
   vCenter: there is one host here.
@@ -394,7 +399,7 @@ hardware. No graphics card was given to a VM.
 - In 1.3.3: a real vCenter. The simulator has neither consoles nor copies of VMs, so these were
   never run there. The move of a VM between two servers of a Proxmox Datacenter Manager stops
   before its end here, because both are the same Proxmox VE server. The restart of a server through
-  that manager. Copies of a running VM with a Windows guest or UEFI, and with much larger disks. The
+  that manager. The
   example plugin with its new actions, only against the test driver of libvirt.
 - In 1.3.2: a routed or bridged network of Windows on a real network card with a whole VM, only in a
   Windows that is a VM itself. The installation of UsbDk from KVM Studio: only its download and its
@@ -418,8 +423,7 @@ hardware. No graphics card was given to a VM.
   with a firewall" were imported, not built with their systems. VLANs on another
   libvirt than 12.6. The drawing of the designer and the scripts on a Windows computer: only
   in the automatic tests.
-- In 1.2.7: a Windows with BitLocker restored from a backup: only that the state of its TPM
-  comes back identical. A backup restored on a computer with another UEFI firmware. The move
+- In 1.2.7: a backup restored on a computer with another UEFI firmware. The move
   between nodes of a VM on a shared storage. Easy Install with a DVD image of Debian, and
   with other versions than those above. A real power cut: the process was killed instead.
 - In 1.2.6: the repair on Kubuntu itself, only on the Ubuntu server it shares its packages
@@ -434,8 +438,7 @@ hardware. No graphics card was given to a VM.
 - Clusters of Proxmox VE with more than two nodes, and versions older than 9.
 - ESXi 7 and 8, and a host under the free licence.
 - KWallet: only GNOME Keyring was.
-- Copies of very large disks (more than a few gigabytes), and a server restarted during
-  a copy.
+- Copies of disks larger than 50 GB.
 - The delay of the console was not measured again against other software.
 
 ## Where each request stands
