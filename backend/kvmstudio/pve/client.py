@@ -300,7 +300,8 @@ class PveClient:
             raise ApiException(409, "pve.signed_out", detail)
         if response.status == 403:
             raise ApiException(403, "pve.forbidden", detail)
-        raise ApiException(409, "pve.refused", detail)
+        # From 595, its web server speaks for a service that did not answer it: nothing is refused.
+        raise ApiException(502 if response.status >= 595 else 409, "pve.refused", detail)
 
     def upload(
         self,
@@ -394,10 +395,8 @@ class PveClient:
                 status = self.get(f"{path}/status")
                 since = time.monotonic()
             except ApiException as exc:
-                # The server goes on without us: its task is asked for again. Overloaded, its web
-                # server also refuses in the place of the service behind it ("Broken pipe").
-                passing = exc.code in ("pve.unreachable", "pve.refused")
-                if not passing or time.monotonic() - since > silence:
+                # The server goes on without us: its task is asked for again.
+                if exc.status < 500 or time.monotonic() - since > silence:
                     raise
                 tick()
                 time.sleep(_TASK_POLL)

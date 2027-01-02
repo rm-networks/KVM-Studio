@@ -22,9 +22,11 @@ UPID = "UPID:pve:0001:0002:0003:job:100:root@pam:"
 
 # The server gives its reasons in the status line.
 REASONS = {
-    597: "unable to create VM 101: config file already exists",
-    595: "QEMU guest agent is not running",
-    596: "Agent error: failed to open file (mode: 'rb'): No such file or directory",
+    571: "unable to create VM 101: config file already exists",
+    572: "QEMU guest agent is not running",
+    573: "Agent error: failed to open file (mode: 'rb'): No such file or directory",
+    # Of its web server, in the place of a service that did not answer it.
+    596: "Broken pipe",
 }
 
 
@@ -60,6 +62,8 @@ class FakePve:
         self.lock = threading.Lock()
         self.guest_files: dict[str, bytes] = {}
         self.tasks: list[dict[str, Any]] = []
+        # It makes the VM, and its answer comes too late.
+        self.late = False
         self.more_storages: list[str] = []
         # Another node of its cluster, and what it says of the way there.
         self.other_node = ""
@@ -193,8 +197,11 @@ class FakePve:
             if int(form["vmid"]) in self.taken:
                 self.taken.remove(int(form["vmid"]))
                 self.add(int(form["vmid"]))
-                return 597, None
+                return 571, None
             self.add(int(form["vmid"]), **{k: v for k, v in form.items() if k != "vmid"})
+            if self.late:
+                self.tasks.append({"upid": UPID, "type": "qmcreate"})
+                return 596, None
             return 200, UPID
         if match := re.fullmatch(r"/nodes/pve/qemu/(\d+)(/.*)?", path):
             return self._vm(method, int(match[1]), match[2] or "", form)
@@ -293,7 +300,7 @@ class FakePve:
 
     def _agent(self, command: str, form: dict[str, Any]) -> tuple[int, Any]:
         if self.guest_files is None:
-            return 595, None
+            return 572, None
         # The real one hangs the agent of the guest until it restarts.
         assert str(form).isascii(), form
         if command == "file-write":
@@ -301,7 +308,7 @@ class FakePve:
         elif command == "file-read":
             data = self.guest_files.get(form["file"])
             if data is None:
-                return 596, None
+                return 573, None
             at, count = int(form["offset"]), int(form["count"])
             # As the real one: each MiB encoded on its own.
             parts = range(at, min(at + count, len(data)), 2**20)

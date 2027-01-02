@@ -6,6 +6,7 @@ import contextlib
 import secrets
 import shutil
 import tempfile
+import time
 import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
@@ -33,13 +34,13 @@ from ..services.copies import (
     work_folder,
     working_space,
 )
-from ..services.patience import RESTART_S, Patience
+from ..services.patience import RESTART_S, RETRY_S, Patience
 from ..services.tasks import Task
 from ..services.unfinished import Leftovers, Sent
 from . import snapshots as snaps
 from . import ssh
 from . import vms as remote
-from .client import PveClient
+from .client import TASK_SILENCE_S, PveClient
 from .servers import Server, Servers
 from .upload import Content, check_room, checksum, send_file, stored_name
 
@@ -710,14 +711,35 @@ def _create_there(client: PveClient, node: str, form: dict[str, Any]) -> int:
         vmid = remote.next_id(client)
         try:
             # Writing the disks can leave a small server without an answer for minutes.
-            client.wait(
-                client.post(f"/nodes/{node}/qemu", {**form, "vmid": vmid}), silence=RESTART_S
-            )
+            client.wait(_creation(client, node, {**form, "vmid": vmid}), silence=RESTART_S)
             return vmid
         except ApiException as exc:
             if last or "already exists" not in exc.detail:
                 raise
     raise AssertionError  # the last attempt returns or raises
+
+
+def _creation(client: PveClient, node: str, form: dict[str, Any]) -> Any:
+    """The task that makes the VM: a busy server may start it, and answer too late."""
+
+    def tasks() -> set[str]:
+        path, vmid = f"/nodes/{node}/tasks", form["vmid"]
+        rows = client.get(path, vmid=vmid, typefilter="qmcreate", source="all") or []
+        return {str(row["upid"]) for row in rows}
+
+    before = tasks()
+    try:
+        return client.post(f"/nodes/{node}/qemu", form)
+    except ApiException as exc:
+        if exc.status < 500:
+            raise
+        since = time.monotonic()
+        while time.monotonic() - since < TASK_SILENCE_S:
+            time.sleep(RETRY_S)
+            with contextlib.suppress(ApiException):
+                if started := tasks() - before:
+                    return started.pop()
+        raise
 
 
 def clean(client: PveClient) -> list[str]:

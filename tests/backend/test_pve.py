@@ -302,7 +302,7 @@ def test_the_room_asked_for_is_the_one_the_way_takes_before_the_disk_is_converte
 
 
 @pytest.mark.parametrize(
-    "answer", [(503, "pve.unreachable", "timed out"), (409, "pve.refused", "Broken pipe")]
+    "answer", [(503, "pve.unreachable", "timed out"), (502, "pve.refused", "Broken pipe")]
 )
 def test_a_server_silent_while_it_writes_the_disks_is_waited_for(
     studio: Studio, pve: FakePve, library: Path, monkeypatch: pytest.MonkeyPatch,
@@ -331,6 +331,18 @@ def test_a_server_silent_while_it_writes_the_disks_is_waited_for(
     body = {"uuid": uuid, "node": "pve", "storage": "local", "name": "Web"}
     task = studio.finish(studio.http.post(f"{base}/upload", json=body))
     assert (task["state"], now[0] >= 500) == ("done", True), task
+
+
+def test_a_vm_whose_creation_is_answered_too_late_is_found_again(
+    studio: Studio, pve: FakePve, library: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Seen for real: what was sent was deleted while the server made the VM with it.
+    monkeypatch.setattr(transfer, "RETRY_S", 0.01)
+    uuid, base, pve.late = _local_vm(studio, library), studio.connect(), True
+    body = {"uuid": uuid, "node": "pve", "storage": "local", "name": "Web"}
+    task = studio.finish(studio.http.post(f"{base}/upload", json=body))
+    assert task["state"] == "done", task
+    assert [vm["name"] for vm in pve.vms.values()].count("Web") == 1
 
 
 def test_a_failed_upload_leaves_nothing(studio: Studio, pve: FakePve, library: Path) -> None:

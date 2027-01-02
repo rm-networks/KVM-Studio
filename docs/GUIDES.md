@@ -134,6 +134,7 @@ Anywhere else, shut it down first.
   copy has started properly.
 - Snapshots follow when Take its snapshots along is ticked, except to ESXi. The state of the
   TPM does not. A Windows with BitLocker asks for its recovery key, once: have it at hand.
+  On an ESXi server the copy has no TPM: the key is asked at each start.
   Without an answer, Windows powers the VM off after a minute. Start it again.
 - The network cards get new MAC addresses. A system with a fixed address may need
   its network set again.
