@@ -35,6 +35,7 @@ of a bad day, not a measure.
 | --- | --- |
 | VM of 10 GB (3.5 used), off, from this computer to Proxmox VE, and to ESXi | 25 and 31 minutes with other copies beside; starts, files identical |
 | The same, running, from ESXi to this computer | 16 minutes; starts, files identical, none of 710 lines missing |
+| The same, off, from Proxmox VE to this computer | 4 minutes; starts, files identical |
 | The same, off, from ESXi to this computer | 19 minutes; starts, files identical |
 | The same, off, from ESXi to Proxmox VE | 21 minutes; starts, files identical |
 | The same, running, from ESXi to Proxmox VE, which was restarted on the way | 27 minutes; starts, files identical, none of 5672 lines missing |
