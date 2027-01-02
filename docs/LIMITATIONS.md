@@ -61,9 +61,9 @@ version are in [WINDOWS.md](WINDOWS.md#what-differs-from-linux).
 - The display of a Windows guest does not follow the window by itself.
 - A guest that draws its pointer inside its picture shows two: its own, a moment late, and the
   one of the console, which follows the hand. Nothing outside the guest can hide the first. It is
-  so with the standard graphics card, and with every VM of an ESXi, which never hands the pointer
-  over. In a local VM or one of Proxmox VE, the virtio graphics card and its driver leave a single
-  pointer. Elsewhere, `vm_pointer` set to `"none"` keeps only the one of the guest.
+  so with the standard graphics card, with Windows, and with the VMs of an ESXi. A Linux desktop on the
+  virtio graphics card leaves a single pointer. Elsewhere, `vm_pointer` set to `"none"` keeps only the
+  one of the guest. For Windows, see [the pointer](WINDOWS-GUESTS.md#the-pointer).
 - The state of Caps Lock and Num Lock is in the status bar when the guest tells it. Nothing is shown
   otherwise.
 - With several people on a console and QEMU older than 11.2, a window in movement can leave

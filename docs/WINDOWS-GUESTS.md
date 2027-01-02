@@ -63,6 +63,21 @@ installed.
 On Linux, the list also has the other cards of QEMU, for systems that have no driver for these two:
 VGA, QXL, SVGA II and Cirrus. "None" is for a VM that shows its picture on a card given to it.
 
+### The pointer
+
+The virtio driver lets Windows draw its pointer inside the picture, where it follows the hand a
+moment late. It can hand it over instead, and the arrow is then the one of the console, with no delay.
+In the VM, in a PowerShell opened as administrator, then restart Windows:
+
+```powershell
+Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}' -EA 0 |
+  Where-Object { $_.GetValue('DriverDesc') -like '*VirtIO GPU*' } |
+  ForEach-Object { Set-ItemProperty $_.PSPath HWCursor 1 }
+```
+
+The driver leaves it off, and so does KVM Studio, for one reason: it only hands over pointers in
+color. Over a text, Windows still draws its own, and the last arrow stays beside it. `0` goes back.
+
 ## CPU: sockets, cores and threads
 
 Windows 10 and 11 limit the sockets they use: one for Home, two for Pro and

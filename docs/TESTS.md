@@ -36,6 +36,7 @@ of a bad day, not a measure.
 | VM of 10 GB (3.5 used), off, from this computer to Proxmox VE, and to ESXi | 25 and 31 minutes with other copies beside; starts, files identical |
 | The same, running, from ESXi to this computer | 16 minutes; starts, files identical, none of 710 lines missing |
 | The same, off, from ESXi to this computer | 19 minutes; starts, files identical |
+| The same, off, from ESXi to Proxmox VE | 21 minutes; starts, files identical |
 | The same, running, from ESXi to Proxmox VE, which was restarted on the way | 27 minutes; starts, files identical, none of 5672 lines missing |
 | KVM Studio killed while the disk of a VM that is off was prepared for Proxmox VE, taken up from Home, then the network cut for two minutes | says that the server is unreachable and keeps what was sent; taken up again, goes on at 39 %; starts, files identical |
 | KVM Studio killed during the copy of a running VM, to Proxmox VE and to ESXi | before: a VM without its content stayed there. Now it is removed at the next connection, SSH of the ESXi is off again, the original has not stopped, and the copy is offered again |
@@ -51,7 +52,8 @@ of a bad day, not a measure.
 | A backup with one bit changed, restored; then the same backup, whole | refused before anything is made, with the name of the disk; restored in 6 minutes, starts, files identical, none of 4215 lines missing |
 | Update from 1.3.7 on Debian 13, a VM running | the VM has not stopped; settings, VM and notes are kept |
 | Update from 1.3.7 on Windows 11, with the installer | settings are kept |
-| Caps Lock and Num Lock pressed in the console of a Linux VM of this computer, of Proxmox VE and of ESXi, left, entered again | the status bar follows, shows nothing outside, and agrees with the keyboard after the return |
+| Pointer of a Windows 11 with the virtio card | two by default. A setting of its driver leaves one, except over a text: explained in [Windows guests](WINDOWS-GUESTS.md#the-pointer), not applied |
+| Caps Lock and Num Lock pressed in the console of a Linux and of a Windows 11 VM of this computer, and of a Linux one of Proxmox VE and of ESXi, left, entered again | the status bar follows, shows nothing outside, and agrees with the keyboard after the return |
 
 ## Real tests of 1.3.7
 
