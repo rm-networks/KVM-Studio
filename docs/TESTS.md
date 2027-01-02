@@ -59,6 +59,8 @@ of a bad day, not a measure.
 | Export of a VM to a folder too small | the window says it before, with what is needed and what is free |
 | A backup with one bit changed, restored; then the same backup, whole | refused before anything is made, with the name of the disk; restored in 6 minutes, starts, files identical, none of 4215 lines missing |
 | Backup of a running Windows 11 with BitLocker, TPM and Secure Boot, 20 GB, verified, then restored on the same computer (Fedora) | verified in 11 minutes, restored in 43; no key asked, BitLocker on, TPM ready, Secure Boot on, witness files identical |
+| The same backup restored on another computer (Debian 13), whose older libtpms cannot read this TPM | before: the VM did not start, with a technical message. Now the window says it beforehand, and the VM gets a new TPM: the recovery key is asked once, not at the next start; BitLocker on, witness files identical |
+| KVM Studio started on a computer whose disk was saturated | before: it gave up after ten seconds. It now has four minutes; such a slow start did not come back to prove it |
 | Update from 1.3.7 on Debian 13, a VM running | the VM has not stopped; settings, VM and notes are kept |
 | Update from 1.3.7 on Windows 11, with the installer | settings are kept |
 | Pointer of a Windows 11 with the virtio card | two by default. A setting of its driver leaves one, except over a text: explained in [Windows guests](WINDOWS-GUESTS.md#the-pointer), not applied |

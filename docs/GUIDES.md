@@ -133,8 +133,8 @@ Anywhere else, shut it down first.
 - It is always a copy: the original stays where it is. Delete it yourself once the
   copy has started properly.
 - Snapshots follow when Take its snapshots along is ticked, except to ESXi. The state of the
-  TPM does not. A Windows with BitLocker asks
-  for its recovery key: have it at hand.
+  TPM does not. A Windows with BitLocker asks for its recovery key, once: have it at hand.
+  Without an answer, Windows powers the VM off after a minute. Start it again.
 - The network cards get new MAC addresses. A system with a fixed address may need
   its network set again.
 - Help > Activity shows the progress, the speed and the time left, and cancels.
@@ -214,9 +214,10 @@ open. On Linux, to have them made even after you log out:
 `sudo loginctl enable-linger $USER`.
 
 A backup also holds the UEFI variables and the state of the TPM, where Windows keeps the
-key of BitLocker: keep it in a folder that only you can read. Keep the recovery key too: an older
-system may not read a TPM made on a newer one, and Restore then says that the VM gets a new one. Restore offers the former
-addresses of the network cards; if the first VM is still there, take new ones.
+key of BitLocker: keep it in a folder that only you can read. Keep the recovery key too: an
+older system may not read a TPM made on a newer one. Restore says it beforehand, the VM gets
+a new TPM, and Windows asks for the key once. Restore offers the former addresses of the
+network cards; if the first VM is still there, take new ones.
 
 ## A lab that starts in order
 
