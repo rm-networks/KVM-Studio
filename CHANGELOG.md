@@ -49,8 +49,9 @@ Fixed:
   once, could be missing what it had received last and not yet written. It is sent again.
 - A Proxmox VE server kept a disk in use after the network was cut during a copy, which then could not
   go on.
-- A Proxmox VE or ESXi server too busy to answer for two minutes while it made the disks of a copy: the
-  copy was said to have failed, and the VM was there. It is waited for ten minutes.
+- A Proxmox VE or ESXi server too busy to answer for two minutes while it made the disks of a copy, or a
+  Proxmox VE server that answered "Broken pipe" then: the copy was said to have failed, and the VM was
+  there. It is waited for ten minutes.
 - A copy to a busy ESXi server could fail after twenty seconds, before anything was copied.
 - A copy, an export or a backup stopped by a full disk says so.
 - On a computer whose disk was very busy, KVM Studio gave up starting after ten seconds.

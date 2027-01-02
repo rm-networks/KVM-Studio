@@ -301,10 +301,14 @@ def test_the_room_asked_for_is_the_one_the_way_takes_before_the_disk_is_converte
         assert code(answer) == "pve.no_space_there"
 
 
+@pytest.mark.parametrize(
+    "answer", [(503, "pve.unreachable", "timed out"), (409, "pve.refused", "Broken pipe")]
+)
 def test_a_server_silent_while_it_writes_the_disks_is_waited_for(
-    studio: Studio, pve: FakePve, library: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # Seen for real: it was done one second after KVM Studio had given up.
+    studio: Studio, pve: FakePve, library: Path, monkeypatch: pytest.MonkeyPatch,
+    answer: tuple[int, str, str],
+) -> None:  # fmt: skip
+    # Both seen for real: the VM was there a moment after KVM Studio had given up.
     uuid, base, now = _local_vm(studio, library), studio.connect(), [0.0]
     clock = SimpleNamespace(
         monotonic=lambda: now[0], sleep=lambda _s: now.__setitem__(0, now[0] + 60), time=time.time
@@ -318,7 +322,7 @@ def test_a_server_silent_while_it_writes_the_disks_is_waited_for(
 
     def get(self: pve_client.PveClient, path: str, **query: Any) -> Any:
         if making and now[0] < 500:
-            raise ApiException(503, "pve.unreachable", "timed out")
+            raise ApiException(*answer)
         return real(self, path, **query)
 
     monkeypatch.setattr(pve_client, "time", clock)

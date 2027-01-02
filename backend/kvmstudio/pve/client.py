@@ -394,8 +394,10 @@ class PveClient:
                 status = self.get(f"{path}/status")
                 since = time.monotonic()
             except ApiException as exc:
-                # The server goes on without us: its task is asked for again.
-                if exc.code != "pve.unreachable" or time.monotonic() - since > silence:
+                # The server goes on without us: its task is asked for again. Overloaded, its web
+                # server also refuses in the place of the service behind it ("Broken pipe").
+                passing = exc.code in ("pve.unreachable", "pve.refused")
+                if not passing or time.monotonic() - since > silence:
                     raise
                 tick()
                 time.sleep(_TASK_POLL)
