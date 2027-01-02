@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import errno
 import re
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -236,6 +237,38 @@ def test_a_server_whose_power_is_cut_gets_again_what_it_had_not_kept(
     )
     assert dest.kept == content
     assert known == {n: nbd.digest(bytes([n + 1]) * BLOCK) for n in range(8)}
+
+
+def test_a_disk_that_was_let_go_while_nothing_had_to_be_written_is_taken_again() -> None:
+    class Idle(Memory):
+        """Its server stops waiting during the long read of the second block."""
+
+        broken = False
+
+        def write(self, at: int, data: bytes) -> None:
+            if at and not self.broken:
+                self.broken = True
+                raise BrokenPipeError("gone")
+            super().write(at, data)
+
+    class Slow(Memory):
+        def read(self, at: int, count: int) -> bytes:
+            if at:
+                time.sleep(0.3)
+            return super().read(at, count)
+
+    content = b"a" * BLOCK + b"b" * BLOCK
+    dest = Idle(bytes(len(content)))
+    follow.bring(
+        Task("t", "copy"),
+        follow.Layer(lambda: Slow(content)),
+        lambda: dest,
+        {},
+        None,
+        lambda _done, _size: None,
+        patience=0.1,
+    )
+    assert bytes(dest.data) == content
 
 
 def test_a_full_disk_is_told_as_such() -> None:

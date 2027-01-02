@@ -29,19 +29,25 @@ def is_lost(exc: BaseException) -> bool:
 
 
 class Patience:
-    """Counts from the last thing that went through."""
+    """Counts from the first failure after the last thing that went through.
+
+    Not from that thing itself: a connection may have had nothing to do for long.
+    """
 
     def __init__(self, task: Task, seconds: float | None = None) -> None:
         self._task = task
         self._seconds = PATIENCE_S if seconds is None else seconds
-        self._since = time.monotonic()
+        self._since: float | None = None
 
     def went_on(self) -> None:
-        self._since = time.monotonic()
+        self._since = None
 
     def wait(self, exc: BackendError) -> None:
         """Raises exc when it is no broken connection, or has lasted too long."""
-        if not is_lost(exc) or time.monotonic() - self._since > self._seconds:
+        now = time.monotonic()
+        if self._since is None:
+            self._since = now
+        if not is_lost(exc) or now - self._since >= self._seconds:
             raise exc
         self._task.cancel.wait(RETRY_S)
         self._task.report(self._task.progress)  # ends here when it was cancelled
